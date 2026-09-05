@@ -177,6 +177,16 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         onBarNumbers={(v) => update({ barNumbers: v })}
         expanded={sheet === "settings"}
         onExpanded={(open) => setSheet(open ? "settings" : "none")}
+        tools={
+          <nav className="dock__tools" aria-label="Chart tools">
+            <a className="dock__tool" href={LIBRARY_HREF} aria-label="Back to library" title="Back to library"><ChevronLeftIcon /></a>
+            <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
+              onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /></button>
+            <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
+              onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /></button>
+            <button type="button" className="dock__tool" aria-label="Jump to start" title="Jump to start" onClick={jumpToStart}><SkipStartIcon /></button>
+          </nav>
+        }
       />
 
       {sheet === "help" && <NotationHelp chart={chart} onClose={() => setSheet("none")} />}

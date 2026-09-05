@@ -104,11 +104,16 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     let limit = window.innerHeight;
     for (const sel of ["[data-dock]", "[data-toolbar]"]) {
       const el = document.querySelector<HTMLElement>(sel);
-      if (el && getComputedStyle(el).position !== "static") limit = Math.min(limit, el.getBoundingClientRect().top);
+      if (!el || getComputedStyle(el).position === "static") continue;
+      const r = el.getBoundingClientRect();
+      if (r.height === 0) continue; // hidden in this layout, for example the toolbar in compact landscape
+      limit = Math.min(limit, r.top);
     }
-    if (top >= 72 && bottom <= limit - 12) return;
+    // The layout says how much headroom to leave above the system (less when the title is a single line).
+    const margin = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--scroll-margin")) || 88;
+    if (top >= margin - 16 && bottom <= limit - 12) return;
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: window.scrollY + top - 88, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo({ top: window.scrollY + top - margin, behavior: reduce ? "auto" : "smooth" });
   }, [playing, currentBar, boxes, height]);
 
   const toSvg = (clientX: number, clientY: number) => {

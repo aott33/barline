@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
@@ -32,6 +32,8 @@ export interface PracticeDockProps {
   onBarNumbers(on: boolean): void;
   expanded: boolean;
   onExpanded(open: boolean): void;
+  /** Chart tools (Back, Notation, Settings, Start) rendered at the end of the row; only the compact landscape layout shows them. */
+  tools?: ReactNode;
 }
 
 /** Plain words for each count mode: the dock button's second line and the sheet's segmented control. */
@@ -172,6 +174,8 @@ export function PracticeDock(p: PracticeDockProps) {
             <span className="toggle__state">{p.countInOn ? "on" : "off"}</span>
           </button>
         </div>
+
+        {p.tools}
       </div>
     </div>
   );
