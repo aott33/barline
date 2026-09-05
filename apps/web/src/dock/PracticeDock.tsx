@@ -1,3 +1,5 @@
+import type { PointerEvent as RPointerEvent } from "react";
+import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN } from "../settings";
@@ -62,8 +64,29 @@ export function PracticeDock(p: PracticeDockProps) {
   const playLabel = counting || p.playing ? "Stop" : "Play";
   const toggleSheet = () => p.onExpanded(!p.expanded);
 
+  // Swipe up on the dock row opens the settings, swipe down closes them, in
+  // both orientations, so the portrait grab-bar gesture keeps working where
+  // the bar itself is hidden. Gestures that start inside the sheet are
+  // ignored so scrolling its content never closes it.
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const onDockPointerDown = (ev: RPointerEvent<HTMLDivElement>) => {
+    if ((ev.target as Element).closest(".dock__sheet")) return;
+    swipe.current = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+  };
+  const onDockPointerUp = (ev: RPointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s || s.id !== ev.pointerId) return;
+    const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
+    if (Math.abs(dx) > 80 || Math.abs(dy) < 40) return;
+    if (dy < 0 && !p.expanded) p.onExpanded(true);
+    else if (dy > 0 && p.expanded) p.onExpanded(false);
+  };
+  const onDockPointerCancel = () => { swipe.current = null; };
+
   return (
-    <div className="dock" data-dock role="region" aria-label="Practice controls">
+    <div className="dock" data-dock role="region" aria-label="Practice controls"
+      onPointerDown={onDockPointerDown} onPointerUp={onDockPointerUp} onPointerCancel={onDockPointerCancel}>
       <button type="button" className="dock__grab" aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
         <span className="dock__grab-bar" aria-hidden="true" />
         <span className="visually-hidden">{p.expanded ? "Hide practice settings" : "Show practice settings"}</span>

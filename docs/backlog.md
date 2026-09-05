@@ -24,6 +24,7 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M2-6 First 20 original charts, reviewed | review | catalogue-author then drum-coach
 - [ ] M2-7 Catalogue batch 2 from the coach review: a level 2 kick doubles groove, a level 4 snare displacement groove, a hands-only pad rudiment (double strokes or flams) so the finder's "my feet" and "practice pad" answers return charts | todo | catalogue-author then drum-coach
 - [ ] M2-8 Tempo mark for compound meters: the format has no dotted tempo unit, so 12/8 charts show quarter = 96 instead of dotted quarter = 64; needs a schema decision (dots on tempo or a dotted unit) and the full contract update | todo | notation-expert then tech-lead
+- [ ] M2-9 Proportional note spacing: size each bar by the gaps between onsets rather than linearly by time, so sextuplet bars fit phone width with the label column, a simile bar can share a system with the bar it repeats, and ghost-note parentheses get room | todo | notation-expert then engraver dev
 
 ## Changelog
 

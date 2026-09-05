@@ -396,6 +396,8 @@ input { font: inherit; color: inherit; }
 
 /* Control row. Phone: Play and the tempo stepper keep their width, the three toggles share what is left. */
 .dock__row {
+  /* The dock owns vertical swipes (open and close the settings); it is fixed, so nothing scrolls under it. */
+  touch-action: none;
   display: flex;
   align-items: stretch;
   gap: 4px;
