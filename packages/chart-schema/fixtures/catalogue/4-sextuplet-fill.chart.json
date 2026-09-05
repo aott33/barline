@@ -1,0 +1,656 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YDSXTPF1114R0CK8A2B3C4",
+  "title": "Sextuplet fill exercise, one beat then two beats",
+  "subtitle": "Six even notes per beat with alternating hands, moving down the toms and back to the snare",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 80
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "rock"
+    ],
+    "feel": "straight",
+    "subdivision": "sextuplet",
+    "techniques": [
+      "single strokes",
+      "dynamics",
+      "crash placement"
+    ],
+    "difficulty": 4,
+    "kind": "fill",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 4 because sextuplets at 80 need clean alternating single strokes at eight notes per second while the kick keeps playing. Bar 4 is the hardest bar: two sextuplets in a row that travel snare, high tom, mid tom, then floor tom, snare and floor tom again, with kicks on every beat and a louder dynamic. Play each sextuplet as two groups of three, R L R and L R L, and start at 60 with the kick on quarter notes before you move around the kit.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "dynamic": "mf",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "crash"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Fill",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 6,
+                "normal": 4,
+                "base": "1/16"
+              },
+              "events": [
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom1",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom1",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom2",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom2",
+                      "sticking": "L"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Groove",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "crash"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Fill",
+      "text": "build",
+      "dynamic": "f",
+      "repeatEnd": 2,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 6,
+                "normal": 4,
+                "base": "1/16"
+              },
+              "events": [
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom1",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom1",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom2",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "tom2",
+                      "sticking": "L"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 6,
+                "normal": 4,
+                "base": "1/16"
+              },
+              "events": [
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "floor",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "floor",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "snare",
+                      "sticking": "L"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "floor",
+                      "sticking": "R"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/16",
+                  "notes": [
+                    {
+                      "drum": "floor",
+                      "sticking": "L"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
