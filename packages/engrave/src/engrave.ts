@@ -242,12 +242,15 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: Sys
     const dynY = Math.max(top + 4 * SP + 16, body.maxY + 14);
     dyn.forEach((d) => text(S, d.x, dynY, d.s, 12, { serif: true, italic: true, weight: 700 }));
   }
+  // Rows above the staff hug the tallest ink in the system; a bare staff
+  // (simile bars, rests only) keeps just 24px of air instead of stem height.
+  const bare = body.minY >= top - 2;
   let headerY: number;
   if (opts.counts) {
-    const countsY = Math.min(top - 54, body.minY - 8);
+    const countsY = bare ? top - 24 : Math.min(top - 54, body.minY - 8);
     counts.forEach((f) => f(countsY));
     headerY = countsY - 14;
-  } else headerY = Math.min(top - 40, body.minY - 8);
+  } else headerY = bare ? top - 24 : Math.min(top - 40, body.minY - 8);
   header.forEach((f) => f(headerY));
   return { shapes: S, boxes };
 }
