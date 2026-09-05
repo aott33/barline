@@ -112,14 +112,14 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   // Loop handle dragging with pointer capture; a drag or handle tap swallows the click that follows.
   const drag = useRef<{ end: LoopEnd; id: number } | null>(null);
   const suppressClick = useRef(false);
-  const onHandleDown = (end: LoopEnd) => (ev: RPointerEvent<SVGGElement>) => {
+  const onHandleDown = (end: LoopEnd) => (ev: RPointerEvent<HTMLDivElement>) => {
     ev.stopPropagation();
     ev.preventDefault();
     try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch { /* not all pointers can be captured */ }
     drag.current = { end, id: ev.pointerId };
     suppressClick.current = true;
   };
-  const onHandleMove = (ev: RPointerEvent<SVGGElement>) => {
+  const onHandleMove = (ev: RPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || !loop || ev.pointerId !== d.id) return;
     const { x, y } = toSvg(ev.clientX, ev.clientY);
@@ -129,7 +129,7 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     d.end = next.end;
     if (next.loop.a !== loop.a || next.loop.b !== loop.b) onLoopChange(next.loop);
   };
-  const onHandleUp = (ev: RPointerEvent<SVGGElement>) => {
+  const onHandleUp = (ev: RPointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== ev.pointerId) return;
     drag.current = null;
     try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch { /* already released */ }
@@ -151,43 +151,70 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
 
   return (
-    <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
-      {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
-      {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
-      {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
-      {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
-      <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
-      {startBox && <Handle end="a" x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
-      {endBox && <Handle end="b" x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
-    </svg>
+    <div className="chart-stage" style={{ width: pageW, height }}>
+      <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
+        {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
+        {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
+        {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
+        {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
+        <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
+        {startBox && <HandleMark x={startBox.x} box={startBox} />}
+        {endBox && <HandleMark x={endBox.x + endBox.w} box={endBox} />}
+      </svg>
+      {/* Grab areas are HTML, not SVG: mobile browsers only honour touch-action on HTML elements,
+          so a finger on an SVG handle would scroll the page and cancel the drag. */}
+      {loop && startBox && <Grab end="a" x={startBox.x} box={startBox} bar={loop.a} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
+      {loop && endBox && <Grab end="b" x={endBox.x + endBox.w} box={endBox} bar={loop.b} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
+    </div>
   );
 }
 
-interface HandleProps {
-  end: LoopEnd;
-  x: number;
-  box: BarBox;
-  onDown(ev: RPointerEvent<SVGGElement>): void;
-  onMove(ev: RPointerEvent<SVGGElement>): void;
-  onUp(ev: RPointerEvent<SVGGElement>): void;
-}
-
-/**
- * Amber grab pill on a loop edge, spanning the system, with a 44px-wide hit area.
- * The hit area leans into the chart (right of a start handle, left of an end
- * handle) so the full 44px stays inside the SVG when the loop touches a system edge.
- */
-function Handle({ end, x, box, onDown, onMove, onUp }: HandleProps) {
+/** Geometry shared by the drawn handle and its grab area. */
+function handleGeometry(end: LoopEnd, x: number, box: BarBox) {
   const cy = box.staffTop + 18;
   const hitTop = Math.min(box.y, cy - 30);
   const hitH = Math.max(box.y + box.h, cy + 30) - hitTop;
+  // The hit area leans into the chart (right of a start handle, left of an end
+  // handle) so the full 44px stays inside the page when the loop touches an edge.
   const hitX = end === "a" ? x - 14 : x - (HIT_W - 14);
+  return { cy, hitTop, hitH, hitX };
+}
+
+/** Amber line and grab pill drawn on a loop edge, spanning the system. Visual only; see Grab. */
+function HandleMark({ x, box }: { x: number; box: BarBox }) {
+  const cy = box.staffTop + 18;
   return (
-    <g className="loop-handle" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+    <g className="loop-handle" aria-hidden="true">
       <line className="loop-handle__line" x1={x} y1={box.y} x2={x} y2={box.y + box.h} />
       <rect className="loop-handle__pill" x={x - PILL_W / 2} y={cy - PILL_H / 2} width={PILL_W} height={PILL_H} rx={PILL_W / 2} />
       <line className="loop-handle__grip" x1={x} y1={cy - 7} x2={x} y2={cy + 7} />
-      <rect className="loop-handle__hit" x={hitX} y={hitTop} width={HIT_W} height={hitH} />
     </g>
+  );
+}
+
+interface GrabProps {
+  end: LoopEnd;
+  x: number;
+  box: BarBox;
+  bar: number;
+  onDown(ev: RPointerEvent<HTMLDivElement>): void;
+  onMove(ev: RPointerEvent<HTMLDivElement>): void;
+  onUp(ev: RPointerEvent<HTMLDivElement>): void;
+}
+
+/** 44px-wide HTML grab area over a loop handle. Positioned in SVG units, which equal CSS pixels here. */
+function Grab({ end, x, box, bar, onDown, onMove, onUp }: GrabProps) {
+  const { hitTop, hitH, hitX } = handleGeometry(end, x, box);
+  return (
+    <div
+      className="loop-grab"
+      role="button"
+      aria-label={`${end === "a" ? "Loop start" : "Loop end"}, bar ${bar + 1}. Drag to move.`}
+      style={{ left: hitX, top: hitTop, width: HIT_W, height: hitH }}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+    />
   );
 }
