@@ -1,17 +1,16 @@
 import type { Shape, ShapeKind } from "barline-engrave";
 
-/** Ink token per shape kind. Undefined kind is main notation ink (heads, stems, beams, rests, clef). */
-const INK: Record<ShapeKind, string> = {
+/** Ink token per shape kind. A kind without an entry, or none at all, is main notation ink (heads, stems, beams, rests, clef). */
+const INK: Partial<Record<ShapeKind, string>> = {
   staff: "var(--ink-staff)",
   barline: "var(--ink-barline)",
   count: "var(--ink-muted)",
   number: "var(--ink-muted)",
   label: "var(--ink-muted)",
   header: "var(--ink-header)",
-  note: "var(--ink)",
 };
 
-export const inkOf = (k?: ShapeKind) => (k ? INK[k] : "var(--ink)");
+export const inkOf = (k?: ShapeKind) => (k && INK[k]) ?? "var(--ink)";
 
 const SANS = "Helvetica, Arial, sans-serif";
 const SERIF = "Georgia, 'Times New Roman', serif";

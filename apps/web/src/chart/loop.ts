@@ -34,14 +34,6 @@ export function setLoopEnd(loop: LoopRange | null, end: LoopEnd, bar: number): L
   return end === "a" ? { a: bar, b: Math.max(bar, loop.b) } : { a: Math.min(bar, loop.a), b: bar };
 }
 
-/** A loop restricted to [0, barCount), or null when nothing of it survives. */
-export function clampLoop(loop: LoopRange | null, barCount: number): LoopRange | null {
-  if (!loop || barCount <= 0) return null;
-  const { a, b } = normalizeLoop(loop.a, loop.b);
-  if (a >= barCount || b < 0) return null;
-  return { a: Math.max(0, a), b: Math.min(barCount - 1, b) };
-}
-
 export const loopLabel = (loop: LoopRange) => (loop.a === loop.b ? `bar ${loop.a + 1}` : `bars ${loop.a + 1} to ${loop.b + 1}`);
 export const loopShort = (loop: LoopRange) => (loop.a === loop.b ? `${loop.a + 1}` : `${loop.a + 1}–${loop.b + 1}`);
 

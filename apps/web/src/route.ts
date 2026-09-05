@@ -31,7 +31,3 @@ export function useRoute(): Route {
   }, []);
   return route;
 }
-
-export function navigate(href: string) {
-  if (typeof location !== "undefined") location.hash = href.replace(/^#/, "");
-}

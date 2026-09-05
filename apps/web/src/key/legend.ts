@@ -14,7 +14,10 @@ export function eachNote(chart: Chart, fn: (n: Note) => void): void {
   eachEvent(chart, (e) => { for (const n of e.notes ?? []) fn(n); });
 }
 
-/** Drum ids struck anywhere in the chart, in first-seen order. */
+/**
+ * Drum ids struck anywhere in the chart, in first-seen order: the same list as
+ * `engrave(chart).drums`, for callers that do not engrave the chart.
+ */
 export function usedDrums(chart: Chart): string[] {
   const out: string[] = [];
   eachNote(chart, (n) => { if (!out.includes(n.drum)) out.push(n.drum); });
@@ -78,7 +81,8 @@ export function usedMarks(chart: Chart): MarkItem[] {
       bar: { voices: [{ stem: "up", events: [{ dur: "1/8", notes: [{ drum: d, sticking: "R" }] }, { dur: "1/8", notes: [{ drum: d, sticking: "L" }] }] }] },
     });
   }
-  const snare = usedDrums(chart).includes("snare") ? "snare" : usedDrums(chart)[0] ?? "snare";
+  const drums = usedDrums(chart);
+  const snare = drums.includes("snare") ? "snare" : drums[0] ?? "snare";
   for (const dyn of dynamics) {
     items.push({ label: "Dynamic", muted: `${DYNAMIC_WORD[dyn] ?? dyn} (${dyn})`, bar: { ...oneNote(snare), dynamic: dyn as Bar["dynamic"] } });
   }
@@ -148,7 +152,7 @@ export function marksExcerpt(chart: Chart): Legend | null {
   const first = e.boxes[1], last = e.boxes[e.boxes.length - 1];
   if (!first || !last || first.y !== last.y) return null;
   const x0 = first.x;
-  const shapes = e.shapes.filter((s) => (s.k === undefined || s.k === "note") && bounds([s]).minX >= x0 - 1);
+  const shapes = e.shapes.filter((s) => s.k === undefined && bounds([s]).minX >= x0 - 1);
   const S: Shapes = [];
   const xEnd = last.x + last.w;
   for (let i = 0; i < 5; i++) line(S, x0 - 6, first.staffTop + i * SP, xEnd, first.staffTop + i * SP, 1, undefined, "staff");

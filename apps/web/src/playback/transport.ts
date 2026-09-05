@@ -1,5 +1,5 @@
 import type { Chart, Note } from "@barline/chart-schema";
-import { barContexts, buildTimeline } from "barline-engrave";
+import { DEFAULT_TS, barContexts, buildTimeline } from "barline-engrave";
 import type { Kit } from "./kit";
 import { velocityFor } from "./kit";
 
@@ -33,6 +33,13 @@ export interface Transport {
 
 type Handle = unknown;
 
+/** Whether the page is hidden, and a way to hear about changes. Defaults to `document` when there is one. */
+export interface VisibilitySource {
+  hidden(): boolean;
+  /** Subscribe to changes; returns the unsubscribe. */
+  onChange(cb: () => void): () => void;
+}
+
 export interface TransportDeps {
   chart: Chart;
   kit: Kit;
@@ -44,10 +51,17 @@ export interface TransportDeps {
   cancelAnimationFrame?(handle: Handle): void;
   onState(s: TransportState): void;
   onFrame(f: PlayheadFrame | null): void;
+  /** Page visibility; omit to use `document` when it exists, or none at all. */
+  visibility?: VisibilitySource;
 }
 
-/** Scheduling horizon in seconds. */
+/** Scheduling horizon in seconds while the page is visible. */
 export const LOOKAHEAD = 0.15;
+/**
+ * Scheduling horizon while the page is hidden. Browsers throttle timers in a
+ * hidden tab to about once a second, so the horizon must outlast that gap.
+ */
+export const HIDDEN_LOOKAHEAD = 1.5;
 /** Scheduler period in milliseconds. */
 export const TICK_MS = 25;
 /** Delay between play() and the first sound, so the first events are not in the past. */
@@ -68,6 +82,17 @@ interface Program { bars: ProgramBar[]; duration: number }
 interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; length?: number }
 
 const RANK: Record<Item["kind"], number> = { bar: 0, beat: 1, hit: 2 };
+
+function documentVisibility(): VisibilitySource | undefined {
+  if (typeof document === "undefined") return undefined;
+  return {
+    hidden: () => document.hidden,
+    onChange(cb) {
+      document.addEventListener("visibilitychange", cb);
+      return () => document.removeEventListener("visibilitychange", cb);
+    },
+  };
+}
 
 export function createTransport(deps: TransportDeps): Transport {
   const { chart, kit, now, onState, onFrame } = deps;
@@ -131,6 +156,7 @@ export function createTransport(deps: TransportDeps): Transport {
   let cues: Cue[] = [];
   let currentBar: Cue | null = null;
   let lastFrameNull = false;
+  let lookahead = LOOKAHEAD;
 
   const emit = (next: TransportState) => {
     if (next.playing === state.playing && next.countIn === state.countIn && next.seq === state.seq && next.bar === state.bar) return;
@@ -175,7 +201,7 @@ export function createTransport(deps: TransportDeps): Transport {
 
   const tick = () => {
     if (!state.playing) return;
-    const horizon = now() + LOOKAHEAD;
+    const horizon = now() + lookahead;
     let guard = 0;
     while (guard++ < 10000) {
       const local = localOf();
@@ -214,12 +240,24 @@ export function createTransport(deps: TransportDeps): Transport {
     frameHandle = raf(frame);
   };
 
+  // ---- Visibility ---------------------------------------------------------
+  // A hidden tab throttles setInterval to about once a second, so the horizon
+  // widens to cover that gap and narrows again when the page comes back.
+  const visibility = deps.visibility ?? documentVisibility();
+  lookahead = visibility?.hidden() ? HIDDEN_LOOKAHEAD : LOOKAHEAD;
+  const unwatchVisibility = visibility?.onChange(() => {
+    const hidden = visibility.hidden();
+    lookahead = hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD;
+    // Fill the wider horizon at once; the next throttled tick may be a second away.
+    if (hidden) tick();
+  });
+
   const play = () => {
     if (state.playing) return;
     program = buildProgram(loop);
     if (!program.bars.length || !(program.duration > 0)) return;
     const first = program.bars[0]!;
-    const ts = contexts[first.bar]?.ts ?? { num: 4, den: 4 };
+    const ts = contexts[first.bar]?.ts ?? DEFAULT_TS;
     countNum = countIn ? Math.max(1, ts.num) : 0;
     countSpacing = countNum ? first.length / ts.num : 0;
     phase = countNum ? "count" : "run";
@@ -280,7 +318,7 @@ export function createTransport(deps: TransportDeps): Transport {
     setLoop,
     setClick(on) { click = !!on; },
     setCountIn(on) { countIn = !!on; },
-    dispose() { stop(); kit.dispose(); },
+    dispose() { stop(); unwatchVisibility?.(); kit.dispose(); },
     get state() { return state; },
   };
 }

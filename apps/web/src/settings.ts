@@ -14,6 +14,7 @@ export interface ChartSettings {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 export const STORAGE_KEY = "barline.settings.v1";
@@ -34,6 +35,7 @@ export function safeStorage(): StorageLike | null {
     if (!s) return null;
     const probe = "__barline_probe__";
     s.setItem(probe, "1");
+    s.removeItem(probe);
     return s;
   } catch {
     return null;

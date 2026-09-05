@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { STORAGE_KEY, defaultSettings, loadSettings, saveSettings, type StorageLike } from "./settings";
+import { STORAGE_KEY, defaultSettings, loadSettings, safeStorage, saveSettings, type StorageLike } from "./settings";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
-  return { data, getItem: (k) => (k in data ? data[k]! : null), setItem: (k, v) => { data[k] = v; } };
+  return { data, getItem: (k) => (k in data ? data[k]! : null), setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
 }
 
 const defaults = defaultSettings(84, false);
@@ -14,6 +14,26 @@ describe("defaultSettings", () => {
     expect(defaultSettings(84, true).labels).toBe(true);
     expect(defaultSettings(500, true).bpm).toBe(240);
     expect(defaults).toMatchObject({ loop: null, counts: false, barNumbers: true, click: false, countIn: true, bpm: 84 });
+  });
+});
+
+describe("safeStorage", () => {
+  it("probes the storage it finds and leaves no key behind", () => {
+    const g = globalThis as { localStorage?: StorageLike };
+    const had = "localStorage" in g;
+    const prev = g.localStorage;
+    const s = fakeStorage();
+    g.localStorage = s;
+    try {
+      expect(safeStorage()).toBe(s);
+      expect(Object.keys(s.data)).toEqual([]);
+      g.localStorage = { ...s, setItem: () => { throw new Error("denied"); } };
+      expect(safeStorage()).toBeNull();
+      delete g.localStorage;
+      expect(safeStorage()).toBeNull();
+    } finally {
+      if (had) g.localStorage = prev; else delete g.localStorage;
+    }
   });
 });
 
@@ -46,7 +66,7 @@ describe("loadSettings and saveSettings", () => {
   });
 
   it("never throws when storage fails", () => {
-    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); } };
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
     expect(() => saveSettings(broken, "a", defaults)).not.toThrow();
     expect(loadSettings(broken, "a", defaults, 6)).toEqual(defaults);
   });

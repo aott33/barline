@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { barAt, clampLoop, loopFromTap, loopLabel, loopShort, loopSpans, moveLoopEnd, nearestBar, setLoopEnd, type HitBox } from "./loop";
+import { barAt, loopFromTap, loopLabel, loopShort, loopSpans, moveLoopEnd, nearestBar, setLoopEnd, type HitBox } from "./loop";
 
 // Two systems of two bars: bars 0-1 at y 0, bars 2-3 at y 100.
 const boxes: HitBox[] = [
@@ -44,16 +44,6 @@ describe("setLoopEnd", () => {
     expect(setLoopEnd({ a: 1, b: 3 }, "a", 5)).toEqual({ a: 5, b: 5 });
     expect(setLoopEnd({ a: 1, b: 3 }, "b", 2)).toEqual({ a: 1, b: 2 });
     expect(setLoopEnd({ a: 1, b: 3 }, "b", 0)).toEqual({ a: 0, b: 0 });
-  });
-});
-
-describe("clampLoop", () => {
-  it("drops loops outside the chart and trims those that overlap the end", () => {
-    expect(clampLoop(null, 4)).toBeNull();
-    expect(clampLoop({ a: 4, b: 6 }, 4)).toBeNull();
-    expect(clampLoop({ a: 2, b: 9 }, 4)).toEqual({ a: 2, b: 3 });
-    expect(clampLoop({ a: 3, b: 1 }, 4)).toEqual({ a: 1, b: 3 });
-    expect(clampLoop({ a: 0, b: 0 }, 0)).toBeNull();
   });
 });
 

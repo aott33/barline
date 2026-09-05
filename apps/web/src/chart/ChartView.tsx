@@ -8,6 +8,8 @@ import { barAt, loopLabel, loopSpans, moveLoopEnd, nearestBar, type LoopEnd } fr
 
 /** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
 export const MIN_WIDTH = 320;
+/** Height the host keeps before the first measurement, so the page does not jump when the chart appears. */
+const PLACEHOLDER_H = 240;
 const PILL_W = 12, PILL_H = 36, HIT_W = 44;
 
 /** Where the transport's animation frames go; ChartView fills it so the playhead never passes through React state. */
@@ -28,10 +30,13 @@ export interface ChartViewProps {
   frameSink: FrameSink;
 }
 
-export function ChartView({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, onTapBar, onLoopChange, frameSink }: ChartViewProps) {
+/**
+ * Measures its host, then engraves at that width. The first pass renders the
+ * host empty (with a placeholder height) so there is one engrave per mount,
+ * not one at MIN_WIDTH and another after measuring.
+ */
+export function ChartView(props: ChartViewProps) {
   const host = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const playhead = useRef<SVGRectElement>(null);
   const [width, setWidth] = useState<number | null>(null);
 
   // First measurement before paint, then follow resizes.
@@ -46,8 +51,18 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
     return () => ro.disconnect();
   }, []);
 
-  const w = width ?? MIN_WIDTH;
-  const engraved = useMemo(() => engrave(chart, { width: w, counts, labels, barNumbers }), [chart, w, counts, labels, barNumbers]);
+  return (
+    <div ref={host} className="chart-view" style={width === null ? { minHeight: PLACEHOLDER_H } : undefined}>
+      {width !== null && <EngravedChart {...props} width={width} />}
+    </div>
+  );
+}
+
+function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, onTapBar, onLoopChange, frameSink, width }: ChartViewProps & { width: number }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const playhead = useRef<SVGRectElement>(null);
+
+  const engraved = useMemo(() => engrave(chart, { width, counts, labels, barNumbers }), [chart, width, counts, labels, barNumbers]);
   const { boxes, shapes, height } = engraved;
   // The engraver may return a page wider than the container when a bar cannot
   // fit at legible spacing; the surface then scrolls sideways instead of clipping.
@@ -136,17 +151,15 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
   const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
 
   return (
-    <div ref={host} className="chart-view">
-      <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
-        {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
-        {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
-        {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
-        {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
-        <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
-        {startBox && <Handle end="a" x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
-        {endBox && <Handle end="b" x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
-      </svg>
-    </div>
+    <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
+      {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
+      {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
+      {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
+      {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
+      <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
+      {startBox && <Handle end="a" x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
+      {endBox && <Handle end="b" x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
+    </svg>
   );
 }
 
