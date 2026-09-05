@@ -1,5 +1,5 @@
 import type { Chart, Note } from "@barline/chart-schema";
-import { DEFAULT_TS, barContexts, buildTimeline } from "barline-engrave";
+import { DEFAULT_TS, barContexts, barLength, beatGroups, buildTimeline, type TimelineBar } from "barline-engrave";
 import type { Kit } from "./kit";
 import { velocityFor } from "./kit";
 
@@ -15,7 +15,13 @@ export interface TransportState {
 
 export interface PlayheadFrame { seq: number; bar: number; /** 0..1 through the bar */ frac: number }
 
-export interface LoopRange { a: number; b: number }
+/**
+ * A chart-bar range to loop, following repeats. `a` and `b` are inclusive bar
+ * indices. `aBeat` is the beat group where the loop starts inside bar a (0 or
+ * absent: the bar start); `bBeat` is the beat group where it ends inside bar b,
+ * exclusive (absent: the bar end). Normal form leaves both out at their defaults.
+ */
+export interface LoopRange { a: number; b: number; aBeat?: number; bBeat?: number }
 
 export interface Transport {
   play(): void;
@@ -69,17 +75,23 @@ export const START_LEAD = 0.05;
 
 const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1 };
 
-// Items within a bar, positions in chart seconds from the bar start.
+// Items within a program bar: `pos` in chart seconds from where the program bar
+// starts (which is after the bar line when the loop starts mid-bar), `at` from
+// the bar line itself.
 type Item =
-  | { kind: "bar"; pos: 0 }
-  | { kind: "beat"; pos: number; beat: number }
-  | { kind: "hit"; pos: number; notes: Note[] };
+  | { kind: "bar"; pos: number; at: number }
+  | { kind: "beat"; pos: number; at: number; beat: number }
+  | { kind: "hit"; pos: number; at: number; notes: Note[] };
 
-interface ProgramBar { seq: number; bar: number; start: number; length: number; items: Item[] }
+/** A bar, or the part of one inside the loop: `from`..`to` are fractions of the bar it covers. */
+interface ProgramBar { seq: number; bar: number; start: number; length: number; barLength: number; from: number; to: number; items: Item[] }
 interface Program { bars: ProgramBar[]; duration: number }
 
 // Pending state changes, consumed by the frame loop when the audio clock reaches them.
-interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; length?: number }
+// A bar cue carries the bar fraction it starts at, the fraction where the next cue is due, and the chart seconds between.
+interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; from?: number; to?: number; span?: number }
+
+const EPS = 1e-9;
 
 const RANK: Record<Item["kind"], number> = { bar: 0, beat: 1, hit: 2 };
 
@@ -117,21 +129,53 @@ export function createTransport(deps: TransportDeps): Transport {
     if (list) list.push(e); else eventsBySeq.set(e.seq, [e]);
   }
 
+  /** Chart seconds from a bar line to one of its beat-group boundaries; `beat === groups.length` is the bar end. */
+  const offsetSeconds = (tb: TimelineBar, beat: number): number => {
+    const ts = contexts[tb.bar]?.ts ?? DEFAULT_TS;
+    const groups = beatGroups(ts);
+    const len = barLength(ts);
+    const k = Math.min(groups.length, Math.max(0, Math.trunc(beat)));
+    const pos = k === groups.length ? len : groups[k]!.start;
+    return pos.div(len).toNumber() * tb.length;
+  };
+
   const buildProgram = (loop: LoopRange | null): Program => {
     let bars = timeline.bars;
+    // Chart seconds cut from the first and last bar when the loop starts or ends mid-bar.
+    let head = 0, tail = 0;
     if (loop) {
       const lo = Math.min(loop.a, loop.b), hi = Math.max(loop.a, loop.b);
-      const inLoop = bars.filter((b) => b.bar >= lo && b.bar <= hi);
-      if (inLoop.length) bars = inLoop;
+      let inLoop = bars.filter((b) => b.bar >= lo && b.bar <= hi);
+      const i = inLoop.findIndex((b) => b.bar === lo);
+      if (i > 0) inLoop = inLoop.slice(i);
+      let j = inLoop.length - 1;
+      while (j > 0 && inLoop[j]!.bar !== hi) j--;
+      inLoop = inLoop.slice(0, j + 1);
+      if (inLoop.length) {
+        bars = inLoop;
+        const first = bars[0]!, last = bars[bars.length - 1]!;
+        // Beats only mean something when the bars were given in order.
+        if (loop.a <= loop.b) {
+          if (loop.aBeat !== undefined && first.bar === loop.a) head = offsetSeconds(first, loop.aBeat);
+          if (loop.bBeat !== undefined && last.bar === loop.b) tail = last.length - offsetSeconds(last, loop.bBeat);
+        }
+      }
     }
     let start = 0;
-    const out: ProgramBar[] = bars.map((b) => {
-      const items: Item[] = [{ kind: "bar", pos: 0 }];
-      b.beats.forEach((t, k) => items.push({ kind: "beat", pos: t - b.start, beat: k }));
-      for (const e of eventsBySeq.get(b.seq) ?? []) items.push({ kind: "hit", pos: e.time - b.start, notes: e.notes });
+    const out: ProgramBar[] = bars.map((b, i) => {
+      let from = i === 0 ? head : 0;
+      let to = i === bars.length - 1 ? b.length - tail : b.length;
+      if (!(to - from > EPS)) { from = 0; to = b.length; }
+      const inside = (at: number) => at >= from - EPS && at < to - EPS;
+      const items: Item[] = [{ kind: "bar", pos: 0, at: from }];
+      b.beats.forEach((t, k) => { const at = t - b.start; if (inside(at)) items.push({ kind: "beat", pos: Math.max(0, at - from), at, beat: k }); });
+      for (const e of eventsBySeq.get(b.seq) ?? []) {
+        const at = e.time - b.start;
+        if (inside(at)) items.push({ kind: "hit", pos: Math.max(0, at - from), at, notes: e.notes });
+      }
       items.sort((x, y) => (x.pos - y.pos) || (RANK[x.kind] - RANK[y.kind]));
-      const pb: ProgramBar = { seq: b.seq, bar: b.bar, start, length: b.length, items };
-      start += b.length;
+      const pb: ProgramBar = { seq: b.seq, bar: b.bar, start, length: to - from, barLength: b.length, from: from / b.length, to: to / b.length, items };
+      start += to - from;
       return pb;
     });
     return { bars: out, duration: start };
@@ -193,7 +237,7 @@ export function createTransport(deps: TransportDeps): Transport {
     const pb = program.bars[barIdx]!;
     const item = pb.items[itemIdx]!;
     switch (item.kind) {
-      case "bar": cues.push({ audio, countIn: 0, seq: pb.seq, bar: pb.bar, length: pb.length }); break;
+      case "bar": cues.push({ audio, countIn: 0, seq: pb.seq, bar: pb.bar, from: pb.from, to: pb.to, span: pb.length }); break;
       case "beat": if (click) kit.click(audio, item.beat === 0); break;
       case "hit": for (const n of item.notes) kit.hit(n.drum, audio, velocityFor(n), n.art ?? []); break;
     }
@@ -229,9 +273,10 @@ export function createTransport(deps: TransportDeps): Transport {
     }
     if (currentBar && currentBar.audio <= t) {
       const next = cues.find((c) => c.seq !== undefined);
-      const span = next ? next.audio - currentBar.audio : (currentBar.length ?? 0) / rate;
-      const frac = span > 0 ? Math.min(1, Math.max(0, (t - currentBar.audio) / span)) : 0;
-      onFrame({ seq: currentBar.seq!, bar: currentBar.bar!, frac });
+      const span = next ? next.audio - currentBar.audio : (currentBar.span ?? 0) / rate;
+      const p = span > 0 ? Math.min(1, Math.max(0, (t - currentBar.audio) / span)) : 0;
+      const from = currentBar.from ?? 0, to = currentBar.to ?? 1;
+      onFrame({ seq: currentBar.seq!, bar: currentBar.bar!, frac: from + (to - from) * p });
       lastFrameNull = false;
     } else if (!lastFrameNull) {
       onFrame(null);
@@ -259,7 +304,7 @@ export function createTransport(deps: TransportDeps): Transport {
     const first = program.bars[0]!;
     const ts = contexts[first.bar]?.ts ?? DEFAULT_TS;
     countNum = countIn ? Math.max(1, ts.num) : 0;
-    countSpacing = countNum ? first.length / ts.num : 0;
+    countSpacing = countNum ? first.barLength / ts.num : 0;
     phase = countNum ? "count" : "run";
     countIdx = 0;
     barIdx = 0; itemIdx = 0; loopOffset = 0;
@@ -292,11 +337,18 @@ export function createTransport(deps: TransportDeps): Transport {
     // Rebuild the program and keep the scheduler's position continuous: the
     // gap to the next item is preserved in chart seconds.
     const gap = localOf() - lastLocal;
-    const curSeq = phase === "run" ? program.bars[barIdx]!.seq : null;
+    const cur = phase === "run" ? { seq: program.bars[barIdx]!.seq, item: program.bars[barIdx]!.items[itemIdx]! } : null;
     program = buildProgram(loop);
-    if (phase === "run") {
-      const ni = program.bars.findIndex((b) => b.seq === curSeq);
-      if (ni >= 0) barIdx = ni; else { barIdx = 0; itemIdx = 0; }
+    if (cur) {
+      const ni = program.bars.findIndex((b) => b.seq === cur.seq);
+      if (ni < 0) { barIdx = 0; itemIdx = 0; }
+      else {
+        // The same item when the trim kept it, else the next thing in that bar at or after it, else the next bar.
+        const items = program.bars[ni]!.items;
+        let k = items.findIndex((it) => it.kind === cur.item.kind && it.at === cur.item.at);
+        if (k < 0) k = items.findIndex((it) => it.at >= cur.item.at - EPS);
+        if (k >= 0) { barIdx = ni; itemIdx = k; } else { barIdx = (ni + 1) % program.bars.length; itemIdx = 0; }
+      }
       loopOffset = 0;
       lastLocal = localOf() - gap;
     }

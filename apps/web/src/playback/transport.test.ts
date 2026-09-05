@@ -93,6 +93,141 @@ describe("transport", () => {
     expect(new Set(bars)).toEqual(new Set([0, 1]));
   });
 
+  it("loops two beats inside one bar, wrapping every 1.5 s", () => {
+    const { clock, kit, states, frames, late, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 1, b: 1, aBeat: 1, bBeat: 3 });
+    transport.setClick(true);
+    transport.play();
+    clock.advance(4.6);
+    // Bar 1, beats 2 and 3: eighths 2..5 of the bar. Hi-hat on all four, snare on 2, kicks on 4 and 5.
+    const pass = kit.hits().filter((h) => h.time < t0 + 1.5 - 1e-6);
+    expect(pass.filter((h) => h.drum === "hihat").map((h) => Math.round((h.time - t0) / EIGHTH))).toEqual([0, 1, 2, 3]);
+    expect(pass.filter((h) => h.drum === "snare").map((h) => Math.round((h.time - t0) / EIGHTH))).toEqual([0]);
+    expect(pass.filter((h) => h.drum === "kick").map((h) => Math.round((h.time - t0) / EIGHTH))).toEqual([2, 3]);
+    expect(near(pass[0]!.time, t0)).toBe(true);
+    // Three passes so far, each 1.5 s, and the fourth begins on time.
+    const hh = kit.hits().filter((h) => h.drum === "hihat");
+    expect(hh.filter((h) => h.time < t0 + 4.5 - 1e-6)).toHaveLength(12);
+    expect(near(hh[4]!.time, t0 + 1.5)).toBe(true);
+    expect(near(hh[8]!.time, t0 + 3)).toBe(true);
+    expect(near(hh[12]!.time, t0 + 4.5)).toBe(true);
+    // Clicks only on the beats inside the range, never an accent (beat one is outside).
+    const clicks = kit.clicks().filter((c) => c.time < t0 + 3 - 1e-6);
+    expect(clicks.map((c) => Math.round((c.time - t0) / EIGHTH))).toEqual([0, 2, 4, 6]);
+    expect(clicks.every((c) => !c.accent)).toBe(true);
+    // Only bar 1 sounds, and the playhead runs from a quarter to three quarters of the bar.
+    expect(new Set(states.filter((s) => s.playing).map((s) => s.bar))).toEqual(new Set([1]));
+    const live = frames.filter((f): f is PlayheadFrame => f !== null);
+    expect(live.every((f) => f.bar === 1 && f.seq === 1)).toBe(true);
+    expect(live[0]!.frac).toBeGreaterThanOrEqual(0.25);
+    expect(live[0]!.frac).toBeLessThan(0.3);
+    expect(Math.max(...live.map((f) => f.frac))).toBeLessThanOrEqual(0.75 + 1e-9);
+    expect(Math.max(...live.map((f) => f.frac))).toBeGreaterThan(0.7);
+    expect(late).toEqual([]);
+  });
+
+  it("places the first hit of a beat loop after the count-in", () => {
+    const { clock, kit, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 1, b: 1, aBeat: 1, bBeat: 3 });
+    transport.setCountIn(true);
+    transport.play();
+    clock.advance(5);
+    const clicks = kit.clicks();
+    expect(clicks).toHaveLength(4);
+    clicks.forEach((c, k) => expect(near(c.time, t0 + k * 2 * EIGHTH)).toBe(true));
+    const first = kit.hits()[0]!;
+    expect(near(first.time, t0 + 4 * 2 * EIGHTH)).toBe(true);
+    expect(first.drum).toBe("hihat");
+    expect(kit.hits().filter((h) => h.time < first.time + 1.5 - 1e-6 && h.drum === "hihat")).toHaveLength(4);
+  });
+
+  it("loops across a bar line from beat 3 of bar 1 to the end of beat 1 of bar 2", () => {
+    const { clock, kit, states, frames, late, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 0, aBeat: 2, b: 1, bBeat: 1 });
+    transport.play();
+    clock.advance(5);
+    // Bar 0 eighths 4..7 then bar 1 eighths 0..1: six hi-hats, 2.25 s per pass.
+    const hh = kit.hits().filter((h) => h.drum === "hihat");
+    expect(hh.filter((h) => h.time < t0 + 2.25 - 1e-6)).toHaveLength(6);
+    for (let i = 1; i < hh.length; i++) expect(near(hh[i]!.time - hh[i - 1]!.time, EIGHTH)).toBe(true);
+    expect(near(hh[6]!.time, t0 + 2.25)).toBe(true);
+    // Bar 0 second half: kick, -, snare, -; bar 1 first beat: kick, -.
+    const pass = kit.hits().filter((h) => h.time < t0 + 2.25 - 1e-6 && h.drum !== "hihat")
+      .map((h) => `${h.drum}@${Math.round((h.time - t0) / EIGHTH)}`);
+    expect(pass).toEqual(["kick@0", "snare@2", "kick@4"]);
+    expect(distinctSeqs(states).slice(0, 4)).toEqual([0, 1, 0, 1]);
+    // The playhead starts half way through bar 0 and ends a quarter of the way through bar 1.
+    const live = frames.filter((f): f is PlayheadFrame => f !== null);
+    const inBar0 = live.filter((f) => f.bar === 0), inBar1 = live.filter((f) => f.bar === 1);
+    expect(Math.min(...inBar0.map((f) => f.frac))).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...inBar0.map((f) => f.frac))).toBeLessThanOrEqual(1);
+    expect(Math.min(...inBar1.map((f) => f.frac))).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...inBar1.map((f) => f.frac))).toBeLessThanOrEqual(0.25 + 1e-9);
+    expect(Math.max(...inBar1.map((f) => f.frac))).toBeGreaterThan(0.2);
+    expect(late).toEqual([]);
+  });
+
+  it("treats spelled-out default beats like a whole-bar loop", () => {
+    const whole = setup(teacher), spelled = setup(teacher);
+    whole.transport.setLoop({ a: 2, b: 3 });
+    spelled.transport.setLoop({ a: 2, b: 3, aBeat: 0, bBeat: 4 });
+    whole.transport.play();
+    spelled.transport.play();
+    whole.clock.advance(7);
+    spelled.clock.advance(7);
+    expect(spelled.kit.calls).toEqual(whole.kit.calls);
+    expect(spelled.states).toEqual(whole.states);
+  });
+
+  it("halves the spacing of a beat loop after setRate(2) and keeps the loop length in chart time", () => {
+    const { clock, kit, late, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 1, b: 1, aBeat: 1, bBeat: 3 });
+    transport.play();
+    clock.advance(1.5 + 0.2);
+    const switchAt = clock.now();
+    transport.setRate(2);
+    clock.advance(3);
+    const hh = kit.hits().filter((h) => h.drum === "hihat");
+    const after = hh.filter((h) => h.time > switchAt + LOOKAHEAD + 0.05);
+    expect(after.length).toBeGreaterThan(8);
+    // Within a pass hits are one eighth apart at the new rate; the wrap gap is also one eighth (the loop is 4 eighths long).
+    for (let i = 1; i < after.length; i++) expect(near(after[i]!.time - after[i - 1]!.time, EIGHTH / 2)).toBe(true);
+    expect(near(hh[4]!.time, t0 + 1.5)).toBe(true);
+    expect(late).toEqual([]);
+  });
+
+  it("moves into a beat loop mid-play without a gap and back out again", () => {
+    const { clock, kit, states, late, transport } = setup(teacher);
+    transport.play();
+    clock.advance(1);
+    const n = kit.hits().length;
+    const last = kit.hits()[n - 1]!;
+    // Bar 0 is sounding; trimming it to beats 2..3 keeps the place, the next item is one eighth later.
+    transport.setLoop({ a: 0, b: 0, aBeat: 1, bBeat: 3 });
+    clock.advance(4);
+    const after = kit.hits().slice(n);
+    expect(near(after[0]!.time, last.time + EIGHTH)).toBe(true);
+    const hh = kit.hits().filter((h) => h.drum === "hihat");
+    for (let i = 1; i < hh.length; i++) expect(near(hh[i]!.time - hh[i - 1]!.time, EIGHTH)).toBe(true);
+    // Every later pass is beats 2 and 3 only: the kick on eighth 4 sounds, the kick on eighth 0 never does again.
+    const kicks = after.filter((h) => h.drum === "kick" && h.time > after[0]!.time + 1.5);
+    expect(kicks.length).toBeGreaterThan(0);
+    const m = kit.hits().length;
+    const lastIn = kit.hits()[m - 1]!;
+    transport.setLoop(null);
+    clock.advance(4);
+    const out = kit.hits().slice(m);
+    expect(near(out[0]!.time, lastIn.time + EIGHTH)).toBe(true);
+    const hh2 = kit.hits().filter((h) => h.drum === "hihat");
+    for (let i = 1; i < hh2.length; i++) expect(near(hh2[i]!.time - hh2[i - 1]!.time, EIGHTH)).toBe(true);
+    expect(new Set(states.filter((s) => s.playing).map((s) => s.bar)).size).toBeGreaterThan(1);
+    expect(late).toEqual([]);
+  });
+
   it("plays a count-in before the first hit and reports beats remaining", () => {
     const { clock, kit, states, transport } = setup(teacher);
     const t0 = clock.now() + START_LEAD;

@@ -3,15 +3,15 @@ import type { ReactNode } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { ShapeEl } from "../chart/ShapeEl";
 import { ChevronLeftIcon, ChevronRightIcon } from "../icons";
-import { drumKeyRow, marksExcerpt, type Legend } from "./legend";
+import { drumKeyRow, marksExcerpt, signsExcerpt, type Legend } from "./legend";
 
-/** Bottom sheet listing the drums and marks used in this chart, drawn on a staff. */
+/** Bottom sheet listing the drums, marks and structural signs used in this chart, drawn on a staff. */
 export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   const drums = useMemo(() => drumKeyRow(chart), [chart]);
   const marks = useMemo(() => marksExcerpt(chart), [chart]);
-  const notes = useMemo(() => readingNotes(chart), [chart]);
+  const signs = useMemo(() => signsExcerpt(chart), [chart]);
   const drumNames = drums.labels.map((l) => l.lines.join(" ")).join(", ");
 
   return (
@@ -37,21 +37,20 @@ export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void
               </ScrollRow>
             </div>
           )}
-          <p className="sheet-note sheet__note">{notes.join(" ")}</p>
+          {signs && (
+            <div className="sheet__group">
+              <h3 className="sheet__group-title">Signs in this chart</h3>
+              <ScrollRow label="signs">
+                <LegendSvg legend={signs} label={`Signs: ${signs.labels.map((l) => `${l.lines.join(" ")}, ${l.muted ?? ""}`).join("; ")}`} />
+              </ScrollRow>
+            </div>
+          )}
         </div>
       </div>
     </>
   );
 }
 
-/** Plain-language reading notes, including only the signs this chart actually uses. */
-function readingNotes(chart: Chart): string[] {
-  const out = ["Cymbals and hi-hat take x heads at the top of the staff; drums take round heads."];
-  if (chart.bars.some((b) => b.simile)) out.push("A slash between two dots means play the previous bar again.");
-  if (chart.bars.some((b) => b.repeatStart || b.repeatEnd)) out.push("Repeat dots mark a section to play again; the number after x says how many times in total.");
-  out.push("Bar numbers sit at the top-left of each bar.");
-  return out;
-}
 
 /**
  * A horizontally scrolling row that fades at whichever edge still hides content

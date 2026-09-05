@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
+import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
 import { LIBRARY_HREF } from "../route";
 import { ChartView, type FrameSink } from "../chart/ChartView";
-import { loopFromTap, loopLabel, setLoopEnd } from "../chart/loop";
+import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
 import { PracticeDock } from "../dock/PracticeDock";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, type LoopRange } from "../playback";
@@ -17,8 +18,9 @@ const isWide = () => typeof window !== "undefined" && typeof window.matchMedia =
 export function ChartScreen({ chart }: { chart: Chart }) {
   const meta = useMemo(() => chartMeta(chart), [chart]);
   const barCount = chart.bars.length;
+  const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
-  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), barCount));
+  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx));
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>("none");
   const lastLoop = useRef<LoopRange | null>(settings.loop);
@@ -28,10 +30,12 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   useEffect(() => { saveSettings(storage, chart.id, settings); }, [storage, chart.id, settings]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
-  const setLoop = useCallback((loop: LoopRange | null) => {
+  // Every loop is stored in normal form, so whole-bar and beat loops compare and persist consistently.
+  const setLoop = useCallback((next: LoopRange | null) => {
+    const loop = next ? normalizeLoop(next, ctx) : null;
     if (loop) lastLoop.current = loop;
     update({ loop });
-  }, [update]);
+  }, [update, ctx]);
   const setBpm = useCallback((bpm: number) => update({ bpm: clampBpm(bpm) }), [update]);
 
   const transport = useTransport(chart, {
@@ -90,7 +94,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   }, []);
 
   const status = settings.loop
-    ? `Looping ${loopLabel(settings.loop)}.`
+    ? `Looping ${loopLabel(settings.loop)}. Drag a handle to trim the loop to beats.`
     : selected !== null
       ? `Bar ${selected + 1} selected. Tap another bar to end the loop, or the same bar to loop it alone.`
       : "Tap a bar to start a loop.";

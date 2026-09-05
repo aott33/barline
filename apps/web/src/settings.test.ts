@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { STORAGE_KEY, defaultSettings, loadSettings, safeStorage, saveSettings, type StorageLike } from "./settings";
+import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
@@ -7,6 +8,8 @@ function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data
 }
 
 const defaults = defaultSettings(84, false);
+// Six bars of 4/4, as barContexts would report them.
+const bars: BarMeter = Array.from({ length: 6 }, () => ({ ts: { num: 4, den: 4 } }));
 
 describe("defaultSettings", () => {
   it("turns drum labels on only for wide viewports and clamps the tempo", () => {
@@ -39,35 +42,53 @@ describe("safeStorage", () => {
 
 describe("loadSettings and saveSettings", () => {
   it("returns the defaults when nothing is stored or storage is missing", () => {
-    expect(loadSettings(fakeStorage(), "x", defaults, 6)).toEqual(defaults);
-    expect(loadSettings(null, "x", defaults, 6)).toEqual(defaults);
+    expect(loadSettings(fakeStorage(), "x", defaults, bars)).toEqual(defaults);
+    expect(loadSettings(null, "x", defaults, bars)).toEqual(defaults);
   });
 
   it("round-trips one chart and keeps other charts' entries", () => {
     const s = fakeStorage();
     saveSettings(s, "a", { ...defaults, bpm: 100, loop: { a: 1, b: 2 }, counts: true });
     saveSettings(s, "b", { ...defaults, click: true });
-    expect(loadSettings(s, "a", defaults, 6)).toEqual({ ...defaults, bpm: 100, loop: { a: 1, b: 2 }, counts: true });
-    expect(loadSettings(s, "b", defaults, 6)).toEqual({ ...defaults, click: true });
+    expect(loadSettings(s, "a", defaults, bars)).toEqual({ ...defaults, bpm: 100, loop: { a: 1, b: 2 }, counts: true });
+    expect(loadSettings(s, "b", defaults, bars)).toEqual({ ...defaults, click: true });
     expect(Object.keys(JSON.parse(s.data[STORAGE_KEY]!))).toEqual(["a", "b"]);
   });
 
   it("ignores corrupt JSON and wrong types field by field", () => {
-    expect(loadSettings(fakeStorage({ [STORAGE_KEY]: "{not json" }), "a", defaults, 6)).toEqual(defaults);
+    expect(loadSettings(fakeStorage({ [STORAGE_KEY]: "{not json" }), "a", defaults, bars)).toEqual(defaults);
     const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ a: { bpm: "fast", click: 1, counts: true, loop: "all" } }) });
-    expect(loadSettings(s, "a", defaults, 6)).toEqual({ ...defaults, counts: true, loop: null });
+    expect(loadSettings(s, "a", defaults, bars)).toEqual({ ...defaults, counts: true, loop: null });
   });
 
   it("drops loops outside the chart and clamps the tempo", () => {
     const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ a: { loop: { a: 4, b: 9 }, bpm: 999 }, b: { loop: { a: 3, b: 1 } } }) });
-    expect(loadSettings(s, "a", defaults, 6).loop).toBeNull();
-    expect(loadSettings(s, "a", defaults, 6).bpm).toBe(240);
-    expect(loadSettings(s, "b", defaults, 6).loop).toEqual({ a: 1, b: 3 });
+    expect(loadSettings(s, "a", defaults, bars).loop).toBeNull();
+    expect(loadSettings(s, "a", defaults, bars).bpm).toBe(240);
+    expect(loadSettings(s, "b", defaults, bars).loop).toEqual({ a: 1, b: 3 });
+  });
+
+  it("round-trips beat loops and validates the beats against the bar", () => {
+    const s = fakeStorage();
+    saveSettings(s, "a", { ...defaults, loop: { a: 1, b: 2, aBeat: 1, bBeat: 3 } });
+    expect(loadSettings(s, "a", defaults, bars).loop).toEqual({ a: 1, b: 2, aBeat: 1, bBeat: 3 });
+    const stored = fakeStorage({ [STORAGE_KEY]: JSON.stringify({
+      a: { loop: { a: 1, b: 2, aBeat: 0, bBeat: 4 } },     // defaults spelled out: normalised away
+      b: { loop: { a: 1, b: 2, aBeat: 7, bBeat: -2 } },    // out of range: beats dropped, loop kept
+      c: { loop: { a: 1, b: 2, aBeat: "2", bBeat: 1.5 } }, // wrong types: beats dropped, loop kept
+      d: { loop: { a: 2, b: 2, aBeat: 3, bBeat: 1 } },     // no length: whole bar
+      e: { loop: { a: 2, b: 2, aBeat: 1, bBeat: 3 } },
+    }) });
+    expect(loadSettings(stored, "a", defaults, bars).loop).toEqual({ a: 1, b: 2 });
+    expect(loadSettings(stored, "b", defaults, bars).loop).toEqual({ a: 1, b: 2 });
+    expect(loadSettings(stored, "c", defaults, bars).loop).toEqual({ a: 1, b: 2 });
+    expect(loadSettings(stored, "d", defaults, bars).loop).toEqual({ a: 2, b: 2 });
+    expect(loadSettings(stored, "e", defaults, bars).loop).toEqual({ a: 2, b: 2, aBeat: 1, bBeat: 3 });
   });
 
   it("never throws when storage fails", () => {
     const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
     expect(() => saveSettings(broken, "a", defaults)).not.toThrow();
-    expect(loadSettings(broken, "a", defaults, 6)).toEqual(defaults);
+    expect(loadSettings(broken, "a", defaults, bars)).toEqual(defaults);
   });
 });
