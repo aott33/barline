@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0",
   "id": "01J9YESNRD1SP4FNKAND2AND4Q",
-  "title": "Funk groove with the snare displaced by an eighth in bar 2",
-  "subtitle": "Bar 1 has the snare on 2 and 4; bar 2 moves it to the and of 2 and the and of 4 over the same kick and hi-hat",
+  "title": "Funk groove with the snare displaced by a sixteenth in bar 2",
+  "subtitle": "Bar 1 has the snare on 2 and 4; bar 2 moves it to the e of 2 and the e of 4 over the same kick and hi-hat",
   "author": "Barline",
   "tempo": {
     "bpm": 88
@@ -17,11 +17,10 @@
       "rock"
     ],
     "feel": "straight",
-    "subdivision": "eighth",
+    "subdivision": "sixteenth",
     "techniques": [
       "displacement",
-      "syncopation",
-      "hand-foot combinations"
+      "syncopation"
     ],
     "difficulty": 4,
     "kind": "groove",
@@ -39,7 +38,7 @@
   "playback": {
     "countInBars": 1
   },
-  "notes": "Rated 4 for displacement: the kick on 1, the and of 1 and 3 and the hi-hat eighths never change, but bar 2 moves both snare hits an eighth late, to the and of 2 and the and of 4. Bar 2 is the harder bar because the left hand has to hold back while the count says 2 and 4, and the last snare on the and of 4 lands right before the kick on 1 of the repeat. Hands on the top stem, kick on the bottom stem with its own rests. Practise bar 2 alone with a metronome and say 2 and 4 out loud where the snare used to be, so the beat stays clear in your head while the backbeat sits late. Then join the bars and feel the snare slide back on to 2 when bar 1 comes round.",
+  "notes": "Rated 4 because bar 2 moves both snare hits a sixteenth late, to the e of 2 and the e of 4, so the left hand lands between hi-hat notes while the right hand keeps plain eighths and the kick on 1, the and of 1, and 3 never changes. Practise bar 2 alone at 70 saying 2 e and a, 4 e and a out loud, and keep the hi-hat on 2 and 4 at full volume so the snare is clearly after it, not with it. Then join the bars and feel the snare slide back on to 2 when bar 1 comes round.",
   "bars": [
     {
       "section": "Groove",
@@ -160,7 +159,7 @@
       ]
     },
     {
-      "text": "snare an eighth late",
+      "text": "snare a sixteenth late",
       "repeatEnd": 4,
       "voices": [
         {
@@ -183,7 +182,7 @@
               ]
             },
             {
-              "dur": "1/8",
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "hihat"
@@ -191,11 +190,8 @@
               ]
             },
             {
-              "dur": "1/8",
+              "dur": "1/16",
               "notes": [
-                {
-                  "drum": "hihat"
-                },
                 {
                   "drum": "snare"
                 }
@@ -226,13 +222,26 @@
               ]
             },
             {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
               "dur": "1/8",
               "notes": [
                 {
                   "drum": "hihat"
-                },
-                {
-                  "drum": "snare"
                 }
               ]
             }
