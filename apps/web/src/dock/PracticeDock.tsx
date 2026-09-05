@@ -153,7 +153,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
               <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
-            <p className="sheet-note">Stops the screen dimming while the chart plays; some browsers do not support this. Put Play under the thumb that holds the phone. Space also starts and stops playback, as do Bluetooth page-turner pedals.</p>
+            <p className="sheet-note">Space and Bluetooth page-turner pedals also start and stop playback.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
