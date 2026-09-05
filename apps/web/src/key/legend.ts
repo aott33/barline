@@ -96,13 +96,13 @@ const COL = 72;
 const LABEL_CHARS = 10;
 
 /** Split a label into at most two lines that fit a column. */
-function wrapLabel(s: string): string[] {
-  if (s.length <= LABEL_CHARS) return [s];
+function wrapLabel(s: string, max = LABEL_CHARS): string[] {
+  if (s.length <= max) return [s];
   const words = s.split(" ");
   if (words.length === 1) return [s];
   let first = words[0]!;
   let i = 1;
-  while (i < words.length && (first + " " + words[i]!).length <= LABEL_CHARS) first += " " + words[i++]!;
+  while (i < words.length && (first + " " + words[i]!).length <= max) first += " " + words[i++]!;
   return [first, words.slice(i).join(" ")];
 }
 
@@ -133,33 +133,58 @@ export function drumKeyRow(chart: Chart): Legend {
   return { shapes: S, width, height: labelY + 22, dx: 0, labels };
 }
 
+/** A structural sign the chart uses, shown as one short bar with a plain-language label. */
+export interface SignItem { label: string; muted: string; bar: Bar }
+
+const quarterRest = (): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", rest: true }] }] });
+const snareHit = (): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }] }] });
+
+/** Structural signs present in the chart: the repeat-bar sign, repeat sections with their count, endings. */
+export function usedSigns(chart: Chart): SignItem[] {
+  const out: SignItem[] = [];
+  if (chart.bars.some((b) => b.simile)) out.push({ label: "Repeat bar", muted: "play the bar before again", bar: { ...quarterRest(), simile: true } });
+  if (chart.bars.some((b) => b.ending)) out.push({ label: "Endings", muted: "1st time, then 2nd time", bar: { ...snareHit(), ending: 1 } });
+  const times = Math.max(0, ...chart.bars.map((b) => b.repeatEnd ?? 0));
+  if (times >= 2) out.push({ label: "Repeat section", muted: `play it ${times} times in total`, bar: { ...snareHit(), repeatStart: true, repeatEnd: times } });
+  return out;
+}
+
 /**
- * Marks present in the chart, engraved by the real engraver: a throwaway chart
- * of one-beat bars, one mark per bar, with the clef, time signature and lead-in
- * bar cropped away so only the marked notes remain.
+ * Engrave a row of short bars with the real engraver: a throwaway chart of
+ * one-beat bars, one item per bar, with the clef, time signature and lead-in
+ * bar cropped away so only the item remains. `keep` picks which shape kinds
+ * survive the crop (notes only for marks; barlines and header text too for signs).
  */
-export function marksExcerpt(chart: Chart): Legend | null {
-  const items = usedMarks(chart);
+function excerpt(chart: Chart, items: { label: string; muted: string; bar: Bar }[], barWidth: number, labelChars: number, keep: (s: Shape) => boolean): Legend | null {
   if (!items.length) return null;
-  const rest: Bar = { voices: [{ stem: "up", events: [{ dur: "1/4", rest: true }] }] };
   const mini: Chart = {
     schemaVersion: "1.0", id: "legend", title: "legend",
     timeSignature: { num: 1, den: 4 }, tempo: { bpm: 100 }, kit: chart.kit,
-    bars: [rest, ...items.map((it) => it.bar)],
+    bars: [quarterRest(), ...items.map((it) => it.bar)],
   };
-  const BAR = 120;
-  const e = engrave(mini, { width: 52 + BAR * (items.length + 1), counts: false, labels: false, barNumbers: false });
+  const e = engrave(mini, { width: 52 + barWidth * (items.length + 1), counts: false, labels: false, barNumbers: false });
   const first = e.boxes[1], last = e.boxes[e.boxes.length - 1];
   if (!first || !last || first.y !== last.y) return null;
   const x0 = first.x;
-  const shapes = e.shapes.filter((s) => s.k === undefined && bounds([s]).minX >= x0 - 1);
+  const shapes = e.shapes.filter((s) => keep(s) && bounds([s]).minX >= x0 - 1);
   const S: Shapes = [];
   const xEnd = last.x + last.w;
   for (let i = 0; i < 5; i++) line(S, x0 - 6, first.staffTop + i * SP, xEnd, first.staffTop + i * SP, 1, undefined, "staff");
   const dx = 8 - x0 + 6;
   const labelY = first.y + first.h + 18;
   const labels: LegendLabel[] = e.boxes.slice(1).map((b, i) => ({
-    x: b.x + b.w / 2 + dx, y: labelY, lines: wrapLabel(items[i]!.label), muted: items[i]!.muted,
+    x: b.x + b.w / 2 + dx, y: labelY, lines: wrapLabel(items[i]!.label, labelChars), muted: items[i]!.muted,
   }));
-  return { shapes: [...S, ...shapes], width: xEnd + dx + 8, height: labelY + 22, dx, labels };
+  const extraLines = Math.max(0, ...labels.map((l) => l.lines.length - 1));
+  return { shapes: [...S, ...shapes], width: xEnd + dx + 8, height: labelY + 22 + extraLines * 14, dx, labels };
+}
+
+/** Marks present in the chart (accents, ghost notes, flams, ...), one per short bar, notes only. */
+export function marksExcerpt(chart: Chart): Legend | null {
+  return excerpt(chart, usedMarks(chart), 120, LABEL_CHARS, (s) => s.k === undefined);
+}
+
+/** Structural signs present in the chart, keeping barlines and header text so repeat dots and counts show. */
+export function signsExcerpt(chart: Chart): Legend | null {
+  return excerpt(chart, usedSigns(chart), 170, 22, (s) => s.k === undefined || s.k === "barline" || s.k === "header");
 }
