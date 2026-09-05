@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import type { Chart, Voice } from "@barline/chart-schema";
 import { F } from "../src/rational";
 import schema from "@barline/chart-schema/schema";
@@ -53,8 +53,20 @@ describe("beaming", () => {
   });
 });
 
+/** Every chart file under the fixtures folder, including catalogue/, relative to that folder. */
+const FIXTURES_DIR = new URL("../../chart-schema/fixtures/", import.meta.url);
+const allFixtures = (): string[] =>
+  (readdirSync(FIXTURES_DIR, { recursive: true, encoding: "utf8" }) as string[])
+    .filter((f) => f.endsWith(".chart.json"))
+    .map((f) => f.split("\\").join("/"))
+    .sort();
+
 describe("fixtures", () => {
-  for (const name of ["teacher-beats.chart.json", "example-ghost-groove.chart.json"]) {
+  const files = allFixtures();
+  it("finds the two reference fixtures among the chart files", () => {
+    expect(files).toEqual(expect.arrayContaining(["teacher-beats.chart.json", "example-ghost-groove.chart.json"]));
+  });
+  for (const name of files) {
     it(`${name} passes the semantic rules`, () => { expect(validateChart(fixture(name))).toEqual([]); });
   }
   const rules = (c: Chart) => validateChart(c).map((i) => i.rule);
