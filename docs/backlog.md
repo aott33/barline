@@ -25,6 +25,10 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M2-7 Catalogue batch 2 from the coach review: a level 2 kick doubles groove, a level 4 snare displacement groove, a hands-only pad rudiment (double strokes or flams) so the finder's "my feet" and "practice pad" answers return charts | todo | catalogue-author then drum-coach
 - [ ] M2-8 Tempo mark for compound meters: the format has no dotted tempo unit, so 12/8 charts show quarter = 96 instead of dotted quarter = 64; needs a schema decision (dots on tempo or a dotted unit) and the full contract update | todo | notation-expert then tech-lead
 - [ ] M2-9 Proportional note spacing: size each bar by the gaps between onsets rather than linearly by time, so sextuplet bars fit phone width with the label column, a simile bar can share a system with the bar it repeats, and ghost-note parentheses get room | todo | notation-expert then engraver dev
+- [ ] M2-10 Remember where you were: reopen on the last chart with its loop and tempo intact (settings already persist per chart; this is one saved id) | todo
+- [ ] M2-11 Pass counter: a small count of loop passes in the dock, so "play it clean ten times" is measurable | todo
+- [ ] M2-12 Tap tempo: tap the tempo readout four times on the beat to set the bpm, for matching a song in your head | todo
+- [ ] M2-13 Level balance: one slider for the click and voice against the kit | todo
 
 ## Changelog
 
