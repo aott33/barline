@@ -2,10 +2,10 @@
   "schemaVersion": "1.0",
   "id": "01J9YDHH16TH0PNHATS3D5R8VQ",
   "title": "Sixteenth-note hi-hat groove with open hats",
-  "subtitle": "Steady sixteenths on the hi-hat, opening on the a of 2 and 4 and closing on the next beat",
+  "subtitle": "Steady sixteenths on the hi-hat with short open notes before beats 3 and 1; bar 2 moves the first open to the and of 2",
   "author": "Barline",
   "tempo": {
-    "bpm": 88
+    "bpm": 80
   },
   "timeSignature": {
     "num": 4,
@@ -28,7 +28,8 @@
     "limbs": [
       "RH",
       "LH",
-      "RF"
+      "RF",
+      "LF"
     ]
   },
   "rights": {

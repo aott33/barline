@@ -33,7 +33,8 @@
     "limbs": [
       "RH",
       "LH",
-      "RF"
+      "RF",
+      "LF"
     ]
   },
   "rights": {
@@ -134,7 +135,7 @@
               "rest": true
             },
             {
-              "dur": "1/4",
+              "dur": "1/8",
               "rest": true
             },
             {
@@ -144,6 +145,10 @@
                   "drum": "kick"
                 }
               ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
             },
             {
               "dur": "1/8",
@@ -251,7 +256,7 @@
               "rest": true
             },
             {
-              "dur": "1/4",
+              "dur": "1/8",
               "rest": true
             },
             {
@@ -261,6 +266,10 @@
                   "drum": "kick"
                 }
               ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
             },
             {
               "dur": "1/8",

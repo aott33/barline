@@ -37,7 +37,7 @@
   "playback": {
     "countInBars": 1
   },
-  "notes": "Level 2: the notes are eighths and quarters only, but bar 1 moves the snare to beat 3 and the kick to 1 and the and of 2, so beats 2 and 4 pass with hi-hat alone, which is harder to hold steady than the usual 2 and 4 backbeat. Written in two voices so the feet rests show where the kick waits. Count 1 and 2 and 3 and 4 and, and make the snare on 3 the loudest note in the bar.",
+  "notes": "Level 2: the notes are eighths and quarters only, but bar 1 moves the snare to beat 3 and the kick to 1 and the and of 2, so beats 2 and 4 pass with hi-hat alone, which is harder to hold steady than the usual 2 and 4 backbeat Count 1 and 2 and 3 and 4 and, and make the snare on 3 the loudest note in the bar.",
   "bars": [
     {
       "section": "Half time",
@@ -51,6 +51,9 @@
               "notes": [
                 {
                   "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
                 }
               ]
             },
@@ -75,6 +78,9 @@
               "notes": [
                 {
                   "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
                 }
               ]
             },
@@ -112,35 +118,6 @@
                   "drum": "hihat"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "stem": "down",
-          "events": [
-            {
-              "dur": "1/4",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
-            },
-            {
-              "dur": "1/8",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
-            },
-            {
-              "dur": "1/2",
-              "rest": true
             }
           ]
         }
@@ -158,6 +135,9 @@
               "notes": [
                 {
                   "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
                 }
               ]
             },
@@ -182,6 +162,9 @@
               "notes": [
                 {
                   "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
                 }
               ]
             },
@@ -219,35 +202,6 @@
                   "drum": "hihat"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "stem": "down",
-          "events": [
-            {
-              "dur": "1/4",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
-            },
-            {
-              "dur": "1/8",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
-            },
-            {
-              "dur": "1/2",
-              "rest": true
             }
           ]
         }

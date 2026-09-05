@@ -21,10 +21,13 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M2-3 Chart CRUD with validation on write | todo
 - [ ] M2-4 Library screen: search, filter, sort by difficulty | todo
 - [ ] M2-5 Catalogue authoring editor good enough for 20 charts | todo
-- [ ] M2-6 First 20 original charts, reviewed | todo | catalogue-author then drum-coach
+- [ ] M2-6 First 20 original charts, reviewed | review | catalogue-author then drum-coach
+- [ ] M2-7 Catalogue batch 2 from the coach review: a level 2 kick doubles groove, a level 4 snare displacement groove, a hands-only pad rudiment (double strokes or flams) so the finder's "my feet" and "practice pad" answers return charts | todo | catalogue-author then drum-coach
+- [ ] M2-8 Tempo mark for compound meters: the format has no dotted tempo unit, so 12/8 charts show quarter = 96 instead of dotted quarter = 64; needs a schema decision (dots on tempo or a dotted unit) and the full contract update | todo | notation-expert then tech-lead
 
 ## Changelog
 
+- 2026-09-05 Catalogue: twenty original charts at levels 1 to 5 added under fixtures/catalogue, reviewed by the drum-coach agent; both test suites and the app library now discover every chart file; compact landscape layout.
 - 2026-09-05 M0 done: product spec, chart schema, taxonomy, catalogue schema. M1 started: engraver ported with tests, Python validator, chart viewer.
 - 2026-09-05 Repo import PR: repeat expansion fixed for back-to-back passages and implicit starts; note.drum accepts kit ids so rule 7 runs; all eight rules tested on both sides.
 - 2026-09-05 Practice at the kit: the screen stays on while a chart plays, and the Count button now cycles Off, Click, spoken Beats and the written counts (1 e + a, 2 trip let) spoken from the same rule the engraver prints them with.
