@@ -22,9 +22,19 @@ export interface BarBox {
   length: Frac;
   /** x pixel for a position (fraction of a whole note) within this bar. */
   xAt: (pos: Frac) => number;
+  /** x pixel for a fractional progress 0..1 through this bar; for playheads driven by clock time. */
+  xAtNumber: (frac: number) => number;
 }
 
-export interface Engraved { shapes: Shapes; boxes: BarBox[]; width: number; height: number; systemH: number }
+export interface Engraved {
+  shapes: Shapes;
+  boxes: BarBox[];
+  width: number;
+  height: number;
+  systemH: number;
+  /** Drum ids struck anywhere in the chart, in first-seen order. */
+  drums: string[];
+}
 
 const STEM = 3.3 * SP;
 const DYN_GLYPH: Record<string, string> = { ppp: "ppp", pp: "pp", p: "p", mp: "mp", mf: "mf", f: "f", ff: "ff", fff: "fff" };
@@ -76,7 +86,8 @@ export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
       const len = barLength(ts);
       const inner = barW - padL - padR;
       const xAt = (pos: Frac) => bx + padL + pos.div(len).toNumber() * inner;
-      boxes.push({ index: bi, x: bx, y: sysTop, w: barW, h: SYS_H, staffTop: top, length: len, xAt });
+      const xAtNumber = (frac: number) => bx + padL + Math.min(1, Math.max(0, frac)) * inner;
+      boxes.push({ index: bi, x: bx, y: sysTop, w: barW, h: SYS_H, staffTop: top, length: len, xAt, xAtNumber });
 
       // time signature, barlines, repeats
       if (showTs) timeSig(S, bx + (bar.repeatStart ? 12 : 0) + 20, top, ts.num, ts.den);
@@ -122,7 +133,7 @@ export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
       });
     });
   }
-  return { shapes: S, boxes, width, height: 10 + nSys * SYS_H + 6, systemH: SYS_H };
+  return { shapes: S, boxes, width, height: 10 + nSys * SYS_H + 6, systemH: SYS_H, drums: [...usedDrums] };
 }
 
 function drawCounts(S: Shapes, bar: Bar, ts: TimeSignature, xAt: (p: Frac) => number, y: number) {

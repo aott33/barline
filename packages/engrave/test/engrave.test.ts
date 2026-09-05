@@ -29,6 +29,16 @@ describe("engrave teacher-beats", () => {
     expect(b.xAt(F(1, 2))).toBeLessThan(b.xAt(F(3, 4)));
     expect(b.xAt(F(1))).toBeLessThan(b.x + b.w);
   });
+  it("maps fractional progress to the same x as exact positions, clamped to the bar", () => {
+    const b = e.boxes[0]!;
+    expect(b.xAtNumber(0.5)).toBeCloseTo(b.xAt(F(1, 2)), 6);
+    expect(b.xAtNumber(1)).toBeCloseTo(b.xAt(F(1)), 6);
+    expect(b.xAtNumber(-1)).toBe(b.xAt(F(0)));
+    expect(b.xAtNumber(2)).toBe(b.xAt(F(1)));
+  });
+  it("lists the drums used in first-seen order", () => {
+    expect(e.drums).toEqual(["hihat", "kick", "snare"]);
+  });
   it("matches the golden SVG", () => {
     expect(toSvg(e.shapes, e.width, e.height)).toMatchSnapshot();
   });
