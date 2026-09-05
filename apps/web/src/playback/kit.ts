@@ -11,6 +11,12 @@ export interface Kit {
   hit(drum: string, time: number, velocity: number, art: readonly string[]): void;
   /** Metronome click at audio time `time`; `accent` marks beat one. */
   click(time: number, accent: boolean): void;
+  /**
+   * Speak a count word at audio time `time`: a beat number ("1".."12") or a
+   * syllable ("+", "e", "a", "trip", "let"); `accent` marks beat one. A kit
+   * with no voice falls back to a click. Must never throw.
+   */
+  say(word: string, time: number, accent: boolean): void;
   /** Release audio resources. Further calls must not throw. */
   dispose(): void;
 }

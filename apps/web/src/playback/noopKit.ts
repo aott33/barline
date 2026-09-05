@@ -3,6 +3,7 @@ import type { Kit } from "./kit";
 export type KitCall =
   | { type: "hit"; drum: string; time: number; velocity: number; art: readonly string[] }
   | { type: "click"; time: number; accent: boolean }
+  | { type: "say"; word: string; time: number; accent: boolean }
   | { type: "dispose" };
 
 export interface RecordingKit extends Kit {
@@ -11,6 +12,8 @@ export interface RecordingKit extends Kit {
   hits(): Extract<KitCall, { type: "hit" }>[];
   /** Clicks only, in call order. */
   clicks(): Extract<KitCall, { type: "click" }>[];
+  /** Spoken counts only, in call order. */
+  says(): Extract<KitCall, { type: "say" }>[];
 }
 
 /** A silent kit that records every call. Safe anywhere, including SSR and tests. */
@@ -20,8 +23,10 @@ export function createNoopKit(): RecordingKit {
     calls,
     hit(drum, time, velocity, art) { calls.push({ type: "hit", drum, time, velocity, art: [...art] }); },
     click(time, accent) { calls.push({ type: "click", time, accent }); },
+    say(word, time, accent) { calls.push({ type: "say", word, time, accent }); },
     dispose() { calls.push({ type: "dispose" }); },
     hits() { return calls.filter((c): c is Extract<KitCall, { type: "hit" }> => c.type === "hit"); },
     clicks() { return calls.filter((c): c is Extract<KitCall, { type: "click" }> => c.type === "click"); },
+    says() { return calls.filter((c): c is Extract<KitCall, { type: "say" }> => c.type === "say"); },
   };
 }

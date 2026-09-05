@@ -7,10 +7,12 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M1-1 Rests in two-voice charts sit clear of the other voice's notes (fixture: example-ghost-groove) | doing | engraver dev
 - [ ] M1-2 Dynamics and sticking never overlap under the staff | doing
 - [ ] M1-3 Counts row handles a beat with both sixteenths and a triplet | todo
-- [ ] M1-4 Chart viewer: playhead, loop handles, tempo and click ported from docs/prototype onto the engraver timeline | doing
+- [x] M1-4 Chart viewer: playhead, loop handles, tempo and click ported from docs/prototype onto the engraver timeline | done
 - [ ] M1-5 Conventions sheet: render every articulation and structure on one page for the teacher to mark up | todo | notation-expert
 - [ ] M1-6 Both test suites validate every file under packages/chart-schema/fixtures (including catalogue/), not only the two named fixtures | todo | tech-lead
-- [ ] M1-7 Viewer shell: library screen, dark notation, labelled practice dock, notation help sheet (see M1-4 for playback) | doing
+- [x] M1-7 Viewer shell: library screen, dark notation, labelled practice dock, notation help sheet (see M1-4 for playback) | done
+- [x] M1-8 Keep the screen on while playing (wake lock) | done
+- [x] M1-9 Count modes: click, spoken beats, spoken counts as written | done
 
 ## M2 backend and library
 
@@ -25,3 +27,4 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 
 - 2026-09-05 M0 done: product spec, chart schema, taxonomy, catalogue schema. M1 started: engraver ported with tests, Python validator, chart viewer.
 - 2026-09-05 Repo import PR: repeat expansion fixed for back-to-back passages and implicit starts; note.drum accepts kit ids so rule 7 runs; all eight rules tested on both sides.
+- 2026-09-05 Practice at the kit: the screen stays on while a chart plays, and the Count button now cycles Off, Click, spoken Beats and the written counts (1 e + a, 2 trip let) spoken from the same rule the engraver prints them with.

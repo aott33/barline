@@ -153,6 +153,40 @@ export function beamGroups(placed: Placed[], ts: TimeSignature): Placed[][] {
   return merged;
 }
 
+// ---- Counts --------------------------------------------------------------
+/** One count above the staff: an exact position within the bar and the word to print or speak. */
+export interface CountLabel { pos: Frac; label: string }
+
+/**
+ * The counts a teacher writes above a bar, one entry per syllable, as exact
+ * positions within the bar. Labels are "1", "2", ... for beats, "+" for the
+ * off-beat eighth, "e" and "a" for the sixteenths, "trip" and "let" for a
+ * triplet. Per beat group: a triplet gives [n, "trip", "let"] at thirds; a
+ * written sixteenth or shorter (outside a tuplet) gives [n, "e", "+", "a"] at
+ * quarters; anything else gives [n, "+"] at halves. Compound meters count every
+ * 1/den unit: "1 2 3 4 5 6" in 6/8. The engraver's counts row and the spoken
+ * counts both come from here, so they can never disagree.
+ */
+export function countLabels(bar: Bar, ts: TimeSignature): CountLabel[] {
+  const out: CountLabel[] = [];
+  if (isCompound(ts)) {
+    const unit = F(1, ts.den);
+    for (let k = 0; k < ts.num; k++) out.push({ pos: unit.mul(k), label: String(k + 1) });
+    return out;
+  }
+  const placedAll = bar.voices.flatMap((v) => placeVoice(v));
+  beatGroups(ts).forEach((b, i) => {
+    const inBeat = placedAll.filter((p) => p.pos.gte(b.start) && p.pos.lt(b.end));
+    const beatLen = b.end.sub(b.start);
+    const hasTriplet = inBeat.some((p) => p.tuplet && p.tuplet.actual === 3);
+    const hasSixteenth = inBeat.some((p) => !p.tuplet && p.written.lte(F(1, 16)));
+    const n = String(i + 1);
+    const labels = hasTriplet ? [n, "trip", "let"] : hasSixteenth ? [n, "e", "+", "a"] : [n, "+"];
+    labels.forEach((label, k) => out.push({ pos: b.start.add(beatLen.mul(F(k, labels.length))), label }));
+  });
+  return out;
+}
+
 /** Time signature and tempo in effect for each bar. */
 export function barContexts(chart: Chart): { ts: TimeSignature; bpm: number; tsChanged: boolean; tempoChanged: boolean }[] {
   let ts = chart.timeSignature ?? DEFAULT_TS;

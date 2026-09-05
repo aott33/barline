@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Chart, Voice } from "@barline/chart-schema";
 import { F } from "../src/rational";
 import schema from "@barline/chart-schema/schema";
-import { KEY, beamGroups, beamLevel, beatGroups, placeVoice, voiceLength } from "../src/rhythm";
+import { KEY, beamGroups, beamLevel, beatGroups, countLabels, placeVoice, voiceLength } from "../src/rhythm";
 import { validateChart } from "../src/validate";
 
 const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
@@ -109,5 +109,33 @@ describe("fixtures", () => {
 describe("standard key", () => {
   it("matches the drum enum in the schema", () => {
     expect(Object.keys(KEY).sort()).toEqual([...schema.$defs.drum.enum].sort());
+  });
+});
+
+describe("countLabels", () => {
+  const bar = (...voices: Voice[]) => ({ voices });
+  const show = (c: { pos: { toString(): string }; label: string }[]) => c.map((x) => `${x.label}@${x.pos.toString()}`);
+  it("counts straight eighths in 4/4 as 1 + 2 + 3 + 4 +", () => {
+    expect(show(countLabels(bar(eighths(8)), { num: 4, den: 4 }))).toEqual([
+      "1@0/1", "+@1/8", "2@1/4", "+@3/8", "3@1/2", "+@5/8", "4@3/4", "+@7/8",
+    ]);
+  });
+  it("counts a beat with a sixteenth as 1 e + a and leaves the other beats alone", () => {
+    const v: Voice = { stem: "up", events: [{ dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, ...eighths(6).events] };
+    const c = countLabels(bar(v), { num: 4, den: 4 });
+    expect(show(c.slice(0, 6))).toEqual(["1@0/1", "e@1/16", "+@1/8", "a@3/16", "2@1/4", "+@3/8"]);
+    expect(c).toHaveLength(10);
+  });
+  it("counts a triplet beat as 2 trip let at exact thirds", () => {
+    const trip = { tuplet: { actual: 3, normal: 2, base: "1/8" as const }, events: [{ dur: "1/8" as const, notes: [{ drum: "snare" }] }, { dur: "1/8" as const, notes: [{ drum: "tom1" }] }, { dur: "1/8" as const, notes: [{ drum: "tom2" }] }] };
+    const v: Voice = { stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, trip, { dur: "1/4", rest: true }, { dur: "1/4", rest: true }] };
+    const c = countLabels(bar(v), { num: 4, den: 4 });
+    expect(show(c)).toEqual(["1@0/1", "+@1/8", "2@1/4", "trip@1/3", "let@5/12", "3@1/2", "+@5/8", "4@3/4", "+@7/8"]);
+  });
+  it("counts every eighth in 6/8, and the sixteenth rule looks across both voices", () => {
+    expect(show(countLabels(bar(eighths(6)), { num: 6, den: 8 }))).toEqual(["1@0/1", "2@1/8", "3@1/4", "4@3/8", "5@1/2", "6@5/8"]);
+    const kick: Voice = { stem: "down", events: [{ dur: "1/4", rest: true }, { dur: "1/4", rest: true }, { dur: "1/4", rest: true }, { dur: "1/16", notes: [{ drum: "kick" }] }, { dur: "1/8", dots: 1, rest: true }] };
+    const c = countLabels(bar(eighths(8), kick), { num: 4, den: 4 });
+    expect(show(c.slice(-4))).toEqual(["4@3/4", "e@13/16", "+@7/8", "a@15/16"]);
   });
 });
