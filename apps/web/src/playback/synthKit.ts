@@ -1,16 +1,23 @@
-import type { Kit } from "./kit";
+import { guideGain, type Kit } from "./kit";
+
+/** Gain of the drum bus. The guide bus starts at the same level, so click and kit balance by default. */
+export const KIT_GAIN = 0.8;
 
 /**
  * Placeholder "preview kit": filtered noise bursts and pitch-swept tones
- * built from Web Audio primitives. One shared 2 s noise buffer, one master
- * gain at 0.8. Articulations that would change a sample are ignored except
- * for the few that change the envelope (open/half-open hi-hat, choke, bell,
- * cross stick, rimshot).
+ * built from Web Audio primitives. One shared 2 s noise buffer, two buses:
+ * `master` for the drums at 0.8 and `guide` for the click, whose gain the
+ * level slider sets. Articulations that would change a sample are ignored
+ * except for the few that change the envelope (open/half-open hi-hat, choke,
+ * bell, cross stick, rimshot).
  */
 export function createSynthKit(ctx: AudioContext): Kit {
   const master = ctx.createGain();
-  master.gain.value = 0.8;
+  master.gain.value = KIT_GAIN;
   master.connect(ctx.destination);
+  const guide = ctx.createGain();
+  guide.gain.value = KIT_GAIN;
+  guide.connect(ctx.destination);
 
   const noiseLen = Math.max(1, Math.floor(ctx.sampleRate * 2));
   const noise = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
@@ -19,13 +26,13 @@ export function createSynthKit(ctx: AudioContext): Kit {
 
   let disposed = false;
 
-  /** Exponential decay envelope from `gain` to silence over `dur`, into the master bus. */
-  const env = (node: AudioNode, t: number, gain: number, dur: number) => {
+  /** Exponential decay envelope from `gain` to silence over `dur`, into a bus (the drums' master unless told otherwise). */
+  const env = (node: AudioNode, t: number, gain: number, dur: number, bus: AudioNode = master) => {
     const g = ctx.createGain();
     g.gain.setValueAtTime(Math.max(gain, 0.002), t);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     node.connect(g);
-    g.connect(master);
+    g.connect(bus);
   };
 
   const burst = (t: number, dur: number, type: BiquadFilterType, freq: number, q: number, gain: number) => {
@@ -41,12 +48,12 @@ export function createSynthKit(ctx: AudioContext): Kit {
     src.stop(t + dur + 0.05);
   };
 
-  const tone = (t: number, f0: number, f1: number, dur: number, gain: number, type: OscillatorType = "sine") => {
+  const tone = (t: number, f0: number, f1: number, dur: number, gain: number, type: OscillatorType = "sine", bus: AudioNode = master) => {
     const o = ctx.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + Math.min(dur, 0.12));
-    env(o, t, gain, dur);
+    env(o, t, gain, dur, bus);
     o.start(t);
     o.stop(t + dur + 0.05);
   };
@@ -115,7 +122,12 @@ export function createSynthKit(ctx: AudioContext): Kit {
   const click = (t: number, accent: boolean) => {
     if (disposed) return;
     const f = accent ? 1700 : 1200;
-    tone(t, f, f, 0.035, 0.45, "square");
+    tone(t, f, f, 0.035, 0.45, "square", guide);
+  };
+
+  const setGuideLevel = (level: number) => {
+    if (disposed) return;
+    try { guide.gain.value = guideGain(level); } catch { /* a detached node: nothing to hear anyway */ }
   };
 
   // The preview kit has no voice: a spoken count is a click here.
@@ -125,7 +137,8 @@ export function createSynthKit(ctx: AudioContext): Kit {
     if (disposed) return;
     disposed = true;
     try { master.disconnect(); } catch { /* already gone */ }
+    try { guide.disconnect(); } catch { /* already gone */ }
   };
 
-  return { hit, click, say, dispose };
+  return { hit, click, say, setGuideLevel, dispose };
 }

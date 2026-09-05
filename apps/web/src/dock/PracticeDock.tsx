@@ -10,10 +10,16 @@ export interface PracticeDockProps {
   playing: boolean;
   /** Count-in beats remaining; 0 when not counting. */
   countIn: number;
+  /** Which time through the loop (or chart) is sounding; 0 while idle or counting in. */
+  pass: number;
   onTogglePlay(): void;
   bpm: number;
   chartBpm: number;
   onBpm(bpm: number): void;
+  /** The tempo the running tap series has settled on, or null when no series is running. */
+  tapBpm: number | null;
+  /** One tap of the tap-tempo button (the T key taps too). */
+  onTap(): void;
   loop: LoopRange | null;
   onToggleLoop(): void;
   onLoopWhole(): void;
@@ -26,6 +32,9 @@ export interface PracticeDockProps {
   playSide: PlaySide;
   onPlaySide(side: PlaySide): void;
   onKeepAwake(on: boolean): void;
+  /** Click and voice level against the drums, 0 to 100 percent. */
+  guideLevel: number;
+  onGuideLevel(level: number): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -64,6 +73,8 @@ export function PracticeDock(p: PracticeDockProps) {
   const counting = p.countIn > 0;
   // During the count-in the big number carries the message; the label says what a tap does.
   const playLabel = counting || p.playing ? "Stop" : "Play";
+  // While something sounds, the Loop button's second line counts the passes; at rest it names the range.
+  const showPass = p.playing && p.pass > 0;
   const toggleSheet = () => p.onExpanded(!p.expanded);
 
   // Swipe up on the dock row opens the settings, swipe down closes them, in
@@ -109,7 +120,12 @@ export function PracticeDock(p: PracticeDockProps) {
               <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written ♩ {p.chartBpm}</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.5))} tabIndex={p.expanded ? 0 : -1}>50%</button>
+              <button type="button" className={"btn btn--tap" + (p.tapBpm !== null ? " is-live" : "")} onClick={p.onTap} tabIndex={p.expanded ? 0 : -1}
+                aria-label={p.tapBpm !== null ? `Tap tempo, ${p.tapBpm} beats per minute so far. Tap again on the beat` : "Tap tempo. Tap three or more times on the beat"}>
+                {p.tapBpm !== null ? <>Tap <span className="btn__sep" aria-hidden="true">·</span> <span className="btn__num">{p.tapBpm}</span></> : "Tap tempo"}
+              </button>
             </div>
+            <p className="sheet-note">Tap on the beat, three times or more, to set the tempo. Keys: T taps, the up and down arrows nudge by 1.</p>
           </section>
 
           <section className="sheet-section" aria-labelledby="dock-loop-title">
@@ -161,7 +177,15 @@ export function PracticeDock(p: PracticeDockProps) {
               <h2 id="dock-kit-title" className="sheet-section__title">Sound</h2>
               <span className="sheet-section__value">Preview kit</span>
             </div>
-            <p className="sheet-note">The drum sounds and click are made in the browser for now; the counting voice is a set of short clips. Sampled kits come in a later release.</p>
+            <div className="sheet-field">
+              <label className="sheet-field__label" htmlFor="dock-guide-level">Click and voice level</label>
+              <output className="sheet-field__value" htmlFor="dock-guide-level" aria-live="off">{p.guideLevel}%</output>
+            </div>
+            <input id="dock-guide-level" className="slider" type="range" min={0} max={100} step={1} value={p.guideLevel}
+              onChange={(e) => p.onGuideLevel(Number(e.currentTarget.value))}
+              aria-valuetext={`${p.guideLevel} percent`}
+              tabIndex={p.expanded ? 0 : -1} />
+            <p className="sheet-note">Turns the click and the counting voice up or down against the drums, while playing too. The drum sounds and click are made in the browser for now; the counting voice is a set of short clips.</p>
           </section>
         </div>
       </div>
@@ -186,9 +210,9 @@ export function PracticeDock(p: PracticeDockProps) {
 
         <div className="dock__toggles">
           <button type="button" className="toggle dock__toggle" aria-pressed={!!p.loop} onClick={p.onToggleLoop}
-            aria-label={p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on"}>
+            aria-label={(showPass ? `Pass ${p.pass}. ` : "") + (p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on")}>
             <span>Loop</span>
-            <span className="toggle__state">{p.loop ? loopShort(p.loop) : "off"}</span>
+            <span className="toggle__state">{showPass ? `pass ${p.pass}` : p.loop ? loopShort(p.loop) : "off"}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countMode !== "off"} onClick={() => p.onCountMode(nextCountMode(p.countMode))}
             aria-label={`Count: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>

@@ -17,9 +17,17 @@ export interface Kit {
    * with no voice falls back to a click. Must never throw.
    */
   say(word: string, time: number, accent: boolean): void;
+  /**
+   * Level of the guide sounds (click and spoken counts) against the drums,
+   * 0 to 1. Takes effect at once, including mid-play. Must never throw.
+   */
+  setGuideLevel(level: number): void;
   /** Release audio resources. Further calls must not throw. */
   dispose(): void;
 }
+
+/** A guide level in 0..1 as a gain value; anything odd becomes silence rather than a shriek. */
+export const guideGain = (level: number) => (Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0);
 
 /** Playback gain for a note: explicit MIDI velocity wins, then articulation. */
 export function velocityFor(note: Note): number {

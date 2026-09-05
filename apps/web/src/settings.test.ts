@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PREFS_KEY, STORAGE_KEY, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type StorageLike } from "./settings";
+import { DEFAULT_GLOBAL, PREFS_KEY, STORAGE_KEY, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type StorageLike } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -112,20 +112,32 @@ describe("loadSettings and saveSettings", () => {
 });
 
 describe("global settings", () => {
-  it("defaults to keeping the screen on and round-trips", () => {
+  it("defaults to keeping the screen on, Play on the right, no last chart and full guide level, and round-trips", () => {
     const s = fakeStorage();
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right" });
-    expect(loadGlobalSettings(null)).toEqual({ keepAwake: true, playSide: "right" });
-    saveGlobalSettings(s, { keepAwake: false, playSide: "left" });
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left" });
+    expect(loadGlobalSettings(s)).toEqual(DEFAULT_GLOBAL);
+    expect(loadGlobalSettings(null)).toEqual(DEFAULT_GLOBAL);
+    expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100 });
+    saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
     expect(Object.keys(s.data)).toEqual([PREFS_KEY]);
   });
 
   it("ignores corrupt or wrongly typed preferences and never throws", () => {
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual({ keepAwake: true, playSide: "right" });
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes", playSide: "up" }) }))).toEqual({ keepAwake: true, playSide: "right" });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual(DEFAULT_GLOBAL);
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes", playSide: "up", lastChartId: 7, guideLevel: "loud" }) }))).toEqual(DEFAULT_GLOBAL);
+    // An empty id is no id; the level is clamped to whole percentages.
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ lastChartId: "", guideLevel: 250 }) }))).toMatchObject({ lastChartId: null, guideLevel: 100 });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: -3 }) })).guideLevel).toBe(0);
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 62.6 }) })).guideLevel).toBe(63);
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: Infinity }) })).guideLevel).toBe(100);
     const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
-    expect(() => saveGlobalSettings(broken, { keepAwake: false, playSide: "left" })).not.toThrow();
-    expect(loadGlobalSettings(broken)).toEqual({ keepAwake: true, playSide: "right" });
+    expect(() => saveGlobalSettings(broken, { ...DEFAULT_GLOBAL, keepAwake: false })).not.toThrow();
+    expect(loadGlobalSettings(broken)).toEqual(DEFAULT_GLOBAL);
+  });
+
+  it("clamps guide levels to 0..100 whole percentages", () => {
+    expect(clampLevel(-1)).toBe(0);
+    expect(clampLevel(100.4)).toBe(100);
+    expect(clampLevel(49.5)).toBe(50);
   });
 });
