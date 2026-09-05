@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YDBZ128SHFFC3CRX4T9W2K",
+  "title": "Slow blues shuffle in 12/8 with cross-stick",
+  "subtitle": "Quarter plus eighth on the ride in every group of three, cross-stick on the second and fourth groups",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 96
+  },
+  "timeSignature": {
+    "num": 12,
+    "den": 8
+  },
+  "tags": {
+    "genre": [
+      "blues"
+    ],
+    "feel": "shuffle",
+    "subdivision": "eighth",
+    "techniques": [
+      "cross-stick",
+      "ghost notes",
+      "syncopation"
+    ],
+    "difficulty": 3,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 3 for the cross-stick backbeat inside a shuffled ride pattern and the ghost notes that fill the middle of the first and third groups in bar 2. Bar 2 is the harder bar because the kick pushes on the sixth eighth, right before the kick on the third group, and the left hand has to turn from a ghost note to cross-stick position inside two eighths. Count every eighth out loud, 1 2 3 4 5 6 7 8 9 10 11 12, and let the ride land only on the first and third of each group. Felt pulse is dotted quarter = 64.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "rest": true
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "rest": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

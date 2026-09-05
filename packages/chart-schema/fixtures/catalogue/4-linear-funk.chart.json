@@ -1,0 +1,450 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YD1NRFNK4N0TW0T0G3THR8",
+  "title": "Linear funk groove, no two limbs together",
+  "subtitle": "Every sixteenth belongs to one limb; the hi-hat opens on the last note of bar 2",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 96
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "funk"
+    ],
+    "feel": "linear",
+    "subdivision": "sixteenth",
+    "techniques": [
+      "linear",
+      "ghost notes",
+      "accents",
+      "open hi-hat"
+    ],
+    "difficulty": 4,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF",
+      "LF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 4 because nothing lands together: the kick sits alone on 1, the and of 2, the and of 3 and the e of 4, and the hands fill the other sixteenths with hi-hat, ghost notes and two accented snares. Bar 2 is the harder bar because the last hi-hat opens and has to be closed by the foot on beat 1 while the kick plays. Sing the whole bar as one line of sixteenths before you split it between limbs, and keep the ghost notes at a whisper.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "dots": 1,
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "open"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "dots": 1,
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

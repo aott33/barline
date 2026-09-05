@@ -1,13 +1,18 @@
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import teacher from "@barline/chart-schema/fixtures/teacher-beats.chart.json";
-import ghost from "@barline/chart-schema/fixtures/example-ghost-groove.chart.json";
-
 /**
- * The library. To add a chart, import its JSON and append it here; the
- * library screen, filters and routing are all driven from this array.
+ * The library: every chart file under packages/chart-schema/fixtures, including
+ * the catalogue folder, picked up at build time. Drop a validated *.chart.json
+ * in there and it appears here; the library screen, filters and routing are
+ * all driven from this array. Sorted by difficulty, then title.
  */
-export const CHARTS: Chart[] = [teacher as Chart, ghost as Chart];
+const files = import.meta.glob<Chart>("../../../packages/chart-schema/fixtures/**/*.chart.json", { eager: true, import: "default" });
+
+export function sortCharts(charts: Chart[]): Chart[] {
+  return [...charts].sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || a.title.localeCompare(b.title));
+}
+
+export const CHARTS: Chart[] = sortCharts(Object.values(files));
 
 export const findChart = (charts: Chart[], id: string): Chart | undefined => charts.find((c) => c.id === id);
 

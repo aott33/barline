@@ -1,6 +1,8 @@
-import type { RefObject } from "react";
+import type { PointerEvent as RPointerEvent } from "react";
+import { useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
-import { BPM_MAX, BPM_MIN } from "../settings";
+import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { PlayIcon, StopIcon } from "../icons";
 
@@ -21,6 +23,8 @@ export interface PracticeDockProps {
   /** Filled imperatively with the count word that just sounded; empty when idle. */
   countRef?: RefObject<HTMLSpanElement>;
   keepAwake: boolean;
+  playSide: PlaySide;
+  onPlaySide(side: PlaySide): void;
   onKeepAwake(on: boolean): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
@@ -32,6 +36,8 @@ export interface PracticeDockProps {
   onBarNumbers(on: boolean): void;
   expanded: boolean;
   onExpanded(open: boolean): void;
+  /** Chart tools (Back, Notation, Settings, Start) rendered at the end of the row; only the compact landscape layout shows them. */
+  tools?: ReactNode;
 }
 
 /** Plain words for each count mode: the dock button's second line and the sheet's segmented control. */
@@ -60,8 +66,29 @@ export function PracticeDock(p: PracticeDockProps) {
   const playLabel = counting || p.playing ? "Stop" : "Play";
   const toggleSheet = () => p.onExpanded(!p.expanded);
 
+  // Swipe up on the dock row opens the settings, swipe down closes them, in
+  // both orientations, so the portrait grab-bar gesture keeps working where
+  // the bar itself is hidden. Gestures that start inside the sheet are
+  // ignored so scrolling its content never closes it.
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const onDockPointerDown = (ev: RPointerEvent<HTMLDivElement>) => {
+    if ((ev.target as Element).closest(".dock__sheet")) return;
+    swipe.current = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+  };
+  const onDockPointerUp = (ev: RPointerEvent<HTMLDivElement>) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s || s.id !== ev.pointerId) return;
+    const dx = ev.clientX - s.x, dy = ev.clientY - s.y;
+    if (Math.abs(dx) > 80 || Math.abs(dy) < 40) return;
+    if (dy < 0 && !p.expanded) p.onExpanded(true);
+    else if (dy > 0 && p.expanded) p.onExpanded(false);
+  };
+  const onDockPointerCancel = () => { swipe.current = null; };
+
   return (
-    <div className="dock" data-dock role="region" aria-label="Practice controls">
+    <div className={"dock" + (p.playSide === "right" ? " dock--play-right" : "")} data-dock role="region" aria-label="Practice controls"
+      onPointerDown={onDockPointerDown} onPointerUp={onDockPointerUp} onPointerCancel={onDockPointerCancel}>
       <button type="button" className="dock__grab" aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
         <span className="dock__grab-bar" aria-hidden="true" />
         <span className="visually-hidden">{p.expanded ? "Hide practice settings" : "Show practice settings"}</span>
@@ -124,8 +151,9 @@ export function PracticeDock(p: PracticeDockProps) {
             <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
             <div className="sheet-row">
               <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
+              <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
-            <p className="sheet-note">Stops the screen dimming while the chart plays. Some browsers do not support this.</p>
+            <p className="sheet-note">Space and Bluetooth page-turner pedals also start and stop playback.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
@@ -172,6 +200,8 @@ export function PracticeDock(p: PracticeDockProps) {
             <span className="toggle__state">{p.countInOn ? "on" : "off"}</span>
           </button>
         </div>
+
+        {p.tools}
       </div>
     </div>
   );

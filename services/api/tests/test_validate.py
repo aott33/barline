@@ -14,7 +14,14 @@ def load(name: str) -> dict:
     return json.loads((FIXTURES / name).read_text())
 
 
-@pytest.mark.parametrize("name", ["teacher-beats.chart.json", "example-ghost-groove.chart.json"])
+ALL_FIXTURES = sorted(p.relative_to(FIXTURES).as_posix() for p in FIXTURES.rglob("*.chart.json"))
+
+
+def test_reference_fixtures_are_present() -> None:
+    assert {"teacher-beats.chart.json", "example-ghost-groove.chart.json"} <= set(ALL_FIXTURES)
+
+
+@pytest.mark.parametrize("name", ALL_FIXTURES)
 def test_fixtures_are_valid(name: str) -> None:
     assert validate(load(name)) == []
 

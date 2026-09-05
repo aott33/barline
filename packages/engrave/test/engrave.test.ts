@@ -141,7 +141,7 @@ describe("layout: labels and rows", () => {
     expect(staff.length).toBe(5 * systemsOf(e.boxes).length);
     const longLines = e.shapes.filter((s) => s.t === "line" && s.y1 === s.y2 && Math.abs(s.x2 - s.x1) > 100);
     longLines.forEach((l) => expect(l.k).toBe("staff"));
-    const counts = texts(e.shapes).filter((t) => ["e", "a", "t", "l"].includes(t.s));
+    const counts = texts(e.shapes).filter((t) => ["e", "a", "trip", "let"].includes(t.s));
     expect(counts.length).toBeGreaterThan(0);
     counts.forEach((t) => expect(t.k).toBe("count"));
     texts(e.shapes).filter((t) => t.k === "count").forEach((t) => expect(t.size).toBe(10));
@@ -286,6 +286,49 @@ describe("layout: notes", () => {
 });
 
 // ---- notation review fixes -----------------------------------------------------
+
+describe("notation: repeat count", () => {
+  const rep = (n: number, ending?: number) => bars(restBar({ repeatStart: true }), restBar({ ...(ending ? { ending } : {}), repeatEnd: n }), ...(ending ? [restBar({ ending: 2 })] : []));
+  const headerTexts = (n: number, ending?: number) => texts(engrave(rep(n, ending), { width: 700 }).shapes).filter((t) => t.k === "header").map((t) => t.s);
+  it("prints no count on a two-time repeat", () => {
+    expect(headerTexts(2)).not.toContain("x2");
+  });
+  it("prints x3 on a three-time repeat", () => {
+    expect(headerTexts(3)).toContain("x3");
+  });
+  it("prints no count beside a first ending", () => {
+    const h = headerTexts(3, 1);
+    expect(h).toContain("1.");
+    expect(h.some((s) => /^x\d/.test(s))).toBe(false);
+  });
+});
+
+describe("notation: counts row", () => {
+  it("prints trip and let in full, and drops to 9px only when the beats are tight", () => {
+    const trip = { tuplet: { actual: 3, normal: 2, base: "1/8" as const }, events: [{ dur: "1/8" as const, notes: [{ drum: "snare" }] }, { dur: "1/8" as const, notes: [{ drum: "snare" }] }, { dur: "1/8" as const, notes: [{ drum: "snare" }] }] };
+    const tripBar: Chart["bars"][number] = { voices: [{ stem: "up", events: [trip, trip, trip, trip] }] };
+    const wide = texts(engrave(bars(tripBar), { width: 600, counts: true }).shapes).filter((t) => t.k === "count");
+    expect(wide.filter((t) => t.s === "trip").length).toBe(4);
+    expect(wide.filter((t) => t.s === "let").length).toBe(4);
+    expect(wide.every((t) => !["t", "l"].includes(t.s))).toBe(true);
+    wide.forEach((t) => expect(t.size).toBe(10));
+    // quarter-note triplets need less room per bar, so eight of them at 1600px leave the beats under 60px
+    const qTrip = { tuplet: { actual: 3, normal: 2, base: "1/4" as const }, events: [{ dur: "1/4" as const, notes: [{ drum: "snare" }] }, { dur: "1/4" as const, notes: [{ drum: "snare" }] }, { dur: "1/4" as const, notes: [{ drum: "snare" }] }] };
+    const qBar: Chart["bars"][number] = { voices: [{ stem: "up", events: [qTrip, { dur: "1/2", notes: [{ drum: "snare" }] }] }] };
+    const eight = engrave(bars(qBar, qBar, qBar, qBar, qBar, qBar, qBar, qBar), { width: 1600, counts: true });
+    const beat = eight.boxes[0]!.xAt(F(1, 4)) - eight.boxes[0]!.xAt(F(0));
+    expect(beat).toBeLessThan(60);
+    const tight = texts(eight.shapes).filter((t) => t.k === "count");
+    expect(tight.some((t) => t.s === "trip")).toBe(true);
+    tight.forEach((t) => expect(t.size).toBe(9));
+  });
+  it("counts a bar of quarter notes as 1 2 3 4 and a 7/8 bar as 1 to 7", () => {
+    const quarters: Chart["bars"][number] = { voices: [{ stem: "up", events: Array.from({ length: 4 }, () => ({ dur: "1/4" as const, notes: [{ drum: "snare" }] })) }] };
+    expect(texts(engrave(bars(quarters), { width: 600, counts: true }).shapes).filter((t) => t.k === "count").map((t) => t.s)).toEqual(["1", "2", "3", "4"]);
+    const seven: Chart = { ...bars({ voices: [{ stem: "up", events: Array.from({ length: 7 }, () => ({ dur: "1/8" as const, notes: [{ drum: "hihat" }] })) }] }), timeSignature: { num: 7, den: 8, beaming: [2, 2, 3] } };
+    expect(texts(engrave(seven, { width: 600, counts: true }).shapes).filter((t) => t.k === "count").map((t) => t.s)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  });
+});
 
 describe("notation: clef, time signature, repeat", () => {
   it("draws the time signature before the start repeat at bar 1", () => {

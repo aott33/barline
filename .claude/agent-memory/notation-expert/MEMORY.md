@@ -19,3 +19,13 @@
 - 390px + labels: bar need (356px) exceeds bar width (292px); ghost ")" touches the next head. planSystems cannot go below 1 bar/system, so need is silently violated.
 - Grace head at x-9 touches main head (gap 0.6px).
 - Buzz "z" (11px italic) reads too small; flam not slurred; dynamic anchored at bar edge not first note.
+
+## Catalogue review 2026-09-05 (20 charts, 390px, counts+labels)
+- PNGs from the caller matched fresh renders (cmp SVGs first; still worth doing). Rasteriser: scratchpad/shot/svg2png.mjs (chromium).
+- countLabels (rhythm.ts ~170-188) splits every group into equal fractions; wrong for any group not 2 units long (7/8 [2,2,3] puts "+" at 11/16 and "e + a" at 3/32 steps). Rule decided: syllables are per 1/den unit of the group, "+" only on a unit that is the midpoint of a 2-unit group; sixteenth level (e, +, a) only inside a group of exactly one quarter; groups of only quarters or longer get the beat number alone. Compound: one number per 1/den unit ("1..12" in 12/8) is the house rule; "1 + a" per dotted quarter is the drum-teaching alternative.
+- beamGroups (rhythm.ts ~145-153) merges beat pairs in every non-compound meter: 3/4 gives 4+2 (wrong), 5/4 gives 4+4+2. Merge only when den=4 and num even. Fixture 2-three-four-beat uses beaming [1,1,1] as a workaround.
+- Tempo: barContexts normalises to quarter bpm and tempoMark always draws a quarter. 12/8 shows quarter = 96 for dotted quarter = 64. Format needs tempo.dots (0-2) beside unit; keep quarter-normalised bpm for playback, add display fields.
+- "xN" is printed for N=2 (engrave.ts ~230) and even on a bar that carries an ending; house rule says N > 2 only, and never with voltas.
+- Count print form "t l" for trip/let (COUNT_PRINT, engrave.ts ~288) is not a syllable system any publisher uses.
+- Sextuplet charts grow the page to 416/426 at 390 request because spacing is linear in time (slotPx * slots). Acceptable stopgap; real fix is per-onset minimum spacing with piecewise-linear xAt.
+- A simile bar alone on its own system (every 2-bar chart at 390px) is legal but looks odd; publishers keep the simile beside its source bar.

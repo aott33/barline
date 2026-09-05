@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YC0DR1DEBEATHHF00T24Z0",
+  "title": "Ride cymbal beat, hi-hat foot on 2 and 4",
+  "subtitle": "Move the right hand to the ride; the left foot steps with the snare",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 80
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "rock",
+      "blues"
+    ],
+    "feel": "straight",
+    "subdivision": "eighth",
+    "techniques": [
+      "hi-hat foot"
+    ],
+    "difficulty": 1,
+    "kind": "exercise",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF",
+      "LF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 1: the rhythm is the basic eighth-note beat with the kick on 1 and 3, written on one stem; the new element in bar 1 is the left foot closing the hi-hat exactly when the snare plays on 2 and 4. Lift the left heel slightly on 1 and 3 so the hats part, then press down with the snare on 2 and 4 so they click shut together. Practise snare and hi-hat foot alone until they land as one sound, then add ride and kick.",
+  "bars": [
+    {
+      "section": "Ride",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
