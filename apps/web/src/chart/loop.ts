@@ -188,21 +188,41 @@ export function nearestBeatBoundary(boxes: readonly BeatBox[], ctx: BarMeter, x:
   return { bar, beat: best };
 }
 
-/** x of a loop edge in its bar's box: the box edge for a whole bar, the beat line otherwise. */
-export function loopEdgeX(box: BeatBox, end: LoopEnd, loop: LoopRange, ctx: BarMeter): number {
-  if (end === "a") return loop.aBeat ? box.xAt(beatPos(ctx, loop.a, loop.aBeat)) : box.x;
-  return loop.bBeat ? box.xAt(beatPos(ctx, loop.b, loop.bBeat)) : box.x + box.w;
+/** Note onsets per bar (exact positions, any voice), so a loop edge can be drawn between notes. */
+export type BarOnsets = readonly (readonly Frac[])[];
+
+/** Fallback gap before a boundary note when the bar has no earlier note to sit between. */
+const EDGE_GAP = 9;
+
+/**
+ * x for a beat boundary inside a bar. The boundary itself is where the first
+ * note outside (or, for a start, inside) the loop sits, so drawing there runs
+ * a line through that notehead. With onsets known, the edge is drawn midway
+ * between the previous note in the bar and the boundary, in the gap between notes.
+ */
+function boundaryX(box: BeatBox, pos: Frac, onsets?: readonly Frac[]): number {
+  const bx = box.xAt(pos);
+  if (!onsets) return bx;
+  let prev: Frac | undefined;
+  for (const o of onsets) if (o.lt(pos) && (!prev || o.cmp(prev) > 0)) prev = o;
+  return prev ? (box.xAt(prev) + bx) / 2 : bx - EDGE_GAP;
+}
+
+/** x of a loop edge in its bar's box: the box edge for a whole bar, between notes at a beat boundary. */
+export function loopEdgeX(box: BeatBox, end: LoopEnd, loop: LoopRange, ctx: BarMeter, onsets?: BarOnsets): number {
+  if (end === "a") return loop.aBeat ? boundaryX(box, beatPos(ctx, loop.a, loop.aBeat), onsets?.[loop.a]) : box.x;
+  return loop.bBeat ? boundaryX(box, beatPos(ctx, loop.b, loop.bBeat), onsets?.[loop.b]) : box.x + box.w;
 }
 
 export interface Span { x: number; y: number; w: number; h: number }
 
 /** One rectangle per system the loop crosses, so the tint reads as a continuous region. */
-export function loopSpans(boxes: readonly BeatBox[], loop: LoopRange, ctx: BarMeter): Span[] {
+export function loopSpans(boxes: readonly BeatBox[], loop: LoopRange, ctx: BarMeter, onsets?: BarOnsets): Span[] {
   const out: Span[] = [];
   for (const b of boxes) {
     if (b.index < loop.a || b.index > loop.b) continue;
-    const x0 = b.index === loop.a ? loopEdgeX(b, "a", loop, ctx) : b.x;
-    const x1 = b.index === loop.b ? loopEdgeX(b, "b", loop, ctx) : b.x + b.w;
+    const x0 = b.index === loop.a ? loopEdgeX(b, "a", loop, ctx, onsets) : b.x;
+    const x1 = b.index === loop.b ? loopEdgeX(b, "b", loop, ctx, onsets) : b.x + b.w;
     const last = out[out.length - 1];
     if (last && last.y === b.y) last.w = x1 - last.x;
     else out.push({ x: x0, y: b.y, w: x1 - x0, h: b.h });

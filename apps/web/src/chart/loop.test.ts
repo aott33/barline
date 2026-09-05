@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { F } from "barline-engrave";
+import { F, type Frac } from "barline-engrave";
 import {
   barAt, loopEdgeX, loopFromTap, loopLabel, loopShort, loopSpans, moveLoopEnd, nearestBar, nearestBeatBoundary, normalizeLoop, sameLoop, setLoopEnd,
   type BarMeter, type BeatBox,
@@ -176,5 +176,25 @@ describe("labels", () => {
     expect(loopShort({ a: 2, b: 3, aBeat: 1, bBeat: 1 })).toBe("3.2–4.1");
     expect(loopShort({ a: 2, b: 2, bBeat: 2 })).toBe("3–3.2");
     expect(loopShort({ a: 2, b: 3, aBeat: 1 })).toBe("3.2–4");
+  });
+});
+
+describe("loop edges sit between notes", () => {
+  // one 4/4 bar, 100px wide from x=100; xAt maps whole-note fractions linearly
+  const box = { index: 0, x: 100, y: 0, w: 100, h: 80, xAt: (p: Frac) => 100 + p.toNumber() * 100 };
+  const ctx = [{ ts: { num: 4, den: 4 as const } }];
+  const eighths = Array.from({ length: 8 }, (_, i) => F(i, 8));
+  it("draws a beat edge midway between the previous note and the boundary note", () => {
+    // boundary at beat 4 (pos 3/4 -> x 175); previous eighth at 5/8 -> x 162.5; midpoint 168.75
+    expect(loopEdgeX(box, "b", { a: 0, b: 0, bBeat: 3 }, ctx, [eighths])).toBeCloseTo(168.75);
+    expect(loopEdgeX(box, "a", { a: 0, b: 0, aBeat: 1 }, ctx, [eighths])).toBeCloseTo(118.75);
+  });
+  it("falls back to a small gap before the boundary when no earlier note exists", () => {
+    expect(loopEdgeX(box, "b", { a: 0, b: 0, bBeat: 1 }, ctx, [[F(1, 4), F(1, 2)]])).toBe(125 - 9);
+  });
+  it("keeps the exact boundary when onsets are not supplied, and bar edges regardless", () => {
+    expect(loopEdgeX(box, "b", { a: 0, b: 0, bBeat: 3 }, ctx)).toBe(175);
+    expect(loopEdgeX(box, "a", { a: 0, b: 0 }, ctx, [eighths])).toBe(100);
+    expect(loopEdgeX(box, "b", { a: 0, b: 0 }, ctx, [eighths])).toBe(200);
   });
 });

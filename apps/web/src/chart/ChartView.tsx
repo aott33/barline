@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as RMouseEvent, MutableRefObject, PointerEvent as RPointerEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { barContexts, engrave, type BarBox } from "barline-engrave";
+import { barContexts, engrave, type BarBox, placeVoice, type Frac } from "barline-engrave";
 import type { LoopRange, PlayheadFrame } from "../playback";
 import { ShapeEl } from "./ShapeEl";
 import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, sameLoop, type LoopEnd } from "./loop";
@@ -65,6 +65,11 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   const engraved = useMemo(() => engrave(chart, { width, counts, labels, barNumbers }), [chart, width, counts, labels, barNumbers]);
   // Time signature per bar, for snapping loop handles to beat groups.
   const ctx = useMemo(() => barContexts(chart), [chart]);
+  // Exact note onsets per bar, so loop edges are drawn between notes rather than through a notehead.
+  const onsets = useMemo<Frac[][]>(
+    () => chart.bars.map((b) => b.voices.flatMap((v) => placeVoice(v).filter((p) => !p.rest && p.notes.length > 0).map((p) => p.pos))),
+    [chart],
+  );
   const { boxes, shapes, height } = engraved;
   // The engraver may return a page wider than the container when a bar cannot
   // fit at legible spacing; the surface then scrolls sideways instead of clipping.
@@ -145,14 +150,14 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     if (bar !== null) onTapBar(bar);
   };
 
-  const spans = loop ? loopSpans(boxes, loop, ctx) : [];
+  const spans = loop ? loopSpans(boxes, loop, ctx, onsets) : [];
   const cur = currentBar >= 0 ? boxes[currentBar] : undefined;
   const sel = selected !== null ? boxes[selected] : undefined;
   const startBox = loop ? boxes[loop.a] : undefined;
   const endBox = loop ? boxes[loop.b] : undefined;
   // Handles sit on the bar line for a whole bar, on the beat line when the loop is trimmed to beats.
-  const startX = loop && startBox ? loopEdgeX(startBox, "a", loop, ctx) : 0;
-  const endX = loop && endBox ? loopEdgeX(endBox, "b", loop, ctx) : 0;
+  const startX = loop && startBox ? loopEdgeX(startBox, "a", loop, ctx, onsets) : 0;
+  const endX = loop && endBox ? loopEdgeX(endBox, "b", loop, ctx, onsets) : 0;
   const startName = loop ? `bar ${loop.a + 1}${loop.aBeat ? `, beat ${loop.aBeat + 1}` : ""}` : "";
   const endName = loop ? `bar ${loop.b + 1}${loop.bBeat ? `, beat ${loop.bBeat}` : ""}` : "";
   const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
