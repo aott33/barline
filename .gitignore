@@ -8,3 +8,6 @@ __pycache__/
 .uv-cache/
 # png files are allowed in docs/renders
 !docs/**/*.png
+
+# Claude Code agent worktrees
+.claude/worktrees/
