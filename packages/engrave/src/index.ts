@@ -1,10 +1,10 @@
 export { Frac, F } from "./rational";
 export { KEY, drumDef, barLength, beatGroups, beamGroups, beamLevel, placeVoice, voiceLength, barContexts, DEFAULT_TS, isCompound } from "./rhythm";
 export type { Placed, DrumDef, TupletInfo } from "./rhythm";
-export { engrave } from "./engrave";
-export type { EngraveOptions, BarBox, Engraved } from "./engrave";
+export { engrave, bounds } from "./engrave";
+export type { EngraveOptions, BarBox, Engraved, Bounds } from "./engrave";
 export { toSvg, shapeToSvg } from "./svg";
-export type { Shape, Shapes } from "./glyphs";
+export type { Shape, Shapes, ShapeKind } from "./glyphs";
 export { SP, line, rect, text, notehead, percussionClef, circlePath } from "./glyphs";
 export { expandRepeats, buildTimeline } from "./playback";
 export type { Timeline, TimelineEvent, TimelineBar } from "./playback";

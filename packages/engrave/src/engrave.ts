@@ -1,7 +1,7 @@
 import type { Bar, Chart, Note, TimeSignature } from "@barline/chart-schema";
 import { Frac, F } from "./rational";
 import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, isCompound, placeVoice, type Placed } from "./rhythm";
-import { SP, type Shapes, line, rect, text, notehead, flag, restGlyph, wholeRest, halfRest, percussionClef, timeSig, simileSign, circlePath } from "./glyphs";
+import { SP, type Shapes, line, rect, dot, text, notehead, flag, restGlyph, wholeRest, halfRest, percussionClef, timeSig, simileSign, circlePath, tempoMark } from "./glyphs";
 
 export interface EngraveOptions {
   width: number;
@@ -9,14 +9,15 @@ export interface EngraveOptions {
   counts?: boolean;
   /** Draw drum labels (SD, BD...) at the left of the first system. */
   labels?: boolean;
-  /** Draw bar numbers (ignored when counts is on). */
+  /** Draw a small bar number at the top-left of every bar. Defaults to true when counts are off. */
   barNumbers?: boolean;
-  /** Minimum bar width used to choose bars per system. */
+  /** Extra floor on the bar width used to choose bars per system. The content-derived minimum always applies. */
   minBarWidth?: number;
 }
 
 export interface BarBox {
   index: number;
+  /** Packed system extent: y is the system top, h the system height, so overlays sized to a system align. */
   x: number; y: number; w: number; h: number;
   staffTop: number;
   length: Frac;
@@ -31,117 +32,252 @@ export interface Engraved {
   boxes: BarBox[];
   width: number;
   height: number;
+  /** Height of the tallest system. Systems are packed from their measured content, so heights vary. */
   systemH: number;
   /** Drum ids struck anywhere in the chart, in first-seen order. */
   drums: string[];
 }
 
-const STEM = 3.3 * SP;
+const STEM = 3.5 * SP;
+const LEFT_PAD = 14, RIGHT_PAD = 14, CLEF_W = 24, LABEL_W = 46;
+const TOP_MARGIN = 6, SYS_GAP = 16;
+const BARLINE_W = 1.4;
 const DYN_GLYPH: Record<string, string> = { ppp: "ppp", pp: "pp", p: "p", mp: "mp", mf: "mf", f: "f", ff: "ff", fff: "fff" };
 
 interface NoteGeo { p: Placed; x: number; ys: number[]; stemX: number; extreme: number; base: number; end: number }
+type BarCtx = ReturnType<typeof barContexts>[number];
 
 export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
-  const S: Shapes = [];
-  const boxes: BarBox[] = [];
   const width = opts.width;
   const ctx = barContexts(chart);
   const hasDown = chart.bars.some((b) => b.voices.some((v) => v.stem === "down"));
-  const ABOVE = 76, BELOW = hasDown ? 92 : 62, SYS_H = ABOVE + 4 * SP + BELOW;
-  const leftPad = 8, rightPad = 8;
-  const minBar = opts.minBarWidth ?? 230;
-  const bps = Math.max(1, Math.floor((width - 70) / minBar));
-  const nSys = Math.ceil(chart.bars.length / bps);
   const usedDrums = new Set<string>();
   chart.bars.forEach((b) => b.voices.forEach((v) => placeVoice(v).forEach((p) => p.notes.forEach((n) => usedDrums.add(n.drum)))));
+  const labelW = opts.labels ? LABEL_W : 0;
+  const need = chart.bars.map((b, i) => barNeed(b, ctx[i]!, i));
+  const systems = planSystems(chart.bars.length, width, need, labelW, opts.minBarWidth ?? 0);
 
-  for (let s = 0; s < nSys; s++) {
-    const sysTop = 10 + s * SYS_H;
-    const top = sysTop + ABOVE;
-    const first = s * bps;
-    const sysBars = chart.bars.slice(first, first + bps);
-    const labelW = opts.labels && s === 0 ? 34 : 0;
-    const clefX = leftPad + labelW;
-    const clefW = 24;
-    const x0 = clefX + clefW;
-    const barW = (width - x0 - rightPad) / bps;
-    const staffRight = x0 + barW * sysBars.length;
+  const S: Shapes = [];
+  const boxes: BarBox[] = [];
+  let yCursor = TOP_MARGIN, systemH = 0;
+  systems.forEach(([a, b], s) => {
+    const sys = engraveSystem(chart, ctx, a, b, { width, opts, hasDown, usedDrums: [...usedDrums], labelW: s === 0 ? labelW : 0 });
+    const bb = bounds(sys.shapes);
+    const dy = yCursor - bb.minY;
+    const h = bb.maxY - bb.minY;
+    translateY(sys.shapes, dy);
+    for (const box of sys.boxes) { box.y = yCursor; box.h = h; box.staffTop += dy; }
+    S.push(...sys.shapes);
+    boxes.push(...sys.boxes);
+    systemH = Math.max(systemH, h);
+    yCursor += h + SYS_GAP;
+  });
+  const height = Math.ceil(systems.length ? yCursor - SYS_GAP + TOP_MARGIN : 2 * TOP_MARGIN);
+  return { shapes: S, boxes, width, height, systemH, drums: [...usedDrums] };
+}
 
-    for (let i = 0; i < 5; i++) line(S, leftPad, top + i * SP, staffRight, top + i * SP, 1);
-    percussionClef(S, clefX + 4, top);
-    if (labelW) {
-      [...usedDrums].forEach((d) => {
-        const def = drumDef(chart, d);
-        text(S, leftPad + 30, top + def.staffPosition * SP + 3, def.short, 8, { anchor: "end" });
-      });
+// ---- Horizontal planning -------------------------------------------------
+
+/** Grace notes (flam 1, drag 2, ruff 3) on a note. */
+const graceCount = (n: Note) => { const a = n.art ?? []; return a.includes("ruff") ? 3 : a.includes("drag") ? 2 : a.includes("flam") ? 1 : 0; };
+
+/** Grace notes hanging off the first event of any voice; they need room before the first beat. */
+function leadingGrace(bar: Bar): number {
+  let g = 0;
+  for (const v of bar.voices) {
+    const first = placeVoice(v)[0];
+    if (first) for (const n of first.notes) g = Math.max(g, graceCount(n));
+  }
+  return g;
+}
+
+function barPads(bar: Bar, showTs: boolean) {
+  const padL = 10 + (showTs ? 28 : 0) + (bar.repeatStart ? 12 : 0) + 8 * leadingGrace(bar);
+  const padR = 10 + (bar.repeatEnd ? 8 : 0);
+  return { padL, padR };
+}
+
+/** Minimum pixels per slot of the finest subdivision in a bar; positions are linear in time, so a bar needs slots * slotPx. */
+function slotPx(finest: Frac): number {
+  if (finest.gte(F(1, 4))) return 40;
+  if (finest.gte(F(1, 8))) return 24;
+  if (finest.gte(F(1, 12))) return 22;
+  if (finest.gte(F(1, 16))) return 18;
+  if (finest.gte(F(1, 24))) return 14;
+  return 12;
+}
+
+/** Minimum bar width at which every event of the bar is legible. */
+function barNeed(bar: Bar, c: BarCtx, i: number): number {
+  const showTs = c.tsChanged && (i === 0 || !!bar.timeSignature);
+  const { padL, padR } = barPads(bar, showTs);
+  if (bar.simile) return padL + padR + 90;
+  const len = barLength(c.ts);
+  let finest = len;
+  bar.voices.forEach((v) => placeVoice(v).forEach((p) => { if (p.len.lt(finest)) finest = p.len; }));
+  const slots = Math.ceil(len.div(finest).toNumber());
+  return Math.max(120, padL + padR + slots * slotPx(finest));
+}
+
+/**
+ * Split bars into systems. Systems are balanced (6 bars never lay out 3+3 as
+ * 4+2, 4 bars as 3+1) and each system's bars must fit their content need.
+ * Below 360px one bar per system, so notes never shrink past legibility.
+ */
+function planSystems(n: number, width: number, need: number[], labelW: number, floor: number): [number, number][] {
+  if (n === 0) return [];
+  const split = (nSys: number): [number, number][] => {
+    const base = Math.floor(n / nSys), r = n % nSys;
+    let a = 0;
+    return Array.from({ length: nSys }, (_, s) => { const size = base + (s < r ? 1 : 0); const rng: [number, number] = [a, a + size]; a += size; return rng; });
+  };
+  const fits = (ranges: [number, number][]) => ranges.every(([a, b], s) => {
+    const x0 = LEFT_PAD + (s === 0 ? labelW : 0) + CLEF_W;
+    const barW = (width - x0 - RIGHT_PAD) / (b - a);
+    return barW >= floor && need.slice(a, b).every((w) => barW >= w);
+  });
+  const maxBps = width < 360 ? 1 : n;
+  for (let bps = maxBps; bps > 1; bps--) {
+    const ranges = split(Math.ceil(n / bps));
+    if (fits(ranges)) return ranges;
+  }
+  return split(n);
+}
+
+// ---- One system ----------------------------------------------------------
+
+interface SysCtx { width: number; opts: EngraveOptions; hasDown: boolean; usedDrums: string[]; labelW: number }
+
+/** Engrave bars [a, b) with the staff's top line at y = 0. The caller measures and packs the result. */
+function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: SysCtx): { shapes: Shapes; boxes: BarBox[] } {
+  const S: Shapes = [];
+  const boxes: BarBox[] = [];
+  const { width, opts, hasDown, labelW } = c;
+  const top = 0;
+  const count = b - a;
+  const clefX = LEFT_PAD + labelW;
+  const x0 = clefX + CLEF_W;
+  const barW = (width - x0 - RIGHT_PAD) / count;
+  const staffRight = x0 + barW * count;
+  const showNumbers = opts.barNumbers ?? !opts.counts;
+
+  for (let i = 0; i < 5; i++) line(S, labelW ? clefX : LEFT_PAD, top + i * SP, staffRight, top + i * SP, 1, undefined, "staff");
+  percussionClef(S, clefX + 4, top);
+  if (labelW) drawLabels(S, chart, c.usedDrums, top, LEFT_PAD, clefX);
+
+  const stick: { x: number; s: string }[] = [];
+  const dyn: { x: number; s: string }[] = [];
+  const header: ((y: number) => void)[] = [];
+  const counts: ((y: number) => void)[] = [];
+
+  for (let bi = a; bi < b; bi++) {
+    const bar = chart.bars[bi]!;
+    const { ts, bpm, tsChanged, tempoChanged } = ctx[bi]!;
+    const bx = x0 + (bi - a) * barW;
+    const showTs = tsChanged && (bi === 0 || !!bar.timeSignature);
+    const { padL, padR } = barPads(bar, showTs);
+    const len = barLength(ts);
+    const inner = barW - padL - padR;
+    const xAt = (pos: Frac) => bx + padL + pos.div(len).toNumber() * inner;
+    const xAtNumber = (frac: number) => bx + padL + Math.min(1, Math.max(0, frac)) * inner;
+    boxes.push({ index: bi, x: bx, y: 0, w: barW, h: 0, staffTop: top, length: len, xAt, xAtNumber });
+
+    // time signature, barlines, repeats
+    if (showTs) timeSig(S, bx + (bar.repeatStart ? 12 : 0) + 18, top, ts.num, ts.den);
+    if (bar.repeatStart) {
+      rect(S, bx + 1, top, 3, 4 * SP, "barline");
+      line(S, bx + 7, top, bx + 7, top + 4 * SP, BARLINE_W, undefined, "barline");
+      dot(S, bx + 12, top + 1.5 * SP, 1.8, "barline");
+      dot(S, bx + 12, top + 2.5 * SP, 1.8, "barline");
     }
+    const last = bi === chart.bars.length - 1;
+    if (bar.repeatEnd) {
+      dot(S, bx + barW - 12, top + 1.5 * SP, 1.8, "barline");
+      dot(S, bx + barW - 12, top + 2.5 * SP, 1.8, "barline");
+      line(S, bx + barW - 7, top, bx + barW - 7, top + 4 * SP, BARLINE_W, undefined, "barline");
+      rect(S, bx + barW - 4, top, 3, 4 * SP, "barline");
+    } else if (last) {
+      line(S, bx + barW - 6, top, bx + barW - 6, top + 4 * SP, BARLINE_W, undefined, "barline");
+      rect(S, bx + barW - 3, top, 3, 4 * SP, "barline");
+    } else line(S, bx + barW, top, bx + barW, top + 4 * SP, BARLINE_W, undefined, "barline");
 
-    sysBars.forEach((bar, c) => {
-      const bi = first + c;
-      const { ts, bpm, tsChanged, tempoChanged } = ctx[bi]!;
-      const bx = x0 + c * barW;
-      const showTs = tsChanged && (bi === 0 || !!bar.timeSignature);
-      const padL = 10 + (showTs ? 32 : 0) + (bar.repeatStart ? 12 : 0);
-      const padR = 10 + (bar.repeatEnd ? 8 : 0);
-      const len = barLength(ts);
-      const inner = barW - padL - padR;
-      const xAt = (pos: Frac) => bx + padL + pos.div(len).toNumber() * inner;
-      const xAtNumber = (frac: number) => bx + padL + Math.min(1, Math.max(0, frac)) * inner;
-      boxes.push({ index: bi, x: bx, y: sysTop, w: barW, h: SYS_H, staffTop: top, length: len, xAt, xAtNumber });
-
-      // time signature, barlines, repeats
-      if (showTs) timeSig(S, bx + (bar.repeatStart ? 12 : 0) + 20, top, ts.num, ts.den);
-      if (bar.repeatStart) {
-        rect(S, bx + 1, top, 3, 4 * SP);
-        line(S, bx + 7, top, bx + 7, top + 4 * SP, 1);
-        S.push({ t: "circle", cx: bx + 12, cy: top + 1.5 * SP, r: 1.8 });
-        S.push({ t: "circle", cx: bx + 12, cy: top + 2.5 * SP, r: 1.8 });
-      }
-      const last = bi === chart.bars.length - 1;
-      if (bar.repeatEnd) {
-        S.push({ t: "circle", cx: bx + barW - 12, cy: top + 1.5 * SP, r: 1.8 });
-        S.push({ t: "circle", cx: bx + barW - 12, cy: top + 2.5 * SP, r: 1.8 });
-        line(S, bx + barW - 7, top, bx + barW - 7, top + 4 * SP, 1);
-        rect(S, bx + barW - 4, top, 3, 4 * SP);
-        text(S, bx + barW - 4, top - 42, `x${bar.repeatEnd}`, 10, { anchor: "end", weight: 700 });
-      } else if (last) {
-        line(S, bx + barW - 5, top, bx + barW - 5, top + 4 * SP, 1);
-        rect(S, bx + barW - 2.5, top, 3, 4 * SP);
-      } else line(S, bx + barW, top, bx + barW, top + 4 * SP, 1);
-
-      // header row: section, tempo, text, ending bracket
-      let hx = bx + 2;
-      if (bar.section) { text(S, hx, sysTop + 12, bar.section, 12, { serif: true, italic: true }); hx += bar.section.length * 6.5 + 10; }
-      if (tempoChanged) text(S, hx, sysTop + 12, `\u2669 = ${Math.round(bpm)}`, 11, { serif: true });
-      if (bar.text) text(S, bx + barW - 4, sysTop + 12, bar.text, 10, { anchor: "end", italic: true });
+    // header row (placed once the body has been measured): number, ending, section, tempo, text, repeat count
+    header.push((y) => {
+      let hx = bx + 3;
+      if (showNumbers) { const n = String(bi + 1); text(S, hx, y, n, 9, { k: "number" }); hx += n.length * 5.5 + 5; }
       if (bar.ending) {
-        line(S, bx + padL - 6, top - 46, bx + padL - 6, top - 36, 1);
-        line(S, bx + padL - 6, top - 46, bx + barW - 2, top - 46, 1);
-        text(S, bx + padL - 2, top - 38, `${bar.ending}.`, 9);
+        const ex = Math.max(hx, bx + padL - 6);
+        line(S, ex, y - 9, ex, y + 2, 1, undefined, "header");
+        line(S, ex, y - 9, bx + barW - 2, y - 9, 1, undefined, "header");
+        const s = `${bar.ending}.`;
+        text(S, ex + 4, y, s, 9, { k: "header" });
+        hx = ex + 4 + s.length * 5.5 + 6;
       }
-      if (opts.counts) drawCounts(S, bar, ts, xAt, top - 54);
-      else if (opts.barNumbers !== false && c === 0 && !bar.section) text(S, bx + 2, sysTop + 12, String(bi + 1), 9, { serif: true, italic: true });
-      if (bar.dynamic) text(S, bx + 2, top + (hasDown ? 92 : 64), DYN_GLYPH[bar.dynamic] ?? bar.dynamic, 12, { serif: true, italic: true, weight: 700 });
+      if (bar.section) { text(S, hx, y, bar.section, 12, { serif: true, italic: true, k: "header" }); hx += bar.section.length * 6.5 + 10; }
+      if (tempoChanged) hx = tempoMark(S, hx, y, bpm);
+      // right-anchored items keep clear of the next bar's number and section
+      let rx = bx + barW - (bi === b - 1 ? 4 : 14);
+      if (bar.repeatEnd) { text(S, rx, y, `x${bar.repeatEnd}`, 11, { anchor: "end", weight: 700, k: "header" }); rx -= 26; }
+      if (bar.text) text(S, rx, y, bar.text, 10, { anchor: "end", italic: true, k: "header" });
+    });
+    if (opts.counts) counts.push((y) => drawCounts(S, bar, ts, xAt, y));
+    if (bar.dynamic) dyn.push({ x: bx + 2, s: DYN_GLYPH[bar.dynamic] ?? bar.dynamic });
 
-      if (bar.simile) { simileSign(S, bx + barW / 2, top); return; }
+    if (bar.simile) { simileSign(S, bx + barW / 2, top); continue; }
 
-      const single = bar.voices.length === 1;
-      bar.voices.forEach((voice) => {
-        const placed = placeVoice(voice);
-        const dir = voice.stem;
-        engraveVoice(S, chart, placed, dir, ts, top, xAt, { single, hasDown, len });
-      });
+    const single = bar.voices.length === 1;
+    bar.voices.forEach((voice) => {
+      const placed = placeVoice(voice);
+      engraveVoice(S, chart, placed, voice.stem, ts, top, xAt, { single, len }, stick);
     });
   }
-  return { shapes: S, boxes, width, height: 10 + nSys * SYS_H + 6, systemH: SYS_H, drums: [...usedDrums] };
+
+  // rows outside the staff, positioned from the measured body
+  const body = bounds(S);
+  if (stick.length) {
+    const stickY = Math.max(top + (hasDown ? 72 : 48), body.maxY + 10);
+    stick.forEach((s) => text(S, s.x, stickY, s.s, 9, { anchor: "middle" }));
+    dyn.forEach((d) => text(S, d.x, stickY + 14, d.s, 12, { serif: true, italic: true, weight: 700 }));
+  } else {
+    const dynY = Math.max(top + 4 * SP + 16, body.maxY + 14);
+    dyn.forEach((d) => text(S, d.x, dynY, d.s, 12, { serif: true, italic: true, weight: 700 }));
+  }
+  let headerY: number;
+  if (opts.counts) {
+    const countsY = Math.min(top - 54, body.minY - 8);
+    counts.forEach((f) => f(countsY));
+    headerY = countsY - 14;
+  } else headerY = Math.min(top - 40, body.minY - 8);
+  header.forEach((f) => f(headerY));
+  return { shapes: S, boxes };
+}
+
+/**
+ * Drum labels in a column left of the clef, spread so no two are closer than
+ * 9.5px, with a leader tick from each label to its staff position.
+ */
+function drawLabels(S: Shapes, chart: Chart, drums: string[], top: number, left: number, clefX: number) {
+  const items = drums.map((d) => { const def = drumDef(chart, d); return { s: def.short, target: top + def.staffPosition * SP }; })
+    .sort((p, q) => p.target - q.target);
+  const GAP = 9.5;
+  const ys: number[] = [];
+  items.forEach((it, i) => ys.push(i === 0 ? it.target : Math.max(it.target, ys[i - 1]! + GAP)));
+  const drift = ys.reduce((acc, y, i) => acc + (y - items[i]!.target), 0) / Math.max(1, ys.length);
+  const textRight = left + 26;
+  items.forEach((it, i) => {
+    const y = ys[i]! - drift;
+    text(S, textRight, y + 3, it.s, 9, { anchor: "end", k: "label" });
+    line(S, textRight + 3, y, clefX - 3, it.target, 0.8, undefined, "label");
+  });
 }
 
 function drawCounts(S: Shapes, bar: Bar, ts: TimeSignature, xAt: (p: Frac) => number, y: number) {
   const beats = beatGroups(ts);
   const placedAll = bar.voices.flatMap((v) => placeVoice(v));
+  const put = (x: number, s: string) => text(S, x, y, s, 10, { anchor: "middle", k: "count" });
   if (isCompound(ts)) {
     const unit = F(1, ts.den);
-    for (let k = 0; k < ts.num; k++) text(S, xAt(unit.mul(k)), y, String(k + 1), 10, { anchor: "middle" });
+    for (let k = 0; k < ts.num; k++) put(xAt(unit.mul(k)), String(k + 1));
     return;
   }
   beats.forEach((b, i) => {
@@ -151,9 +287,74 @@ function drawCounts(S: Shapes, bar: Bar, ts: TimeSignature, xAt: (p: Frac) => nu
     const hasSixteenth = inBeat.some((p) => !p.tuplet && p.written.lte(F(1, 16)));
     const n = String(i + 1);
     const labels = hasTriplet ? [n, "t", "l"] : hasSixteenth ? [n, "e", "+", "a"] : [n, "+"];
-    labels.forEach((l, k) => text(S, xAt(b.start.add(beatLen.mul(F(k, labels.length)))), y, l, 10, { anchor: "middle" }));
+    labels.forEach((l, k) => put(xAt(b.start.add(beatLen.mul(F(k, labels.length)))), l));
   });
 }
+
+// ---- Measuring and packing -----------------------------------------------
+
+const PATH_TOKEN = /[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g;
+const ABSOLUTE = "MLCQTS";
+
+/** Absolute points of a path; relative segments (our circle arcs) are skipped, which is conservative for extents. */
+function pathPoints(d: string): [number, number][] {
+  const out: [number, number][] = [];
+  let cmd = "", pending: number | null = null;
+  for (const tok of d.match(PATH_TOKEN) ?? []) {
+    if (/[A-Za-z]/.test(tok)) { cmd = tok; pending = null; continue; }
+    if (!ABSOLUTE.includes(cmd)) continue;
+    if (pending === null) pending = Number(tok);
+    else { out.push([pending, Number(tok)]); pending = null; }
+  }
+  return out;
+}
+
+function shiftPathY(d: string, dy: number): string {
+  let cmd = "", i = 0;
+  return d.replace(PATH_TOKEN, (tok) => {
+    if (/[A-Za-z]/.test(tok)) { cmd = tok; i = 0; return tok; }
+    const odd = i++ % 2 === 1;
+    return odd && cmd && ABSOLUTE.includes(cmd) ? String(Number(tok) + dy) : tok;
+  });
+}
+
+export interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
+
+/** Ink extents of a shape list. Text is estimated from its size: ascent 0.75em, descent 0.25em, 0.55em per character. */
+export function bounds(shapes: Shapes): Bounds {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const add = (x: number, y: number) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
+  for (const s of shapes) {
+    switch (s.t) {
+      case "line": { const hw = s.w / 2; add(Math.min(s.x1, s.x2) - hw, Math.min(s.y1, s.y2) - hw); add(Math.max(s.x1, s.x2) + hw, Math.max(s.y1, s.y2) + hw); break; }
+      case "rect": add(s.x, s.y); add(s.x + s.w, s.y + s.h); break;
+      case "ellipse": add(s.cx - s.rx, s.cy - s.ry); add(s.cx + s.rx, s.cy + s.ry); break;
+      case "circle": add(s.cx - s.r, s.cy - s.r); add(s.cx + s.r, s.cy + s.r); break;
+      case "text": {
+        const w = s.s.length * s.size * 0.55;
+        const x1 = s.anchor === "end" ? s.x - w : s.anchor === "middle" ? s.x - w / 2 : s.x;
+        add(x1, s.y - 0.75 * s.size); add(x1 + w, s.y + 0.25 * s.size);
+        break;
+      }
+      case "path": { const hw = (s.w ?? 0) / 2; for (const [x, y] of pathPoints(s.d)) { add(x - hw, y - hw); add(x + hw, y + hw); } break; }
+    }
+  }
+  if (!Number.isFinite(minX)) return { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  return { minX, maxX, minY, maxY };
+}
+
+function translateY(shapes: Shapes, dy: number) {
+  for (const s of shapes) {
+    switch (s.t) {
+      case "line": s.y1 += dy; s.y2 += dy; break;
+      case "rect": case "text": s.y += dy; break;
+      case "ellipse": case "circle": s.cy += dy; break;
+      case "path": s.d = shiftPathY(s.d, dy); break;
+    }
+  }
+}
+
+// ---- Voices --------------------------------------------------------------
 
 function headKind(chart: Chart, n: Note) {
   const def = drumDef(chart, n.drum);
@@ -166,15 +367,20 @@ function headKind(chart: Chart, n: Note) {
 
 function engraveVoice(
   S: Shapes, chart: Chart, placed: Placed[], dir: "up" | "down", ts: TimeSignature, top: number,
-  xAt: (p: Frac) => number, o: { single: boolean; hasDown: boolean; len: Frac },
+  xAt: (p: Frac) => number, o: { single: boolean; len: Frac }, stick: { x: number; s: string }[],
 ) {
   const sign = dir === "up" ? -1 : 1;
-  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1 * SP : top + 4.5 * SP;
-  const stickY = top + (o.hasDown ? 80 : 52);
+  // Rest rows: a lone voice rests mid-staff; in two voices the up voice rests
+  // high, the down voice below the staff. restLine carries whole and half
+  // rests (hanging from / sitting on it) and gets a ledger outside the staff.
+  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1.5 * SP : top + 6 * SP;
+  const restLine = o.single || dir === "up" ? top + SP : top + 5 * SP;
+  const ledger = (x: number) => { if (restLine < top || restLine > top + 4 * SP) line(S, x - 9, restLine, x + 9, restLine, 1); };
 
   // whole-bar rest
   if (placed.length === 1 && placed[0]!.rest && placed[0]!.len.eq(o.len)) {
-    wholeRest(S, xAt(o.len.div(2)), o.single || dir === "up" ? top + SP : top + 3 * SP);
+    const x = xAt(o.len.div(2));
+    wholeRest(S, x, restLine); ledger(x);
     return;
   }
 
@@ -185,10 +391,10 @@ function engraveVoice(
   for (const items of groups) {
     for (const it of items.filter((p) => p.rest)) {
       const x = xAt(it.pos);
-      if (it.written.gte(F(1, 1))) wholeRest(S, x, restY - SP);
-      else if (it.written.gte(F(1, 2))) halfRest(S, x, restY);
+      if (it.written.gte(F(1, 1))) { wholeRest(S, x, restLine); ledger(x); }
+      else if (it.written.gte(F(1, 2))) { halfRest(S, x, restLine); ledger(x); }
       else restGlyph(S, beamLevel(it.written), x, restY);
-      if (it.dots) S.push({ t: "circle", cx: x + 9, cy: restY - SP / 2, r: 1.8 });
+      if (it.dots) dot(S, x + 9, restY - SP / 2, 1.8);
       if (it.tuplet) tupletEntry(tupletGeos, it).rests.push(it);
     }
     const notes = items.filter((p) => !p.rest);
@@ -207,12 +413,12 @@ function engraveVoice(
     for (const g of geo) {
       const stemEnd = end ?? g.end;
       const hollow = g.p.written.gte(F(1, 2));
-      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.x, g.ys[i]!, hollow, dir));
+      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.x, g.ys[i]!, hollow));
       const hasStem = !g.p.stemless && g.p.written.lt(F(1, 1));
       if (hasStem) line(S, g.stemX, g.base, g.stemX, stemEnd, 1.3);
       if (g.p.dots) g.p.notes.forEach((n, i) => {
         const onLine = Number.isInteger(drumDef(chart, n.drum).staffPosition);
-        for (let d = 0; d < g.p.dots; d++) S.push({ t: "circle", cx: g.x + 9.5 + d * 4, cy: g.ys[i]! - (onLine ? SP / 2 : 0), r: 1.8 });
+        for (let d = 0; d < g.p.dots; d++) dot(S, g.x + 9.5 + d * 4, g.ys[i]! - (onLine ? SP / 2 : 0), 1.8);
       });
       if (hasStem && beamable.length === 1 && beamLevel(g.p.written) >= 1 && beamable[0] === g) flag(S, g.stemX, stemEnd, dir, beamLevel(g.p.written));
       if (hasStem && g.p.tremolo) {
@@ -226,12 +432,13 @@ function engraveVoice(
       if (arts.has("accent")) marks.push(">");
       if (arts.has("marcato")) marks.push("^");
       if (arts.has("open")) marks.push("o");
-      if (arts.has("halfOpen")) marks.push("\u00f8");
+      if (arts.has("halfOpen")) marks.push("ø");
       if (arts.has("closed") || arts.has("dead")) marks.push("+");
-      if (arts.has("choke")) marks.push("\u2019");
       const anchorY = hasStem ? stemEnd : g.extreme;
       marks.forEach((m, k) => text(S, g.x, dir === "up" ? anchorY - 5 - k * 11 : anchorY + 13 + k * 11, m, 12, { anchor: "middle", weight: 700 }));
-      g.p.notes.forEach((n) => { if (n.sticking) text(S, g.x, stickY, n.sticking, 9, { anchor: "middle" }); });
+      // choke: an apostrophe above-right of the choked head, beside the stem
+      g.p.notes.forEach((n, i) => { if (n.art?.includes("choke")) text(S, g.x + 10, g.ys[i]! - 3, "’", 13, { anchor: "middle", weight: 700 }); });
+      g.p.notes.forEach((n) => { if (n.sticking) stick.push({ x: g.x, s: n.sticking }); });
       if (g.p.tuplet) tupletEntry(tupletGeos, g.p).geos.push(g);
       allGeo.push(g);
     }
@@ -300,13 +507,13 @@ function tupletEntry(map: Map<number, TupletGeo>, p: Placed): TupletGeo {
   return map.get(t.id)!;
 }
 
-function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow: boolean, dir: "up" | "down") {
+function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow: boolean) {
   const { def, kind } = headKind(chart, n);
   const art = n.art ?? [];
   if (def.staffPosition <= -1) for (let l = -1; l >= def.staffPosition; l--) line(S, x - 8, y + (l - def.staffPosition) * SP, x + 8, y + (l - def.staffPosition) * SP, 1);
   if (def.staffPosition >= 5) for (let l = 5; l <= def.staffPosition; l++) line(S, x - 8, y - (def.staffPosition - l) * SP, x + 8, y - (def.staffPosition - l) * SP, 1);
   // grace notes for flam / drag / ruff
-  const grace = art.includes("ruff") ? 3 : art.includes("drag") ? 2 : art.includes("flam") ? 1 : 0;
+  const grace = graceCount(n);
   for (let k = grace; k >= 1; k--) {
     const gx = x - 9 - (k - 1) * 6;
     S.push({ t: "ellipse", cx: gx, cy: y, rx: 3.2, ry: 2.3, rot: -20 });
@@ -318,8 +525,7 @@ function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow
   if (art.includes("rim")) S.push({ t: "path", d: circlePath(x, y, 6.8), fill: false, w: 1.1 });
   if (art.includes("rimshot")) line(S, x - 6.5, y + 6, x + 6.5, y - 6, 1.6);
   if (art.includes("ghost")) {
-    text(S, x - 8.5, y + 4, "(", 12, { anchor: "middle" });
-    text(S, x + 8.5, y + 4, ")", 12, { anchor: "middle" });
+    text(S, x - 7.6, y + 3.5, "(", 11, { anchor: "middle" });
+    text(S, x + 7.6, y + 3.5, ")", 11, { anchor: "middle" });
   }
-  void dir;
 }
