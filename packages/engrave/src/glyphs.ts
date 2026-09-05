@@ -1,0 +1,92 @@
+import type { Notehead } from "@barline/chart-schema";
+
+export const SP = 9; // px per staff space
+
+export type Shape =
+  | { t: "line"; x1: number; y1: number; x2: number; y2: number; w: number; dash?: string }
+  | { t: "rect"; x: number; y: number; w: number; h: number }
+  | { t: "ellipse"; cx: number; cy: number; rx: number; ry: number; rot: number; hollow?: boolean }
+  | { t: "circle"; cx: number; cy: number; r: number }
+  | { t: "path"; d: string; fill: boolean; w?: number }
+  | { t: "text"; x: number; y: number; s: string; size: number; anchor?: "start" | "middle" | "end"; serif?: boolean; italic?: boolean; weight?: number };
+
+export type Shapes = Shape[];
+
+export const line = (S: Shapes, x1: number, y1: number, x2: number, y2: number, w = 1, dash?: string) => S.push({ t: "line", x1, y1, x2, y2, w, dash });
+export const rect = (S: Shapes, x: number, y: number, w: number, h: number) => S.push({ t: "rect", x, y, w, h });
+export const text = (S: Shapes, x: number, y: number, s: string, size: number, o: Partial<Extract<Shape, { t: "text" }>> = {}) =>
+  S.push({ t: "text", x, y, s, size, ...o });
+
+export function notehead(S: Shapes, kind: Notehead, x: number, y: number, hollow = false) {
+  switch (kind) {
+    case "x":
+      line(S, x - 3.8, y - 3.8, x + 3.8, y + 3.8, 1.7);
+      line(S, x - 3.8, y + 3.8, x + 3.8, y - 3.8, 1.7);
+      break;
+    case "circleX":
+      line(S, x - 3.4, y - 3.4, x + 3.4, y + 3.4, 1.5);
+      line(S, x - 3.4, y + 3.4, x + 3.4, y - 3.4, 1.5);
+      S.push({ t: "path", d: circlePath(x, y, 5), fill: false, w: 1.2 });
+      break;
+    case "diamond":
+      S.push({ t: "path", d: `M${x},${y - 4.6} L${x + 5},${y} L${x},${y + 4.6} L${x - 5},${y} Z`, fill: !hollow, w: 1.3 });
+      break;
+    case "triangle":
+      S.push({ t: "path", d: `M${x - 5},${y + 3.8} L${x + 5},${y + 3.8} L${x},${y - 4.6} Z`, fill: !hollow, w: 1.3 });
+      break;
+    case "slash":
+      line(S, x - 4, y + 4, x + 4, y - 4, 2.4);
+      break;
+    default:
+      S.push({ t: "ellipse", cx: x, cy: y, rx: 5.2, ry: 3.7, rot: -20, hollow });
+  }
+}
+
+export const circlePath = (cx: number, cy: number, r: number) =>
+  `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0`;
+
+export function flag(S: Shapes, x: number, y: number, dir: "up" | "down", n: number) {
+  const s = dir === "up" ? 1 : -1;
+  for (let k = 0; k < n; k++) {
+    const yy = y + s * k * 7;
+    S.push({ t: "path", fill: true, d: `M${x},${yy} C${x + 1},${yy + s * 9} ${x + 9},${yy + s * 10} ${x + 8},${yy + s * 22} C${x + 8},${yy + s * 14} ${x + 3},${yy + s * 11} ${x},${yy + s * 9} Z` });
+  }
+}
+
+/** Rest glyph for a written value. level: 0 quarter, 1 eighth, 2 sixteenth, 3 thirty-second. Whole and half handled by caller. */
+export function restGlyph(S: Shapes, level: number, cx: number, cy: number) {
+  if (level <= 0) {
+    S.push({ t: "path", fill: false, w: 3.6, d: `M${cx - 3},${cy - 13} L${cx + 3.5},${cy - 5.5} L${cx - 2},${cy + 1} L${cx + 3.5},${cy + 7.5}` });
+    S.push({ t: "path", fill: true, w: 1.4, d: `M${cx + 3.5},${cy + 7.5} C${cx + 1},${cy + 6} ${cx - 2.5},${cy + 7} ${cx - 1},${cy + 11.5} C${cx - 6},${cy + 9} ${cx - 5},${cy + 3.5} ${cx + 1.5},${cy + 5.5} Z` });
+    return;
+  }
+  const hooks = Math.min(level, 3);
+  const top = cy - 4 - (hooks - 1) * 3;
+  for (let k = 0; k < hooks; k++) {
+    const hy = top + k * 7, hx = cx - 3 - k * 1.5;
+    S.push({ t: "circle", cx: hx, cy: hy, r: 2.1 });
+    S.push({ t: "path", fill: false, w: 1.3, d: `M${hx},${hy} C${hx + 2},${hy + 4} ${hx + 5},${hy + 4} ${cx + 4 - k * 1.5},${hy - 1}` });
+  }
+  line(S, cx + 4, top - 1, cx - 1 - (hooks - 1) * 2, top + 12 + (hooks - 1) * 5, 1.4);
+}
+
+export function wholeRest(S: Shapes, cx: number, lineY: number) { rect(S, cx - 6, lineY, 12, 4.5); }
+export function halfRest(S: Shapes, cx: number, lineY: number) { rect(S, cx - 6, lineY - 4.5, 12, 4.5); }
+
+export function percussionClef(S: Shapes, x: number, top: number) {
+  rect(S, x, top + SP, 3, 2 * SP);
+  rect(S, x + 6, top + SP, 3, 2 * SP);
+}
+
+export function timeSig(S: Shapes, x: number, top: number, num: number, den: number) {
+  text(S, x, top + 2 * SP - 1.5, String(num), 21, { anchor: "middle", serif: true, weight: 700 });
+  text(S, x, top + 4 * SP - 1.5, String(den), 21, { anchor: "middle", serif: true, weight: 700 });
+}
+
+/** One-bar repeat (simile) sign. */
+export function simileSign(S: Shapes, cx: number, top: number) {
+  const cy = top + 2 * SP;
+  line(S, cx - 6, cy + 7, cx + 6, cy - 7, 2.6);
+  S.push({ t: "circle", cx: cx - 6, cy: cy - 3.5, r: 2 });
+  S.push({ t: "circle", cx: cx + 6, cy: cy + 3.5, r: 2 });
+}

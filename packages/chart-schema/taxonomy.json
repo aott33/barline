@@ -1,0 +1,89 @@
+{
+  "version": "1.0",
+  "genre": ["rock", "pop", "funk", "soul", "blues", "jazz", "metal", "punk", "country", "hip-hop", "latin", "reggae", "gospel", "electronic", "world"],
+  "feel": ["straight", "swing", "shuffle", "halfTime", "doubleTime", "latin", "linear"],
+  "subdivision": ["quarter", "eighth", "sixteenth", "triplet", "sextuplet", "mixed"],
+  "kind": ["groove", "fill", "exercise", "etude", "rudiment", "song"],
+  "limbs": ["RH", "LH", "RF", "LF"],
+  "techniques": {
+    "hands": ["single strokes", "double strokes", "paradiddle", "flams", "drags", "buzz roll", "accents", "ghost notes", "cross-stick", "rimshot", "dynamics"],
+    "cymbals": ["open hi-hat", "hi-hat foot", "ride bell", "crash placement", "cymbal choke"],
+    "feet": ["kick doubles", "double kick", "four on the floor", "hi-hat splash"],
+    "coordination": ["hand-foot combinations", "linear", "displacement", "syncopation", "independence", "odd meter", "metric modulation", "tempo control"]
+  },
+  "tempoBuckets": [
+    { "id": "slow", "label": "Slow", "max": 79 },
+    { "id": "medium", "label": "Medium", "min": 80, "max": 119 },
+    { "id": "fast", "label": "Fast", "min": 120 }
+  ],
+  "difficulty": [
+    { "level": 1, "label": "Starting out", "summary": "Steady eighths on the cymbal, kick and snare on beats and ands, single-voice notation" },
+    { "level": 2, "label": "Getting comfortable", "summary": "Sixteenth-note kicks, open hi-hat, simple fills, first two-voice charts" },
+    { "level": 3, "label": "Grooving", "summary": "Ghost notes, sixteenth hi-hats, syncopated kick, triplet fills, dynamics" },
+    { "level": 4, "label": "Advancing", "summary": "Linear, displacement, doubles at speed, odd meters, hi-hat foot patterns" },
+    { "level": 5, "label": "Advanced", "summary": "Independence, metric modulation, extended fills, rudimental content around the kit" }
+  ],
+  "plainTerms": {
+    "ghost notes": "notes you barely hear, played very soft",
+    "accents": "notes you hit harder than the others",
+    "flams": "two sticks landing almost together, one just before the other",
+    "open hi-hat": "letting the hi-hat cymbals ring open for a note",
+    "hi-hat foot": "playing the hi-hat with your left foot",
+    "kick doubles": "two quick kicks in a row",
+    "four on the floor": "kick on every beat",
+    "linear": "no two limbs hit at the same time",
+    "displacement": "moving the snare off beats 2 and 4",
+    "syncopation": "putting notes between the beats",
+    "paradiddle": "the sticking pattern right left right right, left right left left",
+    "single-voice": "everything written on one stem, the way teachers write beginner beats"
+  },
+  "finder": {
+    "questions": [
+      {
+        "id": "music",
+        "text": "What do you want to play?",
+        "multi": true,
+        "options": [
+          { "label": "Rock and pop", "genre": ["rock", "pop"] },
+          { "label": "Funk and soul", "genre": ["funk", "soul"] },
+          { "label": "Jazz and blues", "genre": ["jazz", "blues"] },
+          { "label": "Metal and punk", "genre": ["metal", "punk"] },
+          { "label": "Latin and world", "genre": ["latin", "world", "reggae"] },
+          { "label": "Don't mind", "genre": [] }
+        ]
+      },
+      {
+        "id": "experience",
+        "text": "How long have you been playing?",
+        "options": [
+          { "label": "Under 6 months", "difficulty": [1, 2] },
+          { "label": "6 months to 2 years", "difficulty": [2, 3] },
+          { "label": "2 to 5 years", "difficulty": [3, 4] },
+          { "label": "Longer", "difficulty": [4, 5] }
+        ]
+      },
+      {
+        "id": "focus",
+        "text": "What are you working on right now?",
+        "options": [
+          { "label": "Keeping a steady beat", "kind": ["groove"], "difficulty": [1, 2], "techniques": ["tempo control"] },
+          { "label": "My feet", "techniques": ["kick doubles", "hi-hat foot", "four on the floor"], "limbs": ["RF", "LF"] },
+          { "label": "Fills", "kind": ["fill"] },
+          { "label": "Making it groove", "techniques": ["ghost notes", "dynamics", "accents"] },
+          { "label": "Faster hands", "kind": ["rudiment"], "techniques": ["single strokes", "double strokes", "paradiddle"] },
+          { "label": "Reading music", "notationStyle": "single", "difficulty": [1, 2], "kind": ["exercise"] }
+        ]
+      },
+      {
+        "id": "gear",
+        "text": "What are you practising on?",
+        "options": [
+          { "label": "Full kit" },
+          { "label": "Electronic kit" },
+          { "label": "Practice pad", "kind": ["rudiment"], "limbs": ["RH", "LH"] }
+        ]
+      }
+    ],
+    "defaultSort": ["difficulty", "tempo"]
+  }
+}
