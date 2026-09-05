@@ -1,0 +1,167 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent as RMouseEvent, MutableRefObject, PointerEvent as RPointerEvent } from "react";
+import type { Chart } from "@barline/chart-schema";
+import { engrave, type BarBox } from "barline-engrave";
+import type { LoopRange, PlayheadFrame } from "../playback";
+import { ShapeEl } from "./ShapeEl";
+import { barAt, loopLabel, loopSpans, moveLoopEnd, nearestBar, type LoopEnd } from "./loop";
+
+/** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
+export const MIN_WIDTH = 320;
+const PILL_W = 12, PILL_H = 36, HIT_W = 44;
+
+/** Where the transport's animation frames go; ChartView fills it so the playhead never passes through React state. */
+export type FrameSink = MutableRefObject<((f: PlayheadFrame | null) => void) | null>;
+
+export interface ChartViewProps {
+  chart: Chart;
+  counts: boolean;
+  labels: boolean;
+  barNumbers: boolean;
+  loop: LoopRange | null;
+  selected: number | null;
+  /** Chart bar index sounding now; -1 when idle or counting in. */
+  currentBar: number;
+  playing: boolean;
+  onTapBar(bar: number): void;
+  onLoopChange(loop: LoopRange): void;
+  frameSink: FrameSink;
+}
+
+export function ChartView({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, onTapBar, onLoopChange, frameSink }: ChartViewProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const playhead = useRef<SVGRectElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  // First measurement before paint, then follow resizes.
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const measure = () => setWidth(Math.max(MIN_WIDTH, Math.floor(el.clientWidth)));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const w = width ?? MIN_WIDTH;
+  const engraved = useMemo(() => engrave(chart, { width: w, counts, labels, barNumbers }), [chart, w, counts, labels, barNumbers]);
+  const { boxes, shapes, height } = engraved;
+
+  // Playhead: moved imperatively from the transport's frame callback.
+  useEffect(() => {
+    frameSink.current = (f) => {
+      const r = playhead.current;
+      if (!r) return;
+      const box = f ? boxes[f.bar] : undefined;
+      if (!f || !box) { r.setAttribute("visibility", "hidden"); return; }
+      r.setAttribute("x", String(box.xAtNumber(f.frac) - 1));
+      r.setAttribute("y", String(box.y));
+      r.setAttribute("height", String(box.h));
+      r.setAttribute("visibility", "visible");
+    };
+    return () => { frameSink.current = null; };
+  }, [boxes, frameSink]);
+
+  // Keep the sounding system in view above the dock while playing.
+  useEffect(() => {
+    if (!playing || currentBar < 0) return;
+    const box = boxes[currentBar];
+    const svg = svgRef.current;
+    if (!box || !svg) return;
+    const rect = svg.getBoundingClientRect();
+    const scale = rect.height / Math.max(1, height);
+    const top = rect.top + box.y * scale;
+    const bottom = top + box.h * scale;
+    const dock = document.querySelector<HTMLElement>("[data-dock]");
+    const limit = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+    if (top >= 72 && bottom <= limit - 12) return;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: window.scrollY + top - 88, behavior: reduce ? "auto" : "smooth" });
+  }, [playing, currentBar, boxes, height]);
+
+  const toSvg = (clientX: number, clientY: number) => {
+    const r = svgRef.current!.getBoundingClientRect();
+    return { x: (clientX - r.left) * (w / Math.max(1, r.width)), y: (clientY - r.top) * (height / Math.max(1, r.height)) };
+  };
+
+  // Loop handle dragging with pointer capture; a drag or handle tap swallows the click that follows.
+  const drag = useRef<{ end: LoopEnd; id: number } | null>(null);
+  const suppressClick = useRef(false);
+  const onHandleDown = (end: LoopEnd) => (ev: RPointerEvent<SVGGElement>) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch { /* not all pointers can be captured */ }
+    drag.current = { end, id: ev.pointerId };
+    suppressClick.current = true;
+  };
+  const onHandleMove = (ev: RPointerEvent<SVGGElement>) => {
+    const d = drag.current;
+    if (!d || !loop || ev.pointerId !== d.id) return;
+    const { x, y } = toSvg(ev.clientX, ev.clientY);
+    const bar = nearestBar(boxes, x, y);
+    if (bar === null) return;
+    const next = moveLoopEnd(loop, d.end, bar);
+    d.end = next.end;
+    if (next.loop.a !== loop.a || next.loop.b !== loop.b) onLoopChange(next.loop);
+  };
+  const onHandleUp = (ev: RPointerEvent<SVGGElement>) => {
+    if (drag.current?.id !== ev.pointerId) return;
+    drag.current = null;
+    try { ev.currentTarget.releasePointerCapture(ev.pointerId); } catch { /* already released */ }
+    // The click event, if any, is dispatched before this timeout runs.
+    setTimeout(() => { suppressClick.current = false; }, 0);
+  };
+  const onClick = (ev: RMouseEvent<SVGSVGElement>) => {
+    if (suppressClick.current) return;
+    const { x, y } = toSvg(ev.clientX, ev.clientY);
+    const bar = barAt(boxes, x, y);
+    if (bar !== null) onTapBar(bar);
+  };
+
+  const spans = loop ? loopSpans(boxes, loop) : [];
+  const cur = currentBar >= 0 ? boxes[currentBar] : undefined;
+  const sel = selected !== null ? boxes[selected] : undefined;
+  const startBox = loop ? boxes[loop.a] : undefined;
+  const endBox = loop ? boxes[loop.b] : undefined;
+  const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
+
+  return (
+    <div ref={host} className="chart-view">
+      <svg ref={svgRef} className="chart-svg" width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label} onClick={onClick}>
+        {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
+        {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
+        {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
+        {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
+        <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
+        {startBox && <Handle x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
+        {endBox && <Handle x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
+      </svg>
+    </div>
+  );
+}
+
+interface HandleProps {
+  x: number;
+  box: BarBox;
+  onDown(ev: RPointerEvent<SVGGElement>): void;
+  onMove(ev: RPointerEvent<SVGGElement>): void;
+  onUp(ev: RPointerEvent<SVGGElement>): void;
+}
+
+/** Amber grab pill on a loop edge, spanning the system, with a 44px-wide hit area. */
+function Handle({ x, box, onDown, onMove, onUp }: HandleProps) {
+  const cy = box.staffTop + 18;
+  const hitTop = Math.min(box.y, cy - 30);
+  const hitH = Math.max(box.y + box.h, cy + 30) - hitTop;
+  return (
+    <g className="loop-handle" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <line className="loop-handle__line" x1={x} y1={box.y} x2={x} y2={box.y + box.h} />
+      <rect className="loop-handle__pill" x={x - PILL_W / 2} y={cy - PILL_H / 2} width={PILL_W} height={PILL_H} rx={PILL_W / 2} />
+      <line className="loop-handle__grip" x1={x} y1={cy - 7} x2={x} y2={cy + 7} />
+      <rect className="loop-handle__hit" x={x - HIT_W / 2} y={hitTop} width={HIT_W} height={hitH} />
+    </g>
+  );
+}

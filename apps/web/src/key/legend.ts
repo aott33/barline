@@ -1,0 +1,108 @@
+import type { Articulation, Bar, Chart, Note } from "@barline/chart-schema";
+import { isTuplet } from "@barline/chart-schema";
+import { SP, bounds, drumDef, engrave, line, notehead, percussionClef, type Shape, type Shapes } from "barline-engrave";
+
+/** Every note in the chart, tuplets included. */
+export function eachNote(chart: Chart, fn: (n: Note) => void): void {
+  for (const bar of chart.bars) for (const v of bar.voices) for (const item of v.events) {
+    const events = isTuplet(item) ? item.events : [item];
+    for (const e of events) for (const n of e.notes ?? []) fn(n);
+  }
+}
+
+/** Drum ids struck anywhere in the chart, in first-seen order. */
+export function usedDrums(chart: Chart): string[] {
+  const out: string[] = [];
+  eachNote(chart, (n) => { if (!out.includes(n.drum)) out.push(n.drum); });
+  return out;
+}
+
+const ART_ORDER: Articulation[] = ["accent", "marcato", "ghost", "flam", "drag", "ruff", "rimshot", "crossStick", "rim", "open", "halfOpen", "closed", "bell", "edge", "choke", "dead"];
+
+export const ART_LABEL: Record<Articulation, string> = {
+  accent: "Accent", marcato: "Marcato", ghost: "Ghost note", flam: "Flam", drag: "Drag", ruff: "Ruff",
+  rimshot: "Rimshot", crossStick: "Cross stick", rim: "Rim", open: "Open", halfOpen: "Half open", closed: "Closed",
+  bell: "Bell", edge: "Edge", choke: "Choke", dead: "Dead stroke",
+};
+
+/** Articulations present in the chart with the drum they were first seen on, in notation order. */
+export function usedArticulations(chart: Chart): { art: Articulation; drum: string }[] {
+  const seen = new Map<Articulation, string>();
+  eachNote(chart, (n) => { for (const a of n.art ?? []) if (!seen.has(a)) seen.set(a, n.drum); });
+  return ART_ORDER.filter((a) => seen.has(a)).map((art) => ({ art, drum: seen.get(art)! }));
+}
+
+export interface LegendLabel { x: number; y: number; lines: string[]; muted?: string }
+export interface Legend { shapes: Shape[]; width: number; height: number; /** translate applied to shapes */ dx: number; labels: LegendLabel[] }
+
+const COL = 72;
+const LABEL_CHARS = 10;
+
+/** Split a label into at most two lines that fit a column. */
+function wrapLabel(s: string): string[] {
+  if (s.length <= LABEL_CHARS) return [s];
+  const words = s.split(" ");
+  if (words.length === 1) return [s];
+  let first = words[0]!;
+  let i = 1;
+  while (i < words.length && (first + " " + words[i]!).length <= LABEL_CHARS) first += " " + words[i++]!;
+  return [first, words.slice(i).join(" ")];
+}
+
+function ledgers(S: Shapes, x: number, y: number, pos: number) {
+  if (pos <= -1) for (let l = -1; l >= pos; l--) line(S, x - 8, y + (l - pos) * SP, x + 8, y + (l - pos) * SP, 1);
+  if (pos >= 5) for (let l = 5; l <= pos; l++) line(S, x - 8, y - (pos - l) * SP, x + 8, y - (pos - l) * SP, 1);
+}
+
+/** The drums this chart uses, each at its staff position with its name beneath, low drums first. */
+export function drumKeyRow(chart: Chart): Legend {
+  const drums = usedDrums(chart)
+    .map((id) => ({ id, def: drumDef(chart, id) }))
+    .sort((p, q) => q.def.staffPosition - p.def.staffPosition);
+  const top = 28;
+  const x0 = 12 + 24 + 6;
+  const width = x0 + drums.length * COL + 8;
+  const S: Shapes = [];
+  for (let i = 0; i < 5; i++) line(S, 8, top + i * SP, width - 8, top + i * SP, 1, undefined, "staff");
+  percussionClef(S, 14, top);
+  const labelY = top + 4 * SP + 30;
+  const labels: LegendLabel[] = drums.map((d, i) => {
+    const x = x0 + i * COL + COL / 2;
+    const y = top + d.def.staffPosition * SP;
+    ledgers(S, x, y, d.def.staffPosition);
+    notehead(S, d.def.notehead, x, y);
+    return { x, y: labelY, lines: wrapLabel(d.def.label) };
+  });
+  return { shapes: S, width, height: labelY + 22, dx: 0, labels };
+}
+
+/**
+ * Articulations present in the chart, engraved by the real engraver: a
+ * throwaway chart of one-beat bars, one mark per bar, with the clef, time
+ * signature and lead-in bar cropped away so only the marked notes remain.
+ */
+export function articulationExcerpt(chart: Chart): Legend | null {
+  const items = usedArticulations(chart);
+  if (!items.length) return null;
+  const rest: Bar = { voices: [{ stem: "up", events: [{ dur: "1/4", rest: true }] }] };
+  const mini: Chart = {
+    schemaVersion: "1.0", id: "legend", title: "legend",
+    timeSignature: { num: 1, den: 4 }, tempo: { bpm: 100 }, kit: chart.kit,
+    bars: [rest, ...items.map((it): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: it.drum, art: [it.art] }] }] }] }))],
+  };
+  const BAR = 120;
+  const e = engrave(mini, { width: 52 + BAR * (items.length + 1), counts: false, labels: false, barNumbers: false });
+  const first = e.boxes[1], last = e.boxes[e.boxes.length - 1];
+  if (!first || !last || first.y !== last.y) return null;
+  const x0 = first.x;
+  const shapes = e.shapes.filter((s) => (s.k === undefined || s.k === "note") && bounds([s]).minX >= x0 - 1);
+  const S: Shapes = [];
+  const xEnd = last.x + last.w;
+  for (let i = 0; i < 5; i++) line(S, x0 - 6, first.staffTop + i * SP, xEnd, first.staffTop + i * SP, 1, undefined, "staff");
+  const dx = 8 - x0 + 6;
+  const labelY = first.y + first.h + 18;
+  const labels: LegendLabel[] = e.boxes.slice(1).map((b, i) => ({
+    x: b.x + b.w / 2 + dx, y: labelY, lines: [ART_LABEL[items[i]!.art]], muted: drumDef(chart, items[i]!.drum).label,
+  }));
+  return { shapes: [...S, ...shapes], width: xEnd + dx + 8, height: labelY + 22, dx, labels };
+}
