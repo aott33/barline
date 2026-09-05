@@ -469,6 +469,13 @@ input { font: inherit; color: inherit; }
 
 /* Chart tools folded into the dock row. Only the compact landscape layout shows them; elsewhere the toolbar carries them. */
 .dock__tools { display: none; flex: 0 0 auto; gap: 2px; margin-left: auto; }
+
+/* Play on the right: mirror the row by order so the flex rows and the desktop grid all flip,
+   while the tempo cluster keeps its own left-to-right order. */
+.dock--play-right .dock__play { order: 4; }
+.dock--play-right .tempo { order: 3; }
+.dock--play-right .dock__toggles { order: 2; }
+.dock--play-right .dock__tools { order: 1; margin-left: 0; margin-right: auto; }
 .dock__tool {
   display: inline-flex;
   align-items: center;
@@ -641,6 +648,8 @@ input { font: inherit; color: inherit; }
   .dock__play-count { font-size: 20px; }
   .tempo__readout { min-width: 72px; }
   .dock__toggles { justify-self: end; flex: none; gap: 8px; }
+  .dock--play-right .dock__play { justify-self: end; }
+  .dock--play-right .dock__toggles { justify-self: start; }
   .dock__toggle { flex: 0 0 auto; min-width: 72px; padding: 0 16px; font-size: 12px; letter-spacing: 0.02em; }
   .dock__toggle .toggle__state { white-space: nowrap; letter-spacing: 0.04em; }
   .dock__sheet-inner { grid-template-columns: 1fr 1fr; gap: 20px 32px; padding: 8px 20px 20px; }

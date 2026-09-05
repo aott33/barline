@@ -114,18 +114,18 @@ describe("loadSettings and saveSettings", () => {
 describe("global settings", () => {
   it("defaults to keeping the screen on and round-trips", () => {
     const s = fakeStorage();
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true });
-    expect(loadGlobalSettings(null)).toEqual({ keepAwake: true });
-    saveGlobalSettings(s, { keepAwake: false });
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right" });
+    expect(loadGlobalSettings(null)).toEqual({ keepAwake: true, playSide: "right" });
+    saveGlobalSettings(s, { keepAwake: false, playSide: "left" });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left" });
     expect(Object.keys(s.data)).toEqual([PREFS_KEY]);
   });
 
   it("ignores corrupt or wrongly typed preferences and never throws", () => {
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual({ keepAwake: true });
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes" }) }))).toEqual({ keepAwake: true });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual({ keepAwake: true, playSide: "right" });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes", playSide: "up" }) }))).toEqual({ keepAwake: true, playSide: "right" });
     const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
-    expect(() => saveGlobalSettings(broken, { keepAwake: false })).not.toThrow();
-    expect(loadGlobalSettings(broken)).toEqual({ keepAwake: true });
+    expect(() => saveGlobalSettings(broken, { keepAwake: false, playSide: "left" })).not.toThrow();
+    expect(loadGlobalSettings(broken)).toEqual({ keepAwake: true, playSide: "right" });
   });
 });

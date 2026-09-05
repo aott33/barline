@@ -23,12 +23,16 @@ export const STORAGE_KEY = "barline.settings.v1";
 export const PREFS_KEY = "barline.prefs.v1";
 
 /** Preferences that are not about one chart, persisted in localStorage. */
+export type PlaySide = "left" | "right";
+
 export interface GlobalSettings {
   /** Ask the browser to keep the screen on while a chart plays. */
   keepAwake: boolean;
+  /** Which end of the dock holds the Play button, so it sits under the near thumb. */
+  playSide: PlaySide;
 }
 
-export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true };
+export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right" };
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
@@ -129,7 +133,10 @@ export function saveSettings(storage: StorageLike | null | undefined, chartId: s
 /** Stored global preferences over the defaults, each field validated. */
 export function loadGlobalSettings(storage: StorageLike | null | undefined): GlobalSettings {
   const entry = readJson(storage, PREFS_KEY);
-  return { keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake };
+  return {
+    keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake,
+    playSide: entry.playSide === "left" || entry.playSide === "right" ? entry.playSide : DEFAULT_GLOBAL.playSide,
+  };
 }
 
 /** Writes the global preferences. Never throws. */

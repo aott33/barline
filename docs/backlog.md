@@ -29,7 +29,7 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M2-11 Pass counter: a small count of loop passes in the dock, so "play it clean ten times" is measurable | todo
 - [ ] M2-12 Tap tempo: tap the tempo readout four times on the beat to set the bpm, for matching a song in your head | todo
 - [ ] M2-13 Level balance: one slider for the click and voice against the kit | todo
-- [ ] M2-14 Thumb side: a "Play button on the right" preference that mirrors the dock so Play sits under the near thumb in portrait and landscape; note in help that Space and Bluetooth page-turner pedals start and stop playback | todo
+- [x] M2-14 Thumb side: a "Play button on the right" preference that mirrors the dock so Play sits under the near thumb in portrait and landscape; note in help that Space and Bluetooth page-turner pedals start and stop playback | done
 
 ## Changelog
 

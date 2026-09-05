@@ -167,6 +167,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         countRef={countEl}
         keepAwake={prefs.keepAwake}
         onKeepAwake={(v) => setPrefs((q) => ({ ...q, keepAwake: v }))}
+        playSide={prefs.playSide}
+        onPlaySide={(side) => setPrefs((q) => ({ ...q, playSide: side }))}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

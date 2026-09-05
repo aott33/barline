@@ -2,7 +2,7 @@ import type { PointerEvent as RPointerEvent } from "react";
 import { useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
-import { BPM_MAX, BPM_MIN } from "../settings";
+import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { PlayIcon, StopIcon } from "../icons";
 
@@ -23,6 +23,8 @@ export interface PracticeDockProps {
   /** Filled imperatively with the count word that just sounded; empty when idle. */
   countRef?: RefObject<HTMLSpanElement>;
   keepAwake: boolean;
+  playSide: PlaySide;
+  onPlaySide(side: PlaySide): void;
   onKeepAwake(on: boolean): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
@@ -85,7 +87,7 @@ export function PracticeDock(p: PracticeDockProps) {
   const onDockPointerCancel = () => { swipe.current = null; };
 
   return (
-    <div className="dock" data-dock role="region" aria-label="Practice controls"
+    <div className={"dock" + (p.playSide === "right" ? " dock--play-right" : "")} data-dock role="region" aria-label="Practice controls"
       onPointerDown={onDockPointerDown} onPointerUp={onDockPointerUp} onPointerCancel={onDockPointerCancel}>
       <button type="button" className="dock__grab" aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
         <span className="dock__grab-bar" aria-hidden="true" />
@@ -149,8 +151,9 @@ export function PracticeDock(p: PracticeDockProps) {
             <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
             <div className="sheet-row">
               <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
+              <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
-            <p className="sheet-note">Stops the screen dimming while the chart plays. Some browsers do not support this.</p>
+            <p className="sheet-note">Stops the screen dimming while the chart plays; some browsers do not support this. Put Play under the thumb that holds the phone. Space also starts and stops playback, as do Bluetooth page-turner pedals.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
