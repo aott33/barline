@@ -481,8 +481,9 @@ describe("count modes", () => {
     clock.advance(4 * QUARTER84 + 0.1);
     const words = spokenUpTo(kit, t0, 4 * QUARTER84, QUARTER84);
     expect(words.slice(0, 5)).toEqual(["1@0", "+@0.5", "2@1", `trip@${4 / 3}`, `let@${5 / 3}`]);
-    // The fixture's fill bar has triplets on beats 2 and 3 and a tremolo quarter on beat 4.
-    expect(words.slice(5)).toEqual([`3@2`, `trip@${7 / 3}`, `let@${8 / 3}`, "4@3", "+@3.5"]);
+    // The fixture's fill bar has triplets on beats 2 and 3 and a tremolo quarter on beat 4,
+    // so beat 4 counts as a bare "4": nothing shorter than a quarter happens in it.
+    expect(words.slice(5)).toEqual([`3@2`, `trip@${7 / 3}`, `let@${8 / 3}`, "4@3"]);
     const trip = kit.says().find((c) => c.word === "trip")!;
     expect(near(trip.time, t0 + QUARTER84 * (4 / 3))).toBe(true);
     expect(late).toEqual([]);

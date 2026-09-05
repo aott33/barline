@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import type { Chart, Voice } from "@barline/chart-schema";
+import type { Chart, TimeSignature, Voice } from "@barline/chart-schema";
 import { F } from "../src/rational";
 import schema from "@barline/chart-schema/schema";
 import { KEY, beamGroups, beamLevel, beatGroups, countLabels, placeVoice, voiceLength } from "../src/rhythm";
@@ -50,6 +50,12 @@ describe("beaming", () => {
   it("compound meter beams in threes", () => {
     const v: Voice = { stem: "up", events: eighths(6).events };
     expect(beamGroups(placeVoice(v), { num: 6, den: 8 }).map((x) => x.length)).toEqual([3, 3]);
+  });
+  it("odd quarter meters beam per beat: 3/4 eighths give 2+2+2, 4/4 still 4+4", () => {
+    expect(beamGroups(placeVoice(eighths(6)), { num: 3, den: 4 }).map((x) => x.length)).toEqual([2, 2, 2]);
+    expect(beamGroups(placeVoice(eighths(10)), { num: 5, den: 4 }).map((x) => x.length)).toEqual([2, 2, 2, 2, 2]);
+    expect(beamGroups(placeVoice(eighths(8)), { num: 4, den: 4 }).map((x) => x.length)).toEqual([4, 4]);
+    expect(beamGroups(placeVoice(eighths(4)), { num: 2, den: 4 }).map((x) => x.length)).toEqual([4]);
   });
 });
 
@@ -142,7 +148,25 @@ describe("countLabels", () => {
     const trip = { tuplet: { actual: 3, normal: 2, base: "1/8" as const }, events: [{ dur: "1/8" as const, notes: [{ drum: "snare" }] }, { dur: "1/8" as const, notes: [{ drum: "tom1" }] }, { dur: "1/8" as const, notes: [{ drum: "tom2" }] }] };
     const v: Voice = { stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, trip, { dur: "1/4", rest: true }, { dur: "1/4", rest: true }] };
     const c = countLabels(bar(v), { num: 4, den: 4 });
-    expect(show(c)).toEqual(["1@0/1", "+@1/8", "2@1/4", "trip@1/3", "let@5/12", "3@1/2", "+@5/8", "4@3/4", "+@7/8"]);
+    // beats 1, 3 and 4 hold only quarter values, so they count as bare numbers
+    expect(show(c)).toEqual(["1@0/1", "2@1/4", "trip@1/3", "let@5/12", "3@1/2", "4@3/4"]);
+  });
+  it("counts a bar of quarter notes as 1 2 3 4", () => {
+    const q: Voice = { stem: "up", events: Array.from({ length: 4 }, () => ({ dur: "1/4" as const, notes: [{ drum: "snare" }] })) };
+    expect(show(countLabels(bar(q), { num: 4, den: 4 }))).toEqual(["1@0/1", "2@1/4", "3@1/2", "4@3/4"]);
+    // an eighth-level onset in another voice brings the "+" back on that beat only
+    const kick: Voice = { stem: "down", events: [{ dur: "1/4", rest: true }, { dur: "1/8", rest: true }, { dur: "1/8", notes: [{ drum: "kick" }] }, { dur: "1/2", rest: true }] };
+    expect(show(countLabels(bar(q, kick), { num: 4, den: 4 }))).toEqual(["1@0/1", "2@1/4", "+@3/8", "3@1/2", "4@3/4"]);
+  });
+  it("counts every eighth in 7/8 [2,2,3]: 1 2 3 4 5 6 7", () => {
+    const ts: TimeSignature = { num: 7, den: 8, beaming: [2, 2, 3] };
+    expect(show(countLabels(bar(eighths(7)), ts))).toEqual(["1@0/1", "2@1/8", "3@1/4", "4@3/8", "5@1/2", "6@5/8", "7@3/4"]);
+    const v: Voice = { stem: "up", events: [...eighths(5).events, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }] };
+    expect(show(countLabels(bar(v), ts))).toEqual(["1@0/1", "2@1/8", "3@1/4", "4@3/8", "5@1/2", "6@5/8", "+@11/16", "7@3/4"]);
+  });
+  it("counts 5/8 [3,2] as 1 2 3 4 5 and 3/4 eighths as 1 + 2 + 3 +", () => {
+    expect(show(countLabels(bar(eighths(5)), { num: 5, den: 8, beaming: [3, 2] })).map((s) => s.split("@")[0])).toEqual(["1", "2", "3", "4", "5"]);
+    expect(show(countLabels(bar(eighths(6)), { num: 3, den: 4 }))).toEqual(["1@0/1", "+@1/8", "2@1/4", "+@3/8", "3@1/2", "+@5/8"]);
   });
   it("counts every eighth in 6/8, and the sixteenth rule looks across both voices", () => {
     expect(show(countLabels(bar(eighths(6)), { num: 6, den: 8 }))).toEqual(["1@0/1", "2@1/8", "3@1/4", "4@3/8", "5@1/2", "6@5/8"]);

@@ -19,7 +19,7 @@ china -1.5, crash -1 (ledger line), splash -1, hihat -0.5, ride 0, tom1 0.5, tom
 
 ## Beaming (derived, never stored)
 
-- Simple meters: eighths beam across the half bar when the half bar has only plain eighths (4/4: 1-and-2-and, 3-and-4-and). Any sixteenth, rest, dot or tuplet in that half bar breaks it into per-beat groups.
+- Even quarter meters (2/4, 4/4): eighths beam across the half bar when the half bar has only plain eighths (4/4: 1-and-2-and, 3-and-4-and). Any sixteenth, rest, dot or tuplet in that half bar breaks it into per-beat groups. Odd quarter meters (3/4, 5/4) beam per beat: 2+2+2 in 3/4.
 - Sixteenths always beam per beat. Secondary beams break at the beat; a lone sixteenth gets a stub toward the note it belongs with.
 - Compound meters beam per dotted-quarter group. `timeSignature.beaming` overrides for irregular meters, e.g. 5/4 as [3,2].
 

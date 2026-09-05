@@ -91,7 +91,7 @@ Playback interprets articulations as sample selection and velocity; `velocity` o
 
 Beams are derived, never stored. Rules for 1.0:
 
-- Simple meters: eighth notes are beamed per half bar when the half bar contains only eighth notes (4/4: 1-and-2-and under one beam, 3-and-4-and under another). Any sixteenth, rest or longer note in that half bar breaks it into per-beat groups.
+- Even quarter meters (2/4, 4/4): eighth notes are beamed per half bar when the half bar contains only eighth notes (4/4: 1-and-2-and under one beam, 3-and-4-and under another). Any sixteenth, rest or longer note in that half bar breaks it into per-beat groups. Odd quarter meters (3/4, 5/4) beam per beat, so six eighths in 3/4 read 2+2+2.
 - Sixteenths are always beamed per beat.
 - Compound meters (6/8, 12/8): beam per dotted-quarter group.
 - `timeSignature.beaming` overrides the grouping for irregular meters (5/4 as [3,2]).
@@ -99,7 +99,7 @@ Beams are derived, never stored. Rules for 1.0:
 
 ## Counts
 
-Renderers may draw counts above the staff derived from the time signature and the finest subdivision present in the bar: "1 + 2 + 3 + 4 +" for eighths, "1 e + a" for sixteenths, "1 trip let" for triplets. Never stored.
+Renderers may draw counts above the staff derived from the time signature and the finest subdivision present in each beat: "1 2 3 4" over quarters, "1 + 2 +" where eighths occur, "1 e + a" for sixteenths, "1 trip let" for triplets. Compound and irregular meters count every written unit ("1 2 3 4 5 6 7" in 7/8), adding "+" only under a sixteenth. Counts name onsets; a syllable never sits where nothing can happen. Never stored.
 
 ## Repeats
 

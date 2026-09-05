@@ -1,6 +1,6 @@
 import type { Bar, Chart, Note, TimeSignature } from "@barline/chart-schema";
 import { Frac, F } from "./rational";
-import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, countLabels, placeVoice, type Placed } from "./rhythm";
+import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, countLabels, countUnit, placeVoice, type Placed } from "./rhythm";
 import { SP, type Shapes, line, rect, dot, text, notehead, flag, restGlyph, wholeRest, halfRest, percussionClef, timeSig, simileSign, circlePath, tempoMark } from "./glyphs";
 
 export interface EngraveOptions {
@@ -227,7 +227,9 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: Sys
       if (tempoChanged) hx = tempoMark(S, hx, y, bpm);
       // right-anchored items keep clear of the next bar's number and section
       let rx = bx + barW - (bi === b - 1 ? 4 : 14);
-      if (bar.repeatEnd) { text(S, rx, y, `x${bar.repeatEnd}`, 11, { anchor: "end", weight: 700, k: "header" }); rx -= 26; }
+      // "xN" only when the bar repeats more than twice; a first ending already
+      // says the section comes round again, so it carries no count.
+      if (bar.repeatEnd && bar.repeatEnd > 2 && !bar.ending) { text(S, rx, y, `x${bar.repeatEnd}`, 11, { anchor: "end", weight: 700, k: "header" }); rx -= 26; }
       if (bar.text) text(S, rx, y, bar.text, 10, { anchor: "end", italic: true, k: "header" });
     });
     if (opts.counts && !bar.simile) counts.push((y) => drawCounts(S, bar, ts, xAt, y));
@@ -284,12 +286,20 @@ function drawLabels(S: Shapes, chart: Chart, drums: string[], top: number, left:
   });
 }
 
-/** Print forms of the count syllables that are too long for the counts row. */
-const COUNT_PRINT: Record<string, string> = { trip: "t", let: "l" };
+const COUNT_SIZE = 10, COUNT_SIZE_TIGHT = 9, TIGHT_BEAT_PX = 60;
 
+/**
+ * The counts row. Labels print at the count font; when a bar carries the
+ * three-syllable "trip let" and its beats are narrower than about 60px the
+ * whole bar's labels drop to 9px so the words still fit without abbreviating.
+ */
 function drawCounts(S: Shapes, bar: Bar, ts: TimeSignature, xAt: (p: Frac) => number, y: number) {
-  for (const { pos, label } of countLabels(bar, ts)) {
-    text(S, xAt(pos), y, COUNT_PRINT[label] ?? label, 10, { anchor: "middle", k: "count" });
+  const labels = countLabels(bar, ts);
+  const beatPx = xAt(countUnit(ts)) - xAt(Frac.zero);
+  const tight = beatPx < TIGHT_BEAT_PX && labels.some((l) => l.label === "trip");
+  const size = tight ? COUNT_SIZE_TIGHT : COUNT_SIZE;
+  for (const { pos, label } of labels) {
+    text(S, xAt(pos), y, label, size, { anchor: "middle", k: "count" });
   }
 }
 
