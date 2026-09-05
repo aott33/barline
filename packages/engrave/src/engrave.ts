@@ -1,6 +1,6 @@
 import type { Bar, Chart, Note, TimeSignature } from "@barline/chart-schema";
 import { Frac, F } from "./rational";
-import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, isCompound, placeVoice, type Placed } from "./rhythm";
+import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, countLabels, placeVoice, type Placed } from "./rhythm";
 import { SP, type Shapes, line, rect, dot, text, notehead, flag, restGlyph, wholeRest, halfRest, percussionClef, timeSig, simileSign, circlePath, tempoMark } from "./glyphs";
 
 export interface EngraveOptions {
@@ -284,24 +284,13 @@ function drawLabels(S: Shapes, chart: Chart, drums: string[], top: number, left:
   });
 }
 
+/** Print forms of the count syllables that are too long for the counts row. */
+const COUNT_PRINT: Record<string, string> = { trip: "t", let: "l" };
+
 function drawCounts(S: Shapes, bar: Bar, ts: TimeSignature, xAt: (p: Frac) => number, y: number) {
-  const beats = beatGroups(ts);
-  const placedAll = bar.voices.flatMap((v) => placeVoice(v));
-  const put = (x: number, s: string) => text(S, x, y, s, 10, { anchor: "middle", k: "count" });
-  if (isCompound(ts)) {
-    const unit = F(1, ts.den);
-    for (let k = 0; k < ts.num; k++) put(xAt(unit.mul(k)), String(k + 1));
-    return;
+  for (const { pos, label } of countLabels(bar, ts)) {
+    text(S, xAt(pos), y, COUNT_PRINT[label] ?? label, 10, { anchor: "middle", k: "count" });
   }
-  beats.forEach((b, i) => {
-    const inBeat = placedAll.filter((p) => p.pos.gte(b.start) && p.pos.lt(b.end));
-    const beatLen = b.end.sub(b.start);
-    const hasTriplet = inBeat.some((p) => p.tuplet && p.tuplet.actual === 3);
-    const hasSixteenth = inBeat.some((p) => !p.tuplet && p.written.lte(F(1, 16)));
-    const n = String(i + 1);
-    const labels = hasTriplet ? [n, "t", "l"] : hasSixteenth ? [n, "e", "+", "a"] : [n, "+"];
-    labels.forEach((l, k) => put(xAt(b.start.add(beatLen.mul(F(k, labels.length)))), l));
-  });
 }
 
 // ---- Measuring and packing -----------------------------------------------

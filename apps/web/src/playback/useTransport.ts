@@ -2,16 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { createSynthKit } from "./synthKit";
+import { createVoiceKit, sharedClipStore, type VoiceKit } from "./voiceKit";
 import { createTransport } from "./transport";
-import type { LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
+import type { CountMode, LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
 
 export interface UseTransportOptions {
   /** Target tempo in quarter-note bpm; the chart plays at bpm / chartBpm. */
   bpm: number;
   loop: LoopRange | null;
-  click: boolean;
+  countMode: CountMode;
   countIn: boolean;
   onFrame?: (f: PlayheadFrame | null) => void;
+  /** The count word that just sounded, or null when playback stops. */
+  onCount?: (label: string | null) => void;
 }
 
 export interface UseTransport {
@@ -42,6 +45,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   const [state, setState] = useState<TransportState>(IDLE);
   const ctxRef = useRef<AudioContext | null>(null);
   const transportRef = useRef<Transport | null>(null);
+  const kitRef = useRef<VoiceKit | null>(null);
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
@@ -52,6 +56,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   useEffect(() => () => {
     transportRef.current?.dispose();
     transportRef.current = null;
+    kitRef.current = null;
   }, [chart]);
 
   // Close the AudioContext on unmount only.
@@ -63,7 +68,14 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
 
   useEffect(() => { transportRef.current?.setRate(rate); }, [rate]);
   useEffect(() => { transportRef.current?.setLoop(opts.loop); }, [opts.loop?.a, opts.loop?.b, opts.loop?.aBeat, opts.loop?.bBeat]);
-  useEffect(() => { transportRef.current?.setClick(opts.click); }, [opts.click]);
+  const spoken = opts.countMode === "beats" || opts.countMode === "counts";
+  useEffect(() => { transportRef.current?.setCountMode(opts.countMode); }, [opts.countMode]);
+  // Start loading the voice clips as soon as a spoken mode is chosen, so the first beat is a word and not a click.
+  useEffect(() => {
+    if (!spoken) return;
+    try { sharedClipStore().prefetch(); } catch { /* no fetch here */ }
+    kitRef.current?.preload();
+  }, [spoken]);
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
 
   const play = useCallback(() => {
@@ -77,17 +89,21 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
     }
     if (!transportRef.current) {
       const audio = ctx;
+      const kit = createVoiceKit(audio, createSynthKit(audio));
+      kitRef.current = kit;
       const t = createTransport({
         chart,
-        kit: createSynthKit(audio),
+        kit,
         now: () => audio.currentTime,
         onState: setState,
         onFrame: (f) => optsRef.current.onFrame?.(f),
+        onCount: (l) => optsRef.current.onCount?.(l),
       });
       const o = optsRef.current;
       t.setRate(o.bpm > 0 && chartBpm > 0 ? o.bpm / chartBpm : 1);
       t.setLoop(o.loop);
-      t.setClick(o.click);
+      t.setCountMode(o.countMode);
+      if (o.countMode === "beats" || o.countMode === "counts") kit.preload();
       t.setCountIn(o.countIn);
       transportRef.current = t;
     }

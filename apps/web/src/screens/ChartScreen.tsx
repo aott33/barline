@@ -5,10 +5,10 @@ import { chartMeta } from "../charts";
 import { LIBRARY_HREF } from "../route";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
-import { PracticeDock } from "../dock/PracticeDock";
+import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { NotationHelp } from "../key/NotationHelp";
-import { useTransport, type LoopRange } from "../playback";
-import { clampBpm, defaultSettings, loadSettings, safeStorage, saveSettings, type ChartSettings } from "../settings";
+import { useTransport, useWakeLock, type LoopRange } from "../playback";
+import { clampBpm, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 
 type Sheet = "none" | "settings" | "help";
@@ -21,13 +21,17 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx));
+  const [prefs, setPrefs] = useState<GlobalSettings>(() => loadGlobalSettings(storage));
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>("none");
   const lastLoop = useRef<LoopRange | null>(settings.loop);
   const frameSink: FrameSink = useRef(null);
+  // The count readout is written straight into the DOM on every beat, like the playhead, to keep React out of the hot path.
+  const countEl = useRef<HTMLSpanElement>(null);
 
   useEffect(() => { document.title = `${chart.title} · Barline`; }, [chart.title]);
   useEffect(() => { saveSettings(storage, chart.id, settings); }, [storage, chart.id, settings]);
+  useEffect(() => { saveGlobalSettings(storage, prefs); }, [storage, prefs]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
   // Every loop is stored in normal form, so whole-bar and beat loops compare and persist consistently.
@@ -41,10 +45,12 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   const transport = useTransport(chart, {
     bpm: settings.bpm,
     loop: settings.loop,
-    click: settings.click,
+    countMode: settings.countMode,
     countIn: settings.countIn,
     onFrame: (f) => frameSink.current?.(f),
+    onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
+  useWakeLock(prefs.keepAwake && transport.state.playing);
 
   const onTapBar = (bar: number) => {
     const next = loopFromTap({ loop: settings.loop, selected }, bar);
@@ -65,9 +71,9 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     if (wasPlaying) transport.play();
   };
 
-  // Keyboard: Space plays, arrows nudge tempo, [ ] set loop ends at the selected (or sounding) bar, Escape closes sheets.
-  const live = useRef({ settings, selected, transport, setLoop, setBpm });
-  live.current = { settings, selected, transport, setLoop, setBpm };
+  // Keyboard: Space plays, arrows nudge tempo, [ ] set loop ends at the selected (or sounding) bar, C cycles the count mode, Escape closes sheets.
+  const live = useRef({ settings, selected, transport, setLoop, setBpm, update });
+  live.current = { settings, selected, transport, setLoop, setBpm, update };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -82,6 +88,10 @@ export function ChartScreen({ chart }: { chart: Chart }) {
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
         live.current.setBpm(s.bpm + (e.key === "ArrowUp" ? 1 : -1));
+      } else if (e.key === "c" || e.key === "C") {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        e.preventDefault();
+        live.current.update({ countMode: nextCountMode(s.countMode) });
       } else if (e.key === "[" || e.key === "]") {
         const bar = sel ?? (tr.state.bar >= 0 ? tr.state.bar : null);
         if (bar === null) return;
@@ -152,8 +162,11 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         onToggleLoop={toggleLoop}
         onLoopWhole={loopWhole}
         onLoopClear={loopClear}
-        click={settings.click}
-        onClick={(v) => update({ click: v })}
+        countMode={settings.countMode}
+        onCountMode={(m) => update({ countMode: m })}
+        countRef={countEl}
+        keepAwake={prefs.keepAwake}
+        onKeepAwake={(v) => setPrefs((q) => ({ ...q, keepAwake: v }))}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

@@ -188,6 +188,9 @@ input { font: inherit; color: inherit; }
 .segmented__item:hover { color: var(--text); }
 .segmented__item:active { background: var(--toggle-off); }
 .segmented__item[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); }
+/* A segmented control that fills its row and shares the width between its items. */
+.segmented--fill { display: flex; flex-wrap: wrap; width: 100%; overflow: visible; }
+.segmented--fill .segmented__item { flex: 1 1 auto; padding: 0 10px; }
 
 .field {
   display: block;
@@ -451,8 +454,14 @@ input { font: inherit; color: inherit; }
 .tempo__readout:active { background: var(--toggle-press); }
 .tempo__bpm { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tempo__label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+/* The count word that just sounded takes the label's line while something plays; empty means idle. */
+.tempo__count { display: none; font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo__count:not(:empty) { display: inline; }
+.tempo__count:not(:empty) + .tempo__label { display: none; }
 .dock__toggles { display: flex; flex: 1 1 auto; min-width: 0; gap: 4px; }
-.dock__toggle { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 11px; letter-spacing: 0.01em; }
+.dock__toggle { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 11px; letter-spacing: 0.01em; }
+/* On a phone the three toggles are about 57px wide, so a two-word state ("As written") wraps rather than clips. */
+.dock__toggle .toggle__state { white-space: normal; text-align: center; letter-spacing: 0.02em; line-height: 1.1; }
 
 /* Sheet sections */
 .sheet-section { display: grid; gap: 12px; }
@@ -610,6 +619,7 @@ input { font: inherit; color: inherit; }
   .tempo__readout { min-width: 72px; }
   .dock__toggles { justify-self: end; flex: none; gap: 8px; }
   .dock__toggle { flex: 0 0 auto; min-width: 72px; padding: 0 16px; font-size: 12px; letter-spacing: 0.02em; }
+  .dock__toggle .toggle__state { white-space: nowrap; letter-spacing: 0.04em; }
   .dock__sheet-inner { grid-template-columns: 1fr 1fr; gap: 20px 32px; padding: 8px 20px 20px; }
   .sheet-section--wide { grid-column: 1 / -1; }
   .sheet, .scrim { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }

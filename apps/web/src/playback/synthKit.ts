@@ -118,11 +118,14 @@ export function createSynthKit(ctx: AudioContext): Kit {
     tone(t, f, f, 0.035, 0.45, "square");
   };
 
+  // The preview kit has no voice: a spoken count is a click here.
+  const say = (_word: string, t: number, accent: boolean) => click(t, accent);
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     try { master.disconnect(); } catch { /* already gone */ }
   };
 
-  return { hit, click, dispose };
+  return { hit, click, say, dispose };
 }

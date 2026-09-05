@@ -1,5 +1,5 @@
 import type { Chart, Note } from "@barline/chart-schema";
-import { DEFAULT_TS, barContexts, barLength, beatGroups, buildTimeline, type TimelineBar } from "barline-engrave";
+import { DEFAULT_TS, barContexts, barLength, beatGroups, buildTimeline, countLabels, type TimelineBar } from "barline-engrave";
 import type { Kit } from "./kit";
 import { velocityFor } from "./kit";
 
@@ -16,6 +16,16 @@ export interface TransportState {
 export interface PlayheadFrame { seq: number; bar: number; /** 0..1 through the bar */ frac: number }
 
 /**
+ * What sounds on the beat: nothing, the metronome click, a spoken beat number
+ * per beat group ("1 2 3 4"), or the counts as the chart writes them above the
+ * staff ("1 e + a", "2 trip let").
+ */
+export type CountMode = "off" | "click" | "beats" | "counts";
+export const COUNT_MODES: readonly CountMode[] = ["off", "click", "beats", "counts"];
+/** Beat numbers above this have no voice clip and fall back to the click. */
+export const MAX_SPOKEN_BEAT = 12;
+
+/**
  * A chart-bar range to loop, following repeats. `a` and `b` are inclusive bar
  * indices. `aBeat` is the beat group where the loop starts inside bar a (0 or
  * absent: the bar start); `bBeat` is the beat group where it ends inside bar b,
@@ -30,7 +40,7 @@ export interface Transport {
   setRate(rate: number): void;
   /** Chart-bar range to loop, following repeats; null loops the whole chart. */
   setLoop(loop: LoopRange | null): void;
-  setClick(on: boolean): void;
+  setCountMode(mode: CountMode): void;
   setCountIn(on: boolean): void;
   /** Stops and disposes the kit it was given. */
   dispose(): void;
@@ -57,6 +67,11 @@ export interface TransportDeps {
   cancelAnimationFrame?(handle: Handle): void;
   onState(s: TransportState): void;
   onFrame(f: PlayheadFrame | null): void;
+  /**
+   * The count word that has just sounded ("1", "+", "trip"...), as the audio
+   * clock reaches it, and null when playback stops. Not called in "off" mode.
+   */
+  onCount?(label: string | null): void;
   /** Page visibility; omit to use `document` when it exists, or none at all. */
   visibility?: VisibilitySource;
 }
@@ -81,6 +96,7 @@ const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1 };
 type Item =
   | { kind: "bar"; pos: number; at: number }
   | { kind: "beat"; pos: number; at: number; beat: number }
+  | { kind: "count"; pos: number; at: number; label: string }
   | { kind: "hit"; pos: number; at: number; notes: Note[] };
 
 /** A bar, or the part of one inside the loop: `from`..`to` are fractions of the bar it covers. */
@@ -89,11 +105,11 @@ interface Program { bars: ProgramBar[]; duration: number }
 
 // Pending state changes, consumed by the frame loop when the audio clock reaches them.
 // A bar cue carries the bar fraction it starts at, the fraction where the next cue is due, and the chart seconds between.
-interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; from?: number; to?: number; span?: number }
+interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; from?: number; to?: number; span?: number; count?: string }
 
 const EPS = 1e-9;
 
-const RANK: Record<Item["kind"], number> = { bar: 0, beat: 1, hit: 2 };
+const RANK: Record<Item["kind"], number> = { bar: 0, beat: 1, count: 2, hit: 3 };
 
 function documentVisibility(): VisibilitySource | undefined {
   if (typeof document === "undefined") return undefined;
@@ -107,7 +123,7 @@ function documentVisibility(): VisibilitySource | undefined {
 }
 
 export function createTransport(deps: TransportDeps): Transport {
-  const { chart, kit, now, onState, onFrame } = deps;
+  const { chart, kit, now, onState, onFrame, onCount } = deps;
   const g = globalThis as unknown as Record<string, unknown>;
   const setIv = deps.setInterval ?? ((fn, ms) => setInterval(fn, ms));
   const clearIv = deps.clearInterval ?? ((h) => clearInterval(h as ReturnType<typeof setInterval>));
@@ -137,6 +153,15 @@ export function createTransport(deps: TransportDeps): Transport {
     const k = Math.min(groups.length, Math.max(0, Math.trunc(beat)));
     const pos = k === groups.length ? len : groups[k]!.start;
     return pos.div(len).toNumber() * tb.length;
+  };
+
+  /** The written counts of a bar as chart seconds from its bar line, the same labels the engraver prints. */
+  const countsOf = (tb: TimelineBar): { at: number; label: string }[] => {
+    const bar = chart.bars[tb.bar];
+    if (!bar) return [];
+    const ts = contexts[tb.bar]?.ts ?? DEFAULT_TS;
+    const len = barLength(ts);
+    return countLabels(bar, ts).map((c) => ({ at: c.pos.div(len).toNumber() * tb.length, label: c.label }));
   };
 
   const buildProgram = (loop: LoopRange | null): Program => {
@@ -169,6 +194,7 @@ export function createTransport(deps: TransportDeps): Transport {
       const inside = (at: number) => at >= from - EPS && at < to - EPS;
       const items: Item[] = [{ kind: "bar", pos: 0, at: from }];
       b.beats.forEach((t, k) => { const at = t - b.start; if (inside(at)) items.push({ kind: "beat", pos: Math.max(0, at - from), at, beat: k }); });
+      for (const c of countsOf(b)) if (inside(c.at)) items.push({ kind: "count", pos: Math.max(0, c.at - from), at: c.at, label: c.label });
       for (const e of eventsBySeq.get(b.seq) ?? []) {
         const at = e.time - b.start;
         if (inside(at)) items.push({ kind: "hit", pos: Math.max(0, at - from), at, notes: e.notes });
@@ -184,7 +210,7 @@ export function createTransport(deps: TransportDeps): Transport {
   // ---- Mutable settings ---------------------------------------------------
   let rate = 1;
   let loop: LoopRange | null = null;
-  let click = false;
+  let countMode: CountMode = "off";
   let countIn = false;
 
   // ---- Run state ----------------------------------------------------------
@@ -228,9 +254,18 @@ export function createTransport(deps: TransportDeps): Transport {
     }
   };
 
+  const spoken = () => countMode === "beats" || countMode === "counts";
+
+  /** A beat number is spoken when the mode speaks and a clip exists for it; otherwise it clicks. */
+  const sayBeat = (n: number, audio: number, accent: boolean) => {
+    if (spoken() && n >= 1 && n <= MAX_SPOKEN_BEAT) kit.say(String(n), audio, accent);
+    else kit.click(audio, accent);
+  };
+
   const fire = (audio: number) => {
     if (phase === "count") {
-      kit.click(audio, countIdx === 0);
+      // Off mode still clicks the count-in: a silent count-in is no use to anyone.
+      sayBeat(countIdx + 1, audio, countIdx === 0);
       cues.push({ audio, countIn: countNum - countIdx });
       return;
     }
@@ -238,7 +273,20 @@ export function createTransport(deps: TransportDeps): Transport {
     const item = pb.items[itemIdx]!;
     switch (item.kind) {
       case "bar": cues.push({ audio, countIn: 0, seq: pb.seq, bar: pb.bar, from: pb.from, to: pb.to, span: pb.length }); break;
-      case "beat": if (click) kit.click(audio, item.beat === 0); break;
+      case "beat":
+        if (countMode === "click" || countMode === "beats") {
+          sayBeat(item.beat + 1, audio, item.beat === 0);
+          cues.push({ audio, count: String(item.beat + 1) });
+        }
+        break;
+      case "count":
+        if (countMode === "counts") {
+          const n = Number(item.label);
+          if (Number.isInteger(n)) sayBeat(n, audio, item.at === 0);
+          else kit.say(item.label, audio, false);
+          cues.push({ audio, count: item.label });
+        }
+        break;
       case "hit": for (const n of item.notes) kit.hit(n.drum, audio, velocityFor(n), n.art ?? []); break;
     }
   };
@@ -263,6 +311,7 @@ export function createTransport(deps: TransportDeps): Transport {
     const t = now();
     while (cues.length && cues[0]!.audio <= t) {
       const c = cues.shift()!;
+      if (c.count !== undefined) { onCount?.(c.count); continue; }
       if (c.seq !== undefined) currentBar = c;
       emit({
         playing: true,
@@ -328,6 +377,7 @@ export function createTransport(deps: TransportDeps): Transport {
     currentBar = null;
     emit(IDLE);
     onFrame(null);
+    onCount?.(null);
     lastFrameNull = true;
   };
 
@@ -368,7 +418,7 @@ export function createTransport(deps: TransportDeps): Transport {
       rate = r;
     },
     setLoop,
-    setClick(on) { click = !!on; },
+    setCountMode(mode) { countMode = COUNT_MODES.includes(mode) ? mode : "off"; },
     setCountIn(on) { countIn = !!on; },
     dispose() { stop(); unwatchVisibility?.(); kit.dispose(); },
     get state() { return state; },

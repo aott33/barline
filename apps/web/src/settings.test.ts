@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { STORAGE_KEY, defaultSettings, loadSettings, safeStorage, saveSettings, type StorageLike } from "./settings";
+import { PREFS_KEY, STORAGE_KEY, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type StorageLike } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -16,7 +16,7 @@ describe("defaultSettings", () => {
     expect(defaultSettings(84, false).labels).toBe(false);
     expect(defaultSettings(84, true).labels).toBe(true);
     expect(defaultSettings(500, true).bpm).toBe(240);
-    expect(defaults).toMatchObject({ loop: null, counts: false, barNumbers: true, click: false, countIn: true, bpm: 84 });
+    expect(defaults).toMatchObject({ loop: null, counts: false, barNumbers: true, countMode: "off", countIn: true, bpm: 84 });
   });
 });
 
@@ -49,16 +49,34 @@ describe("loadSettings and saveSettings", () => {
   it("round-trips one chart and keeps other charts' entries", () => {
     const s = fakeStorage();
     saveSettings(s, "a", { ...defaults, bpm: 100, loop: { a: 1, b: 2 }, counts: true });
-    saveSettings(s, "b", { ...defaults, click: true });
+    saveSettings(s, "b", { ...defaults, countMode: "counts" });
     expect(loadSettings(s, "a", defaults, bars)).toEqual({ ...defaults, bpm: 100, loop: { a: 1, b: 2 }, counts: true });
-    expect(loadSettings(s, "b", defaults, bars)).toEqual({ ...defaults, click: true });
+    expect(loadSettings(s, "b", defaults, bars)).toEqual({ ...defaults, countMode: "counts" });
     expect(Object.keys(JSON.parse(s.data[STORAGE_KEY]!))).toEqual(["a", "b"]);
   });
 
   it("ignores corrupt JSON and wrong types field by field", () => {
     expect(loadSettings(fakeStorage({ [STORAGE_KEY]: "{not json" }), "a", defaults, bars)).toEqual(defaults);
-    const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ a: { bpm: "fast", click: 1, counts: true, loop: "all" } }) });
+    const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ a: { bpm: "fast", click: 1, countMode: "loud", counts: true, loop: "all" } }) });
     expect(loadSettings(s, "a", defaults, bars)).toEqual({ ...defaults, counts: true, loop: null });
+  });
+
+  it("migrates the old boolean click setting onto the count mode", () => {
+    const s = fakeStorage({ [STORAGE_KEY]: JSON.stringify({
+      a: { click: true },
+      b: { click: false },
+      c: { click: true, countMode: "beats" }, // a stored mode wins over the old flag
+      d: {},
+    }) });
+    expect(loadSettings(s, "a", defaults, bars).countMode).toBe("click");
+    expect(loadSettings(s, "b", defaults, bars).countMode).toBe("off");
+    expect(loadSettings(s, "c", defaults, bars).countMode).toBe("beats");
+    expect(loadSettings(s, "d", { ...defaults, countMode: "counts" }, bars).countMode).toBe("counts");
+    // Saving writes the new shape and drops the old key.
+    saveSettings(s, "a", loadSettings(s, "a", defaults, bars));
+    const stored = JSON.parse(s.data[STORAGE_KEY]!).a;
+    expect(stored.countMode).toBe("click");
+    expect("click" in stored).toBe(false);
   });
 
   it("drops loops outside the chart and clamps the tempo", () => {
@@ -90,5 +108,24 @@ describe("loadSettings and saveSettings", () => {
     const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
     expect(() => saveSettings(broken, "a", defaults)).not.toThrow();
     expect(loadSettings(broken, "a", defaults, bars)).toEqual(defaults);
+  });
+});
+
+describe("global settings", () => {
+  it("defaults to keeping the screen on and round-trips", () => {
+    const s = fakeStorage();
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true });
+    expect(loadGlobalSettings(null)).toEqual({ keepAwake: true });
+    saveGlobalSettings(s, { keepAwake: false });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false });
+    expect(Object.keys(s.data)).toEqual([PREFS_KEY]);
+  });
+
+  it("ignores corrupt or wrongly typed preferences and never throws", () => {
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual({ keepAwake: true });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes" }) }))).toEqual({ keepAwake: true });
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
+    expect(() => saveGlobalSettings(broken, { keepAwake: false })).not.toThrow();
+    expect(loadGlobalSettings(broken)).toEqual({ keepAwake: true });
   });
 });

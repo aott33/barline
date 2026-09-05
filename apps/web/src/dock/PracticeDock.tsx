@@ -1,4 +1,5 @@
-import type { LoopRange } from "../playback";
+import type { RefObject } from "react";
+import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { PlayIcon, StopIcon } from "../icons";
@@ -15,8 +16,12 @@ export interface PracticeDockProps {
   onToggleLoop(): void;
   onLoopWhole(): void;
   onLoopClear(): void;
-  click: boolean;
-  onClick(on: boolean): void;
+  countMode: CountMode;
+  onCountMode(mode: CountMode): void;
+  /** Filled imperatively with the count word that just sounded; empty when idle. */
+  countRef?: RefObject<HTMLSpanElement>;
+  keepAwake: boolean;
+  onKeepAwake(on: boolean): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -29,8 +34,22 @@ export interface PracticeDockProps {
   onExpanded(open: boolean): void;
 }
 
+/** Plain words for each count mode: the dock button's second line and the sheet's segmented control. */
+export const COUNT_MODE_NAME: Record<CountMode, string> = { off: "Off", click: "Click", beats: "Beats", counts: "As written" };
+/** Shorter names for the dock button, where "As written" wraps to three lines on a phone. */
+const COUNT_MODE_SHORT: Record<CountMode, string> = { ...COUNT_MODE_NAME, counts: "Written" };
+export const COUNT_MODE_HELP: Record<CountMode, string> = {
+  off: "Nothing on the beat. The count-in still clicks.",
+  click: "A metronome click on every beat, louder on beat one.",
+  beats: "A voice counts the beats: 1 2 3 4.",
+  counts: "A voice speaks the counts written above the staff: 1 e + a, 2 trip let.",
+};
+
+/** The mode after `mode` in the dock button's cycle: Off, Click, Beats, As written, then round again. */
+export const nextCountMode = (mode: CountMode): CountMode => COUNT_MODES[(COUNT_MODES.indexOf(mode) + 1) % COUNT_MODES.length]!;
+
 /**
- * The always-visible bottom dock: Play/Stop, tempo stepper, Loop, Click and
+ * The always-visible bottom dock: Play/Stop, tempo stepper, Loop, Count and
  * Count-in, with a grab bar that opens the settings sheet above the row.
  * Every control carries a text label; icons only ever accompany text.
  */
@@ -78,6 +97,20 @@ export function PracticeDock(p: PracticeDockProps) {
             <p className="sheet-note">Tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
           </section>
 
+          <section className="sheet-section sheet-section--wide" aria-labelledby="dock-count-title">
+            <div className="sheet-section__head">
+              <h2 id="dock-count-title" className="sheet-section__title">Count</h2>
+              <span className="sheet-section__value">{COUNT_MODE_NAME[p.countMode]}</span>
+            </div>
+            <div className="segmented segmented--fill" role="group" aria-label="What sounds on the beat">
+              {COUNT_MODES.map((m) => (
+                <button key={m} type="button" className="segmented__item" aria-pressed={p.countMode === m}
+                  onClick={() => p.onCountMode(m)} tabIndex={p.expanded ? 0 : -1}>{COUNT_MODE_NAME[m]}</button>
+              ))}
+            </div>
+            <p className="sheet-note">{COUNT_MODE_HELP[p.countMode]}</p>
+          </section>
+
           <section className="sheet-section" aria-labelledby="dock-view-title">
             <div className="sheet-section__head"><h2 id="dock-view-title" className="sheet-section__title">View</h2></div>
             <div className="sheet-row">
@@ -87,12 +120,20 @@ export function PracticeDock(p: PracticeDockProps) {
             </div>
           </section>
 
+          <section className="sheet-section" aria-labelledby="dock-screen-title">
+            <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
+            <div className="sheet-row">
+              <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
+            </div>
+            <p className="sheet-note">Stops the screen dimming while the chart plays. Some browsers do not support this.</p>
+          </section>
+
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
             <div className="sheet-section__head">
               <h2 id="dock-kit-title" className="sheet-section__title">Sound</h2>
               <span className="sheet-section__value">Preview kit</span>
             </div>
-            <p className="sheet-note">The drum sounds and click are made in the browser for now. Sampled kits come in a later release.</p>
+            <p className="sheet-note">The drum sounds and click are made in the browser for now; the counting voice is a set of short clips. Sampled kits come in a later release.</p>
           </section>
         </div>
       </div>
@@ -109,6 +150,7 @@ export function PracticeDock(p: PracticeDockProps) {
           <button type="button" className="tempo__readout" onClick={toggleSheet} aria-expanded={p.expanded} aria-controls="dock-sheet"
             aria-label={`Tempo ${p.bpm} beats per minute, ${pct} percent of written. ${p.expanded ? "Hide" : "Show"} tempo slider`}>
             <span className="tempo__bpm">♩ {p.bpm}</span>
+            <span className="tempo__count" ref={p.countRef} aria-hidden="true" />
             <span className="tempo__label">{pct === 100 ? "tempo" : `${pct}%`}</span>
           </button>
           <button type="button" className="tempo__step" aria-label="Faster by 5 bpm" onClick={() => p.onBpm(p.bpm + 5)} disabled={p.bpm >= BPM_MAX}>+</button>
@@ -120,9 +162,10 @@ export function PracticeDock(p: PracticeDockProps) {
             <span>Loop</span>
             <span className="toggle__state">{p.loop ? loopShort(p.loop) : "off"}</span>
           </button>
-          <button type="button" className="toggle dock__toggle" aria-pressed={p.click} onClick={() => p.onClick(!p.click)} aria-label={`Click ${p.click ? "on" : "off"}`}>
-            <span>Click</span>
-            <span className="toggle__state">{p.click ? "on" : "off"}</span>
+          <button type="button" className="toggle dock__toggle" aria-pressed={p.countMode !== "off"} onClick={() => p.onCountMode(nextCountMode(p.countMode))}
+            aria-label={`Count: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>
+            <span>Count</span>
+            <span className="toggle__state">{COUNT_MODE_SHORT[p.countMode]}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countInOn} onClick={() => p.onCountIn(!p.countInOn)} aria-label={`Count-in ${p.countInOn ? "on" : "off"}`}>
             <span>Count-in</span>

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import teacherJson from "@barline/chart-schema/fixtures/teacher-beats.chart.json";
 import ghostJson from "@barline/chart-schema/fixtures/example-ghost-groove.chart.json";
-import { createTransport, HIDDEN_LOOKAHEAD, LOOKAHEAD, START_LEAD } from "./transport";
+import { createTransport, HIDDEN_LOOKAHEAD, LOOKAHEAD, START_LEAD, MAX_SPOKEN_BEAT } from "./transport";
 import type { PlayheadFrame, TransportState, VisibilitySource } from "./transport";
 import type { Kit } from "./kit";
 import { createNoopKit } from "./noopKit";
@@ -23,17 +23,20 @@ function setup(chart: Chart, visibility?: VisibilitySource) {
   const watched: Kit = {
     hit(drum, time, velocity, art) { if (time < clock.now() - 1e-9) late.push(time); kit.hit(drum, time, velocity, art); },
     click(time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.click(time, accent); },
+    say(word, time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.say(word, time, accent); },
     dispose() { kit.dispose(); },
   };
+  const counts: (string | null)[] = [];
   const transport = createTransport({
     chart, kit: watched, now: clock.now,
     setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     requestAnimationFrame: clock.requestAnimationFrame, cancelAnimationFrame: clock.cancelAnimationFrame,
     onState: (s) => states.push(s),
     onFrame: (f) => frames.push(f),
+    onCount: (l) => counts.push(l),
     visibility,
   });
-  return { clock, kit, states, frames, late, transport };
+  return { clock, kit, states, frames, late, counts, transport };
 }
 
 /** A visibility source the test flips by hand. */
@@ -97,7 +100,7 @@ describe("transport", () => {
     const { clock, kit, states, frames, late, transport } = setup(teacher);
     const t0 = clock.now() + START_LEAD;
     transport.setLoop({ a: 1, b: 1, aBeat: 1, bBeat: 3 });
-    transport.setClick(true);
+    transport.setCountMode("click");
     transport.play();
     clock.advance(4.6);
     // Bar 1, beats 2 and 3: eighths 2..5 of the bar. Hi-hat on all four, snare on 2, kicks on 4 and 5.
@@ -242,13 +245,13 @@ describe("transport", () => {
     expect(near(firstHit.time, t0 + 4 * 2 * EIGHTH)).toBe(true);
     const counts = states.map((s) => s.countIn).filter((c, i, a) => i === 0 || c !== a[i - 1]);
     expect(counts).toEqual([4, 3, 2, 1, 0]);
-    // Count-in ticks are not the metronome: no further clicks without setClick(true).
+    // Count-in ticks are not the metronome: no further clicks in "off" mode.
     expect(kit.clicks().length).toBe(4);
   });
 
   it("clicks on every beat with an accent on beat one when enabled", () => {
     const { clock, kit, transport } = setup(teacher);
-    transport.setClick(true);
+    transport.setCountMode("click");
     transport.play();
     clock.advance(3);
     const clicks = kit.clicks().filter((c) => c.time < clock.now());
@@ -417,5 +420,145 @@ describe("transport", () => {
     empty.transport.play();
     expect(empty.transport.state.playing).toBe(false);
     expect(empty.states).toHaveLength(0);
+  });
+});
+
+describe("count modes", () => {
+  const QUARTER84 = 60 / 84;
+  /** Spoken words before `until`, as "word@beats" with the offset in the given unit, plus the accent flags. */
+  const spokenUpTo = (kit: ReturnType<typeof createNoopKit>, t0: number, until: number, unit: number) =>
+    kit.says().filter((c) => c.time < t0 + until - 1e-6).map((c) => `${c.word}@${Math.round(((c.time - t0) / unit) * 12) / 12}`);
+
+  it("speaks the beat numbers in beats mode and nothing else", () => {
+    const { clock, kit, late, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setCountMode("beats");
+    transport.play();
+    clock.advance(6.1);
+    expect(spokenUpTo(kit, t0, 6, 2 * EIGHTH)).toEqual(["1@0", "2@1", "3@2", "4@3", "1@4", "2@5", "3@6", "4@7"]);
+    expect(kit.says().slice(0, 8).map((c) => c.accent)).toEqual([true, false, false, false, true, false, false, false]);
+    expect(kit.clicks()).toHaveLength(0);
+    expect(late).toEqual([]);
+  });
+
+  it("speaks the written counts of straight eighths: 1 + 2 + 3 + 4 +", () => {
+    const { clock, kit, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setCountMode("counts");
+    transport.play();
+    clock.advance(3.1);
+    const says = kit.says().filter((c) => c.time < t0 + 3 - 1e-6);
+    expect(says.map((c) => c.word)).toEqual(["1", "+", "2", "+", "3", "+", "4", "+"]);
+    says.forEach((c, k) => expect(near(c.time, t0 + k * EIGHTH)).toBe(true));
+    expect(near(says[1]!.time, t0 + 0.375)).toBe(true);
+    expect(near(says[2]!.time, t0 + 0.75)).toBe(true);
+    expect(says.map((c) => c.accent)).toEqual([true, false, false, false, false, false, false, false]);
+    expect(kit.clicks()).toHaveLength(0);
+  });
+
+  it("speaks 1 e + a on a beat with sixteenths and 4 + where there are none", () => {
+    const { clock, kit, late, transport } = setup(ghost);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 0, b: 0 });
+    transport.setCountMode("counts");
+    transport.play();
+    clock.advance(4 * QUARTER84 + 0.1);
+    expect(spokenUpTo(kit, t0, 4 * QUARTER84, QUARTER84)).toEqual([
+      "1@0", "e@0.25", "+@0.5", "a@0.75",
+      "2@1", "e@1.25", "+@1.5", "a@1.75",
+      "3@2", "e@2.25", "+@2.5", "a@2.75",
+      "4@3", "+@3.5",
+    ]);
+    expect(late).toEqual([]);
+  });
+
+  it("speaks 2 trip let at exact thirds on the triplet beats", () => {
+    const { clock, kit, late, transport } = setup(ghost);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 2, b: 2 });
+    transport.setCountMode("counts");
+    transport.play();
+    clock.advance(4 * QUARTER84 + 0.1);
+    const words = spokenUpTo(kit, t0, 4 * QUARTER84, QUARTER84);
+    expect(words.slice(0, 5)).toEqual(["1@0", "+@0.5", "2@1", `trip@${4 / 3}`, `let@${5 / 3}`]);
+    // The fixture's fill bar has triplets on beats 2 and 3 and a tremolo quarter on beat 4.
+    expect(words.slice(5)).toEqual([`3@2`, `trip@${7 / 3}`, `let@${8 / 3}`, "4@3", "+@3.5"]);
+    const trip = kit.says().find((c) => c.word === "trip")!;
+    expect(near(trip.time, t0 + QUARTER84 * (4 / 3))).toBe(true);
+    expect(late).toEqual([]);
+  });
+
+  it("speaks the count-in in spoken modes and clicks it in off and click modes", () => {
+    for (const mode of ["beats", "counts"] as const) {
+      const { clock, kit, transport } = setup(teacher);
+      const t0 = clock.now() + START_LEAD;
+      transport.setCountIn(true);
+      transport.setCountMode(mode);
+      transport.play();
+      clock.advance(3.2);
+      const first = kit.hits()[0]!;
+      const says = kit.says().filter((c) => c.time < first.time);
+      expect(says.map((c) => c.word), mode).toEqual(["1", "2", "3", "4"]);
+      expect(says.map((c) => c.accent), mode).toEqual([true, false, false, false]);
+      says.forEach((c, k) => expect(near(c.time, t0 + k * 2 * EIGHTH)).toBe(true));
+      expect(kit.clicks().filter((c) => c.time < first.time), mode).toHaveLength(0);
+    }
+    for (const mode of ["off", "click"] as const) {
+      const { clock, kit, transport } = setup(teacher);
+      transport.setCountIn(true);
+      transport.setCountMode(mode);
+      transport.play();
+      clock.advance(3.2);
+      const first = kit.hits()[0]!;
+      expect(kit.clicks().filter((c) => c.time < first.time), mode).toHaveLength(4);
+      expect(kit.says(), mode).toHaveLength(0);
+    }
+  });
+
+  it("reports each count word as the clock reaches it, in click mode too, and null on stop", () => {
+    const { clock, counts, transport } = setup(teacher);
+    transport.setCountMode("counts");
+    transport.play();
+    clock.advance(1.6);
+    expect(counts).toEqual(["1", "+", "2", "+", "3"]);
+    transport.stop();
+    expect(counts[counts.length - 1]).toBeNull();
+    const click = setup(teacher);
+    click.transport.setCountMode("click");
+    click.transport.play();
+    click.clock.advance(1.6);
+    expect(click.counts).toEqual(["1", "2", "3"]);
+    const off = setup(teacher);
+    off.transport.play();
+    off.clock.advance(1.6);
+    expect(off.counts).toEqual([]);
+  });
+
+  it("falls back to the click for beats past the last voice clip", () => {
+    const rests = Array.from({ length: 16 }, () => ({ dur: "1/4" as const, rest: true }));
+    const wide: Chart = { ...teacher, timeSignature: { num: 16, den: 4 }, bars: [{ voices: [{ stem: "up", events: rests }] }] };
+    const { clock, kit, transport } = setup(wide);
+    const t0 = clock.now() + START_LEAD;
+    transport.setCountMode("beats");
+    transport.play();
+    clock.advance(16 * 0.75 - 0.1);
+    const pass = (c: { time: number }) => c.time < t0 + 16 * 0.75 - 1e-6;
+    expect(kit.says().filter(pass).map((c) => c.word)).toEqual(Array.from({ length: MAX_SPOKEN_BEAT }, (_, i) => String(i + 1)));
+    expect(kit.clicks().filter(pass)).toHaveLength(16 - MAX_SPOKEN_BEAT);
+    expect(kit.clicks().filter(pass).every((c) => !c.accent)).toBe(true);
+  });
+
+  it("switches modes mid-play without touching the drum hits", () => {
+    const { clock, kit, transport } = setup(teacher);
+    transport.play();
+    clock.advance(1);
+    transport.setCountMode("beats");
+    clock.advance(1);
+    transport.setCountMode("off");
+    clock.advance(1);
+    expect(kit.says().length).toBeGreaterThan(0);
+    expect(kit.says().length).toBeLessThan(4);
+    const hh = kit.hits().filter((h) => h.drum === "hihat");
+    for (let i = 1; i < hh.length; i++) expect(near(hh[i]!.time - hh[i - 1]!.time, EIGHTH)).toBe(true);
   });
 });
