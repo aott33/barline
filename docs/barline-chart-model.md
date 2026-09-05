@@ -1,0 +1,135 @@
+# Barline chart model v1.0
+
+Companion to `barline-chart.schema.json`. The schema is the contract; this document explains the choices and the rules the schema can't express.
+
+## Design goals
+
+1. Notation-faithful. The file says what a drummer would write, so the engraver never has to guess. Durations, rests, tuplets and articulations are explicit.
+2. Layout-free. No coordinates, no system breaks, no fonts. Two renderers (web, PDF) read the same file.
+3. Import-friendly. MIDI, MusicXML and Guitar Pro map onto it without lossy detours.
+4. Boring to validate. Pydantic and TypeScript types are generated from the schema; both ends run the same semantic checks listed below.
+
+## Shape
+
+```
+chart
+  tempo, timeSignature, swing        initial values
+  kit                                per-drum overrides (rare)
+  bars[]
+    section, text, dynamic           annotations above the bar
+    timeSignature, tempo             changes from this bar on
+    repeatStart, repeatEnd, ending   repeat structure
+    voices[]  (1 or 2)
+      stem: up | down
+      events[]
+        event { dur, dots, rest | notes[], tie, tremolo }
+        tuplet { tuplet: {actual, normal, base}, events[] }
+  tags, rights, playback, notes, x
+```
+
+## Time
+
+Durations are strings naming a fraction of a whole note ("1/8"), plus a dot count. Positions are never stored; a note's position is the sum of the written lengths before it in its voice. This is exact for any tuplet and needs no tick resolution. Rendering and playback compute positions with rational arithmetic (`Fraction` in Python, a small rational helper in TypeScript). Never use floats for this.
+
+Tuplets are a wrapper around events. Written durations inside sum to `actual x base`; the wrapper occupies `normal x base` of real time. 3:2 over 1/8 is the eighth-note triplet; 6:4 over 1/16 is a sextuplet; 5:4 over 1/16 is a quintuplet. Nested tuplets are out of scope for 1.0 and rejected by validation.
+
+## Voices
+
+Two styles are both first-class:
+
+- Single-voice (teaching style): one voice, stem up, every hit in a beat on one stem, no rests unless nothing is played. This is how method books and most teachers write beginner material (confirmed against a teacher's lesson sheet, fixture `teacher-beats.chart.json`). Beginner catalogue charts use it.
+- Two-voice: `up` for the hands, `down` for the feet, each with its own rests. Used once kick and hand rhythms diverge enough that a single stem would misrepresent durations.
+
+The chart stores whichever the author wrote. A display preference can collapse a two-voice chart to single-voice for reading when every feet event coincides with a hands event; the engraver never invents the reverse.
+
+Convention: `up` is everything the hands play, `down` is kick and hi-hat foot. The engraver draws stems by the voice's `stem`, not by drum, so authors can break the convention (a floor-tom ostinato in the down voice, say) without a special case. Both voices are optional in a bar, but a bar must have at least one, and each present voice must be complete: its events sum to the bar length. A voice with no notes still carries explicit rests, which is how a drummer would write it.
+
+The 16-slot grid from the prototype converts trivially: run the gap-to-next rule once at conversion time to produce explicit durations, then never again.
+
+## Drums and the standard key
+
+| id | staff position | head | GM note |
+|---|---|---|---|
+| crash | -1 (ledger) | x | 49 |
+| crash2 | -1 (ledger) | x | 57 |
+| china | -1.5 | x | 52 |
+| splash | -1 | x | 55 |
+| hihat | -0.5 | x | 42 closed, 46 open |
+| ride | 0 | x | 51, bell 53 |
+| tom1 | 0.5 | normal | 48 |
+| tom2 | 1 | normal | 47 |
+| snare | 1.5 | normal | 38, rimshot 40, cross-stick 37 |
+| tom3 | 2 | normal | 45 |
+| floor | 2.5 | normal | 43 |
+| floor2 | 3 | normal | 41 |
+| kick | 3.5 | normal | 36 |
+| kick2 | 3.5 | normal | 35 |
+| hhfoot | 4.5 | x | 44 |
+| cowbell | -1 | triangle | 56 |
+| tambourine | -1 | diamond | 54 |
+| clap | 1.5 | slash | 39 |
+
+Staff positions are in staff spaces from the top line (integers on lines, halves in spaces, negatives above). `kit` overrides can relabel a drum, move it, or change its head, which covers unusual setups without new ids.
+
+## Articulations
+
+Rendered marks, all per note:
+
+- accent `>`, marcato `^`
+- ghost: parentheses around the head
+- flam: grace note before the head; drag: two grace notes; ruff: three
+- rimshot: head with a slash; crossStick: x head on the snare position; rim: circled head
+- open `o` above the note, halfOpen `ø`, closed `+`; used on hihat, allowed on any cymbal
+- bell: diamond head on the ride position; edge: default x head, playback only; choke: `+` after the note with a short apostrophe
+- dead: dead stroke, head with a dot inside
+
+Per event: `tremolo` 1 to 3 draws slashes on the stem; 3 is the buzz roll and the engraver draws a `z`. `tie` connects to the next event's matching drums.
+
+Playback interprets articulations as sample selection and velocity; `velocity` on a note is a playback override and is never drawn.
+
+## Beaming
+
+Beams are derived, never stored. Rules for 1.0:
+
+- Simple meters: eighth notes are beamed per half bar when the half bar contains only eighth notes (4/4: 1-and-2-and under one beam, 3-and-4-and under another). Any sixteenth, rest or longer note in that half bar breaks it into per-beat groups.
+- Sixteenths are always beamed per beat.
+- Compound meters (6/8, 12/8): beam per dotted-quarter group.
+- `timeSignature.beaming` overrides the grouping for irregular meters (5/4 as [3,2]).
+- Secondary (sixteenth) beams break at the beat; partial beams point toward the note they belong to.
+
+## Counts
+
+Renderers may draw counts above the staff derived from the time signature and the finest subdivision present in the bar: "1 + 2 + 3 + 4 +" for eighths, "1 e + a" for sixteenths, "1 trip let" for triplets. Never stored.
+
+## Repeats
+
+`repeatStart` on the first bar of the passage, `repeatEnd: n` on the last bar with n the total number of times through. `ending` marks volta brackets. `simile` renders a one-bar repeat sign but the bar still contains the full content so playback, MIDI export and search never need to resolve the sign. Expansion into a linear bar list for playback is a pure function shared by both sides.
+
+## Validation beyond the schema
+
+Both the Python service and the TypeScript client enforce these; the schema alone can't:
+
+1. Every voice's events sum exactly to the bar's time signature.
+2. Tuplet inner sum equals `actual x base`.
+3. No two notes in one event share a drum.
+4. Articulation applies to the drum: `open`, `halfOpen`, `closed` only on cymbals; `bell`, `edge`, `choke` only on cymbals; `rimshot`, `crossStick`, `rim` only on drums; `ghost` and `accent` not together.
+5. `ending` numbers within a repeated passage are contiguous from 1.
+6. `repeatEnd` has a matching `repeatStart` earlier or at bar 1.
+7. Drum ids not in the enum must be declared in `kit`.
+8. `rights.status = published` requires `rights.source != imported`.
+
+## Importer mapping
+
+MIDI: channel 10 notes map through the GM table above; velocity is kept on the note; hits are quantized to a grid chosen by the importer (16ths, or triplets when the onset error is lower), then the gap-to-next rule produces durations. Anything the quantizer was unsure about goes into `x.import.warnings` for the author to fix in the editor.
+
+MusicXML: percussion parts map by `instrument` name and `notehead`; tuplets, ties, dynamics, sections and repeats map directly.
+
+Guitar Pro: drum tracks use GM numbers, so they map like MIDI but with explicit durations and no quantization.
+
+## Versioning
+
+`schemaVersion` is a string. Minor versions (1.1) add optional fields only and readers must ignore unknown fields in `x`; strict readers reject unknown fields elsewhere. Major versions get a migration function in both languages, tested against a fixture set. Stored charts are migrated on read, never in place, until an explicit rewrite job runs.
+
+## Out of scope for 1.0
+
+Nested tuplets, cross-staff notation, multi-percussion staves, lyrics, chord symbols, grace-note groups other than flam/drag/ruff, and stem direction per note. Each has a natural home in a 1.x or 2.0 without breaking the shape above.

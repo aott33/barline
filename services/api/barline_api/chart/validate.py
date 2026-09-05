@@ -1,0 +1,125 @@
+"""Chart validation: JSON Schema plus the semantic rules from docs/barline-chart-model.md.
+
+The TypeScript engraver implements the same eight rules in packages/engrave/src/validate.ts.
+Keep the two in step; the fixtures under packages/chart-schema/fixtures are the shared test set.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from fractions import Fraction
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from jsonschema import Draft202012Validator
+
+SCHEMA_PATH = Path(__file__).resolve().parents[4] / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
+
+CYMBALS = {"hihat", "hhfoot", "ride", "crash", "crash2", "china", "splash"}
+DRUMS = {"snare", "tom1", "tom2", "tom3", "floor", "floor2", "kick", "kick2"}
+KEY = CYMBALS | DRUMS | {"cowbell", "tambourine", "clap", "aux1", "aux2"}
+
+
+@dataclass(frozen=True)
+class Issue:
+    rule: int
+    message: str
+    bar: int | None = None
+    voice: int | None = None
+
+
+@lru_cache(maxsize=1)
+def schema_validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text())
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+def schema_issues(doc: dict[str, Any]) -> list[Issue]:
+    return [Issue(0, f"{'/'.join(str(p) for p in e.path) or '$'}: {e.message}") for e in schema_validator().iter_errors(doc)]
+
+
+def written_len(event: dict[str, Any]) -> Fraction:
+    base = Fraction(event["dur"])
+    total, add = base, base
+    for _ in range(event.get("dots", 0)):
+        add /= 2
+        total += add
+    return total
+
+
+def item_len(item: dict[str, Any]) -> Fraction:
+    if "tuplet" in item:
+        t = item["tuplet"]
+        return Fraction(t["base"]) * t["normal"]
+    return written_len(item)
+
+
+def bar_contexts(doc: dict[str, Any]) -> list[Fraction]:
+    ts = doc.get("timeSignature", {"num": 4, "den": 4})
+    out = []
+    for bar in doc["bars"]:
+        ts = bar.get("timeSignature", ts)
+        out.append(Fraction(ts["num"], ts["den"]))
+    return out
+
+
+def semantic_issues(doc: dict[str, Any]) -> list[Issue]:
+    issues: list[Issue] = []
+    lengths = bar_contexts(doc)
+    kit = doc.get("kit", {})
+    repeat_open = False
+    expect_ending = 1
+    for bi, bar in enumerate(doc["bars"]):
+        for vi, voice in enumerate(bar["voices"]):
+            got = sum((item_len(i) for i in voice["events"]), Fraction(0))
+            if got != lengths[bi]:
+                issues.append(Issue(1, f"voice sums to {got} but the bar is {lengths[bi]}", bi, vi))
+            for item in voice["events"]:
+                if "tuplet" in item:
+                    t = item["tuplet"]
+                    inner = sum((written_len(e) for e in item["events"]), Fraction(0))
+                    want = Fraction(t["base"]) * t["actual"]
+                    if inner != want:
+                        issues.append(Issue(2, f"tuplet inner sum {inner} should be {want}", bi, vi))
+                events = item["events"] if "tuplet" in item else [item]
+                for e in events:
+                    seen: set[str] = set()
+                    for n in e.get("notes", []):
+                        d = n["drum"]
+                        if d in seen:
+                            issues.append(Issue(3, f"{d} struck twice in one event", bi, vi))
+                        seen.add(d)
+                        art = set(n.get("art", []))
+                        if art & {"open", "halfOpen", "closed", "bell", "edge", "choke"} and d not in CYMBALS:
+                            issues.append(Issue(4, f"cymbal articulation on {d}", bi, vi))
+                        if art & {"rimshot", "crossStick", "rim"} and d not in DRUMS:
+                            issues.append(Issue(4, f"drum articulation on {d}", bi, vi))
+                        if {"ghost", "accent"} <= art:
+                            issues.append(Issue(4, "ghost and accent together", bi, vi))
+                        if d not in KEY and d not in kit:
+                            issues.append(Issue(7, f"drum {d} not in the key or kit", bi, vi))
+        if bar.get("repeatStart"):
+            repeat_open = True
+            expect_ending = 1
+        if bar.get("ending"):
+            if bar["ending"] not in (expect_ending, expect_ending - 1):
+                issues.append(Issue(5, f"ending {bar['ending']} out of sequence", bi))
+            if bar["ending"] == expect_ending:
+                expect_ending += 1
+        if bar.get("repeatEnd"):
+            if not repeat_open and bi != 0:
+                issues.append(Issue(6, "repeatEnd without repeatStart", bi))
+            repeat_open = False
+    rights = doc.get("rights", {})
+    if rights.get("status") == "published" and rights.get("source") == "imported":
+        issues.append(Issue(8, "imported charts cannot be published"))
+    return issues
+
+
+def validate(doc: dict[str, Any]) -> list[Issue]:
+    issues = schema_issues(doc)
+    if issues:
+        return issues
+    return semantic_issues(doc)

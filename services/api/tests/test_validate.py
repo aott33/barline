@@ -1,0 +1,99 @@
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from barline_api.chart.validate import KEY, schema_validator, validate
+from barline_api.main import app
+
+FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures"
+
+
+def load(name: str) -> dict:
+    return json.loads((FIXTURES / name).read_text())
+
+
+@pytest.mark.parametrize("name", ["teacher-beats.chart.json", "example-ghost-groove.chart.json"])
+def test_fixtures_are_valid(name: str) -> None:
+    assert validate(load(name)) == []
+
+
+def test_schema_rejects_unknown_field() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bogus"] = 1
+    assert validate(doc)[0].rule == 0
+
+
+def test_short_voice_is_rule_1() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"].pop()
+    assert 1 in {i.rule for i in validate(doc)}
+
+
+def test_bad_tuplet_is_rule_2() -> None:
+    doc = load("example-ghost-groove.chart.json")
+    tup = next(i for i in doc["bars"][2]["voices"][0]["events"] if "tuplet" in i)
+    tup["events"].pop()
+    rules = {i.rule for i in validate(doc)}
+    assert 2 in rules
+
+
+def test_same_drum_twice_in_one_event_is_rule_3() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"][0]["notes"] = [{"drum": "snare"}, {"drum": "snare"}]
+    assert 3 in {i.rule for i in validate(doc)}
+
+
+def test_articulation_on_wrong_instrument_is_rule_4() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"][0]["notes"] = [{"drum": "snare", "art": ["open"]}]
+    assert 4 in {i.rule for i in validate(doc)}
+
+
+def test_ending_out_of_sequence_is_rule_5() -> None:
+    doc = load("example-ghost-groove.chart.json")
+    doc["bars"][1]["ending"] = 2
+    assert 5 in {i.rule for i in validate(doc)}
+
+
+def test_repeat_end_without_start_is_rule_6_except_on_first_bar() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][3]["repeatEnd"] = 2
+    assert 6 in {i.rule for i in validate(doc)}
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["repeatEnd"] = 2
+    assert 6 not in {i.rule for i in validate(doc)}
+
+
+def test_unknown_drum_must_be_in_kit_rule_7() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"][0]["notes"] = [{"drum": "cajon"}]
+    assert 7 in {i.rule for i in validate(doc)}
+    doc["kit"] = {"cajon": {"label": "Cajon", "staffPosition": 2.5}}
+    assert 7 not in {i.rule for i in validate(doc)}
+
+
+def test_published_import_is_rule_8() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["rights"] = {"source": "imported", "status": "published"}
+    assert 8 in {i.rule for i in validate(doc)}
+
+
+def test_key_matches_schema_drum_enum() -> None:
+    assert KEY == set(schema_validator().schema["$defs"]["drum"]["enum"])
+
+
+def test_endpoint() -> None:
+    client = TestClient(app)
+    r = client.post("/charts/validate", json=load("teacher-beats.chart.json"))
+    assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def test_endpoint_reports_issues() -> None:
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"].pop()
+    r = TestClient(app).post("/charts/validate", json=doc)
+    body = r.json()
+    assert r.status_code == 200 and body["valid"] is False
+    assert body["issues"][0] == {"rule": 1, "message": body["issues"][0]["message"], "bar": 0, "voice": 0}

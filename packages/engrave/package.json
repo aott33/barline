@@ -1,0 +1,20 @@
+{
+  "name": "barline-engrave",
+  "version": "0.1.0",
+  "description": "Drum-set notation engraver: Barline chart in, primitive shapes or SVG out. No framework dependency.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p .",
+    "render": "tsx scripts/render.ts"
+  },
+  "dependencies": {
+    "@barline/chart-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2"
+  }
+}
