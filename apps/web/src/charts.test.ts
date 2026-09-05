@@ -25,10 +25,15 @@ describe("library data", () => {
   });
 
   it("derives the meta line from the chart", () => {
-    const teacher = chartMeta(CHARTS[0]!);
-    expect(teacher).toEqual({ bpm: 80, ts: "4/4", bars: 6, author: "Teacher" });
-    const ghost = chartMeta(CHARTS[1]!);
-    expect(ghost).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Barline" });
-    expect(libraryLine(CHARTS[1]!)).toEqual(["Straight", "Sixteenths", "♩ 84"]);
+    // Look the two reference fixtures up by id: the library is sorted by difficulty, so positions shift as charts are added.
+    const teacherChart = findChart(CHARTS, "01J9YB2G7QZ4N8S5T1KX3M9VWE")!;
+    const ghostChart = findChart(CHARTS, "01J9Y5W0P4X8K3M2R7Q6V1T0ZC")!;
+    expect(chartMeta(teacherChart)).toEqual({ bpm: 80, ts: "4/4", bars: 6, author: "Teacher" });
+    expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Barline" });
+    expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84"]);
+  });
+  it("sorts the library by difficulty then title", () => {
+    const levels = CHARTS.map((c) => c.tags?.difficulty ?? 9);
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
   });
 });
