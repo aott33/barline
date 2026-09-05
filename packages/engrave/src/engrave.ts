@@ -4,10 +4,11 @@ import { drumDef, barContexts, barLength, beatGroups, beamGroups, beamLevel, isC
 import { SP, type Shapes, line, rect, dot, text, notehead, flag, restGlyph, wholeRest, halfRest, percussionClef, timeSig, simileSign, circlePath, tempoMark } from "./glyphs";
 
 export interface EngraveOptions {
+  /** Page width to lay out for. The result may be wider when a single bar needs more room; see Engraved.width. */
   width: number;
   /** Draw beat counts (1 + 2 + ...) above each bar. */
   counts?: boolean;
-  /** Draw drum labels (SD, BD...) at the left of the first system. */
+  /** Draw drum labels (SD, BD...) at the left of the first system. Omitted when the column would push the widest bar past the page. */
   labels?: boolean;
   /** Draw a small bar number at the top-left of every bar. Defaults to true when counts are off. */
   barNumbers?: boolean;
@@ -30,6 +31,7 @@ export interface BarBox {
 export interface Engraved {
   shapes: Shapes;
   boxes: BarBox[];
+  /** Laid-out width: opts.width, or the widest bar's need when that is larger, so the host can scroll horizontally. */
   width: number;
   height: number;
   /** Height of the tallest system. Systems are packed from their measured content, so heights vary. */
@@ -48,13 +50,18 @@ interface NoteGeo { p: Placed; x: number; ys: number[]; stemX: number; extreme: 
 type BarCtx = ReturnType<typeof barContexts>[number];
 
 export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
-  const width = opts.width;
   const ctx = barContexts(chart);
   const hasDown = chart.bars.some((b) => b.voices.some((v) => v.stem === "down"));
   const usedDrums = new Set<string>();
   chart.bars.forEach((b) => b.voices.forEach((v) => placeVoice(v).forEach((p) => p.notes.forEach((n) => usedDrums.add(n.drum)))));
-  const labelW = opts.labels ? LABEL_W : 0;
   const need = chart.bars.map((b, i) => barNeed(b, ctx[i]!, i));
+  // A one-bar system is the narrowest layout there is, so the widest bar's
+  // need is the floor. Below it, first give up the label column, then grow
+  // the page so the host scrolls sideways; glyphs never shrink.
+  const maxNeed = need.length ? Math.max(...need) : 0;
+  const fitsAt = (w: number, lw: number) => w - LEFT_PAD - lw - CLEF_W - RIGHT_PAD >= maxNeed;
+  const labelW = opts.labels && fitsAt(opts.width, LABEL_W) ? LABEL_W : 0;
+  const width = fitsAt(opts.width, labelW) ? opts.width : LEFT_PAD + labelW + CLEF_W + RIGHT_PAD + maxNeed;
   const systems = planSystems(chart.bars.length, width, need, labelW, opts.minBarWidth ?? 0);
 
   const S: Shapes = [];
@@ -92,7 +99,7 @@ function leadingGrace(bar: Bar): number {
 }
 
 function barPads(bar: Bar, showTs: boolean) {
-  const padL = 10 + (showTs ? 28 : 0) + (bar.repeatStart ? 12 : 0) + 8 * leadingGrace(bar);
+  const padL = 10 + (showTs ? 28 : 0) + (bar.repeatStart ? 12 : 0) + 10 * leadingGrace(bar);
   const padR = 10 + (bar.repeatEnd ? 8 : 0);
   return { padL, padR };
 }
@@ -183,12 +190,15 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: Sys
     boxes.push({ index: bi, x: bx, y: 0, w: barW, h: 0, staffTop: top, length: len, xAt, xAtNumber });
 
     // time signature, barlines, repeats
-    if (showTs) timeSig(S, bx + (bar.repeatStart ? 12 : 0) + 18, top, ts.num, ts.den);
+    // At the start of the piece the order is clef, time signature, then the
+    // start repeat; a mid-system start repeat sits directly on the barline.
+    if (showTs) timeSig(S, bx + 18, top, ts.num, ts.den);
     if (bar.repeatStart) {
-      rect(S, bx + 1, top, 3, 4 * SP, "barline");
-      line(S, bx + 7, top, bx + 7, top + 4 * SP, BARLINE_W, undefined, "barline");
-      dot(S, bx + 12, top + 1.5 * SP, 1.8, "barline");
-      dot(S, bx + 12, top + 2.5 * SP, 1.8, "barline");
+      const rx = bx + (showTs ? 28 : 0);
+      rect(S, rx + 1, top, 3, 4 * SP, "barline");
+      line(S, rx + 7, top, rx + 7, top + 4 * SP, BARLINE_W, undefined, "barline");
+      dot(S, rx + 12, top + 1.5 * SP, 1.8, "barline");
+      dot(S, rx + 12, top + 2.5 * SP, 1.8, "barline");
     }
     const last = bi === chart.bars.length - 1;
     if (bar.repeatEnd) {
@@ -220,8 +230,8 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: Sys
       if (bar.repeatEnd) { text(S, rx, y, `x${bar.repeatEnd}`, 11, { anchor: "end", weight: 700, k: "header" }); rx -= 26; }
       if (bar.text) text(S, rx, y, bar.text, 10, { anchor: "end", italic: true, k: "header" });
     });
-    if (opts.counts) counts.push((y) => drawCounts(S, bar, ts, xAt, y));
-    if (bar.dynamic) dyn.push({ x: bx + 2, s: DYN_GLYPH[bar.dynamic] ?? bar.dynamic });
+    if (opts.counts && !bar.simile) counts.push((y) => drawCounts(S, bar, ts, xAt, y));
+    if (bar.dynamic) dyn.push({ x: xAt(F(0)) - 4, s: DYN_GLYPH[bar.dynamic] ?? bar.dynamic });
 
     if (bar.simile) { simileSign(S, bx + barW / 2, top); continue; }
 
@@ -246,7 +256,7 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], a: number, b: number, c: Sys
   // (simile bars, rests only) keeps just 24px of air instead of stem height.
   const bare = body.minY >= top - 2;
   let headerY: number;
-  if (opts.counts) {
+  if (counts.length) {
     const countsY = bare ? top - 24 : Math.min(top - 54, body.minY - 8);
     counts.forEach((f) => f(countsY));
     headerY = countsY - 14;
@@ -373,17 +383,21 @@ function engraveVoice(
   xAt: (p: Frac) => number, o: { single: boolean; len: Frac }, stick: { x: number; s: string }[],
 ) {
   const sign = dir === "up" ? -1 : 1;
-  // Rest rows: a lone voice rests mid-staff; in two voices the up voice rests
-  // high, the down voice below the staff. restLine carries whole and half
-  // rests (hanging from / sitting on it) and gets a ledger outside the staff.
-  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1.5 * SP : top + 6 * SP;
-  const restLine = o.single || dir === "up" ? top + SP : top + 5 * SP;
-  const ledger = (x: number) => { if (restLine < top || restLine > top + 4 * SP) line(S, x - 9, restLine, x + 9, restLine, 1); };
+  // Rest rows. A lone voice rests mid-staff: the whole rest hangs from the
+  // 4th line (top + SP), the half rest sits on the middle line. In two voices
+  // the up voice rests in the top space and the down voice stays inside the
+  // staff around the bottom line (quarter rest centred on it, half rest
+  // sitting on it, whole rest hanging from the 2nd line). A ledger is drawn
+  // only if a rest line ever falls outside the staff.
+  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1.5 * SP : top + 4.5 * SP;
+  const wholeLine = o.single ? top + SP : dir === "up" ? top : top + 3 * SP;
+  const halfLine = o.single ? top + 2 * SP : dir === "up" ? top + SP : top + 4 * SP;
+  const ledger = (x: number, ly: number) => { if (ly < top || ly > top + 4 * SP) line(S, x - 9, ly, x + 9, ly, 1); };
 
   // whole-bar rest
   if (placed.length === 1 && placed[0]!.rest && placed[0]!.len.eq(o.len)) {
     const x = xAt(o.len.div(2));
-    wholeRest(S, x, restLine); ledger(x);
+    wholeRest(S, x, wholeLine); ledger(x, wholeLine);
     return;
   }
 
@@ -394,8 +408,8 @@ function engraveVoice(
   for (const items of groups) {
     for (const it of items.filter((p) => p.rest)) {
       const x = xAt(it.pos);
-      if (it.written.gte(F(1, 1))) { wholeRest(S, x, restLine); ledger(x); }
-      else if (it.written.gte(F(1, 2))) { halfRest(S, x, restLine); ledger(x); }
+      if (it.written.gte(F(1, 1))) { wholeRest(S, x, wholeLine); ledger(x, wholeLine); }
+      else if (it.written.gte(F(1, 2))) { halfRest(S, x, halfLine); ledger(x, halfLine); }
       else restGlyph(S, beamLevel(it.written), x, restY);
       if (it.dots) dot(S, x + 9, restY - SP / 2, 1.8);
       if (it.tuplet) tupletEntry(tupletGeos, it).rests.push(it);
@@ -426,7 +440,7 @@ function engraveVoice(
       if (hasStem && beamable.length === 1 && beamLevel(g.p.written) >= 1 && beamable[0] === g) flag(S, g.stemX, stemEnd, dir, beamLevel(g.p.written));
       if (hasStem && g.p.tremolo) {
         const my = (g.base + stemEnd) / 2;
-        if (g.p.tremolo >= 3) text(S, g.stemX, my + 4, "z", 11, { anchor: "middle", weight: 700, italic: true });
+        if (g.p.tremolo >= 3) text(S, g.stemX, my + 5, "z", 14, { anchor: "middle", weight: 700 });
         else for (let k = 0; k < g.p.tremolo; k++) line(S, g.stemX - 5, my + 3 + k * 4 - (g.p.tremolo - 1) * 2, g.stemX + 5, my - 3 + k * 4 - (g.p.tremolo - 1) * 2, 2);
       }
       // articulation marks stack outward from the stem end (or from the head if there is no stem)
@@ -477,13 +491,17 @@ function engraveVoice(
     const x1 = Math.min(...xs) - 4, x2 = Math.max(...xs) + 6;
     const yEdge = e.geos.length ? (dir === "up" ? Math.min(...e.geos.map((g) => g.end)) : Math.max(...e.geos.map((g) => g.end))) : restY;
     const y = dir === "up" ? yEdge - 6 : yEdge + 6;
-    text(S, (x1 + x2) / 2, dir === "up" ? y - 2 : y + 9, String(e.actual), 10, { anchor: "middle", italic: true, weight: 700 });
-    if (e.bracket && !e.beamed) {
-      const mid = (x1 + x2) / 2;
-      line(S, x1, y + sign * -2, mid - 7, y + sign * -2, 1);
-      line(S, mid + 7, y + sign * -2, x2, y + sign * -2, 1);
-      line(S, x1, y + sign * -2, x1, y + sign * -2 - sign * 5, 1);
-      line(S, x2, y + sign * -2, x2, y + sign * -2 - sign * 5, 1);
+    const mid = (x1 + x2) / 2;
+    const bracketed = e.bracket && !e.beamed;
+    // Beamed tuplets carry the number beyond the beam; a bracketed tuplet
+    // holds it in the gap of the bracket, centred on the bracket line.
+    const bracketY = y + sign * -2;
+    text(S, mid, bracketed ? bracketY + 3.5 : dir === "up" ? y - 2 : y + 9, String(e.actual), 10, { anchor: "middle", italic: true, weight: 700 });
+    if (bracketed) {
+      line(S, x1, bracketY, mid - 7, bracketY, 1);
+      line(S, mid + 7, bracketY, x2, bracketY, 1);
+      line(S, x1, bracketY, x1, bracketY - sign * 5, 1);
+      line(S, x2, bracketY, x2, bracketY - sign * 5, 1);
     }
   }
 
@@ -518,17 +536,17 @@ function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow
   // grace notes for flam / drag / ruff
   const grace = graceCount(n);
   for (let k = grace; k >= 1; k--) {
-    const gx = x - 9 - (k - 1) * 6;
+    const gx = x - 12 - (k - 1) * 6;
     S.push({ t: "ellipse", cx: gx, cy: y, rx: 3.2, ry: 2.3, rot: -20 });
     line(S, gx + 2.8, y, gx + 2.8, y - 14, 1);
     if (grace === 1) line(S, gx - 1, y - 8, gx + 6, y - 12, 1);
   }
-  if (grace > 1) rect(S, x - 9 - (grace - 1) * 6 + 2.2, y - 14, (grace - 1) * 6 + 1.2, 2);
+  if (grace > 1) rect(S, x - 12 - (grace - 1) * 6 + 2.2, y - 14, (grace - 1) * 6 + 1.2, 2);
   notehead(S, kind, x, y, hollow);
   if (art.includes("rim")) S.push({ t: "path", d: circlePath(x, y, 6.8), fill: false, w: 1.1 });
   if (art.includes("rimshot")) line(S, x - 6.5, y + 6, x + 6.5, y - 6, 1.6);
   if (art.includes("ghost")) {
-    text(S, x - 7.6, y + 3.5, "(", 11, { anchor: "middle" });
-    text(S, x + 7.6, y + 3.5, ")", 11, { anchor: "middle" });
+    text(S, x - 6.6, y + 3.5, "(", 11, { anchor: "middle" });
+    text(S, x + 6.6, y + 3.5, ")", 11, { anchor: "middle" });
   }
 }

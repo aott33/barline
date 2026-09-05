@@ -1,13 +1,17 @@
-import type { Articulation, Bar, Chart, Note } from "@barline/chart-schema";
+import type { Articulation, Bar, Chart, Event, Note } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
 import { SP, bounds, drumDef, engrave, line, notehead, percussionClef, type Shape, type Shapes } from "barline-engrave";
 
+/** Every event in the chart, tuplets flattened, with the bar it belongs to. */
+export function eachEvent(chart: Chart, fn: (e: Event, bar: Bar) => void): void {
+  for (const bar of chart.bars) for (const v of bar.voices) for (const item of v.events) {
+    for (const e of isTuplet(item) ? item.events : [item]) fn(e, bar);
+  }
+}
+
 /** Every note in the chart, tuplets included. */
 export function eachNote(chart: Chart, fn: (n: Note) => void): void {
-  for (const bar of chart.bars) for (const v of bar.voices) for (const item of v.events) {
-    const events = isTuplet(item) ? item.events : [item];
-    for (const e of events) for (const n of e.notes ?? []) fn(n);
-  }
+  eachEvent(chart, (e) => { for (const n of e.notes ?? []) fn(n); });
 }
 
 /** Drum ids struck anywhere in the chart, in first-seen order. */
@@ -25,11 +29,60 @@ export const ART_LABEL: Record<Articulation, string> = {
   bell: "Bell", edge: "Edge", choke: "Choke", dead: "Dead stroke",
 };
 
+const DYNAMIC_WORD: Record<string, string> = {
+  ppp: "As soft as possible", pp: "Very soft", p: "Soft", mp: "Fairly soft",
+  mf: "Fairly loud", f: "Loud", ff: "Very loud", fff: "As loud as possible",
+};
+
 /** Articulations present in the chart with the drum they were first seen on, in notation order. */
 export function usedArticulations(chart: Chart): { art: Articulation; drum: string }[] {
   const seen = new Map<Articulation, string>();
   eachNote(chart, (n) => { for (const a of n.art ?? []) if (!seen.has(a)) seen.set(a, n.drum); });
   return ART_ORDER.filter((a) => seen.has(a)).map((art) => ({ art, drum: seen.get(art)! }));
+}
+
+/** One entry of the marks legend: a name, a muted second line, and a one-beat bar that shows the mark. */
+export interface MarkItem { label: string; muted: string; bar: Bar }
+
+const oneNote = (drum: string, extra: Partial<Event> = {}, art?: Articulation[]): Bar => ({
+  voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum, ...(art ? { art } : {}) }], ...extra }] }],
+});
+
+/**
+ * Every mark the chart uses, in reading order: articulations first, then rolls,
+ * sticking and dynamics. Each comes with a tiny bar the legend engraves.
+ */
+export function usedMarks(chart: Chart): MarkItem[] {
+  const items: MarkItem[] = usedArticulations(chart).map(({ art, drum }) => ({
+    label: ART_LABEL[art], muted: drumDef(chart, drum).label, bar: oneNote(drum, {}, [art]),
+  }));
+
+  let roll: { n: 1 | 2 | 3; drum: string } | null = null;
+  let stickingDrum: string | null = null;
+  const dynamics: string[] = [];
+  eachEvent(chart, (e, bar) => {
+    if (bar.dynamic && !dynamics.includes(bar.dynamic)) dynamics.push(bar.dynamic);
+    const first = e.notes?.[0];
+    if (e.tremolo && first && !roll) roll = { n: e.tremolo, drum: first.drum };
+    for (const n of e.notes ?? []) if (n.sticking && !stickingDrum) stickingDrum = n.drum;
+  });
+
+  if (roll) {
+    const r: { n: 1 | 2 | 3; drum: string } = roll;
+    items.push({ label: r.n >= 3 ? "Buzz roll" : "Roll", muted: drumDef(chart, r.drum).label, bar: oneNote(r.drum, { tremolo: r.n }) });
+  }
+  if (stickingDrum) {
+    const d: string = stickingDrum;
+    items.push({
+      label: "Sticking", muted: "R right, L left",
+      bar: { voices: [{ stem: "up", events: [{ dur: "1/8", notes: [{ drum: d, sticking: "R" }] }, { dur: "1/8", notes: [{ drum: d, sticking: "L" }] }] }] },
+    });
+  }
+  const snare = usedDrums(chart).includes("snare") ? "snare" : usedDrums(chart)[0] ?? "snare";
+  for (const dyn of dynamics) {
+    items.push({ label: "Dynamic", muted: `${DYNAMIC_WORD[dyn] ?? dyn} (${dyn})`, bar: { ...oneNote(snare), dynamic: dyn as Bar["dynamic"] } });
+  }
+  return items;
 }
 
 export interface LegendLabel { x: number; y: number; lines: string[]; muted?: string }
@@ -77,18 +130,18 @@ export function drumKeyRow(chart: Chart): Legend {
 }
 
 /**
- * Articulations present in the chart, engraved by the real engraver: a
- * throwaway chart of one-beat bars, one mark per bar, with the clef, time
- * signature and lead-in bar cropped away so only the marked notes remain.
+ * Marks present in the chart, engraved by the real engraver: a throwaway chart
+ * of one-beat bars, one mark per bar, with the clef, time signature and lead-in
+ * bar cropped away so only the marked notes remain.
  */
-export function articulationExcerpt(chart: Chart): Legend | null {
-  const items = usedArticulations(chart);
+export function marksExcerpt(chart: Chart): Legend | null {
+  const items = usedMarks(chart);
   if (!items.length) return null;
   const rest: Bar = { voices: [{ stem: "up", events: [{ dur: "1/4", rest: true }] }] };
   const mini: Chart = {
     schemaVersion: "1.0", id: "legend", title: "legend",
     timeSignature: { num: 1, den: 4 }, tempo: { bpm: 100 }, kit: chart.kit,
-    bars: [rest, ...items.map((it): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: it.drum, art: [it.art] }] }] }] }))],
+    bars: [rest, ...items.map((it) => it.bar)],
   };
   const BAR = 120;
   const e = engrave(mini, { width: 52 + BAR * (items.length + 1), counts: false, labels: false, barNumbers: false });
@@ -102,7 +155,7 @@ export function articulationExcerpt(chart: Chart): Legend | null {
   const dx = 8 - x0 + 6;
   const labelY = first.y + first.h + 18;
   const labels: LegendLabel[] = e.boxes.slice(1).map((b, i) => ({
-    x: b.x + b.w / 2 + dx, y: labelY, lines: [ART_LABEL[items[i]!.art]], muted: drumDef(chart, items[i]!.drum).label,
+    x: b.x + b.w / 2 + dx, y: labelY, lines: wrapLabel(items[i]!.label), muted: items[i]!.muted,
   }));
   return { shapes: [...S, ...shapes], width: xEnd + dx + 8, height: labelY + 22, dx, labels };
 }

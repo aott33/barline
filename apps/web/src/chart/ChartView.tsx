@@ -49,6 +49,9 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
   const w = width ?? MIN_WIDTH;
   const engraved = useMemo(() => engrave(chart, { width: w, counts, labels, barNumbers }), [chart, w, counts, labels, barNumbers]);
   const { boxes, shapes, height } = engraved;
+  // The engraver may return a page wider than the container when a bar cannot
+  // fit at legible spacing; the surface then scrolls sideways instead of clipping.
+  const pageW = engraved.width;
 
   // Playhead: moved imperatively from the transport's frame callback.
   useEffect(() => {
@@ -65,7 +68,8 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
     return () => { frameSink.current = null; };
   }, [boxes, frameSink]);
 
-  // Keep the sounding system in view above the dock while playing.
+  // Keep the sounding system in view above whatever fixed chrome covers the bottom of the
+  // viewport: the dock, and on phone the floating toolbar pill that sits above it.
   useEffect(() => {
     if (!playing || currentBar < 0) return;
     const box = boxes[currentBar];
@@ -75,8 +79,11 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
     const scale = rect.height / Math.max(1, height);
     const top = rect.top + box.y * scale;
     const bottom = top + box.h * scale;
-    const dock = document.querySelector<HTMLElement>("[data-dock]");
-    const limit = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+    let limit = window.innerHeight;
+    for (const sel of ["[data-dock]", "[data-toolbar]"]) {
+      const el = document.querySelector<HTMLElement>(sel);
+      if (el && getComputedStyle(el).position !== "static") limit = Math.min(limit, el.getBoundingClientRect().top);
+    }
     if (top >= 72 && bottom <= limit - 12) return;
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: window.scrollY + top - 88, behavior: reduce ? "auto" : "smooth" });
@@ -84,7 +91,7 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
 
   const toSvg = (clientX: number, clientY: number) => {
     const r = svgRef.current!.getBoundingClientRect();
-    return { x: (clientX - r.left) * (w / Math.max(1, r.width)), y: (clientY - r.top) * (height / Math.max(1, r.height)) };
+    return { x: (clientX - r.left) * (pageW / Math.max(1, r.width)), y: (clientY - r.top) * (height / Math.max(1, r.height)) };
   };
 
   // Loop handle dragging with pointer capture; a drag or handle tap swallows the click that follows.
@@ -130,20 +137,21 @@ export function ChartView({ chart, counts, labels, barNumbers, loop, selected, c
 
   return (
     <div ref={host} className="chart-view">
-      <svg ref={svgRef} className="chart-svg" width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={label} onClick={onClick}>
+      <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
         {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
         {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
         {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
         {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
         <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
-        {startBox && <Handle x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
-        {endBox && <Handle x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
+        {startBox && <Handle end="a" x={startBox.x} box={startBox} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
+        {endBox && <Handle end="b" x={endBox.x + endBox.w} box={endBox} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
       </svg>
     </div>
   );
 }
 
 interface HandleProps {
+  end: LoopEnd;
   x: number;
   box: BarBox;
   onDown(ev: RPointerEvent<SVGGElement>): void;
@@ -151,17 +159,22 @@ interface HandleProps {
   onUp(ev: RPointerEvent<SVGGElement>): void;
 }
 
-/** Amber grab pill on a loop edge, spanning the system, with a 44px-wide hit area. */
-function Handle({ x, box, onDown, onMove, onUp }: HandleProps) {
+/**
+ * Amber grab pill on a loop edge, spanning the system, with a 44px-wide hit area.
+ * The hit area leans into the chart (right of a start handle, left of an end
+ * handle) so the full 44px stays inside the SVG when the loop touches a system edge.
+ */
+function Handle({ end, x, box, onDown, onMove, onUp }: HandleProps) {
   const cy = box.staffTop + 18;
   const hitTop = Math.min(box.y, cy - 30);
   const hitH = Math.max(box.y + box.h, cy + 30) - hitTop;
+  const hitX = end === "a" ? x - 14 : x - (HIT_W - 14);
   return (
     <g className="loop-handle" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <line className="loop-handle__line" x1={x} y1={box.y} x2={x} y2={box.y + box.h} />
       <rect className="loop-handle__pill" x={x - PILL_W / 2} y={cy - PILL_H / 2} width={PILL_W} height={PILL_H} rx={PILL_W / 2} />
       <line className="loop-handle__grip" x1={x} y1={cy - 7} x2={x} y2={cy + 7} />
-      <rect className="loop-handle__hit" x={x - HIT_W / 2} y={hitTop} width={HIT_W} height={hitH} />
+      <rect className="loop-handle__hit" x={hitX} y={hitTop} width={HIT_W} height={hitH} />
     </g>
   );
 }

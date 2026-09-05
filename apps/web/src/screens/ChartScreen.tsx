@@ -111,7 +111,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
           </p>
           <p className="title-block__hint" aria-live="polite">{status}</p>
         </div>
-        <nav className="toolbar" aria-label="Chart tools">
+        <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
           <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
             onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>

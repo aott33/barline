@@ -32,7 +32,10 @@ export function Library({ charts }: { charts: Chart[] }) {
           {shown.map((c) => <Row key={c.id} chart={c} />)}
         </ul>
       ) : (
-        <p className="empty">No charts match.</p>
+        <div className="empty">
+          <p>No charts match{query.trim() ? ` "${query.trim()}"` : ""}.</p>
+          <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+        </div>
       )}
     </main>
   );

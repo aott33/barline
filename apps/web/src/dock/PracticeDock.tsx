@@ -37,7 +37,8 @@ export interface PracticeDockProps {
 export function PracticeDock(p: PracticeDockProps) {
   const pct = p.chartBpm > 0 ? Math.round((p.bpm / p.chartBpm) * 100) : 100;
   const counting = p.countIn > 0;
-  const playLabel = counting ? "Count-in" : p.playing ? "Stop" : "Play";
+  // During the count-in the big number carries the message; the label says what a tap does.
+  const playLabel = counting || p.playing ? "Stop" : "Play";
   const toggleSheet = () => p.onExpanded(!p.expanded);
 
   return (
@@ -52,7 +53,7 @@ export function PracticeDock(p: PracticeDockProps) {
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-tempo-title">
             <div className="sheet-section__head">
               <h2 id="dock-tempo-title" className="sheet-section__title">Tempo</h2>
-              <span className="sheet-section__value">♩ {p.bpm} · {pct}% of written ♩ {p.chartBpm}</span>
+              <span className="sheet-section__value">♩ {p.bpm} · {pct}% of written</span>
             </div>
             <input className="slider" type="range" min={BPM_MIN} max={BPM_MAX} step={1} value={p.bpm}
               onChange={(e) => p.onBpm(Number(e.currentTarget.value))}
@@ -91,7 +92,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <h2 id="dock-kit-title" className="sheet-section__title">Sound</h2>
               <span className="sheet-section__value">Preview kit</span>
             </div>
-            <p className="sheet-note"><strong>Preview kit.</strong> Drum sounds and the click are synthesised in the browser for now; sampled kits arrive in a later release.</p>
+            <p className="sheet-note">The drum sounds and click are made in the browser for now. Sampled kits come in a later release.</p>
           </section>
         </div>
       </div>
@@ -113,19 +114,21 @@ export function PracticeDock(p: PracticeDockProps) {
           <button type="button" className="tempo__step" aria-label="Faster by 5 bpm" onClick={() => p.onBpm(p.bpm + 5)} disabled={p.bpm >= BPM_MAX}>+</button>
         </div>
 
-        <button type="button" className="toggle dock__toggle dock__loop" aria-pressed={!!p.loop} onClick={p.onToggleLoop}
-          aria-label={p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on"}>
-          <span>Loop</span>
-          <span className="toggle__state">{p.loop ? loopShort(p.loop) : "off"}</span>
-        </button>
-        <button type="button" className="toggle dock__toggle" aria-pressed={p.click} onClick={() => p.onClick(!p.click)} aria-label={`Click ${p.click ? "on" : "off"}`}>
-          <span>Click</span>
-          <span className="toggle__state">{p.click ? "on" : "off"}</span>
-        </button>
-        <button type="button" className="toggle dock__toggle" aria-pressed={p.countInOn} onClick={() => p.onCountIn(!p.countInOn)} aria-label={`Count-in ${p.countInOn ? "on" : "off"}`}>
-          <span>Count-in</span>
-          <span className="toggle__state">{p.countInOn ? "on" : "off"}</span>
-        </button>
+        <div className="dock__toggles">
+          <button type="button" className="toggle dock__toggle" aria-pressed={!!p.loop} onClick={p.onToggleLoop}
+            aria-label={p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on"}>
+            <span>Loop</span>
+            <span className="toggle__state">{p.loop ? loopShort(p.loop) : "off"}</span>
+          </button>
+          <button type="button" className="toggle dock__toggle" aria-pressed={p.click} onClick={() => p.onClick(!p.click)} aria-label={`Click ${p.click ? "on" : "off"}`}>
+            <span>Click</span>
+            <span className="toggle__state">{p.click ? "on" : "off"}</span>
+          </button>
+          <button type="button" className="toggle dock__toggle" aria-pressed={p.countInOn} onClick={() => p.onCountIn(!p.countInOn)} aria-label={`Count-in ${p.countInOn ? "on" : "off"}`}>
+            <span>Count-in</span>
+            <span className="toggle__state">{p.countInOn ? "on" : "off"}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -112,7 +112,7 @@ const texts = (shapes: Shapes) => shapes.filter((s): s is Extract<Shape, { t: "t
 
 describe("layout: labels and rows", () => {
   const c = fixture("example-ghost-groove.chart.json");
-  const e = engrave(c, { width: 390, counts: true, labels: true });
+  const e = engrave(c, { width: 480, counts: true, labels: true });
   it("spreads drum labels so no two sit within 9px vertically", () => {
     const ys = texts(e.shapes).filter((t) => t.k === "label").map((t) => t.y).sort((a, b) => a - b);
     expect(ys.length).toBe(e.drums.length);
@@ -122,6 +122,7 @@ describe("layout: labels and rows", () => {
     for (const sys of systemsOf(e.boxes)) {
       const shapes = inSystem(e.shapes, sys);
       const counts = texts(shapes).filter((t) => t.k === "count");
+      if (sys.every((b) => c.bars[b.index]!.simile)) { expect(counts.length).toBe(0); continue; }
       expect(counts.length).toBeGreaterThan(0);
       const body = shapes.filter((s) => !("k" in s && (s.k === "count" || s.k === "header" || s.k === "number")));
       const countsBottom = Math.max(...counts.map((t) => t.y + 0.25 * t.size));
@@ -230,17 +231,40 @@ describe("layout: notes", () => {
     const fillGrace = g.shapes.find((s): s is Extract<Shape, { t: "ellipse" }> => s.t === "ellipse" && s.rx === 3.2)!;
     expect(fillGrace.cx - fillGrace.rx).toBeGreaterThan(g.boxes[2]!.x);
   });
-  it("places down-voice rests below the staff and gives half rests a ledger there", () => {
+  it("rests in two voices: up voice in the top space, down voice around the bottom line", () => {
     const e = engrave(fixture("example-ghost-groove.chart.json"), { width: 860 });
     const out = e.boxes[3]!;
-    const bottom = out.staffTop + 4 * SP;
-    const restsBelow = e.shapes.filter((s) => s.t === "path" && !s.fill && s.w === 3.6 && bounds([s]).minY > bottom && bounds([s]).minX > out.x);
-    expect(restsBelow.length).toBe(1);
-    const halfRests = e.shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4.5 && s.x > out.x);
-    expect(halfRests.length).toBe(2);
-    const low = halfRests.find((r) => r.y + r.h > bottom + 1)!;
-    const ledger = e.shapes.find((s) => s.t === "line" && s.w === 1 && Math.abs(s.y1 - (low.y + low.h)) < 0.01 && s.x1 < low.x && s.x2 > low.x + low.w);
-    expect(ledger).toBeDefined();
+    const top = out.staffTop;
+    const inBar = (s: Shape) => bounds([s]).minX > out.x && bounds([s]).maxX < out.x + out.w;
+    const quarterRests = e.shapes.filter((s) => s.t === "path" && !s.fill && s.w === 3.6 && inBar(s)).map((s) => bounds([s]));
+    expect(quarterRests.length).toBe(2);
+    const upQ = quarterRests.find((b) => b.maxY < top + 3 * SP)!, downQ = quarterRests.find((b) => b.maxY > top + 4 * SP)!;
+    expect(upQ.minY).toBeLessThan(top + 1.5 * SP); expect(upQ.maxY).toBeGreaterThan(top + 1.5 * SP);
+    expect(downQ.minY).toBeLessThan(top + 4 * SP); expect(downQ.maxY).toBeGreaterThan(top + 4 * SP);
+    const halfRests = e.shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4.5 && inBar(s)).map((r) => r.y).sort((a, b) => a - b);
+    expect(halfRests).toEqual([top + SP - 4.5, top + 4 * SP - 4.5]);
+    expect(e.shapes.some((s) => s.t === "line" && s.w === 1 && s.y1 === s.y2 && s.y1 > top + 4 * SP && inBar(s))).toBe(false);
+  });
+  it("rests in one voice: whole rest hangs from the 4th line, half rest sits on the middle line", () => {
+    const bar: Chart["bars"][number] = { voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", rest: true }, { dur: "1/2", rest: true }] }] };
+    const e = engrave(bars(bar, restBar()), { width: 700 });
+    const top = e.boxes[0]!.staffTop;
+    const rests = e.shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4.5).sort((a, b) => a.x - b.x);
+    expect(rests.length).toBe(2);
+    expect(rests[0]!.y).toBe(top + 2 * SP - 4.5);
+    expect(rests[1]!.y).toBe(top + SP);
+    const q = bounds(e.shapes.filter((s) => s.t === "path" && !s.fill && s.w === 3.6));
+    expect(q.minY).toBeLessThan(top + 2 * SP); expect(q.maxY).toBeGreaterThan(top + 2 * SP);
+  });
+  it("rests in the down voice: whole rest hangs from the 4th line, half rest sits on the bottom line", () => {
+    const bar: Chart["bars"][number] = { voices: [
+      { stem: "up", events: [{ dur: "1/1", notes: [{ drum: "snare" }] }] },
+      { stem: "down", events: [{ dur: "1/2", rest: true }, { dur: "1/2", notes: [{ drum: "kick" }] }] },
+    ] };
+    const whole: Chart["bars"][number] = { voices: [{ stem: "up", events: [{ dur: "1/1", notes: [{ drum: "snare" }] }] }, { stem: "down", events: [{ dur: "1/1", rest: true }] }] };
+    const e = engrave(bars(bar, whole), { width: 700 });
+    const rects = e.shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4.5).sort((a, b) => a.x - b.x);
+    expect(rects.map((r) => r.y)).toEqual([e.boxes[0]!.staffTop + 4 * SP - 4.5, e.boxes[1]!.staffTop + 3 * SP]);
   });
   it("draws the choke above-right of the crash head and the tempo with primitives", () => {
     const e = engrave(fixture("example-ghost-groove.chart.json"), { width: 860 });
@@ -258,5 +282,99 @@ describe("layout: notes", () => {
     expect(barlines.length).toBeGreaterThan(0);
     barlines.forEach((l) => expect(l.w).toBeGreaterThan(1));
     expect(e.shapes.filter((s) => s.t === "rect" && s.k === "barline").length).toBe(1);
+  });
+});
+
+// ---- notation review fixes -----------------------------------------------------
+
+describe("notation: clef, time signature, repeat", () => {
+  it("draws the time signature before the start repeat at bar 1", () => {
+    const e = engrave(fixture("example-ghost-groove.chart.json"), { width: 860 });
+    const ts = texts(e.shapes).filter((t) => t.size === 21);
+    expect(ts.length).toBe(2);
+    const dots = e.shapes.filter((s): s is Extract<Shape, { t: "circle" }> => s.t === "circle" && s.k === "barline" && s.cx < e.boxes[0]!.x + e.boxes[0]!.w / 2);
+    expect(dots.length).toBe(2);
+    ts.forEach((t) => dots.forEach((d) => expect(t.x + 0.55 * t.size / 2).toBeLessThan(d.cx - d.r)));
+    ts.forEach((t) => expect(t.x - 0.55 * t.size / 2).toBeGreaterThan(e.boxes[0]!.x));
+  });
+  it("keeps a mid-system start repeat on the barline when no time signature is shown", () => {
+    const e = engrave(bars(restBar(), restBar({ repeatStart: true }), restBar({ repeatEnd: 2 })), { width: 700 });
+    const b = e.boxes[1]!;
+    const dots = e.shapes.filter((s): s is Extract<Shape, { t: "circle" }> => s.t === "circle" && s.k === "barline" && s.cx > b.x && s.cx < b.x + b.w / 2);
+    expect(dots.map((d) => d.cx)).toEqual([b.x + 12, b.x + 12]);
+    expect(e.shapes.some((s) => s.t === "rect" && s.k === "barline" && s.x === b.x + 1)).toBe(true);
+  });
+});
+
+describe("notation: width floor", () => {
+  const c = fixture("example-ghost-groove.chart.json");
+  it("drops the label column or grows the page rather than squeezing the widest bar", () => {
+    const e = engrave(c, { width: 390, counts: true, labels: true });
+    const labels = texts(e.shapes).filter((t) => t.k === "label");
+    expect(labels.length === 0 || e.width >= 390 + 46).toBe(true);
+    expect(e.width).toBeGreaterThanOrEqual(390);
+    // the floor is honest: the finest slot of the densest bar keeps its legible spacing and nothing spills past the page
+    e.boxes.forEach((b) => { if (!c.bars[b.index]!.simile) expect(b.xAt(F(1, 16)) - b.xAt(F(0))).toBeGreaterThanOrEqual(18); });
+    expect(bounds(e.shapes).maxX).toBeLessThanOrEqual(e.width);
+    // and the label column returns once the page is wide enough for it
+    expect(texts(engrave(c, { width: 480, labels: true }).shapes).filter((t) => t.k === "label").length).toBe(engrave(c, { width: 480 }).drums.length);
+  });
+  it("keeps ghost parentheses clear of the next notehead", () => {
+    for (const width of [390, 480, 860]) {
+      const e = engrave(c, { width, counts: true, labels: true });
+      const parens = texts(e.shapes).filter((t) => t.s === ")");
+      expect(parens.length).toBe(3);
+      for (const p of parens) {
+        const sys = systemsOf(e.boxes).find((s) => e.shapes.some(() => p.y >= s[0]!.y && p.y <= s[0]!.y + s[0]!.h))!;
+        const heads = inSystem(e.shapes, sys).filter((s): s is Extract<Shape, { t: "ellipse" }> => s.t === "ellipse" && s.rx === 5.2 && s.cx > p.x);
+        const next = Math.min(...heads.map((h) => h.cx));
+        expect(p.x + 3).toBeLessThan(next - 5.2);
+      }
+    }
+  });
+});
+
+describe("notation: tuplets, counts, dynamics, rolls", () => {
+  const c = fixture("example-ghost-groove.chart.json");
+  it("puts the number of an unbeamed tuplet in the gap of its bracket", () => {
+    const triplet: Chart["bars"][number] = { voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/4" }, events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }] },
+      { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] };
+    const e = engrave(bars(triplet), { width: 600 });
+    const n = texts(e.shapes).find((t) => t.s === "3")!;
+    const bracketY = n.y - 3.5;
+    const segs = e.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1 && s.y1 === bracketY && s.y2 === bracketY).sort((a, b) => a.x1 - b.x1);
+    expect(segs.length).toBe(2);
+    expect(segs[0]!.x2).toBe(n.x - 7);
+    expect(segs[1]!.x1).toBe(n.x + 7);
+    expect(segs[0]!.x1).toBeLessThan(n.x - 7); expect(segs[1]!.x2).toBeGreaterThan(n.x + 7);
+    // a fully beamed tuplet keeps its number beyond the beam and draws no bracket
+    const g = engrave(c, { width: 860 });
+    const fill = g.boxes[2]!;
+    const beamedNumbers = texts(g.shapes).filter((t) => t.s === "3" && t.k !== "number" && t.x > fill.x && t.x < fill.x + fill.w);
+    expect(beamedNumbers.length).toBe(2);
+    beamedNumbers.forEach((t) => expect(g.shapes.some((s) => s.t === "line" && s.w === 1 && s.y1 === s.y2 && s.y1 === t.y - 3.5)).toBe(false));
+  });
+  it("prints no counts over a simile bar", () => {
+    for (const width of [390, 860]) {
+      const e = engrave(c, { width, counts: true, labels: true });
+      const sim = e.boxes[1]!;
+      const over = texts(e.shapes).filter((t) => t.k === "count" && t.x >= sim.x && t.x <= sim.x + sim.w && t.y < sim.y + sim.h && t.y >= sim.y);
+      expect(over.length).toBe(0);
+      expect(texts(e.shapes).filter((t) => t.k === "count").length).toBeGreaterThan(0);
+    }
+  });
+  it("anchors the dynamic under the first note of its bar", () => {
+    const e = engrave(c, { width: 860 });
+    const f = texts(e.shapes).find((t) => t.s === "f" && t.serif)!;
+    expect(f.x).toBeCloseTo(e.boxes[2]!.xAt(F(0)) - 4, 6);
+    expect(f.y).toBeGreaterThan(e.boxes[2]!.staffTop + 4 * SP);
+  });
+  it("marks a buzz roll with a bold upright z centred on the stem", () => {
+    const e = engrave(c, { width: 860 });
+    const z = texts(e.shapes).find((t) => t.s === "z")!;
+    expect(z.size).toBe(14); expect(z.weight).toBe(700); expect(z.italic).toBeFalsy(); expect(z.anchor).toBe("middle");
+    expect(e.shapes.some((s) => s.t === "line" && s.w === 1.3 && Math.abs(s.x1 - z.x) < 1e-6 && s.y1 > z.y - 20 && s.y2 < z.y + 20)).toBe(true);
   });
 });
