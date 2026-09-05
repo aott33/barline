@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as RMouseEvent, MutableRefObject, PointerEvent as RPointerEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { engrave, type BarBox } from "barline-engrave";
+import { barContexts, engrave, type BarBox } from "barline-engrave";
 import type { LoopRange, PlayheadFrame } from "../playback";
 import { ShapeEl } from "./ShapeEl";
-import { barAt, loopLabel, loopSpans, moveLoopEnd, nearestBar, type LoopEnd } from "./loop";
+import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, sameLoop, type LoopEnd } from "./loop";
 
 /** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
 export const MIN_WIDTH = 320;
@@ -63,6 +63,8 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   const playhead = useRef<SVGRectElement>(null);
 
   const engraved = useMemo(() => engrave(chart, { width, counts, labels, barNumbers }), [chart, width, counts, labels, barNumbers]);
+  // Time signature per bar, for snapping loop handles to beat groups.
+  const ctx = useMemo(() => barContexts(chart), [chart]);
   const { boxes, shapes, height } = engraved;
   // The engraver may return a page wider than the container when a bar cannot
   // fit at legible spacing; the surface then scrolls sideways instead of clipping.
@@ -123,11 +125,11 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     const d = drag.current;
     if (!d || !loop || ev.pointerId !== d.id) return;
     const { x, y } = toSvg(ev.clientX, ev.clientY);
-    const bar = nearestBar(boxes, x, y);
-    if (bar === null) return;
-    const next = moveLoopEnd(loop, d.end, bar);
+    const to = nearestBeatBoundary(boxes, ctx, x, y);
+    if (!to) return;
+    const next = moveLoopEnd(loop, d.end, to, ctx);
     d.end = next.end;
-    if (next.loop.a !== loop.a || next.loop.b !== loop.b) onLoopChange(next.loop);
+    if (!sameLoop(next.loop, loop)) onLoopChange(next.loop);
   };
   const onHandleUp = (ev: RPointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== ev.pointerId) return;
@@ -143,11 +145,16 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     if (bar !== null) onTapBar(bar);
   };
 
-  const spans = loop ? loopSpans(boxes, loop) : [];
+  const spans = loop ? loopSpans(boxes, loop, ctx) : [];
   const cur = currentBar >= 0 ? boxes[currentBar] : undefined;
   const sel = selected !== null ? boxes[selected] : undefined;
   const startBox = loop ? boxes[loop.a] : undefined;
   const endBox = loop ? boxes[loop.b] : undefined;
+  // Handles sit on the bar line for a whole bar, on the beat line when the loop is trimmed to beats.
+  const startX = loop && startBox ? loopEdgeX(startBox, "a", loop, ctx) : 0;
+  const endX = loop && endBox ? loopEdgeX(endBox, "b", loop, ctx) : 0;
+  const startName = loop ? `bar ${loop.a + 1}${loop.aBeat ? `, beat ${loop.aBeat + 1}` : ""}` : "";
+  const endName = loop ? `bar ${loop.b + 1}${loop.bBeat ? `, beat ${loop.bBeat}` : ""}` : "";
   const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
 
   return (
@@ -158,13 +165,13 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
         {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
         {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
         <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
-        {startBox && <HandleMark x={startBox.x} box={startBox} />}
-        {endBox && <HandleMark x={endBox.x + endBox.w} box={endBox} />}
+        {startBox && <HandleMark x={startX} box={startBox} />}
+        {endBox && <HandleMark x={endX} box={endBox} />}
       </svg>
       {/* Grab areas are HTML, not SVG: mobile browsers only honour touch-action on HTML elements,
           so a finger on an SVG handle would scroll the page and cancel the drag. */}
-      {loop && startBox && <Grab end="a" x={startBox.x} box={startBox} bar={loop.a} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
-      {loop && endBox && <Grab end="b" x={endBox.x + endBox.w} box={endBox} bar={loop.b} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
+      {loop && startBox && <Grab end="a" x={startX} box={startBox} name={startName} onDown={onHandleDown("a")} onMove={onHandleMove} onUp={onHandleUp} />}
+      {loop && endBox && <Grab end="b" x={endX} box={endBox} name={endName} onDown={onHandleDown("b")} onMove={onHandleMove} onUp={onHandleUp} />}
     </div>
   );
 }
@@ -196,20 +203,21 @@ interface GrabProps {
   end: LoopEnd;
   x: number;
   box: BarBox;
-  bar: number;
+  /** Where the handle sits, for the accessible name: "bar 3" or "bar 3, beat 2". */
+  name: string;
   onDown(ev: RPointerEvent<HTMLDivElement>): void;
   onMove(ev: RPointerEvent<HTMLDivElement>): void;
   onUp(ev: RPointerEvent<HTMLDivElement>): void;
 }
 
 /** 44px-wide HTML grab area over a loop handle. Positioned in SVG units, which equal CSS pixels here. */
-function Grab({ end, x, box, bar, onDown, onMove, onUp }: GrabProps) {
+function Grab({ end, x, box, name, onDown, onMove, onUp }: GrabProps) {
   const { hitTop, hitH, hitX } = handleGeometry(end, x, box);
   return (
     <div
       className="loop-grab"
       role="button"
-      aria-label={`${end === "a" ? "Loop start" : "Loop end"}, bar ${bar + 1}. Drag to move.`}
+      aria-label={`${end === "a" ? "Loop start" : "Loop end"}, ${name}. Drag to move; it snaps to beats.`}
       style={{ left: hitX, top: hitTop, width: HIT_W, height: hitH }}
       onPointerDown={onDown}
       onPointerMove={onMove}

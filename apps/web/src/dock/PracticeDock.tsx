@@ -75,7 +75,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <button type="button" className="btn" onClick={p.onLoopWhole} tabIndex={p.expanded ? 0 : -1}>Whole chart</button>
               <button type="button" className="btn" onClick={p.onLoopClear} disabled={!p.loop} tabIndex={p.expanded ? 0 : -1}>Clear loop</button>
             </div>
-            <p className="sheet-note">Tap a bar to start a loop and another to end it. Drag the amber handles to adjust.</p>
+            <p className="sheet-note">Tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
           </section>
 
           <section className="sheet-section" aria-labelledby="dock-view-title">

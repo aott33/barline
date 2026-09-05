@@ -62,7 +62,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   }, []);
 
   useEffect(() => { transportRef.current?.setRate(rate); }, [rate]);
-  useEffect(() => { transportRef.current?.setLoop(opts.loop); }, [opts.loop?.a, opts.loop?.b]);
+  useEffect(() => { transportRef.current?.setLoop(opts.loop); }, [opts.loop?.a, opts.loop?.b, opts.loop?.aBeat, opts.loop?.bBeat]);
   useEffect(() => { transportRef.current?.setClick(opts.click); }, [opts.click]);
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
 

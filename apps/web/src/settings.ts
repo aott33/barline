@@ -1,4 +1,5 @@
 import type { LoopRange } from "./playback";
+import { normalizeLoop, type BarMeter } from "./chart/loop";
 
 /** Per-chart practice settings, persisted in localStorage. */
 export interface ChartSettings {
@@ -59,21 +60,29 @@ function readStore(storage: StorageLike | null | undefined): Store {
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-function validLoop(v: unknown, barCount: number): LoopRange | null {
+/** A loop whose bars are inside the chart, in normal form; beats that are not integers in range are dropped, the loop itself kept. */
+function validLoop(v: unknown, ctx: BarMeter): LoopRange | null {
   if (!v || typeof v !== "object") return null;
-  const { a, b } = v as { a?: unknown; b?: unknown };
+  const { a, b, aBeat, bBeat } = v as { a?: unknown; b?: unknown; aBeat?: unknown; bBeat?: unknown };
   if (!isNum(a) || !isNum(b)) return null;
   const lo = Math.min(a, b), hi = Math.max(a, b);
-  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi >= barCount) return null;
-  return { a: lo, b: hi };
+  if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 0 || hi >= ctx.length) return null;
+  const loop: LoopRange = { a, b };
+  if (isNum(aBeat)) loop.aBeat = aBeat;
+  if (isNum(bBeat)) loop.bBeat = bBeat;
+  return normalizeLoop(loop, ctx);
 }
 
-/** Stored values over `defaults`, each field validated; a missing or corrupt entry yields the defaults. */
-export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, barCount: number): ChartSettings {
+/**
+ * Stored values over `defaults`, each field validated; a missing or corrupt
+ * entry yields the defaults. `ctx` is the chart's per-bar time signatures
+ * (`barContexts(chart)`), which bound the loop's bars and beats.
+ */
+export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, ctx: BarMeter): ChartSettings {
   const entry = readStore(storage)[chartId];
   if (!entry || typeof entry !== "object") return { ...defaults };
   return {
-    loop: "loop" in entry ? validLoop(entry.loop, barCount) : defaults.loop,
+    loop: "loop" in entry ? validLoop(entry.loop, ctx) : defaults.loop,
     bpm: isNum(entry.bpm) ? clampBpm(entry.bpm) : defaults.bpm,
     click: isBool(entry.click) ? entry.click : defaults.click,
     countIn: isBool(entry.countIn) ? entry.countIn : defaults.countIn,

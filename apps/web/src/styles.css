@@ -268,7 +268,8 @@ input { font: inherit; color: inherit; }
 }
 .title-block__sep { color: var(--text-faint); }
 /* Status line: quieter than the meta by size and spacing, not by dropping below 4.5:1 contrast. */
-.title-block__hint { margin-top: 4px; color: var(--text-muted); font-size: 12px; line-height: 1.35; opacity: 0.85; }
+/* Two lines are reserved so the chart does not jump when the status wraps, for example while a loop handle is dragged. */
+.title-block__hint { margin-top: 4px; min-height: 2.7em; color: var(--text-muted); font-size: 12px; line-height: 1.35; opacity: 0.85; }
 
 .chart-surface {
   position: relative;
