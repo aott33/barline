@@ -1,0 +1,27 @@
+import type { Note } from "@barline/chart-schema";
+
+/**
+ * Something that can make drum sounds at scheduled audio-clock times.
+ * `synthKit.ts` is the placeholder implementation; a sampled kit is a
+ * drop-in replacement. `noopKit.ts` records calls for tests and for
+ * environments without audio.
+ */
+export interface Kit {
+  /** Strike `drum` at audio time `time` (seconds) with `velocity` (0..~1.2). */
+  hit(drum: string, time: number, velocity: number, art: readonly string[]): void;
+  /** Metronome click at audio time `time`; `accent` marks beat one. */
+  click(time: number, accent: boolean): void;
+  /** Release audio resources. Further calls must not throw. */
+  dispose(): void;
+}
+
+/** Playback gain for a note: explicit MIDI velocity wins, then articulation. */
+export function velocityFor(note: Note): number {
+  if (typeof note.velocity === "number" && Number.isFinite(note.velocity)) {
+    return Math.max(0, Math.min(127, note.velocity)) / 127;
+  }
+  const art = note.art ?? [];
+  if (art.includes("ghost")) return 0.3;
+  if (art.includes("accent") || art.includes("marcato")) return 1.2;
+  return 0.85;
+}

@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Chart } from "@barline/chart-schema";
+import { barContexts } from "barline-engrave";
+import { createSynthKit } from "./synthKit";
+import { createTransport } from "./transport";
+import type { LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
+
+export interface UseTransportOptions {
+  /** Target tempo in quarter-note bpm; the chart plays at bpm / chartBpm. */
+  bpm: number;
+  loop: LoopRange | null;
+  click: boolean;
+  countIn: boolean;
+  onFrame?: (f: PlayheadFrame | null) => void;
+}
+
+export interface UseTransport {
+  state: TransportState;
+  play(): void;
+  stop(): void;
+  toggle(): void;
+  /** The chart's opening tempo, normalised to quarter notes. */
+  chartBpm: number;
+}
+
+const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1 };
+
+type AudioContextCtor = new () => AudioContext;
+
+function audioContextCtor(): AudioContextCtor | undefined {
+  const g = globalThis as unknown as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
+  return g.AudioContext ?? g.webkitAudioContext;
+}
+
+/**
+ * Chart playback for React. The AudioContext is created inside play() so it
+ * runs under the user gesture that iOS and Chrome require, and is reused for
+ * the life of the component. Without an AudioContext (tests, SSR) the hook
+ * stays idle and never throws.
+ */
+export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransport {
+  const [state, setState] = useState<TransportState>(IDLE);
+  const ctxRef = useRef<AudioContext | null>(null);
+  const transportRef = useRef<Transport | null>(null);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+
+  const chartBpm = useMemo(() => barContexts(chart)[0]?.bpm ?? chart.tempo?.bpm ?? 100, [chart]);
+  const rate = opts.bpm > 0 && chartBpm > 0 ? opts.bpm / chartBpm : 1;
+
+  // Dispose the transport when the chart changes or the component unmounts.
+  useEffect(() => () => {
+    transportRef.current?.dispose();
+    transportRef.current = null;
+  }, [chart]);
+
+  // Close the AudioContext on unmount only.
+  useEffect(() => () => {
+    const ctx = ctxRef.current;
+    ctxRef.current = null;
+    if (ctx) { try { void ctx.close().catch(() => undefined); } catch { /* ignore */ } }
+  }, []);
+
+  useEffect(() => { transportRef.current?.setRate(rate); }, [rate]);
+  useEffect(() => { transportRef.current?.setLoop(opts.loop); }, [opts.loop?.a, opts.loop?.b]);
+  useEffect(() => { transportRef.current?.setClick(opts.click); }, [opts.click]);
+  useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
+
+  const play = useCallback(() => {
+    if (transportRef.current?.state.playing) return;
+    let ctx = ctxRef.current;
+    if (!ctx) {
+      const AC = audioContextCtor();
+      if (!AC) return;
+      try { ctx = new AC(); } catch { return; }
+      ctxRef.current = ctx;
+    }
+    if (!transportRef.current) {
+      const audio = ctx;
+      const t = createTransport({
+        chart,
+        kit: createSynthKit(audio),
+        now: () => audio.currentTime,
+        onState: setState,
+        onFrame: (f) => optsRef.current.onFrame?.(f),
+      });
+      const o = optsRef.current;
+      t.setRate(o.bpm > 0 && chartBpm > 0 ? o.bpm / chartBpm : 1);
+      t.setLoop(o.loop);
+      t.setClick(o.click);
+      t.setCountIn(o.countIn);
+      transportRef.current = t;
+    }
+    if (ctx.state === "suspended") { try { void ctx.resume().catch(() => undefined); } catch { /* ignore */ } }
+    transportRef.current.play();
+  }, [chart, chartBpm]);
+
+  const stop = useCallback(() => { transportRef.current?.stop(); }, []);
+  const toggle = useCallback(() => { if (transportRef.current?.state.playing) stop(); else play(); }, [play, stop]);
+
+  return { state, play, stop, toggle, chartBpm };
+}

@@ -2,18 +2,26 @@ import type { Notehead } from "@barline/chart-schema";
 
 export const SP = 9; // px per staff space
 
+/**
+ * Semantic kind of a shape, for renderers that theme ink by role (staff lines
+ * lighter than notes, counts and bar numbers muted...). Undefined means main
+ * notation ink: heads, stems, beams, rests, clef, time signature, marks.
+ */
+export type ShapeKind = "staff" | "barline" | "count" | "number" | "label" | "header" | "note";
+
 export type Shape =
-  | { t: "line"; x1: number; y1: number; x2: number; y2: number; w: number; dash?: string }
-  | { t: "rect"; x: number; y: number; w: number; h: number }
-  | { t: "ellipse"; cx: number; cy: number; rx: number; ry: number; rot: number; hollow?: boolean }
-  | { t: "circle"; cx: number; cy: number; r: number }
-  | { t: "path"; d: string; fill: boolean; w?: number }
-  | { t: "text"; x: number; y: number; s: string; size: number; anchor?: "start" | "middle" | "end"; serif?: boolean; italic?: boolean; weight?: number };
+  | { t: "line"; x1: number; y1: number; x2: number; y2: number; w: number; dash?: string; k?: ShapeKind }
+  | { t: "rect"; x: number; y: number; w: number; h: number; k?: ShapeKind }
+  | { t: "ellipse"; cx: number; cy: number; rx: number; ry: number; rot: number; hollow?: boolean; k?: ShapeKind }
+  | { t: "circle"; cx: number; cy: number; r: number; k?: ShapeKind }
+  | { t: "path"; d: string; fill: boolean; w?: number; k?: ShapeKind }
+  | { t: "text"; x: number; y: number; s: string; size: number; anchor?: "start" | "middle" | "end"; serif?: boolean; italic?: boolean; weight?: number; k?: ShapeKind };
 
 export type Shapes = Shape[];
 
-export const line = (S: Shapes, x1: number, y1: number, x2: number, y2: number, w = 1, dash?: string) => S.push({ t: "line", x1, y1, x2, y2, w, dash });
-export const rect = (S: Shapes, x: number, y: number, w: number, h: number) => S.push({ t: "rect", x, y, w, h });
+export const line = (S: Shapes, x1: number, y1: number, x2: number, y2: number, w = 1, dash?: string, k?: ShapeKind) => S.push({ t: "line", x1, y1, x2, y2, w, dash, k });
+export const rect = (S: Shapes, x: number, y: number, w: number, h: number, k?: ShapeKind) => S.push({ t: "rect", x, y, w, h, k });
+export const dot = (S: Shapes, cx: number, cy: number, r: number, k?: ShapeKind) => S.push({ t: "circle", cx, cy, r, k });
 export const text = (S: Shapes, x: number, y: number, s: string, size: number, o: Partial<Extract<Shape, { t: "text" }>> = {}) =>
   S.push({ t: "text", x, y, s, size, ...o });
 
@@ -89,4 +97,13 @@ export function simileSign(S: Shapes, cx: number, top: number) {
   line(S, cx - 6, cy + 7, cx + 6, cy - 7, 2.6);
   S.push({ t: "circle", cx: cx - 6, cy: cy - 3.5, r: 2 });
   S.push({ t: "circle", cx: cx + 6, cy: cy + 3.5, r: 2 });
+}
+
+/** Metronome mark: a quarter note drawn with primitives (fonts rarely carry U+2669 legibly) followed by "= bpm". Returns the x after the mark. */
+export function tempoMark(S: Shapes, x: number, y: number, bpm: number): number {
+  S.push({ t: "ellipse", cx: x + 3.6, cy: y - 2.6, rx: 3.4, ry: 2.4, rot: -20, k: "header" });
+  line(S, x + 6.7, y - 3.4, x + 6.7, y - 15.5, 1.2, undefined, "header");
+  const label = `= ${Math.round(bpm)}`;
+  text(S, x + 11, y, label, 11, { serif: true, k: "header" });
+  return x + 11 + label.length * 6.2 + 12;
 }
