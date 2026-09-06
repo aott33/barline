@@ -19,6 +19,15 @@ import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChart
 /** Where the Supabase client keeps the session. Ours, not the library default, so `getUser` can check for one without the library. */
 export const AUTH_STORAGE_KEY = "barline.auth.v1";
 
+/** Whether a session is stored on this device. Reads one key and never loads the client, so the router can ask on first paint. */
+export function hasStoredSession(storage: StorageLike | null | undefined): boolean {
+  try {
+    return !!storage && storage.getItem(AUTH_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // Row shapes as PostgREST returns them: snake_case, times as ISO strings.
 interface PreferencesRow { user_id: string; guide_level: number; updated_at: string }
 interface LastChartRow { user_id: string; chart_id: string | null; updated_at: string }
@@ -132,16 +141,8 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
       return c;
     }));
 
-  const hasStoredSession = (): boolean => {
-    try {
-      return storage !== null && storage.getItem(AUTH_STORAGE_KEY) !== null;
-    } catch {
-      return false;
-    }
-  };
-
   async function getUser(): Promise<AuthUser | null> {
-    if (!clientPromise && !hasStoredSession()) return null;
+    if (!clientPromise && !hasStoredSession(storage)) return null;
     try {
       const { data } = await (await client()).auth.getSession();
       return userOf(data.session?.user);
@@ -161,7 +162,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
    * and tries again instead of signing the drummer out over a bad minute.
    */
   async function refresh(): Promise<AuthUser | null> {
-    if (!clientPromise && !hasStoredSession()) return null;
+    if (!clientPromise && !hasStoredSession(storage)) return null;
     const c = await client();
     const { data, error } = await c.auth.refreshSession();
     if (error && !REFRESH_DEAD_STATUSES.includes(error.status ?? 0)) throw authError(error, "refresh session", []);
@@ -197,7 +198,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
 
   /** Ends the session on this device only; other devices stay signed in. */
   async function signOut(): Promise<void> {
-    if (!clientPromise && !hasStoredSession()) return;
+    if (!clientPromise && !hasStoredSession(storage)) return;
     const { error } = await (await client()).auth.signOut({ scope: "local" });
     if (error) throw authError(error, "sign out");
     emit(null);

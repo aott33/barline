@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, sortByRecentPractice, type LastPractice } from "../charts";
-import { ACCOUNT_HREF, chartHref } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { defaultSettings, latestPracticeByChart, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PersonIcon } from "../icons";
@@ -62,7 +62,7 @@ export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<LibrarySort>("level");
-  useEffect(() => { document.title = "Barline"; }, []);
+  useEffect(() => { document.title = "Library · Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
@@ -80,6 +80,7 @@ export function Library({ charts }: { charts: Chart[] }) {
         <div className="library__head-text">
           <h1 className="library__title">Barline</h1>
           <p className="muted">Drum charts to read, loop and practise.</p>
+          <a className="library__about" href={ABOUT_HREF}>About</a>
         </div>
         <AccountLink account={account} />
       </header>

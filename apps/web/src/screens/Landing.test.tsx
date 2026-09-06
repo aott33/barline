@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { HERO_NAME, Landing, STRUCTURED_DATA } from "./Landing";
+
+beforeEach(() => { localStorage.clear(); });
+afterEach(cleanup);
+
+/** Every string in docs/landing-page-brief.md except the user count (M2-39) and the phone-only hint (tested with the hint). */
+const COPY = [
+  "Barline",
+  "Beat 1 from the teacher's lesson sheet.",
+  "Play",
+  "Stop",
+  "Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.",
+  "Open Barline",
+  "Charts a teacher would write",
+  "Proper drum notation: hands up, feet down, counts above the staff.",
+  "Loop any bar or beat, with a real counting voice",
+  "Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.",
+  "Practice follows you between devices",
+  "Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.",
+  "Free while Barline is in early access. Early users keep what they have.",
+  "Nothing is stored about you unless you sign in. No analytics, no tracking.",
+  "Account and privacy",
+];
+
+describe("Landing copy", () => {
+  it("carries every string from the brief, verbatim, in the brief's order", () => {
+    const { container } = render(<Landing onOpen={() => {}} />);
+    const text = container.textContent ?? "";
+    let at = 0;
+    for (const s of COPY) {
+      const i = text.indexOf(s, at);
+      expect(i, `missing or out of order: ${s}`).toBeGreaterThanOrEqual(at);
+      at = i;
+    }
+    expect(screen.getByRole("heading", { level: 1, name: "Barline" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Account and privacy" }).getAttribute("href")).toBe("#/account");
+    expect(document.title).toBe("Barline");
+  });
+
+  it("has no input element, no image file and no em dash", () => {
+    const { container } = render(<Landing onOpen={() => {}} />);
+    expect(container.querySelectorAll("input, textarea, select").length).toBe(0);
+    expect(container.querySelectorAll("img").length).toBe(0);
+    expect(container.textContent).not.toContain("\u2014");
+  });
+
+  it("shows the Library back link only when reached from the library", () => {
+    const { unmount } = render(<Landing onOpen={() => {}} />);
+    expect(screen.queryByRole("link", { name: "Library" })).toBeNull();
+    unmount();
+    render(<Landing back onOpen={() => {}} />);
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+  });
+});
+
+describe("Landing document", () => {
+  it("titles the page Barline, with no suffix", () => {
+    document.title = "Library · Barline";
+    render(<Landing onOpen={() => {}} />);
+    expect(document.title).toBe("Barline");
+  });
+
+  it("carries one WebApplication record as JSON-LD and no executable script", () => {
+    const { container } = render(<Landing onOpen={() => {}} />);
+    const scripts = Array.from(container.querySelectorAll("script"));
+    expect(scripts.length).toBe(1);
+    expect(scripts[0]!.getAttribute("type")).toBe("application/ld+json");
+    expect(scripts[0]!.textContent).not.toContain("<");
+    const data = JSON.parse(scripts[0]!.textContent ?? "");
+    expect(data).toEqual(STRUCTURED_DATA);
+    expect(data["@type"]).toBe("WebApplication");
+    expect(data.url).toBe("https://barline.io/");
+    expect(data.offers.price).toBe("0");
+    expect(data.description).toBe("Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.");
+  });
+});
+
+describe("Landing hero", () => {
+  it("is the engraver's SVG of bar 1 with the four counts and the three drum labels", () => {
+    const { container } = render(<Landing onOpen={() => {}} />);
+    const svg = container.querySelector("svg.chart-svg")!;
+    expect(svg).toBeTruthy();
+    expect(svg.getAttribute("role")).toBe("img");
+    expect(svg.getAttribute("aria-label")).toBe(HERO_NAME);
+    const texts = Array.from(svg.querySelectorAll("text")).map((t) => t.textContent);
+    for (const count of ["1", "2", "3", "4"]) expect(texts).toContain(count);
+    for (const label of ["HH", "SD", "BD"]) expect(texts).toContain(label);
+    // Bar 1 only: eight eighth-note hi-hat crosses, no second bar's counts.
+    expect(texts.filter((t) => t === "1").length).toBe(1);
+    expect(texts).toContain("Beat 1");
+    expect(svg.querySelector(".playhead")).toBeTruthy();
+  });
+
+  it("offers Play and Stop, and stays quiet where there is no audio", () => {
+    render(<Landing onOpen={() => {}} />);
+    const play = screen.getByRole("button", { name: "Play" });
+    const stop = screen.getByRole("button", { name: "Stop" });
+    expect((stop as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(play);
+    expect((play as HTMLButtonElement).disabled).toBe(false);
+    expect((stop as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("Open Barline", () => {
+  it("hands the click to the app", () => {
+    const onOpen = vi.fn();
+    render(<Landing onOpen={onOpen} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Barline" }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
