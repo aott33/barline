@@ -121,6 +121,6 @@ Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one ti
 
 ## Open items
 
-- Catalogue reviewer: Andy's teacher; agree scope and rate
+- Catalogue reviewer: the owner's teacher; agree scope and rate
 - Trademark and domain check on Barline (CIPO, USPTO, app stores); not urgent, rename is acceptable
 - Pick the two launch kits and confirm attribution text

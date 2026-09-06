@@ -1,6 +1,6 @@
 # Barline: notation review brief
 
-For the teacher, from Andy. Barline is a drum practice app I'm building. The whole point is that the charts look like what a teacher would write, not like guitar tab with drum heads. Before I build the notation engine I want to check the conventions with you. Ten minutes, no software needed.
+For the teacher, from the owner. Barline is a drum practice app I'm building. The whole point is that the charts look like what a teacher would write, not like guitar tab with drum heads. Before I build the notation engine I want to check the conventions with you. Ten minutes, no software needed.
 
 ## 1. The key
 

@@ -29,3 +29,9 @@
 - Count print form "t l" for trip/let (COUNT_PRINT, engrave.ts ~288) is not a syllable system any publisher uses.
 - Sextuplet charts grow the page to 416/426 at 390 request because spacing is linear in time (slotPx * slots). Acceptable stopgap; real fix is per-onset minimum spacing with piecewise-linear xAt.
 - A simile bar alone on its own system (every 2-bar chart at 390px) is legal but looks odd; publishers keep the simile beside its source bar.
+
+## Conventions sheet (M1-5, 2026-09-06)
+- Fixture `packages/chart-schema/fixtures/conventions-sheet.chart.json` (39 bars) plus `docs/conventions-sheet.md`; generator kept in scratchpad only. Every drawn mark verified visually at 1100 and 390 (rasterised with scratchpad/shot/svg2png.mjs and a clip.mjs slicer).
+- Defects confirmed: tie on the last event of a bar draws nothing (engraveVoice keeps allGeo per bar); bar `text` is right-anchored at the bar end and reads as part of the next bar's section label; planSystems uses one bars-per-system for the whole chart so one sextuplet bar (need 356px) forces 2 bars/system at 1100px and grows a 390 page to 408; drum label column with 20 drums is 190px tall and only readable on the first system.
+- Doc vs engraver: chart-model.md says dead stroke is a dot inside the head, SKILL.md and engrave.ts draw "+". Ask the teacher, then align the doc.
+- Counts over a quarter triplet print "1 trip let 2 trip let"; over a sextuplet "1 +". Both defensible, both open questions for the teacher.
