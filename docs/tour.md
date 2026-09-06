@@ -104,7 +104,7 @@ Find the test for a user switch during a flush and the one for two devices pract
 
 ## Day 5: the database
 
-**Open** `supabase/migrations/0001_accounts.sql`, then `0002_practice_days_last_chart.sql` and `0003_limits.sql`. Look for the pattern repeated per table: enable and force RLS, revoke from anon, grant to authenticated, four policies. Then the two triggers and `delete_my_account()`. Read `supabase/tests/database/0001_schema_guard.test.sql`: it is what stops a new table shipping without policies.
+**Open** `supabase/migrations/0001_accounts.sql`, then `0002_practice_days_last_chart.sql`, `0003_limits.sql` and `0004_charts.sql` (the one table the client never writes). Look for the pattern repeated per table: enable and force RLS, revoke from anon, grant to authenticated, four policies. Then the two triggers and `delete_my_account()`. Read `supabase/tests/database/0001_schema_guard.test.sql`: it is what stops a new table shipping without policies.
 
 **Try:** apply the migrations to a scratch database and run the pgTAP tests. With Docker and the Supabase CLI: `supabase start`, `supabase db reset`, `supabase test db`. Without them, any PostgreSQL 16 with the `pgtap` extension installed will do, as `supabase/README.md` says. Create a database and give it the stand-ins the Supabase stack normally provides:
 
@@ -112,16 +112,18 @@ Find the test for a user switch during a flush and the one for two devices pract
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 create schema auth;
 create schema extensions;
-grant usage on schema auth, extensions to anon, authenticated;
+grant usage on schema auth, extensions to anon, authenticated, service_role;
+grant usage on schema public to anon, authenticated, service_role;
 create extension if not exists pgtap with schema extensions;
 create table auth.users (id uuid primary key, email text);
 create function auth.uid() returns uuid
 language sql stable
 as $$ select (nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid $$;
-grant execute on function auth.uid() to anon, authenticated;
+grant execute on function auth.uid() to anon, authenticated, service_role;
 ```
 
 Then, as a role that owns the database:
@@ -132,7 +134,7 @@ for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d barline_scratc
 pg_prove -d barline_scratch --ext .sql -r supabase/tests/database
 ```
 
-Expect three files and 122 tests passing. Each test file runs inside `begin ... rollback`, so the database is clean afterwards and you can run them again.
+Expect four files and 179 tests passing. Each test file runs inside `begin ... rollback`, so the database is clean afterwards and you can run them again.
 
 ## Day 5, afternoon: how work happens
 

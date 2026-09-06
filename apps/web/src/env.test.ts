@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { supabaseEnv } from "./env";
+import { barlineApiUrl, supabaseEnv } from "./env";
 
 describe("supabaseEnv", () => {
   it("returns both values when present", () => {
@@ -24,5 +24,16 @@ describe("supabaseEnv", () => {
 
   it("reads import.meta.env by default and finds nothing in the test build", () => {
     expect(supabaseEnv()).toBeNull();
+  });
+});
+
+describe("barlineApiUrl", () => {
+  it("returns the URL without a trailing slash, or null when absent or blank", () => {
+    expect(barlineApiUrl({ VITE_BARLINE_API_URL: "https://api.example/" })).toBe("https://api.example");
+    expect(barlineApiUrl({ VITE_BARLINE_API_URL: " https://api.example " })).toBe("https://api.example");
+    expect(barlineApiUrl({})).toBeNull();
+    expect(barlineApiUrl({ VITE_BARLINE_API_URL: "  " })).toBeNull();
+    expect(barlineApiUrl({ VITE_BARLINE_API_URL: true })).toBeNull();
+    expect(barlineApiUrl()).toBeNull(); // the test build sets nothing: chart sync is off
   });
 });

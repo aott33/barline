@@ -14,7 +14,8 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 
 ## Accounts and sync
 
-- No secrets in the repo. Only public `VITE_` values appear in `.env.example`, with placeholders.
+- No secrets in the repo. Public `VITE_` values only in `.env.example` with placeholders. Server-only secrets (the Supabase service role key, model API keys) live in the API's Vercel project environment and GitHub Actions secrets, never in the web project's environment and never in a `VITE_` variable.
+- The service role key is used only by the API, which sets `user_id` from the verified token and never trusts the request body for ownership.
 - The database schema changes only through migrations in `supabase/migrations`. The dashboard is read-only for schema.
 - Every table gets RLS enabled and forced, four verb policies with both clauses, and revoke from anon, in the migration that creates it. The schema guard test enforces it. No data before RLS.
 - Signed out is the complete product. Nothing under `apps/web/src/playback/` imports sync (tested).

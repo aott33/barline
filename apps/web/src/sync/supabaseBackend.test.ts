@@ -47,7 +47,10 @@ const lib = vi.hoisted(() => {
 vi.mock("@supabase/supabase-js", () => ({ createClient: lib.createClient }));
 
 import { CODE_TTL_MS, SIGNIN_KEY } from "./auth";
-import { AUTH_STORAGE_KEY, PRACTICE_PULL_OVERLAP_MS, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, supabaseServices } from "./supabaseBackend";
+import { AUTH_STORAGE_KEY, CHART_PULL_OVERLAP_MS, PRACTICE_PULL_OVERLAP_MS, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, privateChartFromRow, supabaseServices, type ServiceOptions } from "./supabaseBackend";
+import { readFileSync } from "node:fs";
+import type { Chart } from "@barline/chart-schema";
+import type { PrivateChartRecord } from "./backend";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
@@ -55,8 +58,15 @@ function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data
 }
 
 let n = 0;
-/** A fresh pair of services per test: the module shares one pair per project URL. */
-const services = (storage: StorageLike | null) => supabaseServices({ url: `https://test-${++n}.example`, anonKey: "public" }, storage);
+/** A fresh pair of services per test: the module shares one pair per project URL. Chart sync is off unless a test passes an API URL. */
+const services = (storage: StorageLike | null, options: ServiceOptions = { apiUrl: null }) => supabaseServices({ url: `https://test-${++n}.example`, anonKey: "public" }, storage, options);
+
+const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../../../packages/chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
+function privateChart(id: string, title = "Lesson beat"): PrivateChartRecord {
+  const chart = { ...fixture("teacher-beats.chart.json"), id, title };
+  delete chart.rights;
+  return { id, title, chart, rightsSource: "original", updatedAt: 1_700_000_000_000, deletedAt: null };
+}
 
 const chart = { chartId: "c1", bpm: 90, loop: null, countMode: "off" as const, countIn: true, counts: false, barNumbers: true, updatedAt: 1_700_000_000_000 };
 
@@ -323,5 +333,92 @@ describe("a sign-in link", () => {
     lib.createClient.mockClear();
     expect(await cold.completeLinkSignIn("https://barline.io/#/account")).toBe("completed");
     expect(lib.createClient).not.toHaveBeenCalled();
+  });
+});
+
+describe("private charts", () => {
+  const CID = "11111111-0000-0000-0000-000000000001";
+  const chartRow = (over: Partial<Record<string, unknown>> = {}) => ({
+    id: CID, user_id: "u1", title: "Lesson beat", chart: privateChart(CID).chart, rights_source: "original",
+    updated_at: "2023-11-14T22:13:20.000Z", deleted_at: null, synced_at: "2023-11-14T22:13:21.000Z", ...over,
+  });
+
+  it("privateChartFromRow validates the document and maps the times", () => {
+    expect(privateChartFromRow(chartRow())).toMatchObject({ id: CID, title: "Lesson beat", rightsSource: "original", updatedAt: 1_700_000_000_000, deletedAt: null });
+    expect(privateChartFromRow(chartRow({ deleted_at: "2023-11-14T22:13:22.000Z" }))!.deletedAt).toBe(1_700_000_002_000);
+    expect(privateChartFromRow(chartRow({ chart: { schemaVersion: "1.0", id: CID, title: "t", bars: [{ voices: [{ events: [{ dur: "1/2", notes: [] }] }] }] } }))).toBeNull(); // rule 1
+    expect(privateChartFromRow(chartRow({ rights_source: "licensed" }))).toBeNull();
+    expect(privateChartFromRow(chartRow({ updated_at: "never" }))).toBeNull();
+  });
+
+  it("listCharts reads the charts table under the session, from a cursor less the overlap, and reports a full page", async () => {
+    lib.state.session = { user: { id: "u1" } };
+    lib.state.rows.charts = [chartRow(), chartRow({ id: "bad", chart: "not a chart" })];
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    expect(data.chartSyncEnabled()).toBe(false);
+    const all = await data.listCharts("u1");
+    expect(all.charts.map((c) => c.id)).toEqual([CID]); // the bad row is dropped
+    expect(all.cursor).toBe(1_700_000_001_000);
+    expect(all.truncated).toBeUndefined();
+    expect(lib.state.filters).toEqual([]);
+    expect(lib.state.ranges).toEqual([["charts", 0, 999]]);
+    await data.listCharts("u1", 1_700_000_001_000);
+    expect(lib.state.filters).toEqual([["charts", "synced_at", new Date(1_700_000_001_000 - CHART_PULL_OVERLAP_MS).toISOString()]]);
+    lib.state.rows.charts = Array.from({ length: 1000 }, (_, i) => chartRow({ id: `${i}`, chart: { ...privateChart(`${i}`).chart } }));
+    expect((await data.listCharts("u1")).truncated).toBe(true);
+    lib.state.session = { user: { id: "u2" } };
+    expect(await data.listCharts("u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
+  });
+
+  it("pushChart and deleteChart call the API with the token as bearer and map the answers", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    let reply: { status: number; body?: unknown } = { status: 200, body: { id: CID } };
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init: init ?? {} });
+      return new Response(JSON.stringify(reply.body ?? {}), { status: reply.status, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+    const { data } = services(fakeStorage(), { apiUrl: "https://api.example/", fetch: fetchImpl });
+    expect(data.chartSyncEnabled()).toBe(true);
+    await data.pushChart(privateChart(CID), "tok");
+    expect(calls[0]!.url).toBe(`https://api.example/charts/${CID}`); // the trailing slash of the URL is dropped
+    expect(calls[0]!.init.method).toBe("PUT");
+    expect(calls[0]!.init.headers).toEqual({ Authorization: "Bearer tok", "Content-Type": "application/json" });
+    expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({ title: "Lesson beat", rightsSource: "original", rightsStatus: "private", updatedAt: 1_700_000_000_000, chart: { id: CID } });
+    await data.deleteChart(CID, "tok");
+    expect(calls[1]).toMatchObject({ url: `https://api.example/charts/${CID}`, init: { method: "DELETE", headers: { Authorization: "Bearer tok" } } });
+    expect(calls[1]!.init.body).toBeUndefined();
+
+    reply = { status: 401, body: { detail: "The sign-in has expired. Sign in again." } };
+    let err = await data.pushChart(privateChart(CID), "old").catch((e: SyncError) => e);
+    expect(err).toMatchObject({ kind: "unauthorized", status: 401 });
+    expect((err as SyncError).message).toContain("expired");
+    reply = { status: 422, body: { detail: { message: "The chart did not pass validation.", rules: [1], bars: [0] } } };
+    err = await data.pushChart(privateChart(CID), "tok").catch((e: SyncError) => e);
+    expect(err).toMatchObject({ kind: "forbidden", status: 422 });
+    expect((err as SyncError).message).toContain("did not pass validation");
+    reply = { status: 404, body: { detail: "No chart with that id in this account." } };
+    expect(await data.deleteChart(CID, "tok").catch((e: SyncError) => e.kind)).toBe("forbidden");
+    reply = { status: 503 };
+    expect(await data.pushChart(privateChart(CID), "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    const down = services(fakeStorage(), { apiUrl: "https://api.example", fetch: (async () => { throw new TypeError("Failed to fetch"); }) as typeof fetch });
+    expect(await down.data.pushChart(privateChart(CID), "tok").catch((e: SyncError) => e.kind)).toBe("offline");
+  });
+
+  it("without an API URL the writes throw at once and nothing is fetched", async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    const { data } = services(fakeStorage(), { apiUrl: null, fetch: fetchImpl });
+    expect(data.chartSyncEnabled()).toBe(false);
+    expect(await data.pushChart(privateChart(CID), "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(await data.deleteChart(CID, "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("accessToken reads the session's token and is null without one, without loading the library", async () => {
+    const none = services(fakeStorage());
+    expect(await none.auth.accessToken()).toBeNull();
+    expect(lib.createClient).not.toHaveBeenCalled();
+    lib.state.session = { user: { id: "u1" }, access_token: "jwt-1" } as typeof lib.state.session;
+    const { auth } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    expect(await auth.accessToken()).toBe("jwt-1");
   });
 });

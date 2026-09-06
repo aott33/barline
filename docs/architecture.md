@@ -13,33 +13,27 @@ Barline is a drum practice app that renders proper drum-set notation, the way a 
    phone / laptop    |  Web app (Vite + React, PWA)  on Vercel     |
    browser --------->|  apps/web                                    |
                      |   engraver  playback  settings  sync         |
-                     +-----------|-----------------------|---------+
-                                 |                       | lazy, signed in only
-                                 |                       v
-                                 |        +------------------------------+
-                                 |        |  Supabase                    |
-                                 |        |   auth (email code + link)   |
-                                 |        |   Postgres + RLS             |
-                                 |        |   supabase/migrations        |
-                                 |        +--------------|---------------+
-                                 |                       | custom SMTP
-                                 |                       v
-                                 |                 +-------------+
-                                 |                 |  Resend     |  sign-in emails
-                                 |                 +-------------+
-                                 |
-   shared contract:  packages/chart-schema/schema/barline-chart.schema.json
-                                 |
-                     +-----------v-------------------------------+
-                     |  FastAPI service  services/api            |
-                     |  validation now, catalogue and imports    |
-                     |  later; built and tested in CI, not hosted|
-                     +-------------------------------------------+
+                     +-----|-----------------------|----------------+
+                           | private chart writes  | lazy, signed in only:
+                           | (bearer token)        | reads and every other write
+                           v                       v
+      +---------------------------+     +------------------------------+
+      |  FastAPI  services/api    |     |  Supabase                    |
+      |  on Vercel (Python fns)   |     |   auth (email code + link)   |
+      |  verifies the token,      |---->|   Postgres + RLS             |
+      |  validates, writes charts |     |   supabase/migrations        |
+      |  as the service role      |     +--------------|---------------+
+      +---------------------------+                    | custom SMTP
+                                                       v
+   shared contract:                              +-------------+
+   packages/chart-schema/schema/                 |  Resend     |  sign-in emails
+   barline-chart.schema.json (bundled into       +-------------+
+   the API at build)
 
    GitHub Actions: ci (TypeScript, Python), db (pgTAP), api-image (Docker)
 ```
 
-The browser talks to Supabase directly over its REST layer; there is no Barline server between them today. The FastAPI service validates the chart format on the second side and is where private charts and importers will land, but it is not deployed.
+The browser talks to Supabase directly over its REST layer for everything it owns outright: settings, favourites, practice, and reading its own private charts. The one thing it cannot write directly is a private chart, because a chart has to pass the schema and the eight rules before any device is asked to render it: those writes go to the FastAPI service, deployed as Vercel Python functions, which verifies the Supabase token, validates, and writes the row as the service role with the owner taken from the token.
 
 ## Monorepo layout
 
@@ -48,7 +42,7 @@ pnpm workspaces for TypeScript, uv for Python. One line per package:
 - `packages/chart-schema`: the JSON Schema, the hand-maintained TypeScript types, the tag taxonomy and every fixture chart, including the catalogue. Depends on nothing.
 - `packages/engrave` (published name `barline-engrave`, MIT): chart in, shapes or SVG out, plus the playback timeline and the TypeScript validator. Depends on `chart-schema` only; no framework.
 - `apps/web`: the Vite + React app. Depends on `chart-schema`, `engrave`, React and, lazily, the Supabase client.
-- `services/api`: FastAPI, Pydantic models generated from the schema, the Python validator. Reads the schema file from `packages/chart-schema` (or `BARLINE_SCHEMA_PATH` in a container).
+- `services/api`: FastAPI, Pydantic models generated from the schema, the Python validator, token verification and the private chart write path. Reads the schema file from `packages/chart-schema`, from the copy `scripts/bundle_schema.py` puts inside the package at build (Vercel), or from `BARLINE_SCHEMA_PATH` (the container).
 - `supabase`: migrations, pgTAP tests and the local stack config. Nothing imports it; the web app's adapter mirrors its tables.
 - `docs`: specs, briefs, review notes, rendered fixtures and the original prototype.
 - `.claude`: the agent team and skills (see `docs/agent-team.md`).
@@ -110,19 +104,27 @@ The rule: nothing under `apps/web/src/playback/` imports the sync module, and no
 
 ## Database
 
-Five tables in `public`: `preferences`, `last_chart`, `chart_settings`, `favourites`, `practice_days`. Each carries `user_id` referencing `auth.users` with cascade, the client's `updated_at` and the server's `synced_at`. The pattern every table follows, in its creating migration: enable and force row-level security, revoke all from `public` and `anon`, grant the four verbs to `authenticated`, one policy per verb with `using` and `with check` on `auth.uid() = user_id`. Triggers: `set_user_id` fills a missing owner, `set_sync_times` stamps `synced_at` and clamps `updated_at`, `enforce_row_caps` (0003) refuses inserts past 2000 chart settings, 2000 favourites or 20000 practice days per account while letting upserts through. `delete_my_account()` is a security-definer function that deletes the auth row and lets the cascades run. Migration 0003 also bounds every row (id lengths, loop bytes, seconds and passes per day, the day range).
+Six tables in `public`: `preferences`, `last_chart`, `chart_settings`, `favourites`, `practice_days` and `charts`. Each carries `user_id` referencing `auth.users` with cascade, the client's `updated_at` and the server's `synced_at`. The pattern every table follows, in its creating migration: enable and force row-level security, revoke all from `public` and `anon`, grant the verbs to `authenticated`, one policy per verb with `using` and `with check` on `auth.uid() = user_id`. Triggers: `set_user_id` fills a missing owner, `set_sync_times` stamps `synced_at` and clamps `updated_at`, `enforce_row_caps` (0003) refuses inserts past 2000 chart settings, 2000 favourites, 20000 practice days or 200 charts per account while letting upserts through. `delete_my_account()` is a security-definer function that deletes the auth row and lets the cascades run. Migration 0003 also bounds every row (id lengths, loop bytes, seconds and passes per day, the day range).
+
+`charts` (migration 0004) is the one table the client does not write. A row is a client-generated uuid, the owner, a title of 1 to 120 characters, the chart document as jsonb (at most 64 KB), `rights_source` (`original` or `imported`), `rights_status` (`private`, and a separate constraint says an imported chart can never be `published`, so the rule outlives the day publishing arrives), `deleted_at` for soft deletion, and the two stamps. `authenticated` gets select and delete with own-row policies and no insert or update privilege at all; insert and update are granted to `service_role`, which the API uses. The service role bypasses row-level security by design, so the API sets `user_id` from the verified token and filters every update by it, and never reads an owner from the request body.
 
 Migrations are plain SQL under `supabase/migrations`; the dashboard is read-only for schema. Today the owner applies them by `supabase db push` after `supabase link`, or by pasting a file into the SQL editor and running `supabase migration repair --status applied <n>` so the CLI does not run it twice; `docs/accounts-setup.md` has the order for each migration. The pgTAP tests in `supabase/tests/database` (a schema guard that fails on any table without RLS or a policy per verb, a two-user walk through every table, and the limits) run under `supabase test db` with Docker, or against any PostgreSQL 16 with pgTAP as `supabase/README.md` and `docs/tour.md` describe.
 
+## The API
+
+`services/api` is FastAPI. `POST /charts/validate` and `GET /health` need no token. `PUT /charts/{id}` and `DELETE /charts/{id}` need a Supabase access token as a bearer: `barline_api/auth.py` verifies it against the project's published signing keys (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, fetched once and cached, refetched when an unknown key id arrives so rotation needs no deploy), checks the issuer, the audience `authenticated` and the expiry, and takes the user id from `sub`; a project still on a shared HS256 secret sets `SUPABASE_JWT_SECRET` and tokens signed that way are checked against it. `PUT` runs the schema and the eight rules and answers 422 with the rule numbers and bar indexes, refuses a body whose rights status is not `private`, then updates the row filtered by id and owner or inserts a new one (never an upsert, so an id another account holds fails on the primary key). `DELETE` sets `deleted_at` on the owner's row and answers 404 for anyone else's. Both go through `barline_api/storage.py`, the only place the service role key is used, sent as a header and never logged. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` those two endpoints answer 503 and everything else keeps working. CORS allows the app's origin only (`BARLINE_ALLOWED_ORIGINS`).
+
+Deployment is a second Vercel project with root directory `services/api`: `api/index.py` exposes the app, `vercel.json` rewrites every path to it and runs `scripts/bundle_schema.py` as the build command, which copies the schema into the package so the function finds it without the monorepo (`docs/accounts-setup.md` has the steps). The Dockerfile still builds the same service with `BARLINE_SCHEMA_PATH`.
+
 ## Security headers
 
-`apps/web/vercel.json` sets a Content-Security-Policy (`default-src 'self'`, scripts self only, `connect-src` self plus the Supabase project URL, no frames, no workers, no objects), `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, a `Permissions-Policy` that allows only the screen wake lock, and HSTS with subdomains. If the Supabase project ever moves, `connect-src` must change with it.
+`apps/web/vercel.json` sets a Content-Security-Policy (`default-src 'self'`, scripts self only, `connect-src` self plus the Supabase project URL, no frames, no workers, no objects), `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, a `Permissions-Policy` that allows only the screen wake lock, and HSTS with subdomains. If the Supabase project ever moves, `connect-src` must change with it; the API origin joins `connect-src` when My charts syncs (M3-3).
 
 ## Continuous integration
 
 Three workflows under `.github/workflows`:
 
-- `ci.yml`, on every push and pull request: a TypeScript job (`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm --filter @barline/web build`) and a Python job (`uv sync`, `uv run ruff check .`, `uv run pytest -q`).
+- `ci.yml`, on every push and pull request: a TypeScript job (`pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm --filter @barline/web build`) and a Python job (`uv sync`, `uv run ruff check .`, `uv run pytest -q`, which includes a test that copies the service out of the monorepo and starts it the way Vercel does).
 - `supabase.yml`, only when `supabase/**` changes: `supabase db start` and `supabase test db`.
 - `api-image.yml`, only when the service, the schema or the Dockerfile change: builds the image from the repo root and runs the startup schema check inside it.
 
@@ -130,7 +132,7 @@ A merge needs the two fast jobs green, the path-filtered jobs green when they ra
 
 ## Deployment
 
-Vercel builds `main` with the project root directory set to `apps/web`; `vercel.json` there supplies the headers. Two environment variables, for Production and Preview: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Both are public by design and appear with placeholders in `apps/web/.env.example`; when either is missing the app runs with no account layer. Secrets live only in the Supabase dashboard and GitHub Actions secrets. The dashboard settings (site URL, redirect URLs, OTP length and expiry, the email templates that must carry `{{ .Token }}`, custom SMTP through Resend) are listed in `docs/accounts-setup.md` with a phone walkthrough to check them.
+Two Vercel projects build `main`. The web app has root directory `apps/web`; `vercel.json` there supplies the headers. Its environment, for Production and Preview: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and, once the API is up, `VITE_BARLINE_API_URL`. All three are public by design and appear with placeholders in `apps/web/.env.example`; without the first two the app runs with no account layer, without the third chart sync is off and My charts stays on the device. The API has root directory `services/api` and holds the server-only values: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secret) and, for an older project, `SUPABASE_JWT_SECRET`. The service role key lives there and in no other place: never in the web project, never in a `VITE_` variable. Other secrets live only in the Supabase dashboard and GitHub Actions secrets. The dashboard settings (site URL, redirect URLs, OTP length and expiry, the email templates that must carry `{{ .Token }}`, custom SMTP through Resend) and the two Vercel projects are listed in `docs/accounts-setup.md` with a phone walkthrough to check them.
 
 ## Decisions and why
 
@@ -142,7 +144,8 @@ Vercel builds `main` with the project root directory set to `apps/web`; `vercel.
 - Single-voice teaching style for beginner charts, confirmed against the teacher's lesson sheet (`docs/barline-chart-model.md`, Voices).
 - A tempo mark carries a unit with dots so 12/8 reads dotted quarter = 64 and plays the same (`docs/backlog.md`, M2-8).
 - Supabase over an own backend: user-owned rows plus RLS need no server code until private charts (`docs/m2-accounts-architecture.md`).
-- The FastAPI service is built and tested but not hosted until it is needed (`docs/m2-accounts-architecture.md`).
+- The FastAPI service was built and tested but not hosted until private charts needed a validated write path; it is deployed as Vercel Python functions rather than a Supabase Edge Function because the Python side already holds the generated models, the validator and the token design, and the photo model call is Python (`docs/m3-private-charts-brief.md`).
+- Private charts are written only through the API, never by the client, and stay private: no publishing path, and an imported chart can never be published, as a database constraint (`docs/m3-private-charts-brief.md`, D2).
 - A six-digit code over a magic link as the primary path, because a link on a phone opens in the mail app's browser, not the installed app; the link completes only on the device that asked for it (`docs/m2-accounts-architecture.md`, `docs/sync-model.md`).
 - Latest write wins per whole record, no field merge, tie to the server (`docs/sync-model.md`).
 - Practice history as one row per chart per day per device, summed on read: a teacher wants the shape of the week, and per-device rows cannot lose each other's passes (`docs/backlog.md`, M2-26).
@@ -155,8 +158,8 @@ Vercel builds `main` with the project root directory set to `apps/web`; `vercel.
 From `docs/backlog.md` and the product spec roadmap:
 
 - The kit is a synthesised placeholder; sampled kits, the mixer and tempo ramp are M4.
-- The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables, no chart CRUD (M2-3) and no authoring editor (M2-5).
-- The API does not verify Supabase JWTs yet (M2-19), and private charts (M2-30, M2-31) are unbuilt, so imports (M3) have nowhere to land.
+- The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables and no authoring editor yet (M3-4).
+- Private charts have their table and their validated write path (M3-1, M3-2) and the client seam (`listCharts`, `pushChart`, `deleteChart` on `SyncBackend`); My charts in the library and the sync wiring are M3-3, sharing by link M3-6.
 - Sign in with Google (M2-32) and teacher's picks (M2-37) are open; the practice finder has its matching rules but not its screen.
 - A pull fetches at most 1000 rows per table and refuses a truncated snapshot rather than guess.
 - Offline works only as far as the browser cache; downloads, billing and the free tier limits are M4. Own-audio sync (M5) and native shells (M6) come after public v1.

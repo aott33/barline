@@ -1,11 +1,12 @@
+import type { Chart } from "@barline/chart-schema";
 import type { ChartRecord, ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord } from "../settings";
 
 /**
  * The seam between the app and whatever stores account data. Everything
  * outside `supabaseBackend.ts` depends on this interface and is tested with
- * `FakeSyncBackend`. Record shapes mirror the five tables in
- * supabase/migrations (0001 and 0002), in the app's own terms: camelCase,
- * and times as milliseconds since the epoch (the adapter converts).
+ * `FakeSyncBackend`. Record shapes mirror the six tables in
+ * supabase/migrations (0001, 0002 and 0004), in the app's own terms:
+ * camelCase, and times as milliseconds since the epoch (the adapter converts).
  */
 
 export type { ChartRecord, PreferencesRecord };
@@ -67,6 +68,34 @@ export interface PullOptions {
   practiceSince?: number | null;
 }
 
+/**
+ * One row of `charts` (migration 0004): a chart the account owns. `chart` is
+ * the document itself, checked against the chart types and the eight rules
+ * on arrival (`validatePrivateChartRecord`). `deletedAt` set means the owner
+ * deleted it; the row stays so every device learns of the deletion. Written
+ * only through the API, which validates first; read straight from the
+ * database under row-level security.
+ */
+export interface PrivateChartRecord {
+  /** Client-generated UUID, the same as `chart.id`. */
+  id: string;
+  /** 1 to 120 characters, the same as `chart.title` when saved from the editor. */
+  title: string;
+  chart: Chart;
+  rightsSource: "original" | "imported";
+  updatedAt: number;
+  deletedAt: number | null;
+}
+
+/** What one `listCharts` call returns: the rows, and the cursor for the next call, as the practice pull does. */
+export interface PrivateChartList {
+  charts: PrivateChartRecord[];
+  /** The server time (`synced_at`) of the newest row returned, or null when none was. */
+  cursor: number | null;
+  /** True when the table answered with `PULL_LIMIT` rows and may hold more. */
+  truncated?: boolean;
+}
+
 /** The signed-in user, or null. */
 export interface SyncUser {
   id: string;
@@ -105,4 +134,27 @@ export interface SyncBackend {
   pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void>;
   pushFavourites(records: readonly FavouriteRecord[], userId: string): Promise<void>;
   pushPracticeDays(records: readonly PracticeDayRecord[], userId: string): Promise<void>;
+
+  /**
+   * Private charts. Writes go through the Barline API, which runs the schema
+   * and the eight rules and sets the owner from the token; reads come
+   * straight from the database under row-level security. `chartSyncEnabled`
+   * is false when the build has no API URL (`VITE_BARLINE_API_URL`): My
+   * charts then stays on the device, and the two write methods throw
+   * SyncError("unknown") without a network call.
+   */
+  chartSyncEnabled(): boolean;
+  /** The named user's charts, deleted ones included, synced after `since` (server time, milliseconds) when given. Refused when the session belongs to someone else. */
+  listCharts(userId: string, since?: number | null): Promise<PrivateChartList>;
+  /**
+   * Validates and stores one chart under the user the token names. The API
+   * answers 401 for a bad or expired token (kind "unauthorized": refresh and
+   * retry), 422 for a chart that fails validation and 409 for an id another
+   * account holds or an account at its cap (kind "forbidden": dropped and
+   * reported, since the device validated before queueing), and no answer for
+   * the network (kind "offline").
+   */
+  pushChart(record: PrivateChartRecord, token: string): Promise<void>;
+  /** Soft-deletes the chart under the user the token names. 404 (not this account's) is kind "forbidden": dropped, nothing to retry. */
+  deleteChart(id: string, token: string): Promise<void>;
 }

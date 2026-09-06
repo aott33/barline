@@ -4,13 +4,13 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
 
 ## Stories in build order
 
-- [ ] M3-1 Private charts table and RLS | todo | backend dev then tech-lead
+- [x] M3-1 Private charts table and RLS | done | backend dev then tech-lead
   As a learner, I want a chart I write stored under my account and nobody else's, so that it follows me between devices.
   - Migration 0004: `public.charts` on the 0002 pattern with a client-generated id, owner, rights columns, chart JSON and `deleted_at`; owner-only select and delete; insert and update only for the API's role.
   - Constraints: never `published` with `source = 'imported'`; `status = 'private'` for now; 64 KB per chart, 200 per account. Catalogue charts stay in the repo.
   - pgTAP: two users, anon, cascade, both constraints refuse, schema guard passes.
 
-- [ ] M3-2 Validated write path | todo | backend dev then tech-lead
+- [x] M3-2 Validated write path | done (client seam only; the UI and queue wiring are M3-3) | backend dev then tech-lead
   As a learner, I want a chart saved to my account only when it is valid, so that every device can render and play it.
   - M2-19 first. `PUT` and `DELETE /charts/{id}` on FastAPI as Vercel Python functions run the schema and eight rules; 422 names the rule and bar; owner from the token; tests for valid, invalid, wrong owner, expired token.
   - Recommendation: FastAPI on Vercel over a Supabase Edge Function, because the Python service already holds the generated models, validator and JWT design, and the photo model call is Python; an Edge Function is a second runtime.

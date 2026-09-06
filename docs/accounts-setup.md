@@ -2,14 +2,35 @@
 
 What the owner does once so that sign-in works on the hosted app. Everything here is dashboard or CLI work; no value below is ever committed. The migration itself lives in `supabase/migrations`, and the app behaves as if there were no account layer whenever the two `VITE_` variables are missing.
 
-## Vercel
+## Vercel: the web app
 
-Set these in the Vercel project for both Production and Preview. Names only; the values come from the Supabase project's API settings.
+Set these in the web app's Vercel project (root directory `apps/web`) for both Production and Preview. Names only; the values come from the Supabase project's API settings.
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
+- `VITE_BARLINE_API_URL`, once the API project below is live: its production URL, for example `https://barline-api.vercel.app` or `https://api.barline.io`. Leave it unset until then; without it chart sync is off and My charts stays on the device.
 
-Nothing else. The secret key, the database password and the SMTP credentials never go into Vercel because everything there ends up in the browser bundle.
+Nothing else. The service role key, the secret key, the database password and the SMTP credentials never go into this project because everything here ends up in the browser bundle.
+
+## Vercel: the API
+
+The FastAPI service runs as Vercel Python functions in a second Vercel project. Once:
+
+1. In Vercel, Add New Project from the same repository. Name it `barline-api`. Set Root Directory to `services/api`. Framework Preset: Other. Leave Build Command and Output Directory at their defaults; `services/api/vercel.json` supplies the build command (`python3 scripts/bundle_schema.py`, which copies the chart schema into the package so the function finds it) and the rewrite that sends every path to `api/index.py`.
+2. Under Settings, General, Root Directory, keep "Include source files outside of the Root Directory in the Build Step" on. The build reads `packages/chart-schema` through it; with it off the build stops with a message naming this setting.
+3. Under Settings, General, Node.js and Python: choose Python 3.12. Dependencies come from `pyproject.toml` and `uv.lock`; if a build log shows no packages installed, run `uv export --no-dev --no-hashes -o requirements.txt` in `services/api`, commit it, and the runtime installs from that instead.
+4. Under Settings, Environment Variables, for Production (and Preview if previews should write charts):
+   - `SUPABASE_URL`: the project URL, the same value as `VITE_SUPABASE_URL`.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the service role key from the Supabase project's API settings. Mark it Sensitive. This is the one place it lives; it is never set in the web project and never in a `VITE_` variable.
+   - `SUPABASE_JWT_SECRET`: only if the project still signs access tokens with the legacy shared secret (Authentication, JWT keys shows either "JWT secret" or "signing keys"). With signing keys, leave it unset: the API fetches the public keys from the project and a rotation needs no deploy.
+   - `BARLINE_ALLOWED_ORIGINS`: leave unset for the default, `https://barline.io`. Set it, comma-separated, only to add a preview or local origin; the API answers browser calls from no other origin.
+   - `BARLINE_SCHEMA_PATH`: not needed; the build bundles the schema.
+5. Deploy. Check `https://<api-url>/health`: it answers `{"status": "ok", "schema": "/var/task/barline_api/schema/barline-chart.schema.json"}` or similar, and the function log's first line reads "barline api: auth on, chart storage on, ...". `PUT /charts/<uuid>` without a token answers 401; with a token and a bad chart, 422 naming the rule and bar.
+6. A custom domain (`api.barline.io`) is optional; whatever the URL is goes into the web project's `VITE_BARLINE_API_URL` and, in the M3-3 step below, into the web app's CSP.
+
+The M3-3 step, not yet done: when My charts syncs, add the API origin to `connect-src` in `apps/web/vercel.json` beside the Supabase URL, or every chart write is blocked by the browser while the app itself still loads. Do not edit that file before the build that calls the API ships.
+
+Local development: `cd services/api && uv run uvicorn barline_api.main:app --reload` works with no environment for validation. To exercise the chart endpoints against the hosted or local Supabase, export `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the shell (or put them in `services/api/.env.local`, which git ignores, and `set -a; source .env.local; set +a`) and add `http://localhost:5173` to `BARLINE_ALLOWED_ORIGINS`.
 
 ## Supabase: Authentication
 
@@ -81,6 +102,14 @@ Migration `0003_limits.sql` goes with the security review build. It adds check c
 
 1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0003`.
 2. Deploy the build. The order matters less here than for 0002, since the app works against either schema; applying first is still the habit to keep.
+
+Migration `0004_charts.sql` creates the `charts` table for private charts (M3-1). It touches no existing table. Apply it before the API project above goes live, the same way:
+
+1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0004`.
+2. Deploy the API project. Until the table exists a chart write answers 502 and the device keeps the chart and retries.
+3. Only then set `VITE_BARLINE_API_URL` in the web project (with the M3-3 build).
+
+The table grants insert and update to `service_role` only. The hosted project already has that role; nothing to create in the dashboard.
 
 ## Phone walkthrough
 

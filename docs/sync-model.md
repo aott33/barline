@@ -186,6 +186,46 @@ keeps the session, waits and retries with backoff.
 The response headers for the hosted app, the Content-Security-Policy among
 them, live in `apps/web/vercel.json`; see `docs/accounts-setup.md`.
 
+## Private charts
+
+A chart a learner writes (M3) is a `PrivateChartRecord`: a client-generated
+uuid, a title, the chart document, `rightsSource` (`original` or
+`imported`), `updatedAt` and `deletedAt`. It syncs like a favourite, one
+record per chart, latest write wins on `updatedAt`, with three differences.
+
+- Writes go through the API, not the database. `pushChart` sends the record
+  to `PUT /charts/{id}` on the Barline API with the session's access token as
+  a bearer; the API verifies the token, runs the schema and the eight rules,
+  and writes the row as the service role with the owner taken from the
+  token. A chart that fails there comes back as 422 naming the rules and
+  bars; the device validated before queueing, so a 422 is a bug and is
+  dropped and reported like a 403, never retried. 401 refreshes and retries;
+  no answer is offline and waits. A body can never choose its owner, and an
+  id another account already holds is refused (409) rather than taken over.
+- Reads come straight from Supabase under row-level security (`listCharts`),
+  with a cursor on `synced_at` less the same one-minute overlap as the
+  practice pull. Every row goes through `validatePrivateChartRecord`, which
+  checks the shape and runs the chart through the same eight rules; a row
+  that fails is dropped, never applied.
+- Deletion is soft. `deleteChart` calls `DELETE /charts/{id}`, which sets
+  `deleted_at` on the owner's row and leaves it there, so every device sees
+  the deletion on its next pull and a device that missed it cannot bring the
+  chart back by pushing an older copy. A later `pushChart` with a newer
+  `updatedAt` restores it: latest write wins, deletion included. The owner
+  may remove the row for good from the database (own-row delete); the API
+  never does.
+
+The database holds the line on its own: 1 to 120 characters of title, at
+most 64 KB of chart, `rights_status` always `private`, an imported chart
+never published, and 200 charts per account (`enforce_row_caps`, an upsert
+of a chart the account already holds is let through). A soft-deleted chart
+keeps its slot until the owner removes it.
+
+Chart sync is on only when the build carries `VITE_BARLINE_API_URL`
+(`chartSyncEnabled`); without it My charts stays on the device and the two
+write methods throw without a call. The local store, the My charts section
+and the queue wiring are M3-3; the seam is what this section describes.
+
 ## Playback never waits
 
 Nothing under `apps/web/src/playback/` imports the sync module (a test greps

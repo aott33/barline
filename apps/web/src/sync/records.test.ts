@@ -1,0 +1,66 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { Chart } from "@barline/chart-schema";
+import { CHART_TITLE_MAX, looksLikeChart, validatePrivateChartRecord } from "./records";
+
+const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../../../packages/chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
+
+/** A private chart record built on the teacher's lesson sheet, with a client-generated id in place of the fixture's. */
+function record(over: Record<string, unknown> = {}) {
+  const chart = fixture("teacher-beats.chart.json");
+  chart.id = "11111111-0000-0000-0000-000000000001";
+  return { id: chart.id, title: "Lesson beat", chart, rightsSource: "original", updatedAt: 1_700_000_000_000, deletedAt: null, ...over };
+}
+
+describe("validatePrivateChartRecord", () => {
+  it("accepts a valid record and fills a missing deletedAt with null", () => {
+    const r = validatePrivateChartRecord(record());
+    expect(r).not.toBeNull();
+    expect(r!.title).toBe("Lesson beat");
+    expect(r!.chart.bars).toHaveLength(6);
+    const noDeleted = record();
+    delete (noDeleted as { deletedAt?: unknown }).deletedAt;
+    expect(validatePrivateChartRecord(noDeleted)!.deletedAt).toBeNull();
+    expect(validatePrivateChartRecord(record({ deletedAt: 1_700_000_001_000 }))!.deletedAt).toBe(1_700_000_001_000);
+    expect(validatePrivateChartRecord(record({ rightsSource: "imported", chart: { ...record().chart, rights: { source: "imported", status: "private" } } }))).not.toBeNull();
+  });
+
+  it("rejects the wrong shape field by field", () => {
+    expect(validatePrivateChartRecord(null)).toBeNull();
+    expect(validatePrivateChartRecord("x")).toBeNull();
+    expect(validatePrivateChartRecord(record({ id: "" }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ title: "" }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ title: "t".repeat(CHART_TITLE_MAX + 1) }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ title: "t".repeat(CHART_TITLE_MAX) }))).not.toBeNull();
+    expect(validatePrivateChartRecord(record({ rightsSource: "licensed" }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ updatedAt: -1 }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ updatedAt: "yesterday" }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ deletedAt: "yesterday" }))).toBeNull();
+  });
+
+  it("rejects a chart whose id differs from the record's, or whose rights disagree with the record", () => {
+    const c = record().chart;
+    expect(validatePrivateChartRecord(record({ chart: { ...c, id: "other" } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...c, rights: { source: "original", status: "published" } } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...c, rights: { source: "imported", status: "private" } } }))).toBeNull();
+  });
+
+  it("runs the eight rules and rejects a chart the engraver cannot walk, without throwing", () => {
+    const c = fixture("teacher-beats.chart.json");
+    c.id = "11111111-0000-0000-0000-000000000001";
+    c.bars[0]!.voices[0]!.events.pop(); // bar 0 no longer sums: rule 1
+    expect(validatePrivateChartRecord(record({ chart: c }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { schemaVersion: "1.0", id: record().id, title: "t", bars: [] } }))).not.toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { schemaVersion: "1.0", id: record().id, title: "t", bars: [{ voices: [{ events: [{ dur: "nonsense", notes: [] }] }] }] } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { schemaVersion: "2.0", id: record().id, title: "t", bars: [] } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { schemaVersion: "1.0", id: record().id, title: "t", bars: [{ voices: "no" }] } }))).toBeNull();
+  });
+
+  it("looksLikeChart is the shape check alone", () => {
+    expect(looksLikeChart(fixture("teacher-beats.chart.json"))).toBe(true);
+    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ events: [] }] }] })).toBe(true);
+    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ events: [1] }] }] })).toBe(false);
+    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "", bars: [] })).toBe(false);
+    expect(looksLikeChart([])).toBe(false);
+  });
+});

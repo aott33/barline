@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseEnv, type SupabaseEnv } from "../env";
+import { barlineApiUrl, supabaseEnv, type SupabaseEnv } from "../env";
 import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
 import { hasLinkSignIn, readPendingSignIn, type AuthBackend, type AuthUser, type LinkSignInResult } from "./auth";
-import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
-import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord } from "./records";
+import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePrivateChartRecord } from "./records";
 
 /**
  * The one file that touches the Supabase client. Everything else depends on
@@ -41,6 +41,14 @@ interface PracticeDayRow {
   user_id: string; chart_id: string; day: string; device_id: string; passes: number; seconds: number;
   bpm_low: number; bpm_high: number; bpm_last: number; last_at: string; updated_at: string; synced_at?: string;
 }
+/** One row of `charts` (0004); read here, written only by the API. */
+interface ChartRow {
+  id: string; user_id: string; title: string; chart: unknown; rights_source: string;
+  updated_at: string; deleted_at: string | null; synced_at?: string;
+}
+
+/** The body of PUT /charts/{id} as the API's ChartWrite model reads it. */
+interface ChartWriteBody { title: string; rightsSource: string; rightsStatus: "private"; updatedAt: number; chart: unknown }
 
 /**
  * How far behind the cursor a pull looks. `synced_at` is `now()` in the
@@ -52,6 +60,9 @@ interface PracticeDayRow {
  * twice changes nothing.
  */
 export const PRACTICE_PULL_OVERLAP_MS = 60_000;
+
+/** How far behind the cursor a chart list looks, for the same reason as the practice pull. */
+export const CHART_PULL_OVERLAP_MS = PRACTICE_PULL_OVERLAP_MS;
 
 /** The parts of a PostgREST response the error mapping needs. */
 interface Reply<T> { data: T | null; error: { message: string; code?: string } | null; status?: number }
@@ -104,12 +115,39 @@ export interface SupabaseServices {
 const REFRESH_DEAD_STATUSES: readonly number[] = [400, 401, 403];
 
 /**
+ * The API's answer to a chart write, in the queue's terms: 401 refreshes,
+ * any other 4xx is the device's own mistake (a chart the API refused, an id
+ * another account holds, the cap) and is dropped and reported, 5xx waits.
+ */
+function apiErrorKind(status: number): SyncErrorKind {
+  if (status === 401) return "unauthorized";
+  if (status >= 400 && status < 500) return "forbidden";
+  return "unknown";
+}
+
+/** The one line of an API error body worth showing: FastAPI's `detail`, a string or an object with a message. */
+async function apiErrorMessage(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const detail = (body as { detail?: unknown })?.detail;
+    if (typeof detail === "string") return detail;
+    if (detail && typeof detail === "object" && typeof (detail as { message?: unknown }).message === "string") return (detail as { message: string }).message;
+  } catch {
+    /* not JSON */
+  }
+  return `status ${response.status}`;
+}
+
+/**
  * The auth and data halves over one lazily created client. The client is
  * created by the first call that needs it; `getUser` and `currentUser` first
  * look for a stored session and answer null without the library when there
  * is none, so a signed-out device never downloads it.
+ *
+ * `apiUrl` is the Barline API for private chart writes; null means chart
+ * sync is off and the two write methods throw without a call.
  */
-function createServices(env: SupabaseEnv, storage: StorageLike | null): SupabaseServices {
+function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: string | null, fetchImpl: typeof fetch = (...args) => fetch(...args)): SupabaseServices {
   let clientPromise: Promise<SupabaseClient> | null = null;
   const listeners = new Set<(user: AuthUser | null) => void>();
   let lastUserId: string | null | undefined;
@@ -194,6 +232,17 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     if (!user) throw new SyncError("unknown", "verify code: no session in the reply");
     emit(user);
     return user;
+  }
+
+  /** The session's access token for the API, or null. A stored session that cannot be read is null too, never an error. */
+  async function accessToken(): Promise<string | null> {
+    if (!clientPromise && !hasStoredSession(storage)) return null;
+    try {
+      const { data } = await (await client()).auth.getSession();
+      return data.session?.access_token ?? null;
+    } catch {
+      return null;
+    }
   }
 
   /** Ends the session on this device only; other devices stay signed in. */
@@ -312,6 +361,50 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     if (reply.error) throw new SyncError(kindOf(reply.status), `push practice_days: ${reply.error.message}`, reply.status);
   }
 
+  const chartSyncEnabled = (): boolean => apiUrl !== null;
+
+  /** The named user's charts, deleted ones included, from the cursor on (less the overlap), under row-level security. */
+  async function listCharts(expectedUserId: string, since: number | null = null): Promise<PrivateChartList> {
+    await userId(expectedUserId);
+    const c = await client();
+    const query = c.from("charts").select("*");
+    const reply = await (since === null ? query : query.gt("synced_at", toIso(Math.max(0, since - CHART_PULL_OVERLAP_MS)))).range(0, PULL_LIMIT - 1);
+    const rows = unwrap(reply, "pull charts") as ChartRow[];
+    const syncedAts = rows.flatMap((r) => fromIso(r.synced_at) ?? []);
+    const out: PrivateChartList = {
+      charts: rows.flatMap((r) => privateChartFromRow(r) ?? []),
+      cursor: syncedAts.length ? Math.max(...syncedAts) : null,
+    };
+    if (rows.length >= PULL_LIMIT) out.truncated = true;
+    return out;
+  }
+
+  /** One call to the API with the session token as bearer. No answer is offline; the status decides the rest. */
+  async function callApi(method: "PUT" | "DELETE", path: string, token: string, body?: ChartWriteBody): Promise<void> {
+    if (apiUrl === null) throw new SyncError("unknown", "chart sync is off: the build has no API URL");
+    let response: Response;
+    try {
+      response = await fetchImpl(`${apiUrl}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      throw new SyncError("offline", `${method} ${path}: ${e instanceof Error ? e.message : "network unreachable"}`);
+    }
+    if (!response.ok) throw new SyncError(apiErrorKind(response.status), `${method} ${path}: ${await apiErrorMessage(response)}`, response.status);
+  }
+
+  async function pushChart(record: PrivateChartRecord, token: string): Promise<void> {
+    await callApi("PUT", `/charts/${encodeURIComponent(record.id)}`, token, {
+      title: record.title, rightsSource: record.rightsSource, rightsStatus: "private", updatedAt: record.updatedAt, chart: record.chart,
+    });
+  }
+
+  async function deleteChart(id: string, token: string): Promise<void> {
+    await callApi("DELETE", `/charts/${encodeURIComponent(id)}`, token);
+  }
+
   /**
    * Loads the client, which reads the tokens out of the URL and stores the
    * session, and waits for it. Only when this device asked for a code less
@@ -333,20 +426,24 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
   }
 
   return {
-    auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount },
-    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays },
+    auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount, accessToken },
+    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays, chartSyncEnabled, listCharts, pushChart, deleteChart },
     completeLinkSignIn,
   };
 }
 
 const shared = new Map<string, SupabaseServices>();
 
-/** The auth and data backends for this environment, one pair per project URL, so the sign-in link handler and the account controller share the client. */
-export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null = safeStorage()): SupabaseServices {
-  const key = `${env.url}\n${env.anonKey}`;
+/** What `supabaseServices` may be given beside the storage: the API URL (null turns chart sync off) and, for tests, a fetch. */
+export interface ServiceOptions { apiUrl?: string | null; fetch?: typeof fetch }
+
+/** The auth and data backends for this environment, one pair per project URL and API URL, so the sign-in link handler and the account controller share the client. */
+export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null = safeStorage(), options: ServiceOptions = {}): SupabaseServices {
+  const apiUrl = (options.apiUrl === undefined ? barlineApiUrl() : options.apiUrl)?.replace(/\/+$/, "") || null;
+  const key = `${env.url}\n${env.anonKey}\n${apiUrl ?? ""}`;
   let services = shared.get(key);
   if (!services) {
-    services = createServices(env, storage);
+    services = createServices(env, storage, apiUrl, options.fetch);
     shared.set(key, services);
   }
   return services;
@@ -387,6 +484,14 @@ export function chartFromRow(row: ChartSettingsRow): ChartSettingsRecord | null 
 
 export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {
   return validateFavouriteRecord({ chartId: row.chart_id, favourite: row.favourite, updatedAt: fromIso(row.updated_at) });
+}
+
+/** A `charts` row to a record: the document goes through the chart types and the eight rules; a row that fails is dropped. */
+export function privateChartFromRow(row: ChartRow): PrivateChartRecord | null {
+  return validatePrivateChartRecord({
+    id: row.id, title: row.title, chart: row.chart, rightsSource: row.rights_source,
+    updatedAt: fromIso(row.updated_at), deletedAt: row.deleted_at === null ? null : fromIso(row.deleted_at),
+  });
 }
 
 export function practiceDayFromRow(row: PracticeDayRow): PracticeDayRecord | null {
