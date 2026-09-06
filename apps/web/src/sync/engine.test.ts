@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { StorageLike } from "../settings";
-import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, SyncSnapshot } from "./backend";
-import { BACKOFF_BASE_MS, BACKOFF_CAP_MS, OUTBOX_KEY, backoffDelay, batches, compare, coversPracticeDay, dropStale, enqueue, entriesFor, entryKey, failurePlan, quarantined, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, validateOutboxEntry, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry } from "./engine";
+import { newChartDocument } from "../myCharts";
+import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, PrivateChartRecord, SyncSnapshot } from "./backend";
+import { BACKOFF_BASE_MS, BACKOFF_CAP_MS, OUTBOX_KEY, backoffDelay, batches, chartEntries, compare, coversPracticeDay, dropStale, enqueue, entriesFor, entryKey, failurePlan, quarantined, readChartCursors, readOutbox, readPracticeCursors, reconcile, reconcileCharts, reconcilePracticeDays, validateOutboxEntry, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry } from "./engine";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
@@ -289,5 +290,105 @@ describe("backoff and failures", () => {
     expect(failurePlan("forbidden", false)).toBe("drop");
     expect(failurePlan("signed_out", false)).toBe("sign_out");
     expect(failurePlan("unknown", false)).toBe("wait_error");
+  });
+});
+
+// The drummer's own charts: one slot per chart id, sent one at a time, latest write wins with the deletion carried along.
+
+const doc = (id: string, title: string, updatedAt: number, deletedAt: number | null = null): PrivateChartRecord =>
+  ({ id, title, chart: newChartDocument(id, title), rightsSource: "original", updatedAt, deletedAt });
+const docEntry = (userId: string, id: string, title: string, at: number, deletedAt: number | null = null): OutboxEntry =>
+  ({ type: "chartDoc", userId, record: doc(id, title, at, deletedAt) });
+const C1 = "11111111-0000-0000-0000-000000000001";
+const C2 = "22222222-0000-0000-0000-000000000002";
+
+describe("own charts in the outbox", () => {
+  it("keeps one slot per chart id, and a deletion replaces the save queued before it", () => {
+    let q: Outbox = [];
+    q = enqueue(q, docEntry(A, C1, "First", 1));
+    q = enqueue(q, docEntry(A, C2, "Other", 1));
+    q = enqueue(q, docEntry(A, C1, "First", 2, 2));
+    expect(q.map(entryKey)).toEqual([`chartDoc:${C1}`, `chartDoc:${C2}`]);
+    expect((q[0]!.record as PrivateChartRecord).deletedAt).toBe(2);
+  });
+
+  it("stays out of the batched pushes and comes back from chartEntries, since each one is its own call", () => {
+    const q = [docEntry(A, C1, "First", 1), e.chart(A, "c1", 100, 1), docEntry(A, C2, "Other", 1)];
+    expect(batches(q).map((b) => b.type)).toEqual(["chart"]);
+    expect(chartEntries(q).map((x) => x.record.id)).toEqual([C1, C2]);
+  });
+
+  it("round-trips through storage and drops an entry whose chart fails the rules", () => {
+    const s = fakeStorage();
+    const q = [docEntry(A, C1, "First", 1), docEntry(B, C2, "Other", 2, 2)];
+    writeOutbox(s, q);
+    expect(readOutbox(s)).toEqual(q);
+    const broken = doc(C1, "Broken", 3);
+    broken.chart.bars[0]!.voices[0]!.events = [];
+    expect(validateOutboxEntry({ type: "chartDoc", userId: A, record: broken })).toBeNull();
+    expect(validateOutboxEntry({ type: "chartDoc", userId: A, record: doc(C1, "Fine", 3) })).not.toBeNull();
+  });
+
+  it("keeps the chart cursors beside the practice ones and removes the key when everything is empty", () => {
+    const s = fakeStorage();
+    writeOutbox(s, [], { [A]: 7 }, { [A]: 9 });
+    expect(readPracticeCursors(s)).toEqual({ [A]: 7 });
+    expect(readChartCursors(s)).toEqual({ [A]: 9 });
+    writeOutbox(s, [], {}, {});
+    expect(OUTBOX_KEY in s.data).toBe(false);
+    expect(readChartCursors(s)).toEqual({});
+  });
+});
+
+describe("reconcileCharts", () => {
+  it("applies the newer remote copy, pushes the newer local one and gives a tie to the account", () => {
+    const plan = reconcileCharts(
+      [doc(C1, "Here, newer", 5), doc(C2, "Here, older", 1)],
+      [doc(C1, "Account, older", 4), doc(C2, "Account, newer", 3)],
+      true,
+    );
+    expect(plan.push.map((r) => r.title)).toEqual(["Here, newer"]);
+    expect(plan.apply.map((r) => r.title)).toEqual(["Account, newer"]);
+    const tie = reconcileCharts([doc(C1, "Here", 5)], [doc(C1, "Account", 5)], true);
+    expect(tie.apply.map((r) => r.title)).toEqual(["Account"]);
+    expect(tie.push).toEqual([]);
+  });
+
+  it("applies a chart only the account has, and pushes one only this device has when the list was a whole one", () => {
+    const full = reconcileCharts([doc(C1, "Only here", 5)], [doc(C2, "Only there", 1)], true);
+    expect(full.push.map((r) => r.id)).toEqual([C1]);
+    expect(full.apply.map((r) => r.id)).toEqual([C2]);
+    // From a cursor, a chart the list did not return means nothing: only queued writes carry local changes.
+    const partial = reconcileCharts([doc(C1, "Only here", 5)], [doc(C2, "Only there", 1)], false);
+    expect(partial.push).toEqual([]);
+    expect(partial.apply.map((r) => r.id)).toEqual([C2]);
+  });
+
+  it("adopts the account's stamp for a chart it already agrees with, instead of pushing it for ever", () => {
+    const local = doc(C1, "Same", 9_000);
+    const remote = doc(C1, "Same", 5_000);
+    // The document came back through the database with its keys in another order; it is still the same chart.
+    remote.chart = JSON.parse(JSON.stringify({ bars: local.chart.bars, id: local.chart.id, title: local.chart.title, rights: local.chart.rights, tempo: local.chart.tempo, timeSignature: local.chart.timeSignature, schemaVersion: "1.0" }));
+    const plan = reconcileCharts([local], [remote], true);
+    expect(plan.push).toEqual([]);
+    expect(plan.adopt.map((r) => r.updatedAt)).toEqual([5_000]);
+  });
+
+  it("settles a deletion by the same rule: the later write wins, whichever side deleted", () => {
+    const deletedThere = reconcileCharts([doc(C1, "Here", 5)], [doc(C1, "Here", 7, 7)], true);
+    expect(deletedThere.apply.map((r) => r.deletedAt)).toEqual([7]);
+    const deletedHere = reconcileCharts([doc(C1, "Here", 8, 8)], [doc(C1, "Here", 7)], true);
+    expect(deletedHere.push.map((r) => r.deletedAt)).toEqual([8]);
+  });
+});
+
+describe("dropStale for own charts", () => {
+  it("drops a queued chart the account already holds at the same or a later stamp, and keeps the rest", () => {
+    const entries = [docEntry(A, C1, "Old", 1), docEntry(A, C2, "Newer here", 9)];
+    const { keep, stale } = dropStale(entries, empty, [doc(C1, "Old", 3), doc(C2, "Older there", 2)]);
+    expect(stale.map((x) => (x.record as PrivateChartRecord).id)).toEqual([C1]);
+    expect(keep.map((x) => (x.record as PrivateChartRecord).id)).toEqual([C2]);
+    // Without a chart list nothing is covered, so a first sign-in still uploads what is queued.
+    expect(dropStale(entries, empty).stale).toEqual([]);
   });
 });

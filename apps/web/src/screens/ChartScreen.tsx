@@ -22,7 +22,8 @@ const isWide = () => typeof window !== "undefined" && typeof window.matchMedia =
 /** Seconds on a monotonic clock, for tap tempo. */
 const nowSeconds = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
 
-export function ChartScreen({ chart }: { chart: Chart }) {
+/** `mine` marks one of the drummer's own charts, which has no author to name; everything else on the screen is the same. */
+export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: boolean }) {
   const meta = useMemo(() => chartMeta(chart), [chart]);
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
@@ -161,9 +162,9 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         <div className="title-block">
           <h1 className="title-block__title">{chart.title}</h1>
           <p className="title-block__meta">
-            <span>{meta.author}</span>
+            <span>{mine ? "Your chart" : meta.author}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
-            <span>{meta.bars} bars</span>
+            <span>{meta.bars} {meta.bars === 1 ? "bar" : "bars"}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.ts}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>

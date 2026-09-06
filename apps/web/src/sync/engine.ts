@@ -1,6 +1,6 @@
 import { mergePracticeDays, samePracticeContent, type StorageLike } from "../settings";
-import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, SyncErrorKind, SyncSnapshot } from "./backend";
-import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePreferencesRecord } from "./records";
+import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, PrivateChartRecord, SyncErrorKind, SyncSnapshot } from "./backend";
+import { samePrivateChartContent, validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePreferencesRecord, validatePrivateChartRecord } from "./records";
 
 /**
  * The sync engine as pure functions: the outbox and its coalescing rules, the
@@ -18,14 +18,16 @@ export type OutboxEntry =
   | { type: "lastChart"; userId: string; record: LastChartRecord }
   | { type: "chart"; userId: string; record: ChartSettingsRecord }
   | { type: "favourite"; userId: string; record: FavouriteRecord }
-  | { type: "practice"; userId: string; record: PracticeDayRecord };
+  | { type: "practice"; userId: string; record: PracticeDayRecord }
+  /** One of the drummer's own charts: the whole record, `deletedAt` set when the write is a deletion. Sent one at a time through the API, not as a batch. */
+  | { type: "chartDoc"; userId: string; record: PrivateChartRecord };
 
 export type OutboxEntryType = OutboxEntry["type"];
 export type Outbox = readonly OutboxEntry[];
 
 export const EMPTY_OUTBOX: Outbox = [];
 
-/** The slot an entry occupies: preferences and the last chart have one each, chart settings and favourites one per chart, practice one per chart, day and device. */
+/** The slot an entry occupies: preferences and the last chart have one each, chart settings, favourites and own charts one per chart, practice one per chart, day and device. */
 export function entryKey(entry: OutboxEntry): string {
   switch (entry.type) {
     case "preferences": return "preferences";
@@ -33,6 +35,7 @@ export function entryKey(entry: OutboxEntry): string {
     case "chart": return `chart:${entry.record.chartId}`;
     case "favourite": return `favourite:${entry.record.chartId}`;
     case "practice": return `practice:${entry.record.chartId}:${entry.record.day}:${entry.record.deviceId}`;
+    case "chartDoc": return `chartDoc:${entry.record.id}`;
   }
 }
 
@@ -86,6 +89,7 @@ export function validateOutboxEntry(value: unknown): OutboxEntry | null {
     case "chart": { const r = validateChartSettingsRecord(record); return r && { type, userId, record: r }; }
     case "favourite": { const r = validateFavouriteRecord(record); return r && { type, userId, record: r }; }
     case "practice": { const r = validatePracticeDayRecord(record); return r && { type, userId, record: r }; }
+    case "chartDoc": { const r = validatePrivateChartRecord(record); return r && { type, userId, record: r }; }
     default: return null;
   }
 }
@@ -100,23 +104,30 @@ export type PracticeCursors = Readonly<Record<string, number>>;
 
 export const NO_CURSORS: PracticeCursors = {};
 
-function readOutboxStore(storage: StorageLike | null | undefined): { entries: unknown[]; cursors: Record<string, unknown> } {
-  const empty = { entries: [], cursors: {} };
+const asMap = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+function readOutboxStore(storage: StorageLike | null | undefined): { entries: unknown[]; cursors: Record<string, unknown>; chartCursors: Record<string, unknown> } {
+  const empty = { entries: [], cursors: {}, chartCursors: {} };
   if (!storage) return empty;
   try {
     const raw = storage.getItem(OUTBOX_KEY);
     if (!raw) return empty;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
-    const { entries, cursors } = parsed as { entries?: unknown; cursors?: unknown };
-    return {
-      entries: Array.isArray(entries) ? entries : [],
-      cursors: cursors && typeof cursors === "object" && !Array.isArray(cursors) ? (cursors as Record<string, unknown>) : {},
-    };
+    const { entries, cursors, chartCursors } = parsed as { entries?: unknown; cursors?: unknown; chartCursors?: unknown };
+    return { entries: Array.isArray(entries) ? entries : [], cursors: asMap(cursors), chartCursors: asMap(chartCursors) };
   } catch {
     return empty;
   }
 }
+
+const stamps = (raw: Record<string, unknown>): PracticeCursors => {
+  const out: Record<string, number> = {};
+  for (const [userId, at] of Object.entries(raw)) {
+    if (userId && typeof at === "number" && Number.isFinite(at) && at >= 0) out[userId] = at;
+  }
+  return out;
+};
 
 /** The stored outbox, each entry validated; corrupt entries are dropped and an unreadable store is empty. Never throws. */
 export function readOutbox(storage: StorageLike | null | undefined): Outbox {
@@ -125,39 +136,53 @@ export function readOutbox(storage: StorageLike | null | undefined): Outbox {
 
 /** The stored practice cursors, each a finite non-negative number, or none. Never throws. */
 export function readPracticeCursors(storage: StorageLike | null | undefined): PracticeCursors {
-  const out: Record<string, number> = {};
-  for (const [userId, at] of Object.entries(readOutboxStore(storage).cursors)) {
-    if (userId && typeof at === "number" && Number.isFinite(at) && at >= 0) out[userId] = at;
-  }
-  return out;
+  return stamps(readOutboxStore(storage).cursors);
+}
+
+/** The stored private chart cursors, the same thing for the charts list; kept apart because the two pulls have their own server times. */
+export function readChartCursors(storage: StorageLike | null | undefined): PracticeCursors {
+  return stamps(readOutboxStore(storage).chartCursors);
 }
 
 /**
- * Writes the outbox and the cursors together; when both are empty the key is
- * removed, so a device that never syncs keeps no trace. Cursors left out are
- * kept as stored. Never throws.
+ * Writes the outbox and both sets of cursors together; when all three are
+ * empty the key is removed, so a device that never syncs keeps no trace.
+ * Cursors left out are kept as stored. Never throws.
  */
-export function writeOutbox(storage: StorageLike | null | undefined, outbox: Outbox, cursors: PracticeCursors = readPracticeCursors(storage)): void {
+export function writeOutbox(storage: StorageLike | null | undefined, outbox: Outbox, cursors: PracticeCursors = readPracticeCursors(storage), chartCursors: PracticeCursors = readChartCursors(storage)): void {
   if (!storage) return;
   try {
-    if (outbox.length === 0 && Object.keys(cursors).length === 0) storage.removeItem(OUTBOX_KEY);
-    else storage.setItem(OUTBOX_KEY, JSON.stringify({ entries: outbox, cursors }));
+    if (outbox.length === 0 && Object.keys(cursors).length === 0 && Object.keys(chartCursors).length === 0) storage.removeItem(OUTBOX_KEY);
+    else storage.setItem(OUTBOX_KEY, JSON.stringify({ entries: outbox, cursors, chartCursors }));
   } catch {
     /* quota exceeded or disabled storage: the queue lives in memory until the next write */
   }
 }
 
+/**
+ * The types one backend call can send together. Own charts are not among
+ * them: each goes to the API on its own, so one chart the API refuses can be
+ * dropped without taking the others with it (`chartEntries`).
+ */
+export type BatchType = Exclude<OutboxEntryType, "chartDoc">;
+
 /** Entries grouped by the backend call that sends them, in the order the types first appear. */
-export interface PushBatch { type: OutboxEntryType; entries: OutboxEntry[] }
+export interface PushBatch { type: BatchType; entries: OutboxEntry[] }
 
 export function batches(entries: readonly OutboxEntry[]): PushBatch[] {
   const out: PushBatch[] = [];
   for (const e of entries) {
+    if (e.type === "chartDoc") continue;
     const batch = out.find((b) => b.type === e.type);
     if (batch) batch.entries.push(e);
     else out.push({ type: e.type, entries: [e] });
   }
   return out;
+}
+
+/** The queued own-chart writes, in queue order: one call each. */
+export function chartEntries(entries: readonly OutboxEntry[]): Extract<OutboxEntry, { type: "chartDoc" }>[] {
+  return entries.flatMap((e) => (e.type === "chartDoc" ? [e] : []));
 }
 
 // Merge.
@@ -293,6 +318,44 @@ export function reconcilePracticeDays(local: readonly PracticeDayRecord[], remot
 }
 
 /**
+ * The drummer's own charts, reconciled like the other latest-write-wins
+ * records: both sides means the later `updatedAt` wins (a tie goes to the
+ * account, which stamped it), only remote means apply, and only local means
+ * push. A deletion is a write like any other here: `deletedAt` travels with
+ * the record, so a delete stamped later than an edit elsewhere wins and an
+ * edit stamped later than a delete brings the chart back.
+ *
+ * `full` says whether the list was a whole one (no cursor). Only then does a
+ * chart the account did not return mean the account has never seen it; from
+ * a cursor an absent chart means nothing and only queued writes carry local
+ * changes.
+ *
+ * `adopt` is the same trick as the other records: the account's copy says
+ * what this device says under an older stamp, so the device takes the
+ * account's stamp rather than pushing the chart again for ever.
+ */
+export function reconcileCharts(local: readonly PrivateChartRecord[], remote: readonly PrivateChartRecord[], full: boolean): { apply: PrivateChartRecord[]; push: PrivateChartRecord[]; adopt: PrivateChartRecord[] } {
+  const apply: PrivateChartRecord[] = [], push: PrivateChartRecord[] = [], adopt: PrivateChartRecord[] = [];
+  const theirs = new Map(remote.map((r) => [r.id, r] as const));
+  const mine = new Map(local.map((r) => [r.id, r] as const));
+  for (const r of local) {
+    const other = theirs.get(r.id);
+    if (!other) {
+      if (full) push.push(r);
+      continue;
+    }
+    const same = samePrivateChartContent(r, other);
+    if (compare(r, other) === "local") {
+      if (same) adopt.push(other);
+      else push.push(r);
+    // A remote copy that says the same thing under the same stamp is not worth applying; everything else in `apply` changes something.
+    } else if (!(same && other.updatedAt === r.updatedAt)) apply.push(other);
+  }
+  for (const r of remote) if (!mine.has(r.id)) apply.push(r);
+  return { apply, push, adopt };
+}
+
+/**
  * Splits queued entries into those still worth sending and those the account
  * already has a later (or equal) copy of, which would only push an old write
  * over a newer one. Used when a user signs in with entries that waited on
@@ -301,10 +364,11 @@ export function reconcilePracticeDays(local: readonly PracticeDayRecord[], remot
  * stale when the account's copy of that device's row already covers it,
  * whatever the stamps.
  */
-export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot): { keep: OutboxEntry[]; stale: OutboxEntry[] } {
+export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot, remoteCharts: readonly PrivateChartRecord[] = []): { keep: OutboxEntry[]; stale: OutboxEntry[] } {
   const charts = new Map(remote.chartSettings.map((r) => [r.chartId, r] as const));
   const favs = new Map(remote.favourites.map((r) => [r.chartId, r] as const));
   const days = new Map(remote.practiceDays.map((r) => [practiceKey(r), r] as const));
+  const docs = new Map(remoteCharts.map((r) => [r.id, r] as const));
   const covered = <T extends { updatedAt: number }>(theirs: T | null | undefined, mine: T, same: (a: T, b: T) => boolean) =>
     !!theirs && (theirs.updatedAt >= mine.updatedAt || same(theirs, mine));
   const keep: OutboxEntry[] = [], stale: OutboxEntry[] = [];
@@ -316,6 +380,7 @@ export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot)
       case "chart": old = covered(charts.get(e.record.chartId), e.record, sameChartContent); break;
       case "favourite": old = covered(favs.get(e.record.chartId), e.record, sameFavouriteContent); break;
       case "practice": { const theirs = days.get(practiceKey(e.record)); old = !!theirs && coversPracticeDay(theirs, e.record); break; }
+      case "chartDoc": old = covered(docs.get(e.record.id), e.record, samePrivateChartContent); break;
     }
     (old ? stale : keep).push(e);
   }

@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import {
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, countMyCharts, createMyChart, deleteMyChart,
+  listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
+} from "./myCharts";
+import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
+import { validateChart } from "barline-engrave";
+
+function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
+  const data = { ...initial };
+  return { data, getItem: (k) => (k in data ? data[k]! : null), setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
+}
+
+/** Collects the change notices a block of writes fires. */
+function watch(run: () => void): SettingsChange[] {
+  const seen: SettingsChange[] = [];
+  const off = subscribeSettings((c) => { seen.push(c); });
+  try {
+    run();
+  } finally {
+    off();
+  }
+  return seen;
+}
+
+const ID = "11111111-0000-0000-0000-000000000001";
+const OTHER = "22222222-0000-0000-0000-000000000002";
+const chartFor = (id: string, title = NEW_CHART_TITLE) => newChartDocument(id, title);
+const at = (n: number) => () => n;
+
+describe("the new chart a drummer starts from", () => {
+  it("is one bar of 4/4 with hi-hat eighths and passes the eight rules", () => {
+    const chart = newChartDocument(ID);
+    expect(chart.title).toBe("New chart");
+    expect(chart.bars).toHaveLength(1);
+    expect(chart.timeSignature).toEqual({ num: 4, den: 4 });
+    expect(chart.bars[0]!.voices[0]!.events).toHaveLength(8);
+    expect(chart.bars[0]!.voices[0]!.events.every((e) => JSON.stringify(e) === JSON.stringify({ dur: "1/8", notes: [{ drum: "hihat" }] }))).toBe(true);
+    expect(chart.rights).toEqual({ source: "original", status: "private" });
+    expect(validateChart(chart)).toEqual([]);
+  });
+
+  it("gets an id of its own each time, in the shape the charts table stores", () => {
+    const a = newChartId(), b = newChartId();
+    expect(a).not.toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
+describe("saveMyChart", () => {
+  it("writes the record under its id, validated on the way back out", () => {
+    const storage = fakeStorage();
+    expect(saveMyChart(storage, { id: ID, title: "Lesson beat", chart: chartFor(ID, "Lesson beat") }, at(1_000))).toBe("saved");
+    expect(JSON.parse(storage.data[MY_CHARTS_KEY]!)[ID]).toMatchObject({ title: "Lesson beat", rightsSource: "original", updatedAt: 1_000, deletedAt: null });
+    const record = readMyChart(storage, ID)!;
+    expect(record.id).toBe(ID);
+    expect(record.chart.bars).toHaveLength(1);
+    expect(listMyCharts(storage).map((r) => r.id)).toEqual([ID]);
+  });
+
+  it("stamps updatedAt only when the content changed, and notifies only then", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "Lesson beat", chart: chartFor(ID, "Lesson beat") }, at(1_000));
+    const again = watch(() => {
+      expect(saveMyChart(storage, { id: ID, title: "Lesson beat", chart: chartFor(ID, "Lesson beat") }, at(9_000))).toBe("unchanged");
+    });
+    expect(again).toEqual([]);
+    expect(readMyChart(storage, ID)!.updatedAt).toBe(1_000);
+    const changed = watch(() => {
+      expect(saveMyChart(storage, { id: ID, title: "Lesson beat two", chart: chartFor(ID, "Lesson beat") }, at(9_000))).toBe("saved");
+    });
+    expect(changed).toEqual([{ kind: "chart_doc", id: ID, source: "local" }]);
+    expect(readMyChart(storage, ID)!.updatedAt).toBe(9_000);
+  });
+
+  it("refuses a document that does not pass the eight rules, and a device that is full", () => {
+    const storage = fakeStorage();
+    const short = chartFor(ID);
+    short.bars[0]!.voices[0]!.events = short.bars[0]!.voices[0]!.events.slice(0, 3); // three eighths do not fill a 4/4 bar
+    expect(saveMyChart(storage, { id: ID, title: "Too short", chart: short }, at(1))).toBe("invalid");
+    expect(readMyChartRecord(storage, ID)).toBeNull();
+
+    for (let i = 0; i < MY_CHARTS_CAP; i++) {
+      const id = `1111111-0000-0000-0000-${String(i).padStart(12, "0")}`;
+      expect(saveMyChart(storage, { id, title: `Chart ${i}`, chart: chartFor(id) }, at(1))).toBe("saved");
+    }
+    expect(countMyCharts(storage)).toBe(MY_CHARTS_CAP);
+    expect(saveMyChart(storage, { id: OTHER, title: "One too many", chart: chartFor(OTHER) }, at(2))).toBe("full");
+    // A chart the device already holds still saves at the cap, as an upsert does at the account's.
+    expect(saveMyChart(storage, { id: "1111111-0000-0000-0000-000000000000", title: "Renamed", chart: chartFor("1111111-0000-0000-0000-000000000000") }, at(3))).toBe("saved");
+  });
+
+  it("keeps working with no storage at all", () => {
+    expect(saveMyChart(null, { id: ID, title: "x", chart: chartFor(ID) })).toBe("no_storage");
+    expect(listMyCharts(null)).toEqual([]);
+    expect(readMyChart(null, ID)).toBeNull();
+    expect(createMyChart(null)).toBeNull();
+  });
+});
+
+describe("deleteMyChart", () => {
+  it("is soft: the row stays with deletedAt set, the lists hide it, and the change is announced", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "Lesson beat", chart: chartFor(ID) }, at(1_000));
+    const seen = watch(() => { expect(deleteMyChart(storage, ID, at(2_000))).toBe(true); });
+    expect(seen).toEqual([{ kind: "chart_doc", id: ID, source: "local" }]);
+    expect(listMyCharts(storage)).toEqual([]);
+    expect(readMyChart(storage, ID)).toBeNull();
+    const record = readMyChartRecord(storage, ID)!;
+    expect(record).toMatchObject({ deletedAt: 2_000, updatedAt: 2_000 });
+    expect(listMyChartRecords(storage).map((r) => r.id)).toEqual([ID]);
+    // A second delete changes nothing.
+    expect(deleteMyChart(storage, ID, at(3_000))).toBe(false);
+    expect(readMyChartRecord(storage, ID)!.updatedAt).toBe(2_000);
+    // Saving it again brings it back, which is what latest write wins means for a deletion.
+    expect(saveMyChart(storage, { id: ID, title: "Lesson beat", chart: chartFor(ID) }, at(4_000))).toBe("saved");
+    expect(listMyCharts(storage).map((r) => r.id)).toEqual([ID]);
+  });
+});
+
+describe("applyRemoteChart", () => {
+  const remote = (over: Record<string, unknown> = {}) => ({ id: ID, title: "From the account", chart: chartFor(ID), rightsSource: "original" as const, updatedAt: 5_000, deletedAt: null, ...over });
+
+  it("writes a newer copy, skips an older one and takes the tie", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "Here", chart: chartFor(ID) }, at(4_000));
+    expect(applyRemoteChart(storage, remote({ updatedAt: 3_000 }))).toBe(false);
+    expect(readMyChart(storage, ID)!.title).toBe("Here");
+    expect(applyRemoteChart(storage, remote({ updatedAt: 5_000 }))).toBe(true);
+    expect(readMyChart(storage, ID)!.title).toBe("From the account");
+    // An equal stamp saying the same thing writes nothing and notifies nobody.
+    const quiet = watch(() => { expect(applyRemoteChart(storage, remote({ updatedAt: 5_000 }))).toBe(false); });
+    expect(quiet).toEqual([]);
+  });
+
+  it("notifies as remote, or as import when the data file says so, and rejects a record that fails the rules", () => {
+    const storage = fakeStorage();
+    expect(watch(() => { applyRemoteChart(storage, remote()); })).toEqual([{ kind: "chart_doc", id: ID, source: "remote" }]);
+    expect(watch(() => { applyRemoteChart(storage, remote({ title: "Imported", updatedAt: 6_000 }), { source: "import" }); })).toEqual([{ kind: "chart_doc", id: ID, source: "import" }]);
+    expect(applyRemoteChart(storage, remote({ id: OTHER, updatedAt: 7_000 }))).toBe(false); // chart.id does not match the record id
+    expect(applyRemoteChart(null, remote())).toBe(false);
+  });
+
+  it("lets a deletion beat an older edit here, and an edit beat an older deletion", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "Edited here", chart: chartFor(ID) }, at(4_000));
+    expect(applyRemoteChart(storage, remote({ title: "Edited here", updatedAt: 6_000, deletedAt: 6_000 }))).toBe(true);
+    expect(listMyCharts(storage)).toEqual([]);
+    expect(readMyChartRecord(storage, ID)!.deletedAt).toBe(6_000);
+    // The other way round: this device deleted it, the account has a later edit.
+    expect(applyRemoteChart(storage, remote({ title: "Back", updatedAt: 7_000 }))).toBe(true);
+    expect(listMyCharts(storage).map((r) => r.title)).toEqual(["Back"]);
+    // And an older deletion from the account cannot undo a later edit here.
+    expect(applyRemoteChart(storage, remote({ updatedAt: 6_500, deletedAt: 6_500 }))).toBe(false);
+    expect(listMyCharts(storage)).toHaveLength(1);
+  });
+});
+
+describe("the store on read", () => {
+  it("drops entries that are not records, or whose chart fails the rules, and keeps the rest", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "Good", chart: chartFor(ID) }, at(1_000));
+    const store = JSON.parse(storage.data[MY_CHARTS_KEY]!);
+    store[OTHER] = { title: "Bad", chart: { schemaVersion: "1.0", id: OTHER, title: "Bad", bars: [{ voices: [{ stem: "up", events: [{ dur: "1/4" }] }] }] }, rightsSource: "original", updatedAt: 2, deletedAt: null };
+    store["33333333-0000-0000-0000-000000000003"] = "not a record";
+    storage.data[MY_CHARTS_KEY] = JSON.stringify(store);
+    expect(listMyChartRecords(storage).map((r) => r.id)).toEqual([ID]);
+    expect(listMyCharts(storage).map((r) => r.id)).toEqual([ID]);
+  });
+
+  it("shows the most recently written chart first", () => {
+    const storage = fakeStorage();
+    saveMyChart(storage, { id: ID, title: "First", chart: chartFor(ID) }, at(1_000));
+    saveMyChart(storage, { id: OTHER, title: "Second", chart: chartFor(OTHER) }, at(2_000));
+    expect(listMyCharts(storage).map((r) => r.title)).toEqual(["Second", "First"]);
+  });
+});
+
+describe("createMyChart and clearMyCharts", () => {
+  it("makes a chart that is ready to open and to push", () => {
+    const storage = fakeStorage();
+    const record = createMyChart(storage, at(1_000), () => ID)!;
+    expect(record).toMatchObject({ id: ID, title: NEW_CHART_TITLE, rightsSource: "original", updatedAt: 1_000, deletedAt: null });
+    expect(readMyChart(storage, ID)!.chart.id).toBe(ID);
+    expect(validateChart(record.chart)).toEqual([]);
+  });
+
+  it("takes every chart off the device and says so, for a shared kit", () => {
+    const storage = fakeStorage();
+    createMyChart(storage, at(1_000), () => ID);
+    createMyChart(storage, at(2_000), () => OTHER);
+    const seen = watch(() => { clearMyCharts(storage); });
+    expect(seen.map((c) => c.kind === "chart_doc" && `${c.id}:${c.source}`).sort()).toEqual([`${ID}:remote`, `${OTHER}:remote`]);
+    expect(MY_CHARTS_KEY in storage.data).toBe(false);
+    expect(listMyCharts(storage)).toEqual([]);
+  });
+});

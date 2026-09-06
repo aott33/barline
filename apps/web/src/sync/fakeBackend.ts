@@ -72,9 +72,11 @@ export class FakeSyncBackend implements SyncBackend {
   }
 
   /**
-   * Make calls fail with an HTTP status; 401 and 403 map to their kinds,
-   * anything else to "unknown". Null clears it. `methods` limits it to those
-   * method names and `times` to that many failures before calls succeed again.
+   * Make calls fail with an HTTP status. On the database calls 401 and 403
+   * map to their kinds and anything else to "unknown"; on the API calls (the
+   * chart writes) any 4xx but 401 is "forbidden", as the adapter maps them.
+   * Null clears it. `methods` limits it to those method names and `times` to
+   * that many failures before calls succeed again.
    */
   failWith(status: number | null, options: { methods?: readonly string[]; times?: number } = {}): void {
     this.failStatus = status;
@@ -218,7 +220,12 @@ export class FakeSyncBackend implements SyncBackend {
     return null;
   }
 
-  /** The API half of `begin`: no session needed, the token names the user; a token the fake did not issue is a 401. */
+  /**
+   * The API half of `begin`: no session needed, the token names the user; a
+   * token the fake did not issue is a 401. A forced failure is mapped as the
+   * adapter maps the API's answer (`apiErrorKind`): 401 refreshes, any other
+   * 4xx is the device's own mistake and is dropped, 5xx waits.
+   */
   private async beginApi(name: string, token: string): Promise<{ id: string; user: UserData }> {
     this.calls.push(name);
     if (!this.chartSync) throw new SyncError("unknown", "chart sync is off: no API URL");
@@ -226,8 +233,9 @@ export class FakeSyncBackend implements SyncBackend {
     if (this.offline) throw new SyncError("offline", "network unreachable");
     if (this.failStatus !== null && this.failTimes > 0 && (!this.failMethods || this.failMethods.includes(name))) {
       this.failTimes -= 1;
-      const kind = this.failStatus === 401 ? "unauthorized" : this.failStatus === 403 ? "forbidden" : "unknown";
-      throw new SyncError(kind, `request failed with ${this.failStatus}`, this.failStatus);
+      const status = this.failStatus;
+      const kind = status === 401 ? "unauthorized" : status >= 400 && status < 500 ? "forbidden" : "unknown";
+      throw new SyncError(kind, `request failed with ${status}`, status);
     }
     const id = userOfToken(token);
     if (!id) throw new SyncError("unauthorized", "The sign-in has expired. Sign in again.", 401);

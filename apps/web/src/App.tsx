@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Chart } from "@barline/chart-schema";
 import { CHARTS, findChart } from "./charts";
 import { isFirstVisit } from "./firstRun";
+import { readMyChart } from "./myCharts";
 import { LIBRARY_HREF, useRoute } from "./route";
-import { safeStorage, touchDevice } from "./settings";
+import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
 import { Landing } from "./screens/Landing";
 import { ChartScreen } from "./screens/ChartScreen";
@@ -24,16 +26,35 @@ export function App() {
   const key = route.screen === "chart" || route.screen === "practice" ? `${route.screen}:${route.id}` : route.screen;
   useEffect(() => { window.scrollTo(0, 0); }, [key, opened]);
 
-  if (route.screen === "chart" || route.screen === "practice") {
-    const chart = findChart(CHARTS, route.id);
-    if (!chart) return <NotFound />;
-    return route.screen === "chart" ? <ChartScreen key={chart.id} chart={chart} /> : <PracticeScreen key={chart.id} chart={chart} />;
-  }
+  if (route.screen === "chart" || route.screen === "practice") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
   if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} />;
-  return <Library charts={CHARTS} />;
+  return <Library charts={CHARTS} focus={route.focus} />;
+}
+
+/**
+ * The chart at an id: the catalogue first, then the charts the drummer wrote
+ * (`barline.charts.v1`), so a private chart opens at `#/chart/<id>` like any
+ * other and the dock, the per-chart settings, the heart and the practice
+ * history all keep working by id. The store is watched while the screen is
+ * open, so a chart the account changed or deleted on another device is
+ * followed here too.
+ */
+function ChartRoute({ screen, id }: { screen: "chart" | "practice"; id: string }) {
+  const catalogue = findChart(CHARTS, id);
+  const [own, setOwn] = useState(() => (catalogue ? null : readMyChart(safeStorage(), id)));
+  useEffect(() => {
+    if (catalogue) return;
+    setOwn(readMyChart(safeStorage(), id));
+    return subscribeSettings((change) => {
+      if (change.kind === "chart_doc" && change.id === id) setOwn(readMyChart(safeStorage(), id));
+    });
+  }, [catalogue, id]);
+  const chart: Chart | undefined = catalogue ?? own?.chart;
+  if (!chart) return <NotFound />;
+  return screen === "chart" ? <ChartScreen chart={chart} mine={!catalogue} /> : <PracticeScreen chart={chart} />;
 }
 
 function NotFound() {

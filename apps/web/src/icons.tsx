@@ -63,3 +63,18 @@ export const InfoIcon = () => (
 export const HomeIcon = () => (
   <svg {...base}><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" /></svg>
 );
+
+/** A plus: start a new chart. */
+export const PlusIcon = () => (
+  <svg {...base}><path d="M12 5v14M5 12h14" /></svg>
+);
+
+/** A waste bin: delete one of your own charts. */
+export const TrashIcon = () => (
+  <svg {...base}><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+);
+
+/** A page with a pen: the charts you wrote. */
+export const MyChartsIcon = () => (
+  <svg {...base}><path d="M13 4H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8" /><path d="M16.5 3.5a1.8 1.8 0 0 1 2.6 2.5L14 11l-3 .8.8-3z" /></svg>
+);

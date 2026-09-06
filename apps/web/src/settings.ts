@@ -74,17 +74,20 @@ export type SettingsSource = "local" | "remote" | "import";
 
 /**
  * What changed in the stored settings: one chart's account record, the
- * global preferences, the last chart, one chart's favourite flag, or one
- * chart's practice history. Fired after every local save and after the sync
- * engine applies a remote record, so screens can re-read storage. Screens
- * showing a chart wait until playback stops before re-reading its settings;
- * the other kinds apply at once.
+ * global preferences, the last chart, one chart's favourite flag, one
+ * chart's practice history, or one of the drummer's own charts (the
+ * document itself, in `barline.charts.v1`; see myCharts.ts). Fired after
+ * every local save and after the sync engine applies a remote record, so
+ * screens can re-read storage. Screens showing a chart wait until playback
+ * stops before re-reading its settings; the other kinds apply at once.
  */
 export type SettingsChange =
   | { kind: "chart"; chartId: string; source: SettingsSource }
   | { kind: "global"; source: SettingsSource }
   | { kind: "lastChart"; source: SettingsSource }
   | { kind: "favourite"; chartId: string; source: SettingsSource }
+  /** One of the drummer's own charts was written, deleted or applied from the account. `id` is the chart's id. */
+  | { kind: "chart_doc"; id: string; source: SettingsSource }
   /** Names the exact row that changed, so a pass recorded at 23:59:59 and handled at 00:00:00 still finds its day. */
   | { kind: "practice"; chartId: string; day: string; deviceId: string; source: SettingsSource };
 

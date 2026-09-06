@@ -1,12 +1,16 @@
 import type { BarMeter } from "../chart/loop";
+import { applyRemoteChart, listMyChartRecords } from "../myCharts";
 import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, listChartRecords, listFavouriteRecords, listPracticeDays, readDeviceId, readLastChartRecord, readPreferencesRecord, validateRemoteChartSettings, validateRemoteFavourite, validateRemoteLastChart, validateRemotePracticeDay, validateRemotePreferences, type Clock, type StorageLike } from "../settings";
-import type { SyncSnapshot } from "./backend";
+import type { PrivateChartRecord, SyncSnapshot } from "./backend";
+import { validatePrivateChartRecord } from "./records";
 
 /**
  * The barline-data.json file: what Download my data writes and Import my
  * data reads. Its shape is `SyncSnapshot`, the same whether it came from the
  * account or from the stores on a signed-out device, so a file made either
- * way restores either way.
+ * way restores either way. The drummer's own charts ride along in `charts`,
+ * whole records, so a download is a backup of the charts as well as the
+ * settings.
  *
  * Importing applies the file's records to the local stores exactly as a
  * pull from the account would: every record goes through the storage
@@ -27,6 +31,13 @@ export interface DataFile {
   chartSettings: unknown[];
   favourites: unknown[];
   practiceDays: unknown[];
+  /** Absent in a file written before My charts; read as an empty list. */
+  charts: unknown[];
+}
+
+/** What Download my data writes: a sync snapshot with the drummer's own charts beside it. */
+export interface DataSnapshot extends SyncSnapshot {
+  charts: PrivateChartRecord[];
 }
 
 export interface ImportOptions {
@@ -47,7 +58,7 @@ export interface ImportResult { imported: number; skipped: number }
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Everything the stores on this device hold, in the file's shape. Signed out, this is what Download my data writes. */
-export function exportLocalData(storage: StorageLike | null | undefined): SyncSnapshot {
+export function exportLocalData(storage: StorageLike | null | undefined): DataSnapshot {
   return {
     preferences: readPreferencesRecord(storage),
     lastChart: readLastChartRecord(storage),
@@ -55,6 +66,7 @@ export function exportLocalData(storage: StorageLike | null | undefined): SyncSn
     favourites: listFavouriteRecords(storage),
     practiceDays: listPracticeDays(storage),
     practiceCursor: null,
+    charts: listMyChartRecords(storage),
   };
 }
 
@@ -71,9 +83,9 @@ export function parseDataFile(text: string): DataFile | null {
     return null;
   }
   if (!isRecord(parsed)) return null;
-  const { preferences, lastChart, chartSettings, favourites, practiceDays } = parsed;
+  const { preferences, lastChart, chartSettings, favourites, practiceDays, charts } = parsed;
   if (!Array.isArray(chartSettings) || !Array.isArray(favourites) || !Array.isArray(practiceDays)) return null;
-  return { preferences: preferences ?? null, lastChart: lastChart ?? null, chartSettings, favourites, practiceDays };
+  return { preferences: preferences ?? null, lastChart: lastChart ?? null, chartSettings, favourites, practiceDays, charts: Array.isArray(charts) ? charts : [] };
 }
 
 /**
@@ -107,6 +119,10 @@ export function importDataFile(storage: StorageLike | null | undefined, text: st
   for (const raw of file.favourites) {
     const r = validateRemoteFavourite(raw);
     tally(!!r && applyRemoteFavourite(storage, r, { source: "import" }));
+  }
+  for (const raw of file.charts) {
+    const r = validatePrivateChartRecord(raw);
+    tally(!!r && applyRemoteChart(storage, r, { source: "import" }));
   }
   for (const raw of file.practiceDays) {
     const r = validateRemotePracticeDay(raw);

@@ -26,9 +26,9 @@ The FastAPI service runs as Vercel Python functions in a second Vercel project. 
    - `BARLINE_ALLOWED_ORIGINS`: leave unset for the default, `https://barline.io`. Set it, comma-separated, only to add a preview or local origin; the API answers browser calls from no other origin.
    - `BARLINE_SCHEMA_PATH`: not needed; the build bundles the schema.
 5. Deploy. Check `https://<api-url>/health`: it answers `{"status": "ok", "schema": "/var/task/barline_api/schema/barline-chart.schema.json"}` or similar, and the function log's first line reads "barline api: auth on, chart storage on, ...". `PUT /charts/<uuid>` without a token answers 401; with a token and a bad chart, 422 naming the rule and bar.
-6. A custom domain (`api.barline.io`) is optional; whatever the URL is goes into the web project's `VITE_BARLINE_API_URL` and, in the M3-3 step below, into the web app's CSP.
+6. A custom domain (`api.barline.io`) is optional; whatever the URL is goes into the web project's `VITE_BARLINE_API_URL` and must also be named in the web app's CSP (see below).
 
-The M3-3 step, not yet done: when My charts syncs, add the API origin to `connect-src` in `apps/web/vercel.json` beside the Supabase URL, or every chart write is blocked by the browser while the app itself still loads. Do not edit that file before the build that calls the API ships.
+`VITE_BARLINE_API_URL` on the web project and `connect-src` in `apps/web/vercel.json` must name the same origin. `connect-src` now allows `https://api.barline.io`, so that is the value to set; a different one (the `barline-api.vercel.app` address, say) is blocked by the browser before the request leaves, and the app itself still loads, so the symptom is only that charts never reach the account and the browser console shows a refused connection to that origin. Change both together, or chart sync stops.
 
 Local development: `cd services/api && uv run uvicorn barline_api.main:app --reload` works with no environment for validation. To exercise the chart endpoints against the hosted or local Supabase, export `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in the shell (or put them in `services/api/.env.local`, which git ignores, and `set -a; source .env.local; set +a`) and add `http://localhost:5173` to `BARLINE_ALLOWED_ORIGINS`.
 
@@ -58,7 +58,7 @@ Under Authentication, Email templates, Magic Link:
 
 `apps/web/vercel.json` sets the response headers for every path: a Content-Security-Policy, Referrer-Policy, X-Content-Type-Options, X-Frame-Options, Permissions-Policy and Strict-Transport-Security. Vercel reads it because the project's root directory is `apps/web`; nothing to set in the dashboard.
 
-The policy's `connect-src` names the Supabase project URL, `https://itqilhctuncgzyxoyrry.supabase.co`. That URL is public (it is the same value as `VITE_SUPABASE_URL`) and is fine to commit. If the project ever moves, `connect-src` must change with it, or every sign-in and sync call is blocked by the browser while the app itself still loads.
+The policy's `connect-src` names the Supabase project URL, `https://itqilhctuncgzyxoyrry.supabase.co`, and the Barline API, `https://api.barline.io`. Both are public (the first is the same value as `VITE_SUPABASE_URL`, the second the API's custom domain) and are fine to commit. If either ever moves, `connect-src` must change with it, or every sign-in, sync or chart write is blocked by the browser while the app itself still loads. The API origin here must match `VITE_BARLINE_API_URL` on the web project exactly, scheme and host; a mismatch shows as a blocked request in the browser console and charts that never leave the device.
 
 ## Row limits
 

@@ -76,3 +76,30 @@ export function validatePrivateChartRecord(value: unknown): PrivateChartRecord |
   }
   return { id, title, chart, rightsSource, updatedAt, deletedAt: deletedAt ?? null };
 }
+
+/**
+ * A value as a string that does not depend on the order of an object's keys,
+ * so a chart that went through the database (jsonb reorders keys) compares
+ * equal to the copy this device holds. Only used to tell "the same chart"
+ * from "a different chart"; the order of an array is content and is kept.
+ */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (isRecord(value)) {
+    const keys = Object.keys(value).filter((k) => value[k] !== undefined).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null) ?? "null";
+}
+
+/**
+ * Whether two private chart records say the same thing, the write stamp
+ * aside: the same title, rights source, deletion state and document. The
+ * device uses it to leave the stamp alone when a save changes nothing, and
+ * the sync engine to adopt the account's stamp instead of pushing the same
+ * chart again.
+ */
+export function samePrivateChartContent(a: PrivateChartRecord, b: PrivateChartRecord): boolean {
+  return a.id === b.id && a.title === b.title && a.rightsSource === b.rightsSource
+    && (a.deletedAt === null) === (b.deletedAt === null) && canonical(a.chart) === canonical(b.chart);
+}

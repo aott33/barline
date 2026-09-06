@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { BarMeter } from "../chart/loop";
 import { DEFAULT_GLOBAL, DEVICE_KEY, applyRemoteChartSettings, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, readChartRecord, readPracticeDay, readPracticeDays, readPreferencesRecord, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, type SettingsChange, type StorageLike } from "../settings";
+import { listMyCharts, newChartDocument, saveMyChart } from "../myCharts";
 import { NOT_A_DATA_FILE, exportLocalData, importDataFile, importSummary, parseDataFile } from "./dataFile";
 
 /**
@@ -41,7 +42,7 @@ describe("parseDataFile", () => {
 
   it("accepts the export shape, reading absent single records as null", () => {
     expect(parseDataFile(FIXTURE)).toMatchObject({ chartSettings: expect.any(Array), favourites: expect.any(Array), practiceDays: expect.any(Array) });
-    expect(parseDataFile(JSON.stringify({ chartSettings: [], favourites: [], practiceDays: [] }))).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [] });
+    expect(parseDataFile(JSON.stringify({ chartSettings: [], favourites: [], practiceDays: [] }))).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], charts: [] });
   });
 });
 
@@ -159,9 +160,52 @@ describe("exportLocalData", () => {
   });
 
   it("is empty on a fresh device and ignores records the stores cannot sync", () => {
-    expect(exportLocalData(fakeStorage())).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null });
+    expect(exportLocalData(fakeStorage())).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null, charts: [] });
     const storage = fakeStorage();
     applyRemoteChartSettings(storage, { chartId: TEACHER, loop: null, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 1 });
     expect(exportLocalData(storage).chartSettings).toEqual([{ chartId: TEACHER, loop: null, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 1 }]);
+  });
+});
+
+describe("the drummer's own charts in the file", () => {
+  const ID = "11111111-0000-0000-0000-000000000001";
+  const chartRecord = (title: string, updatedAt: number, deletedAt: number | null = null) =>
+    ({ id: ID, title, chart: newChartDocument(ID, title), rightsSource: "original" as const, updatedAt, deletedAt });
+
+  it("downloads them whole and reads them back, keeping whichever copy is newer", () => {
+    const source = fakeStorage();
+    saveMyChart(source, { id: ID, title: "Lesson beat", chart: newChartDocument(ID, "Lesson beat") }, () => 5_000);
+    const file = exportLocalData(source);
+    expect(file.charts.map((r) => [r.title, r.updatedAt])).toEqual([["Lesson beat", 5_000]]);
+
+    // Onto a device that has nothing: the chart arrives and is announced as an import, so the queue sends it.
+    const target = fakeStorage();
+    const changes: SettingsChange[] = [];
+    const unsub = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(importDataFile(target, JSON.stringify(file), { meterOf })).toEqual({ imported: 1, skipped: 0 });
+    } finally {
+      unsub();
+    }
+    expect(changes).toEqual([{ kind: "chart_doc", id: ID, source: "import" }]);
+    expect(listMyCharts(target).map((r) => r.title)).toEqual(["Lesson beat"]);
+
+    // The same file again says nothing new, and an older copy in a file cannot undo a newer chart here.
+    expect(importDataFile(target, JSON.stringify(file), { meterOf })).toEqual({ imported: 0, skipped: 1 });
+    saveMyChart(target, { id: ID, title: "Edited here", chart: newChartDocument(ID, "Edited here") }, () => 9_000);
+    expect(importDataFile(target, JSON.stringify({ ...file, charts: [chartRecord("Older", 6_000)] }), { meterOf })).toEqual({ imported: 0, skipped: 1 });
+    expect(listMyCharts(target).map((r) => r.title)).toEqual(["Edited here"]);
+    // A deletion in the file wins when it is the later write.
+    expect(importDataFile(target, JSON.stringify({ ...file, charts: [chartRecord("Edited here", 10_000, 10_000)] }), { meterOf })).toEqual({ imported: 1, skipped: 0 });
+    expect(listMyCharts(target)).toEqual([]);
+  });
+
+  it("drops a chart in the file that fails the eight rules, and reads a file written before My charts", () => {
+    const target = fakeStorage();
+    const broken = chartRecord("Broken", 5_000);
+    broken.chart.bars[0]!.voices[0]!.events = [];
+    expect(importDataFile(target, JSON.stringify({ chartSettings: [], favourites: [], practiceDays: [], charts: [broken] }), { meterOf })).toEqual({ imported: 0, skipped: 1 });
+    expect(listMyCharts(target)).toEqual([]);
+    expect(parseDataFile(FIXTURE)!.charts).toEqual([]);
   });
 });

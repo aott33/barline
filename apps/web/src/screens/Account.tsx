@@ -276,8 +276,8 @@ function YourData({ actions, charts, signedIn }: { actions: Props["actions"]; ch
       <h2 id="download-title" className="account__subtitle">Your data</h2>
       <p className="account__note">
         {signedIn
-          ? "A JSON file with your preferences, last chart, chart settings, favourites and practice days."
-          : "A JSON file with the preferences, last chart, chart settings, favourites and practice days saved on this device."}
+          ? "A JSON file with your preferences, last chart, chart settings, favourites, practice days and the charts you wrote."
+          : "A JSON file with the preferences, last chart, chart settings, favourites, practice days and charts saved on this device."}
         {" "}Import puts a file like it back, keeping whichever copy of each record is newer.
       </p>
       {line && <p className={line.ok ? "account__done" : "account__error"} role={line.ok ? "status" : "alert"}>{line.text}</p>}
@@ -298,8 +298,8 @@ function Privacy() {
       <h2 id="privacy-title" className="account__subtitle">Account and privacy</h2>
       <p className="account__note">
         Signed in, Barline stores your email address and your practice settings: the loop, tempo and count mode for each chart,
-        your guide level and last chart, your favourites and your practice days (how many passes you played on a chart each
-        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. Our email and hosting providers keep delivery and access logs for a short time. No
+        your guide level and last chart, your favourites, your practice days (how many passes you played on a chart each
+        day, for how long and at what tempos) and any charts you write yourself, which only you can read. That is all, and it is used only to carry those settings and charts between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. Our email and hosting providers keep delivery and access logs for a short time. No
         analytics, no tracking, nothing shared.
       </p>
     </section>
