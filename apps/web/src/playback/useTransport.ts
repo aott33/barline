@@ -12,6 +12,8 @@ export interface UseTransportOptions {
   loop: LoopRange | null;
   countMode: CountMode;
   countIn: boolean;
+  /** Level of the click and counting voice against the drums, 0 to 1. */
+  guideLevel?: number;
   onFrame?: (f: PlayheadFrame | null) => void;
   /** The count word that just sounded, or null when playback stops. */
   onCount?: (label: string | null) => void;
@@ -26,7 +28,7 @@ export interface UseTransport {
   chartBpm: number;
 }
 
-const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1 };
+const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1, pass: 0 };
 
 type AudioContextCtor = new () => AudioContext;
 
@@ -77,6 +79,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
     kitRef.current?.preload();
   }, [spoken]);
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
+  useEffect(() => { if (opts.guideLevel !== undefined) kitRef.current?.setGuideLevel(opts.guideLevel); }, [opts.guideLevel]);
 
   const play = useCallback(() => {
     if (transportRef.current?.state.playing) return;
@@ -105,6 +108,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
       t.setCountMode(o.countMode);
       if (o.countMode === "beats" || o.countMode === "counts") kit.preload();
       t.setCountIn(o.countIn);
+      if (o.guideLevel !== undefined) kit.setGuideLevel(o.guideLevel);
       transportRef.current = t;
     }
     if (ctx.state === "suspended") { try { void ctx.resume().catch(() => undefined); } catch { /* ignore */ } }

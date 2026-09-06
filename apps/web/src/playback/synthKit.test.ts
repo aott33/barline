@@ -1,20 +1,29 @@
 import { describe, it, expect } from "vitest";
 import { KEY } from "barline-engrave";
-import { createSynthKit } from "./synthKit";
+import { KIT_GAIN, createSynthKit } from "./synthKit";
 
-/** Minimal Web Audio double: counts nodes, accepts params, never throws. */
+interface FakeNode { connect(target: FakeNode): FakeNode; disconnect(): void; start(): void; stop(): void; target: FakeNode | null; gain?: { value: number } }
+
+/** Minimal Web Audio double: counts nodes, remembers what each connects to, accepts params, never throws. */
 function fakeAudioContext() {
   let created = 0;
+  const gains: FakeNode[] = [];
   const param = () => ({ value: 0, setValueAtTime() { return this; }, exponentialRampToValueAtTime() { return this; } });
-  const node = (extra: Record<string, unknown> = {}) => {
+  const node = (extra: Record<string, unknown> = {}): FakeNode => {
     created++;
-    return { connect() { return this; }, disconnect() {}, start() {}, stop() {}, ...extra };
+    const n: FakeNode = { target: null, connect(t) { n.target = t; return t; }, disconnect() {}, start() {}, stop() {}, ...extra };
+    return n;
   };
   const ctx = {
     sampleRate: 48000,
     currentTime: 0,
     destination: node(),
-    createGain: () => node({ gain: param() }),
+    createGain: () => { const g = node({ gain: param() }); gains.push(g); return g; },
+    /** Gain nodes wired straight to the destination, in creation order: the drum bus, then the guide bus. */
+    buses: () => gains.filter((g) => g.target === ctx.destination),
+    /** The bus a node ends up on, following gain envelopes. */
+    busOf: (n: FakeNode) => { let x = n; while (x.target && x.target !== ctx.destination && !ctx.buses().includes(x.target)) x = x.target; return x.target; },
+    gains,
     createOscillator: () => node({ type: "sine", frequency: param() }),
     createBufferSource: () => node({ buffer: null }),
     createBiquadFilter: () => node({ type: "lowpass", frequency: param(), Q: param() }),
@@ -51,5 +60,39 @@ describe("createSynthKit", () => {
     const afterDispose = ctx.count();
     kit.hit("kick", 4, 0.85, []);
     expect(ctx.count()).toBe(afterDispose);
+  });
+
+  it("sends the click through its own guide bus whose gain follows the level, and the drums through the master", () => {
+    const ctx = fakeAudioContext();
+    const kit = createSynthKit(ctx as unknown as AudioContext);
+    const [master, guide] = ctx.buses();
+    expect(ctx.buses()).toHaveLength(2);
+    expect(master!.gain!.value).toBe(KIT_GAIN);
+    expect(guide!.gain!.value).toBe(KIT_GAIN);
+    // Envelopes made by a click land on the guide bus; a hit's envelopes land on the master.
+    const before = ctx.gains.length;
+    kit.click(1, true);
+    const clickEnv = ctx.gains.slice(before);
+    expect(clickEnv.length).toBeGreaterThan(0);
+    for (const g of clickEnv) expect(ctx.busOf(g)).toBe(guide);
+    const mid = ctx.gains.length;
+    kit.hit("snare", 1, 0.85, []);
+    const hitEnv = ctx.gains.slice(mid);
+    expect(hitEnv.length).toBeGreaterThan(0);
+    for (const g of hitEnv) expect(ctx.busOf(g)).toBe(master);
+    // The level maps straight onto the guide gain, clamped, and leaves the drums alone.
+    kit.setGuideLevel(0.35);
+    expect(guide!.gain!.value).toBeCloseTo(0.35);
+    expect(master!.gain!.value).toBe(KIT_GAIN);
+    kit.setGuideLevel(1);
+    expect(guide!.gain!.value).toBe(1);
+    kit.setGuideLevel(0);
+    expect(guide!.gain!.value).toBe(0);
+    kit.setGuideLevel(7);
+    expect(guide!.gain!.value).toBe(1);
+    kit.setGuideLevel(Number.NaN);
+    expect(guide!.gain!.value).toBe(0);
+    kit.dispose();
+    expect(() => kit.setGuideLevel(0.5)).not.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 export type { Kit } from "./kit";
-export { velocityFor } from "./kit";
+export { velocityFor, guideGain } from "./kit";
 export { createSynthKit } from "./synthKit";
 export { createNoopKit } from "./noopKit";
 export type { RecordingKit, KitCall } from "./noopKit";

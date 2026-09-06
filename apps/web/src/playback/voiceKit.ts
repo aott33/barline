@@ -1,4 +1,4 @@
-import type { Kit } from "./kit";
+import { guideGain, type Kit } from "./kit";
 
 /**
  * Spoken counts on top of another kit. The count words are short WAV clips
@@ -17,6 +17,8 @@ export const CLIP_WORDS: Record<string, string> = {
 /** Gain for a spoken count; beat one is a touch louder. */
 export const VOICE_GAIN = 0.9;
 export const VOICE_GAIN_ACCENT = 1.0;
+/** Starting level of the voice bus, matching the synth kit's guide bus so the slider's default is the old balance. */
+export const VOICE_BUS_GAIN = 0.8;
 
 type FetchLike = (url: string) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
 
@@ -83,6 +85,10 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
   const decoded = new Map<string, AudioBuffer>();
   const pending = new Set<string>();
   let disposed = false;
+  // Every clip plays through this bus, so one gain change scales the whole voice at once, mid-play included.
+  const bus = ctx.createGain();
+  bus.gain.value = VOICE_BUS_GAIN;
+  bus.connect(ctx.destination);
 
   const decode = (data: ArrayBuffer): Promise<AudioBuffer> => new Promise((resolve, reject) => {
     try {
@@ -128,7 +134,7 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
       const g = ctx.createGain();
       g.gain.value = accent ? VOICE_GAIN_ACCENT : VOICE_GAIN;
       src.connect(g);
-      g.connect(ctx.destination);
+      g.connect(bus);
       src.start(time);
     } catch {
       base.click(time, accent);
@@ -139,8 +145,17 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
     hit: (drum, time, velocity, art) => base.hit(drum, time, velocity, art),
     click: (time, accent) => base.click(time, accent),
     say,
+    setGuideLevel(level) {
+      if (!disposed) { try { bus.gain.value = guideGain(level); } catch { /* detached node */ } }
+      base.setGuideLevel(level);
+    },
     preload() { if (!disposed) for (const w of Object.keys(CLIP_WORDS)) load(w); },
     ready() { return Object.keys(CLIP_WORDS).filter((w) => decoded.has(CLIP_WORDS[w]!)); },
-    dispose() { disposed = true; decoded.clear(); base.dispose(); },
+    dispose() {
+      disposed = true;
+      decoded.clear();
+      try { (bus as { disconnect?(): void }).disconnect?.(); } catch { /* already gone */ }
+      base.dispose();
+    },
   };
 }

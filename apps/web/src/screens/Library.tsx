@@ -1,8 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { filterCharts, kindLabel, kindsOf, libraryLine } from "../charts";
+import { barContexts } from "barline-engrave";
+import { chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
 import { chartHref } from "../route";
+import { loopLabel } from "../chart/loop";
+import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage } from "../settings";
 import { ChevronRightIcon } from "../icons";
+
+/** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
+export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
+  const id = loadGlobalSettings(storage).lastChartId;
+  const chart = id ? findChart(charts, id) : undefined;
+  if (!chart) return null;
+  const s = loadSettings(storage, chart.id, defaultSettings(chartMeta(chart).bpm, false), barContexts(chart));
+  return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ♩ ${s.bpm}` };
+}
 
 export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
@@ -10,6 +22,7 @@ export function Library({ charts }: { charts: Chart[] }) {
   useEffect(() => { document.title = "Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const shown = useMemo(() => filterCharts(charts, query, kind), [charts, query, kind]);
+  const resume = useMemo(() => continueFrom(charts), [charts]);
 
   return (
     <main className="screen library">
@@ -17,6 +30,17 @@ export function Library({ charts }: { charts: Chart[] }) {
         <h1 className="library__title">Barline</h1>
         <p className="muted">Drum charts to read, loop and practise.</p>
       </header>
+      {resume && (
+        <a className="continue" href={chartHref(resume.chart.id)} aria-label={`Continue ${resume.chart.title}, ${resume.summary}`}>
+          <span className="continue__body">
+            <span className="continue__kicker">Continue</span>
+            <span className="continue__title">{resume.chart.title}</span>
+            <Meta chart={resume.chart} />
+            <span className="continue__summary">{resume.summary}</span>
+          </span>
+          <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+        </a>
+      )}
       <div className="library__filters">
         <input className="field" type="search" placeholder="Filter charts" aria-label="Filter charts"
           value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />
@@ -42,25 +66,32 @@ export function Library({ charts }: { charts: Chart[] }) {
 }
 
 function Row({ chart }: { chart: Chart }) {
-  const parts = libraryLine(chart);
-  const difficulty = chart.tags?.difficulty;
   return (
     <li className="list__item">
       <a className="list__link" href={chartHref(chart.id)}>
         <span className="list__body">
           <span className="list__title">{chart.title}</span>
-          <span className="list__meta">
-            {parts.map((p, i) => (
-              <span key={i}>{i > 0 && <span className="list__sep" aria-hidden="true">· </span>}{p}</span>
-            ))}
-            {difficulty && (
-              <span><span className="list__sep" aria-hidden="true">· </span><Dots n={difficulty} /></span>
-            )}
-          </span>
+          <Meta chart={chart} />
         </span>
         <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </a>
     </li>
+  );
+}
+
+/** The muted line under a title: feel, subdivision, written tempo and difficulty dots. */
+function Meta({ chart }: { chart: Chart }) {
+  const parts = libraryLine(chart);
+  const difficulty = chart.tags?.difficulty;
+  return (
+    <span className="list__meta">
+      {parts.map((p, i) => (
+        <span key={i}>{i > 0 && <span className="list__sep" aria-hidden="true">· </span>}{p}</span>
+      ))}
+      {difficulty && (
+        <span><span className="list__sep" aria-hidden="true">· </span><Dots n={difficulty} /></span>
+      )}
+    </span>
   );
 }
 

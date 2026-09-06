@@ -6,14 +6,17 @@ import { LIBRARY_HREF } from "../route";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
 import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
+import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 
 type Sheet = "none" | "settings" | "help";
 
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
+/** Seconds on a monotonic clock, for tap tempo. */
+const nowSeconds = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
 
 export function ChartScreen({ chart }: { chart: Chart }) {
   const meta = useMemo(() => chartMeta(chart), [chart]);
@@ -32,6 +35,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   useEffect(() => { document.title = `${chart.title} · Barline`; }, [chart.title]);
   useEffect(() => { saveSettings(storage, chart.id, settings); }, [storage, chart.id, settings]);
   useEffect(() => { saveGlobalSettings(storage, prefs); }, [storage, prefs]);
+  // Remember this chart so the library can offer to continue it.
+  useEffect(() => { setPrefs((q) => (q.lastChartId === chart.id ? q : { ...q, lastChartId: chart.id })); }, [chart.id]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
   // Every loop is stored in normal form, so whole-bar and beat loops compare and persist consistently.
@@ -42,11 +47,26 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   }, [update, ctx]);
   const setBpm = useCallback((bpm: number) => update({ bpm: clampBpm(bpm) }), [update]);
 
+  // Tap tempo: the series lives in a ref, the settled bpm in state for the button; both clear after two seconds of silence.
+  const taps = useRef<number[]>([]);
+  const [tapBpm, setTapBpm] = useState<number | null>(null);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (tapTimer.current) clearTimeout(tapTimer.current); }, []);
+  const tap = useCallback(() => {
+    const r = tapTempo(taps.current, nowSeconds());
+    taps.current = r.taps;
+    if (r.bpm !== null) setBpm(r.bpm);
+    setTapBpm(r.bpm);
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = setTimeout(() => { taps.current = []; setTapBpm(null); }, TAP_MAX_GAP * 1000);
+  }, [setBpm]);
+
   const transport = useTransport(chart, {
     bpm: settings.bpm,
     loop: settings.loop,
     countMode: settings.countMode,
     countIn: settings.countIn,
+    guideLevel: prefs.guideLevel / 100,
     onFrame: (f) => frameSink.current?.(f),
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
@@ -71,9 +91,9 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     if (wasPlaying) transport.play();
   };
 
-  // Keyboard: Space plays, arrows nudge tempo, [ ] set loop ends at the selected (or sounding) bar, C cycles the count mode, Escape closes sheets.
-  const live = useRef({ settings, selected, transport, setLoop, setBpm, update });
-  live.current = { settings, selected, transport, setLoop, setBpm, update };
+  // Keyboard: Space plays, arrows nudge tempo, T taps the tempo, [ ] set loop ends at the selected (or sounding) bar, C cycles the count mode, Escape closes sheets.
+  const live = useRef({ settings, selected, transport, setLoop, setBpm, update, tap });
+  live.current = { settings, selected, transport, setLoop, setBpm, update, tap };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -92,6 +112,10 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         e.preventDefault();
         live.current.update({ countMode: nextCountMode(s.countMode) });
+      } else if (e.key === "t" || e.key === "T") {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+        e.preventDefault();
+        live.current.tap();
       } else if (e.key === "[" || e.key === "]") {
         const bar = sel ?? (tr.state.bar >= 0 ? tr.state.bar : null);
         if (bar === null) return;
@@ -154,10 +178,13 @@ export function ChartScreen({ chart }: { chart: Chart }) {
       <PracticeDock
         playing={transport.state.playing}
         countIn={transport.state.countIn}
+        pass={transport.state.pass}
         onTogglePlay={transport.toggle}
         bpm={settings.bpm}
         chartBpm={meta.bpm}
         onBpm={setBpm}
+        tapBpm={tapBpm}
+        onTap={tap}
         loop={settings.loop}
         onToggleLoop={toggleLoop}
         onLoopWhole={loopWhole}
@@ -169,6 +196,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         onKeepAwake={(v) => setPrefs((q) => ({ ...q, keepAwake: v }))}
         playSide={prefs.playSide}
         onPlaySide={(side) => setPrefs((q) => ({ ...q, playSide: side }))}
+        guideLevel={prefs.guideLevel}
+        onGuideLevel={(level) => setPrefs((q) => ({ ...q, guideLevel: clampLevel(level) }))}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

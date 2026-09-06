@@ -30,13 +30,20 @@ export interface GlobalSettings {
   keepAwake: boolean;
   /** Which end of the dock holds the Play button, so it sits under the near thumb. */
   playSide: PlaySide;
+  /** The chart that was open last, so the library can offer to continue it; null before any chart was opened. */
+  lastChartId: string | null;
+  /** Level of the click and counting voice against the drum kit, 0 to 100 percent. */
+  guideLevel: number;
 }
 
-export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right" };
+export const GUIDE_LEVEL_DEFAULT = 100;
+export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT };
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
 export const clampBpm = (n: number) => Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(n)));
+/** A guide level as a whole percentage from 0 to 100. */
+export const clampLevel = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
 /** Defaults: counts off; drum labels only on wide viewports; bar numbers on; count-in on; nothing on the beat. */
 export function defaultSettings(chartBpm: number, wide: boolean): ChartSettings {
@@ -136,6 +143,8 @@ export function loadGlobalSettings(storage: StorageLike | null | undefined): Glo
   return {
     keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake,
     playSide: entry.playSide === "left" || entry.playSide === "right" ? entry.playSide : DEFAULT_GLOBAL.playSide,
+    lastChartId: typeof entry.lastChartId === "string" && entry.lastChartId ? entry.lastChartId : DEFAULT_GLOBAL.lastChartId,
+    guideLevel: isNum(entry.guideLevel) ? clampLevel(entry.guideLevel) : DEFAULT_GLOBAL.guideLevel,
   };
 }
 

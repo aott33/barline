@@ -11,6 +11,12 @@ export interface TransportState {
   seq: number;
   /** Chart bar index of the sounding bar; -1 when idle. */
   bar: number;
+  /**
+   * Which time through the loop (or the whole chart) is sounding: 1 when the
+   * first pass begins after the count-in, one more at every wrap. 0 while idle
+   * or counting in. Back to 1 when the loop changes mid-play.
+   */
+  pass: number;
 }
 
 export interface PlayheadFrame { seq: number; bar: number; /** 0..1 through the bar */ frac: number }
@@ -88,7 +94,7 @@ export const TICK_MS = 25;
 /** Delay between play() and the first sound, so the first events are not in the past. */
 export const START_LEAD = 0.05;
 
-const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1 };
+const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1, pass: 0 };
 
 // Items within a program bar: `pos` in chart seconds from where the program bar
 // starts (which is after the bar line when the loop starts mid-bar), `at` from
@@ -104,8 +110,8 @@ interface ProgramBar { seq: number; bar: number; start: number; length: number; 
 interface Program { bars: ProgramBar[]; duration: number }
 
 // Pending state changes, consumed by the frame loop when the audio clock reaches them.
-// A bar cue carries the bar fraction it starts at, the fraction where the next cue is due, and the chart seconds between.
-interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; from?: number; to?: number; span?: number; count?: string }
+// A bar cue carries the bar fraction it starts at, the fraction where the next cue is due, the chart seconds between, and the pass it belongs to.
+interface Cue { audio: number; countIn?: number; seq?: number; bar?: number; from?: number; to?: number; span?: number; pass?: number; count?: string }
 
 const EPS = 1e-9;
 
@@ -221,6 +227,8 @@ export function createTransport(deps: TransportDeps): Transport {
   let phase: "count" | "run" = "run";
   let countNum = 0, countIdx = 0, countSpacing = 0;
   let barIdx = 0, itemIdx = 0, loopOffset = 0;
+  // The pass the scheduler is working through; the state follows it as the bar cues play.
+  let pass = 0;
   // Chart-seconds position and audio time of the last scheduled item.
   let lastLocal = 0, lastAudio = 0;
   let cues: Cue[] = [];
@@ -229,7 +237,7 @@ export function createTransport(deps: TransportDeps): Transport {
   let lookahead = LOOKAHEAD;
 
   const emit = (next: TransportState) => {
-    if (next.playing === state.playing && next.countIn === state.countIn && next.seq === state.seq && next.bar === state.bar) return;
+    if (next.playing === state.playing && next.countIn === state.countIn && next.seq === state.seq && next.bar === state.bar && next.pass === state.pass) return;
     state = next;
     onState(state);
   };
@@ -250,7 +258,7 @@ export function createTransport(deps: TransportDeps): Transport {
     if (itemIdx >= program.bars[barIdx]!.items.length) {
       itemIdx = 0;
       barIdx++;
-      if (barIdx >= program.bars.length) { barIdx = 0; loopOffset += program.duration; }
+      if (barIdx >= program.bars.length) { barIdx = 0; loopOffset += program.duration; pass++; }
     }
   };
 
@@ -272,7 +280,7 @@ export function createTransport(deps: TransportDeps): Transport {
     const pb = program.bars[barIdx]!;
     const item = pb.items[itemIdx]!;
     switch (item.kind) {
-      case "bar": cues.push({ audio, countIn: 0, seq: pb.seq, bar: pb.bar, from: pb.from, to: pb.to, span: pb.length }); break;
+      case "bar": cues.push({ audio, countIn: 0, seq: pb.seq, bar: pb.bar, from: pb.from, to: pb.to, span: pb.length, pass }); break;
       case "beat":
         if (countMode === "click" || countMode === "beats") {
           sayBeat(item.beat + 1, audio, item.beat === 0);
@@ -318,6 +326,7 @@ export function createTransport(deps: TransportDeps): Transport {
         countIn: c.countIn ?? state.countIn,
         seq: c.seq ?? state.seq,
         bar: c.bar ?? state.bar,
+        pass: c.pass ?? state.pass,
       });
     }
     if (currentBar && currentBar.audio <= t) {
@@ -357,12 +366,13 @@ export function createTransport(deps: TransportDeps): Transport {
     phase = countNum ? "count" : "run";
     countIdx = 0;
     barIdx = 0; itemIdx = 0; loopOffset = 0;
+    pass = 1;
     lastAudio = now() + START_LEAD;
     lastLocal = countNum ? -countNum * countSpacing : 0;
     cues = [];
     currentBar = null;
     lastFrameNull = false;
-    emit({ playing: true, countIn: countNum, seq: countNum ? -1 : first.seq, bar: countNum ? -1 : first.bar });
+    emit({ playing: true, countIn: countNum, seq: countNum ? -1 : first.seq, bar: countNum ? -1 : first.bar, pass: countNum ? 0 : 1 });
     tick();
     timer = setIv(tick, TICK_MS);
     frameHandle = raf(frame);
@@ -402,6 +412,10 @@ export function createTransport(deps: TransportDeps): Transport {
       loopOffset = 0;
       lastLocal = localOf() - gap;
     }
+    // A new loop starts its own count: what is already queued belongs to pass 1 of it too.
+    pass = 1;
+    for (const c of cues) if (c.pass !== undefined) c.pass = 1;
+    emit({ ...state, pass: Math.min(state.pass, 1) });
   };
 
   return {

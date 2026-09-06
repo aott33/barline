@@ -24,19 +24,22 @@ function setup(chart: Chart, visibility?: VisibilitySource) {
     hit(drum, time, velocity, art) { if (time < clock.now() - 1e-9) late.push(time); kit.hit(drum, time, velocity, art); },
     click(time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.click(time, accent); },
     say(word, time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.say(word, time, accent); },
+    setGuideLevel(level) { kit.setGuideLevel(level); },
     dispose() { kit.dispose(); },
   };
   const counts: (string | null)[] = [];
+  // Clock time at which each state in `states` arrived.
+  const stamps: number[] = [];
   const transport = createTransport({
     chart, kit: watched, now: clock.now,
     setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     requestAnimationFrame: clock.requestAnimationFrame, cancelAnimationFrame: clock.cancelAnimationFrame,
-    onState: (s) => states.push(s),
+    onState: (s) => { states.push(s); stamps.push(clock.now()); },
     onFrame: (f) => frames.push(f),
     onCount: (l) => counts.push(l),
     visibility,
   });
-  return { clock, kit, states, frames, late, counts, transport };
+  return { clock, kit, states, frames, late, counts, transport, stamps };
 }
 
 /** A visibility source the test flips by hand. */
@@ -389,7 +392,7 @@ describe("transport", () => {
     for (let i = 1; i < live.length; i++) expect(live[i]!.frac).toBeGreaterThanOrEqual(live[i - 1]!.frac);
     transport.stop();
     expect(frames[frames.length - 1]).toBeNull();
-    expect(transport.state).toEqual({ playing: false, countIn: 0, seq: -1, bar: -1 });
+    expect(transport.state).toEqual({ playing: false, countIn: 0, seq: -1, bar: -1, pass: 0 });
     expect(states[states.length - 1]!.playing).toBe(false);
     // Nothing runs after stop.
     const n = frames.length;
@@ -420,6 +423,90 @@ describe("transport", () => {
     empty.transport.play();
     expect(empty.transport.state.playing).toBe(false);
     expect(empty.states).toHaveLength(0);
+  });
+});
+
+describe("pass counter", () => {
+  /** Clock time at which the state first reported each pass number, in order of first appearance. */
+  const passStarts = (states: TransportState[], stamps: number[]) => {
+    const out: { pass: number; at: number }[] = [];
+    states.forEach((s, i) => { if (s.playing && !out.some((o) => o.pass === s.pass)) out.push({ pass: s.pass, at: stamps[i]! }); });
+    return out;
+  };
+  const STEP = 0.005; // the fake clock's frame step: a cue is seen within one step of its audio time
+
+  it("starts at 1 when the first pass begins after the count-in and steps up exactly at each wrap", () => {
+    const { clock, states, stamps, transport } = setup(teacher);
+    const t0 = clock.now() + START_LEAD;
+    transport.setLoop({ a: 0, b: 1 }); // two bars of 4/4 at 80 bpm: 6 s a pass
+    transport.setCountIn(true);        // four beats: 3 s
+    transport.play();
+    expect(transport.state.pass).toBe(0);
+    clock.advance(3 + 6 * 3 + 0.5);
+    const starts = passStarts(states, stamps);
+    expect(starts.map((p) => p.pass)).toEqual([0, 1, 2, 3, 4]);
+    // The count-in reports pass 0; pass 1 arrives with the first bar, then one more every 6 s.
+    for (const [pass, expected] of [[1, 3], [2, 9], [3, 15], [4, 21]] as const) {
+      const at = starts.find((p) => p.pass === pass)!.at - t0;
+      expect(at, `pass ${pass}`).toBeGreaterThanOrEqual(expected - 1e-9);
+      expect(at, `pass ${pass}`).toBeLessThanOrEqual(expected + STEP + 1e-9);
+    }
+    // The pass never goes down while playing and stop takes it back to 0.
+    const live = states.filter((s) => s.playing).map((s) => s.pass);
+    for (let i = 1; i < live.length; i++) expect(live[i]).toBeGreaterThanOrEqual(live[i - 1]!);
+    transport.stop();
+    expect(transport.state.pass).toBe(0);
+    expect(states[states.length - 1]!.pass).toBe(0);
+  });
+
+  it("counts whole-chart playback too, wrapping with the chart", () => {
+    const { clock, states, stamps, transport } = setup(teacher); // six bars: 18 s
+    const t0 = clock.now() + START_LEAD;
+    transport.play();
+    expect(transport.state.pass).toBe(1);
+    clock.advance(18 * 2 + 0.5);
+    const starts = passStarts(states, stamps);
+    expect(starts.map((p) => p.pass)).toEqual([1, 2, 3]);
+    expect(starts[1]!.at - t0).toBeGreaterThanOrEqual(18 - 1e-9);
+    expect(starts[1]!.at - t0).toBeLessThanOrEqual(18 + STEP + 1e-9);
+    expect(starts[2]!.at - t0).toBeGreaterThanOrEqual(36 - 1e-9);
+    expect(starts[2]!.at - t0).toBeLessThanOrEqual(36 + STEP + 1e-9);
+  });
+
+  it("goes back to 1 when the loop changes mid-play, then counts the new loop's wraps", () => {
+    const { clock, states, stamps, transport } = setup(teacher);
+    transport.setLoop({ a: 0, b: 1 });
+    transport.play();
+    clock.advance(13); // 6 s a pass: into the third pass
+    expect(transport.state.pass).toBe(3);
+    const n = states.length;
+    transport.setLoop({ a: 2, b: 3 });
+    expect(transport.state.pass).toBe(1);
+    expect(states[n]!.pass).toBe(1);
+    // Nothing already queued from the old loop reports the old count.
+    clock.advance(0.5);
+    for (const s of states.slice(n)) expect(s.pass).toBe(1);
+    // The new loop's first bar cue is one gap after the switch; its first wrap comes 6 s after that.
+    const switched = states.slice(n).find((s) => s.bar === 2)!;
+    const firstBar2 = stamps[states.indexOf(switched)]!;
+    clock.advance(12);
+    const later = states.slice(n);
+    const stampsLater = stamps.slice(n);
+    const pass2 = later.findIndex((s) => s.pass === 2);
+    expect(pass2).toBeGreaterThan(0);
+    expect(stampsLater[pass2]! - firstBar2).toBeGreaterThanOrEqual(6 - STEP - 1e-9);
+    expect(stampsLater[pass2]! - firstBar2).toBeLessThanOrEqual(6 + STEP + 1e-9);
+    expect(new Set(later.map((s) => s.bar))).toEqual(new Set([0, 2, 3]));
+    // Turning the loop off mid-play resets too, even while counting in.
+    transport.stop();
+    transport.setCountIn(true);
+    transport.play();
+    clock.advance(1);
+    expect(transport.state.pass).toBe(0);
+    transport.setLoop(null);
+    expect(transport.state.pass).toBe(0);
+    clock.advance(2.5);
+    expect(transport.state.pass).toBe(1);
   });
 });
 

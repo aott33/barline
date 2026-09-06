@@ -10,6 +10,7 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 - `packages/chart-schema/fixtures/teacher-beats.chart.json` and its render `docs/renders/teacher-beats.png` are the reference for beginner notation. A change that makes that render worse is wrong.
 - No song titles, artist names or transcriptions of copyrighted parts anywhere in catalogue content, tests or fixtures. Descriptive names only.
 - Plain language in docs and UI copy. No em dashes.
+- No personal names in code, fixtures, docs, commit messages or pull request text. Refer to people by role: the teacher, the owner, the reviewer.
 
 ## Commands
 

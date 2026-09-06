@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CLIP_WORDS, VOICE_GAIN, VOICE_GAIN_ACCENT, createClipStore, createVoiceKit, type VoiceAudioContext } from "./voiceKit";
+import { CLIP_WORDS, VOICE_BUS_GAIN, VOICE_GAIN, VOICE_GAIN_ACCENT, createClipStore, createVoiceKit, type VoiceAudioContext } from "./voiceKit";
 import { createNoopKit } from "./noopKit";
 
 /** Web Audio double whose decodeAudioData resolves only when the test says so. */
@@ -7,10 +7,12 @@ function fakeAudioContext() {
   const started: { buffer: unknown; time: number; gain: number }[] = [];
   const decodes: { data: ArrayBuffer; resolve(b: unknown): void; reject(e: unknown): void }[] = [];
   const dest = { kind: "destination" };
+  const gains: { gain: { value: number }; target: unknown }[] = [];
   const ctx = {
     destination: dest as unknown as AudioNode,
     createGain() {
-      const g = { gain: { value: 1 }, connect() { return g; } };
+      const g = { gain: { value: 1 }, target: null as unknown, connect(t: unknown) { g.target = t; return g; } };
+      gains.push(g);
       return g as unknown as GainNode;
     },
     createBufferSource() {
@@ -26,7 +28,7 @@ function fakeAudioContext() {
       return new Promise<AudioBuffer>((resolve, reject) => { decodes.push({ data, resolve, reject }); });
     },
   } satisfies VoiceAudioContext;
-  return { ctx, started, decodes };
+  return { ctx, started, decodes, gains, dest };
 }
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -88,6 +90,36 @@ describe("createVoiceKit", () => {
     kit.say("1", 2.75, true);
     expect(started).toEqual([{ buffer: buf, time: 2, gain: VOICE_GAIN }, { buffer: buf, time: 2.75, gain: VOICE_GAIN_ACCENT }]);
     expect(base.clicks()).toHaveLength(2);
+  });
+
+  it("plays clips through one voice bus whose level the guide setting scales, and forwards the level to the base kit", async () => {
+    const { ctx, decodes, gains, dest } = fakeAudioContext();
+    const base = createNoopKit();
+    const kit = createVoiceKit(ctx, base, createClipStore({ fetch: fakeFetch().fetch }));
+    // The bus is the one gain wired to the destination, at the default level.
+    const bus = gains.find((g) => g.target === dest)!;
+    expect(bus).toBeDefined();
+    expect(bus.gain.value).toBe(VOICE_BUS_GAIN);
+    kit.say("2", 1, false);
+    await tick();
+    decodes[0]!.resolve({ kind: "decoded" });
+    await tick();
+    const before = gains.length;
+    kit.say("2", 2, false);
+    // The clip's own gain connects to the bus, not to the destination.
+    const clipGain = gains.slice(before);
+    expect(clipGain).toHaveLength(1);
+    expect(clipGain[0]!.target).toBe(bus);
+    expect(gains.filter((g) => g.target === dest)).toHaveLength(1);
+    kit.setGuideLevel(0.25);
+    expect(bus.gain.value).toBe(0.25);
+    expect(base.guideLevel()).toBe(0.25);
+    kit.setGuideLevel(3);
+    expect(bus.gain.value).toBe(1);
+    expect(base.guideLevel()).toBe(3); // the wrapped kit clamps for itself
+    kit.dispose();
+    expect(() => kit.setGuideLevel(0.5)).not.toThrow();
+    expect(base.guideLevel()).toBe(0.5);
   });
 
   it("preloads every clip once and maps + to the and clip", async () => {
