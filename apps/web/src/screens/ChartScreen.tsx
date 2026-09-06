@@ -11,6 +11,7 @@ import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarIcon, ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
 import { usePracticeRecorder } from "./usePracticeRecorder";
@@ -154,6 +155,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
 
   return (
     <div className="screen chart-screen">
+      {/* The bar scrolls away with the title block, so the notation keeps the height; the pill carries Back from there on. */}
+      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} sticky={false} />
       <header className="chart-head">
         <div className="title-block">
           <h1 className="title-block__title">{chart.title}</h1>

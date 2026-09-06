@@ -13,6 +13,20 @@ import { ChartScreen } from "./ChartScreen";
 beforeEach(() => { localStorage.clear(); });
 afterEach(cleanup);
 
+describe("ChartScreen app bar", () => {
+  it("puts the bar above the title block, scrolling with it, with the way back to the library and the menu", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(bar.className).toBe("appbar appbar--scrolls"); // not sticky: the notation keeps the height
+    expect(bar.nextElementSibling!.className).toBe("chart-head");
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
+    // The floating pill and the dock are untouched: Back is still under the thumb.
+    expect(within(document.querySelector<HTMLElement>(".toolbar")!).getByRole("link", { name: "Back to library" })).toBeTruthy();
+    expect(document.querySelector(".dock")).toBeTruthy();
+  });
+});
+
 describe("ChartScreen tempo unit", () => {
   it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;

@@ -60,6 +60,9 @@
   --toolbar-h: 62px;
   --toolbar-gap: 16px;
   --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  /* The app bar's row height, without the top safe area. */
+  --appbar-h: 52px;
   /* Where auto-scroll parks the top of the sounding system, measured from the top of the viewport. */
   --scroll-margin: 88px;
 }
@@ -227,43 +230,135 @@ input { font: inherit; color: inherit; }
   padding: 0 16px;
 }
 
-/* Library */
+/* ---- App bar --------------------------------------------------------------
+   One row at the top of every screen: the wordmark on the library, a Back link
+   elsewhere, the Menu button on the right. Sticky, except on the chart screen,
+   where it scrolls away with the title block so the notation keeps the height. */
 
-.library { padding-top: 28px; padding-bottom: 48px; }
-.library__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
-.library__head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-/* The way to the account screen: an icon button, with a small sync mark once signed in. */
-.account-link {
-  flex: 0 0 auto;
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(var(--appbar-h) + var(--safe-t));
+  margin: 0 -8px;
+  padding: var(--safe-t) 0 0;
+  background: var(--bg);
+}
+.appbar--scrolls { position: static; }
+.appbar__lead { display: flex; align-items: center; min-width: 0; }
+.appbar__wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 8px;
+  color: var(--text);
+}
+.appbar__wordmark h1 { font: italic 400 24px/1 var(--font-title); letter-spacing: -0.01em; }
+.appbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target);
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.appbar__back:hover { color: var(--text); }
+.appbar__back svg { width: 20px; height: 20px; }
+.appbar__menu {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: var(--target);
   min-width: var(--target);
-  padding: 0 10px;
-  margin-top: -2px;
+  padding: 0 14px 0 10px;
   border-radius: 999px;
   background: var(--toggle-off);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.02em;
   white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease;
 }
-.account-link:hover { background: var(--toggle-hover); color: var(--text); }
-.account-link:active { background: var(--toggle-press); }
-.account-link svg { width: 20px; height: 20px; }
-.account-link__mark { display: inline-flex; align-items: center; gap: 6px; padding-right: 2px; }
-.account-link__mark::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
-.account-link__mark.is-synced::before { background: var(--accent); }
-.library__title {
-  font: italic 400 32px/1.1 var(--font-title);
-  letter-spacing: -0.01em;
+.appbar__menu:hover { background: var(--toggle-hover); color: var(--text); }
+.appbar__menu:active { background: var(--toggle-press); }
+.appbar__menu[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.appbar__menu svg { width: 20px; height: 20px; }
+/* Signed in, the sync state rides on the button: amber when everything is pushed, faint when not. */
+.appbar__menu-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.appbar__menu-mark.is-synced { background: var(--accent); }
+
+/* ---- Menu ------------------------------------------------------------------
+   A right-hand panel above every other layer, including the dock, behind the
+   shared scrim. Rows are 44px or more and each one leaves the menu. */
+
+.menu {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  z-index: 41;
+  width: min(320px, 86vw);
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-t) 0 calc(var(--safe-b) + 16px);
+  background: var(--surface);
+  border-left: 1px solid var(--hairline);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  animation: menu-in 200ms ease;
 }
-/* A quiet way to the landing page, under the tagline. */
-.library__about { align-self: flex-start; padding: 4px 0; color: var(--text-muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
-.library__about:hover { color: var(--text); }
+@keyframes menu-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.menu__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--appbar-h); padding: 0 8px 0 20px; }
+.menu__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.menu__body { display: grid; gap: 16px; align-content: start; padding: 4px 12px 0; overflow-y: auto; }
+.menu__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+}
+.menu__account:hover { background: var(--toggle-hover); }
+.menu__account svg { width: 22px; height: 22px; color: var(--text-muted); flex: 0 0 auto; }
+.menu__account-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.menu__account-title { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu__account-line { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 13px; line-height: 1.35; }
+.menu__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.menu__dot.is-synced { background: var(--accent); }
+.menu__list { list-style: none; margin: 0; padding: 0; display: grid; }
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px 0 14px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+}
+.menu__item:hover { background: var(--toggle-off); }
+.menu__item:active { background: var(--toggle-hover); }
+.menu__item svg { width: 20px; height: 20px; color: var(--text-muted); flex: 0 0 auto; }
+.menu__item-label { flex: 1 1 auto; min-width: 0; }
+.menu__item[aria-current="page"] { background: var(--toggle-off); }
+.menu__note { padding: 4px 14px 8px 46px; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.menu__foot { margin-top: auto; padding: 16px 20px 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+
+/* Library */
+
+.library { padding-top: 16px; padding-bottom: 48px; }
+.library .appbar { margin-bottom: 12px; }
+.not-found__back { margin-top: 16px; }
 
 /* ---- Landing page --------------------------------------------------------
    One column at 720px, hero first. Nothing moves; the notation is the same ink
@@ -271,8 +366,6 @@ input { font: inherit; color: inherit; }
 
 .landing { max-width: 720px; padding-top: 20px; padding-bottom: 40px; display: grid; gap: 20px; align-content: start; }
 .landing__head { display: flex; flex-direction: column; gap: 8px; }
-.landing__back { align-self: flex-start; margin-left: -8px; padding: 0 12px 0 8px; gap: 4px; }
-.landing__back svg { width: 20px; height: 20px; }
 .landing__title { font: italic 400 32px/1.1 var(--font-title); letter-spacing: -0.01em; }
 .landing__hero { margin: 0; display: grid; gap: 8px; }
 .landing__stage { position: relative; overflow-x: auto; overflow-y: hidden; }
@@ -360,9 +453,6 @@ input { font: inherit; color: inherit; }
 /* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
 
 .account { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
-.account__head { display: flex; align-items: center; min-height: var(--target); margin: 0 -8px; }
-.account__back { padding: 0 12px 0 8px; gap: 4px; }
-.account__back svg { width: 20px; height: 20px; }
 .account__card {
   display: grid;
   gap: 12px;
@@ -409,9 +499,6 @@ input { font: inherit; color: inherit; }
 /* Practice view: one card, one total line, one line per day. Words only; nothing to compare or chase. */
 
 .practice { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
-.practice__head { display: flex; align-items: center; min-height: var(--target); margin: 0 -8px; }
-.practice__back { padding: 0 12px 0 8px; gap: 4px; }
-.practice__back svg { width: 20px; height: 20px; }
 .practice__card {
   display: grid;
   gap: 12px;
@@ -893,6 +980,8 @@ input { font: inherit; color: inherit; }
     white-space: nowrap; border: 0;
   }
   .toolbar { display: none; }
+  /* The bar goes with the pill: the dock tools carry Back at this height. */
+  .chart-screen .appbar { display: none; }
   .chart-surface { margin: 0; padding: 4px 8px 12px; border-radius: 12px; }
 
   .dock {
@@ -964,7 +1053,8 @@ input { font: inherit; color: inherit; }
     --ink-header: #1A1A1A;
   }
   body { background: #FFFFFF; color: #1A1A1A; }
-  .dock, .toolbar, .sheet, .scrim, .title-block__hint { display: none !important; }
+  .dock, .toolbar, .sheet, .scrim, .appbar, .menu { display: none !important; }
+  .title-block__hint { display: none !important; }
   .chart-screen { padding-bottom: 0; }
   .chart-surface { overflow: visible; }
   .loop-tint, .bar-current, .bar-selected, .playhead, .loop-handle { display: none; }

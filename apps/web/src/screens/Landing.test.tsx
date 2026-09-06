@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { HERO_NAME, Landing, STRUCTURED_DATA } from "./Landing";
 
 beforeEach(() => { localStorage.clear(); });
@@ -47,12 +47,15 @@ describe("Landing copy", () => {
     expect(container.textContent).not.toContain("\u2014");
   });
 
-  it("shows the Library back link only when reached from the library", () => {
+  it("shows the app bar, with the Library back link, only when reached from the library", () => {
     const { unmount } = render(<Landing onOpen={() => {}} />);
     expect(screen.queryByRole("link", { name: "Library" })).toBeNull();
+    expect(document.querySelector(".appbar")).toBeNull(); // the first thing a visitor sees keeps its own head
     unmount();
     render(<Landing back onOpen={() => {}} />);
-    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
   });
 });
 

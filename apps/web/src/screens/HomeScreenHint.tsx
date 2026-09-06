@@ -29,14 +29,13 @@ export function hintEligible(): boolean {
 }
 
 /**
- * Add to home screen, phones only. With Chrome's install event the button
- * opens the browser's own prompt; without it (iOS Safari) the text says where
- * the option is. Not now writes a device-only flag and the hint never shows
- * again on this device, nor inside the installed app.
+ * The Add to home screen offer as both places need it: whether it belongs on
+ * this device at all, kept up to date with the viewport, and the browser's
+ * own install prompt where there is one. The hint on the landing page and the
+ * menu row read the same answer.
  */
-export function HomeScreenHint({ storage }: { storage: StorageLike | null }) {
+export function useHomeScreenOffer(): { eligible: boolean; canPrompt: boolean; install(): void } {
   const [eligible, setEligible] = useState(false);
-  const [dismissed, setDismissed] = useState(() => isHomeScreenHintDismissed(storage));
   const [installer, setInstaller] = useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -55,14 +54,27 @@ export function HomeScreenHint({ storage }: { storage: StorageLike | null }) {
     };
   }, []);
 
+  const install = () => { try { void installer?.prompt().catch(() => undefined); } catch { /* the prompt can only be shown once */ } };
+  return { eligible, canPrompt: installer !== null, install };
+}
+
+/**
+ * Add to home screen, phones only. With Chrome's install event the button
+ * opens the browser's own prompt; without it (iOS Safari) the text says where
+ * the option is. Not now writes a device-only flag and the hint never shows
+ * again on this device, nor inside the installed app.
+ */
+export function HomeScreenHint({ storage }: { storage: StorageLike | null }) {
+  const { eligible, canPrompt, install } = useHomeScreenOffer();
+  const [dismissed, setDismissed] = useState(() => isHomeScreenHintDismissed(storage));
+
   if (!eligible || dismissed) return null;
 
-  const install = () => { try { void installer?.prompt().catch(() => undefined); } catch { /* the prompt can only be shown once */ } };
   const notNow = () => { dismissHomeScreenHint(storage); setDismissed(true); };
 
   return (
     <aside className="landing__hint" aria-label="Add to home screen">
-      {installer
+      {canPrompt
         ? <button type="button" className="btn" onClick={install}>Add to home screen</button>
         : <p>Add Barline to your home screen: tap Share, then Add to Home Screen.</p>}
       <button type="button" className="btn btn--quiet" onClick={notNow}>Not now</button>

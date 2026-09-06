@@ -49,29 +49,42 @@ describe("Library Continue card", () => {
   });
 });
 
-describe("Library account entry point", () => {
-  it("is absent on a build without sign-in", () => {
-    fake.state = { ...base, status: "unavailable" };
+describe("Library app bar", () => {
+  it("leads with the wordmark and carries the Menu button, with no About link or account icon of its own", () => {
     render(<Library charts={[]} />);
-    expect(screen.queryByRole("link", { name: /Account/ })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Barline" })).toBeTruthy();
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("heading", { name: "Barline" })).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Barline" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("button", { name: "Menu" }).getAttribute("aria-expanded")).toBe("false");
+    // Both old ways to the account and the landing page now live in the menu.
+    expect(screen.queryByRole("link", { name: "About" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Account/ })).toBeNull();
   });
 
-  it("links to the account screen when signed out, with no sync mark", () => {
+  it("marks the library as the page you are on inside the menu", () => {
     render(<Library charts={[]} />);
-    const link = screen.getByRole("link", { name: "Account" });
-    expect(link.getAttribute("href")).toBe("#/account");
-    expect(link.textContent).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "About Barline" }).getAttribute("aria-current")).toBeNull();
   });
 
-  it("carries the sync mark when signed in", () => {
+  it("carries the sync mark on the Menu button when signed in", () => {
     fake.state = { ...base, status: "signed_in", user: { id: "u1", email: "drummer@example.com" }, sync: "idle", lastSyncedAt: Date.now() };
     const { unmount } = render(<Library charts={[]} />);
-    expect(screen.getByRole("link", { name: "Account, synced" }).textContent).toBe("Synced");
+    expect(screen.getByRole("button", { name: "Menu, synced" })).toBeTruthy();
     unmount();
     fake.state = { ...fake.state, sync: "offline" };
     render(<Library charts={[]} />);
-    expect(screen.getByRole("link", { name: "Account, not synced" }).textContent).toBe("Not synced");
+    expect(screen.getByRole("button", { name: "Menu, not synced" })).toBeTruthy();
+  });
+
+  it("says nothing about sync signed out or on a build without sign-in", () => {
+    const { unmount } = render(<Library charts={[]} />);
+    expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
+    unmount();
+    fake.state = { ...base, status: "unavailable" };
+    render(<Library charts={[]} />);
+    expect(screen.getByRole("button", { name: "Menu" })).toBeTruthy();
   });
 });
 

@@ -48,7 +48,7 @@ describe("App routing on first visit", () => {
     expect(supabase.loaded).toBe(0);
   });
 
-  it("always renders the landing page at #/about, with the Library back link, and the library header carries About", async () => {
+  it("always renders the landing page at #/about, with the Library back link, and the library reaches About through the menu", async () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
     location.hash = "#/about";
     render(<App />);
@@ -57,7 +57,8 @@ describe("App routing on first visit", () => {
     // jsdom delivers hashchange as a queued task, so the library arrives a tick later.
     location.hash = "#/";
     await waitFor(() => expect(library()).toBeTruthy());
-    expect(screen.getByRole("link", { name: "About" }).getAttribute("href")).toBe("#/about");
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("link", { name: "About Barline" }).getAttribute("href")).toBe("#/about");
   });
 
   it("Open Barline writes the device record and routes to #/, and the next visit lands in the library", () => {
