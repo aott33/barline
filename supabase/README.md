@@ -37,6 +37,9 @@ run the policy tests. Every new table needs, in the same migration: row-level
 security enabled and forced, `revoke all ... from public, anon`, a grant to
 `authenticated`, and one policy per verb (`with check` on insert and update,
 `using` on select, update and delete). The schema guard test fails otherwise.
+A table the API writes on the client's behalf (`charts`) grants insert and
+update to `service_role` instead and names it in those two policies; the
+guard pins that down too.
 
 Never put data in a table before its policies exist.
 
@@ -52,7 +55,8 @@ select set_config('request.jwt.claims', json_build_object('sub', '<user uuid>', 
 ```
 
 `0001_schema_guard` checks every public table for RLS, policies and anon
-privileges, and that the five tables are the expected ones. `0002_own_rows`
+privileges, that the six tables are the expected ones, and that `charts` is
+the one table `authenticated` cannot insert into or update. `0002_own_rows`
 walks two users through inserts, cross-user reads and writes on every table,
 anon access, the `updated_at` clamp (chart settings, favourites, practice days
 and the last chart), `synced_at` moving on update, the practice_days check
@@ -62,11 +66,17 @@ on delete across all five tables and `delete_my_account()`. `0003_limits`
 checks every bound migration 0003 adds (id lengths, loop size, seconds,
 passes, day range), that the row cap trigger refuses the row past the cap and
 lets an upsert of an existing row through, and that the rows the earlier
-tests insert still pass.
+tests insert still pass. `0004_charts` walks the private charts table: the
+API's role (`service_role`) writes for two users, each sees only their own
+rows, `authenticated` can neither insert nor update, anon sees nothing, every
+constraint refuses (status other than private, imported and published,
+source, title length, chart size), the cap holds at 200 with an upsert let
+through, a soft delete is visible to its owner only, and the cascade runs.
 
 Without Docker the same files run against any PostgreSQL 16 with the pgTAP
-extension installed: create roles `anon` and `authenticated`, schemas `auth`
-and `extensions` (with usage granted to both roles and `extensions` on the
+extension installed: create roles `anon`, `authenticated` and `service_role`
+(the last with `bypassrls`, as on the hosted project), schemas `auth` and
+`extensions` (with usage granted to the three roles and `extensions` on the
 search path), a stub `auth.users (id uuid primary key, email text)` and an
 `auth.uid()` that reads the `sub` claim from `request.jwt.claims`, apply the
 migrations in order, then `pg_prove --ext .sql -r supabase/tests/database`.

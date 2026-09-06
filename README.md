@@ -23,7 +23,7 @@ Monorepo: a TypeScript notation engraver and web app, a Python API service, and 
 packages/chart-schema   JSON Schema for the chart format, TS types, tag taxonomy, fixtures and the catalogue
 packages/engrave        barline-engrave: chart in, shapes or SVG out; playback timeline; validator. MIT, no framework
 apps/web                Vite + React app: library, chart viewer, practice dock, playback, accounts and sync
-services/api            FastAPI service: schema and rule validation now, catalogue and imports later; not hosted yet
+services/api            FastAPI service: validation, token checks and the private chart write path; Vercel Python functions
 supabase                account database: migrations, pgTAP policy tests, local stack config
 docs/                   specs, briefs, review notes, rendered fixtures, the original prototype
 .claude/                agent team and skills (see docs/agent-team.md)
@@ -82,4 +82,4 @@ Eight semantic rules the schema cannot express (voice sums, tuplet sums, articul
 
 ## Status
 
-M0 and M1 done: specs, schema, taxonomy, engraver with tests, Python validator, chart viewer with playback. M2 in progress: the catalogue, library, favourites, practice history, accounts and sync are live; chart CRUD, the authoring editor, private charts and API token checks are next. `docs/backlog.md` has the detail.
+M0 and M1 done: specs, schema, taxonomy, engraver with tests, Python validator, chart viewer with playback. M2 done in the main: the catalogue, library, favourites, practice history, accounts and sync are live. M3 in progress: the private charts table, the API's token checks and validated write path are in; My charts in the library, the phone editor and sharing by link are next. `docs/backlog.md` has the detail.

@@ -1,13 +1,29 @@
+"""The Barline API.
+
+Run locally with `uv run uvicorn barline_api.main:app --reload`. With no
+environment set the health and validation endpoints work and the chart
+endpoints answer 503; to exercise those, set SUPABASE_URL and
+SUPABASE_SERVICE_ROLE_KEY (see settings.py) in the shell or in
+services/api/.env.local, never in a committed file. On Vercel the same app is
+served through api/index.py; see docs/accounts-setup.md.
+"""
+
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from barline_api.chart.validate import schema_path, schema_validator, validate
+from barline_api.charts import router as charts_router
+from barline_api.settings import describe, settings
+
+log = logging.getLogger("barline_api")
 
 
 def check_schema() -> None:
@@ -18,10 +34,27 @@ def check_schema() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     check_schema()
+    # What is configured, by name only. The values, the service role key above all, are never logged.
+    if not log.handlers and not logging.getLogger().handlers:
+        log.addHandler(logging.StreamHandler())
+        log.setLevel(logging.INFO)
+    log.info("barline api: %s", describe(settings()))
     yield
 
 
-app = FastAPI(title="Barline API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Barline API", version="0.2.0", lifespan=lifespan)
+
+# Only the app's own origin may call the API from a browser. Local development
+# adds the Vite origin through BARLINE_ALLOWED_ORIGINS.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings().allowed_origins),
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
+)
+
+app.include_router(charts_router)
 
 
 @app.get("/health")
@@ -31,6 +64,6 @@ def health() -> dict[str, str]:
 
 @app.post("/charts/validate")
 def validate_chart(doc: dict[str, Any]) -> dict[str, Any]:
-    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid."""
+    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid. No token needed."""
     issues = validate(doc)
     return {"valid": not issues, "issues": [asdict(i) for i in issues]}

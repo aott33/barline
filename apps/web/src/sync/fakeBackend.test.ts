@@ -1,6 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
-import { SyncError, type ChartSettingsRecord, type PracticeDayRecord } from "./backend";
+import type { Chart } from "@barline/chart-schema";
+import { CHART_CAP, FakeAuthBackend, FakeSyncBackend, fakeTokenFor } from "./fakeBackend";
+import { SyncError, type ChartSettingsRecord, type PracticeDayRecord, type PrivateChartRecord } from "./backend";
+
+const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../../../packages/chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
+/** A private chart on the teacher's lesson sheet under a client-generated id. */
+function privateChart(id: string, title = "Lesson beat", updatedAt = 1000): PrivateChartRecord {
+  const chart = { ...fixture("teacher-beats.chart.json"), id, title };
+  delete chart.rights;
+  return { id, title, chart, rightsSource: "original", updatedAt, deletedAt: null };
+}
 
 const userA = { id: "a", email: "a@example.com" };
 const userB = { id: "b", email: null };
@@ -287,5 +297,75 @@ describe("FakeAuthBackend", () => {
     a.setOffline(false);
     expect((await a.getUser())?.id).toBe("u");
     expect(await kindOf(a.requestCode("not an address"))).toBe("unknown");
+  });
+});
+
+describe("FakeSyncBackend private charts", () => {
+  it("writes under the user the token names, lists per user with a cursor, and soft-deletes", async () => {
+    const b = new FakeSyncBackend();
+    expect(b.chartSyncEnabled()).toBe(true);
+    b.signIn(userA);
+    await b.pushChart(privateChart("c1"), fakeTokenFor("a"));
+    await b.pushChart(privateChart("c2", "Fill", 2000), fakeTokenFor("a"));
+    const first = await b.listCharts("a");
+    expect(first.charts.map((c) => [c.id, c.title, c.deletedAt])).toEqual([["c1", "Lesson beat", null], ["c2", "Fill", null]]);
+    expect(first.cursor).toBe(2);
+    expect(await kindOf(b.listCharts("b"))).toBe("signed_out"); // the session is A's
+    await b.deleteChart("c1", fakeTokenFor("a"));
+    const since = await b.listCharts("a", first.cursor);
+    expect(since.charts.map((c) => [c.id, c.deletedAt !== null])).toEqual([["c1", true]]);
+    expect(since.charts[0]!.updatedAt).toBeGreaterThan(1000);
+    expect(b.chartsFor("a")).toHaveLength(2); // the row stays
+    await b.pushChart(privateChart("c1", "Back", 5000), fakeTokenFor("a"));
+    expect(b.chartsFor("a").find((c) => c.id === "c1")).toMatchObject({ title: "Back", deletedAt: null });
+    expect(b.calls.filter((c) => c === "pushChart" || c === "deleteChart")).toHaveLength(4);
+  });
+
+  it("refuses a token it did not issue, another account's id, a chart that fails validation, and the cap", async () => {
+    const b = new FakeSyncBackend();
+    b.signIn(userA);
+    expect(await kindOf(b.pushChart(privateChart("c1"), "not-a-token"))).toBe("unauthorized");
+    await b.pushChart(privateChart("c1"), fakeTokenFor("a"));
+    expect(await kindOf(b.pushChart(privateChart("c1", "Taken"), fakeTokenFor("b")))).toBe("forbidden");
+    expect(await kindOf(b.deleteChart("c1", fakeTokenFor("b")))).toBe("forbidden");
+    expect(b.chartsFor("a")[0]!.title).toBe("Lesson beat");
+    const bad = privateChart("c3");
+    bad.chart.bars[0]!.voices[0]!.events.pop();
+    expect(await kindOf(b.pushChart(bad, fakeTokenFor("a")))).toBe("forbidden");
+    expect(b.chartsFor("a")).toHaveLength(1);
+    for (let i = 1; i < CHART_CAP; i++) await b.pushChart(privateChart(`fill-${i}`), fakeTokenFor("a"));
+    expect(b.chartsFor("a")).toHaveLength(CHART_CAP);
+    expect(await kindOf(b.pushChart(privateChart("one-too-many"), fakeTokenFor("a")))).toBe("forbidden");
+    await b.pushChart(privateChart("c1", "Still editable"), fakeTokenFor("a")); // an upsert at the cap goes through
+    expect(b.chartsFor("a").find((c) => c.id === "c1")!.title).toBe("Still editable");
+    expect((await b.listCharts("a")).charts).toHaveLength(CHART_CAP);
+  });
+
+  it("is off like a build without an API URL, and offline like any other call", async () => {
+    const b = new FakeSyncBackend();
+    b.signIn(userA);
+    b.setChartSync(false);
+    expect(b.chartSyncEnabled()).toBe(false);
+    expect(await kindOf(b.pushChart(privateChart("c1"), fakeTokenFor("a")))).toBe("unknown");
+    expect(await kindOf(b.deleteChart("c1", fakeTokenFor("a")))).toBe("unknown");
+    b.setChartSync(true);
+    b.setOffline(true);
+    expect(await kindOf(b.pushChart(privateChart("c1"), fakeTokenFor("a")))).toBe("offline");
+    b.setOffline(false);
+    b.failWith(401, { times: 1 });
+    expect(await kindOf(b.pushChart(privateChart("c1"), fakeTokenFor("a")))).toBe("unauthorized");
+    expect(await kindOf(b.pushChart(privateChart("c1"), fakeTokenFor("a")))).toBe("ok");
+  });
+
+  it("the fake auth hands out the token the fake API accepts, and none signed out", async () => {
+    const data = new FakeSyncBackend();
+    const auth = new FakeAuthBackend(data);
+    expect(await auth.accessToken()).toBeNull();
+    auth.setUser(userA);
+    expect(await auth.accessToken()).toBe(fakeTokenFor("a"));
+    await data.pushChart(privateChart("c1"), (await auth.accessToken())!);
+    expect(data.chartsFor("a")).toHaveLength(1);
+    await auth.signOut();
+    expect(await auth.accessToken()).toBeNull();
   });
 });

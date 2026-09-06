@@ -29,12 +29,20 @@ def _repo_root() -> Path:
 
 DEFAULT_SCHEMA_PATH = _repo_root() / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
 SCHEMA_PATH_ENV = "BARLINE_SCHEMA_PATH"
+# A deployment that ships only services/api (Vercel builds from that root
+# directory) copies the schema here at build time with scripts/bundle_schema.py.
+# The copy is ignored by git; a checkout never has one.
+BUNDLED_SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schema" / "barline-chart.schema.json"
 
 
 def schema_path() -> Path:
-    """The schema file to load: BARLINE_SCHEMA_PATH when set and not blank, else the monorepo location."""
+    """The schema file to load: BARLINE_SCHEMA_PATH when set and not blank, else the copy bundled at build, else the monorepo location."""
     override = os.environ.get(SCHEMA_PATH_ENV, "").strip()
-    return Path(override).expanduser().resolve() if override else DEFAULT_SCHEMA_PATH
+    if override:
+        return Path(override).expanduser().resolve()
+    if BUNDLED_SCHEMA_PATH.is_file():
+        return BUNDLED_SCHEMA_PATH
+    return DEFAULT_SCHEMA_PATH
 
 CYMBALS = {"hihat", "hhfoot", "ride", "crash", "crash2", "china", "splash"}
 DRUMS = {"snare", "tom1", "tom2", "tom3", "floor", "floor2", "kick", "kick2"}

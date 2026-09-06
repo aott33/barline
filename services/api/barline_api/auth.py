@@ -1,0 +1,176 @@
+"""Supabase token verification (M2-19).
+
+A signed-in browser sends its Supabase access token as a bearer token. The
+API checks the signature against the project's published signing keys (the
+JWKS at `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`), the issuer
+(`{SUPABASE_URL}/auth/v1`), the audience (`authenticated`) and the expiry,
+and takes the user id from `sub`. Keys are fetched once and cached, with a
+refetch when an unknown key id arrives, so a key rotation needs no deploy
+and no request ever calls the auth server on its own.
+
+Older projects sign tokens with a shared HS256 secret instead; when
+SUPABASE_JWT_SECRET is set, an HS256 token is checked against it. A token
+signed with an asymmetric key is always checked against the JWKS, so a
+project that has moved to signing keys keeps working with the secret still
+set.
+
+`require_user` is the FastAPI dependency: 401 on a missing, malformed,
+expired, wrongly issued, wrongly addressed or badly signed token. Endpoints
+that work without a token (the catalogue, validation) simply do not depend
+on it.
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Annotated, Any
+
+import httpx
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt import PyJWK
+
+from barline_api.settings import Settings, settings
+
+JWT_AUDIENCE = "authenticated"
+"""Supabase access tokens for signed-in users carry this audience."""
+
+JWKS_ALGORITHMS = ("RS256", "ES256")
+"""Algorithms a published signing key may use; anything else is refused."""
+
+SECRET_ALGORITHM = "HS256"
+
+JWKS_TTL_SECONDS = 600
+"""How long a fetched key set is trusted before the next request refetches it."""
+
+
+class AuthError(Exception):
+    """The token was refused; the message is safe to show a client."""
+
+
+def fetch_jwks(url: str) -> dict[str, Any]:
+    """Fetches the key set. Tests replace this with a function returning a fake set."""
+    reply = httpx.get(url, timeout=5.0)
+    reply.raise_for_status()
+    return reply.json()
+
+
+class JwksCache:
+    """The project's signing keys by key id, refetched when stale or when an unknown id arrives."""
+
+    def __init__(self, url: str, ttl: float = JWKS_TTL_SECONDS, clock=time.monotonic) -> None:
+        self.url = url
+        self.ttl = ttl
+        self.clock = clock
+        self.keys: dict[str, PyJWK] = {}
+        self.fetched_at: float | None = None
+
+    def refresh(self) -> None:
+        data = fetch_jwks(self.url)
+        keys: dict[str, PyJWK] = {}
+        for entry in data.get("keys", []):
+            kid = entry.get("kid")
+            if not kid or entry.get("alg", "") not in JWKS_ALGORITHMS and entry.get("kty") not in ("RSA", "EC"):
+                continue
+            try:
+                keys[kid] = PyJWK(entry)
+            except jwt.PyJWTError:
+                continue
+        self.keys = keys
+        self.fetched_at = self.clock()
+
+    def key_for(self, kid: str) -> PyJWK:
+        stale = self.fetched_at is None or self.clock() - self.fetched_at > self.ttl
+        if stale or kid not in self.keys:
+            self.refresh()
+        try:
+            return self.keys[kid]
+        except KeyError:
+            raise AuthError("The token was signed with a key this project does not publish.") from None
+
+
+_caches: dict[str, JwksCache] = {}
+
+
+def jwks_cache(url: str) -> JwksCache:
+    cache = _caches.get(url)
+    if cache is None:
+        cache = _caches[url] = JwksCache(url)
+    return cache
+
+
+def reset_jwks_caches() -> None:
+    """For tests: forget every fetched key set."""
+    _caches.clear()
+
+
+def verify_token(token: str, s: Settings | None = None) -> str:
+    """The user id (`sub`) of a valid token. Raises AuthError otherwise."""
+    s = s or settings()
+    if not s.auth_configured:
+        raise AuthError("The API is not configured to verify sign-ins.")
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError:
+        raise AuthError("That is not a valid token.") from None
+    alg = header.get("alg")
+    if alg in JWKS_ALGORITHMS:
+        kid = header.get("kid")
+        if not kid:
+            raise AuthError("The token names no signing key.")
+        try:
+            key = jwks_cache(s.jwks_url or "").key_for(kid)
+        except (httpx.HTTPError, ValueError) as e:
+            raise AuthError(f"The project's signing keys could not be fetched ({e.__class__.__name__}).") from None
+        signing_key: Any = key.key
+    elif alg == SECRET_ALGORITHM:
+        if not s.jwt_secret:
+            raise AuthError("The token uses a shared secret this API does not have.")
+        signing_key = s.jwt_secret
+    else:
+        raise AuthError("The token uses an algorithm this API does not accept.")
+    try:
+        claims = jwt.decode(
+            token,
+            signing_key,
+            algorithms=[alg],
+            audience=JWT_AUDIENCE,
+            issuer=s.jwt_issuer,
+            options={"require": ["exp", "sub", "iss", "aud"]},
+        )
+    except jwt.ExpiredSignatureError:
+        raise AuthError("The sign-in has expired. Sign in again.") from None
+    except jwt.InvalidIssuerError:
+        raise AuthError("The token was issued for another project.") from None
+    except jwt.InvalidAudienceError:
+        raise AuthError("The token was issued for another audience.") from None
+    except jwt.PyJWTError:
+        raise AuthError("The token could not be verified.") from None
+    sub = claims.get("sub")
+    if not isinstance(sub, str) or not sub:
+        raise AuthError("The token names no user.")
+    return sub
+
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def _unauthorized(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, message, headers={"WWW-Authenticate": "Bearer"})
+
+
+def require_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> str:
+    """The signed-in user's id, or 401. Endpoints that need a user depend on this."""
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
+        raise _unauthorized("Sign in to do that.")
+    s = settings()
+    if not s.auth_configured:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The API is not configured for accounts (SUPABASE_URL unset).")
+    try:
+        return verify_token(credentials.credentials, s)
+    except AuthError as e:
+        raise _unauthorized(str(e)) from None
+
+
+CurrentUser = Annotated[str, Depends(require_user)]

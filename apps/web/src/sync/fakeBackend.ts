@@ -1,8 +1,11 @@
 import type { AuthBackend, AuthUser } from "./auth";
-import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { validatePrivateChartRecord } from "./records";
 
 /** A stored practice day with the fake's server time of the write, for the pull cursor. */
 interface StoredDay { record: PracticeDayRecord; syncedAt: number }
+/** A stored private chart with the fake's server time of the write, for the list cursor. */
+interface StoredChart { record: PrivateChartRecord; syncedAt: number }
 
 interface UserData {
   preferences: PreferencesRecord | null;
@@ -10,9 +13,17 @@ interface UserData {
   chartSettings: Map<string, ChartSettingsRecord>;
   favourites: Map<string, FavouriteRecord>;
   practiceDays: Map<string, StoredDay>;
+  charts: Map<string, StoredChart>;
 }
 
-const emptyUser = (): UserData => ({ preferences: null, lastChart: null, chartSettings: new Map(), favourites: new Map(), practiceDays: new Map() });
+const emptyUser = (): UserData => ({ preferences: null, lastChart: null, chartSettings: new Map(), favourites: new Map(), practiceDays: new Map(), charts: new Map() });
+
+/** The cap migration 0004 puts on charts per account, which the fake's API enforces too. */
+export const CHART_CAP = 200;
+
+/** The token `FakeAuthBackend.accessToken` hands out for a user, and the only kind the fake's API accepts. */
+export const fakeTokenFor = (userId: string): string => `fake-token:${userId}`;
+const userOfToken = (token: string): string | null => (token.startsWith("fake-token:") ? token.slice("fake-token:".length) || null : null);
 /** The table's primary key beside the user: chart, day and device. */
 const dayKey = (r: { chartId: string; day: string; deviceId: string }) => `${r.chartId}\n${r.day}\n${r.deviceId}`;
 
@@ -32,6 +43,7 @@ export class FakeSyncBackend implements SyncBackend {
   private delayMs = 0;
   private serverClock: (() => number) | null = null;
   private clampAheadMs = 300_000;
+  private chartSync = true;
   /** Method names in the order they were called, including failed calls. */
   readonly calls: string[] = [];
   /** The options of every pullAll call, in order, so a test can see which cursor a pull carried. */
@@ -84,6 +96,16 @@ export class FakeSyncBackend implements SyncBackend {
   /** Pulls from a cursor also return rows up to this many ticks before it, as the adapter's overlap window does in seconds. */
   setPullOverlap(ticks: number): void {
     this.pullOverlap = ticks;
+  }
+
+  /** Behave like a build without `VITE_BARLINE_API_URL`: chart writes throw without a call. */
+  setChartSync(enabled: boolean): void {
+    this.chartSync = enabled;
+  }
+
+  /** The charts a user holds, deleted ones included, for assertions. */
+  chartsFor(userId: string): PrivateChartRecord[] {
+    return [...(this.users.get(userId)?.charts.values() ?? [])].map((c) => ({ ...c.record }));
   }
 
   /** What the store holds for a user, for assertions. Every practice day, whatever the cursor. */
@@ -151,6 +173,70 @@ export class FakeSyncBackend implements SyncBackend {
     const data = await this.begin("pushPracticeDays", userId);
     const tick = ++this.syncTick;
     for (const r of records) data.practiceDays.set(dayKey(r), { record: this.clamp(r), syncedAt: syncedAt ?? tick });
+  }
+
+  chartSyncEnabled(): boolean {
+    return this.chartSync;
+  }
+
+  /** The named user's charts from the cursor on, deleted ones included, capped at `PULL_LIMIT` like every list. */
+  async listCharts(userId: string, since: number | null = null): Promise<PrivateChartList> {
+    const data = await this.begin("listCharts", userId);
+    const rows = [...data.charts.values()].filter((c) => since === null || c.syncedAt > since - this.pullOverlap).slice(0, PULL_LIMIT);
+    const out: PrivateChartList = {
+      charts: rows.map((c) => ({ ...c.record })),
+      cursor: rows.length ? Math.max(...rows.map((c) => c.syncedAt)) : null,
+    };
+    if (rows.length >= PULL_LIMIT) out.truncated = true;
+    return out;
+  }
+
+  /**
+   * The fake's API: the owner comes from the token and never from the record
+   * or the session, an id another account holds is refused, the record is
+   * validated as the API validates it (a 422 there), and the cap holds.
+   */
+  async pushChart(record: PrivateChartRecord, token: string): Promise<void> {
+    const data = await this.beginApi("pushChart", token);
+    const owner = this.ownerOf(record.id);
+    if (owner && owner !== data.id) throw new SyncError("forbidden", "That chart id is already taken.", 409);
+    if (!validatePrivateChartRecord(record)) throw new SyncError("forbidden", "The chart did not pass validation.", 422);
+    if (!owner && data.user.charts.size >= CHART_CAP) throw new SyncError("forbidden", `This account already holds ${CHART_CAP} charts, which is the most it can hold.`, 409);
+    data.user.charts.set(record.id, { record: { ...this.clamp(record), deletedAt: null }, syncedAt: ++this.syncTick });
+  }
+
+  async deleteChart(id: string, token: string): Promise<void> {
+    const data = await this.beginApi("deleteChart", token);
+    const held = data.user.charts.get(id);
+    if (!held) throw new SyncError("forbidden", "No chart with that id in this account.", 404);
+    const now = this.serverClock ? this.serverClock() : held.record.updatedAt + 1;
+    data.user.charts.set(id, { record: { ...held.record, updatedAt: now, deletedAt: now }, syncedAt: ++this.syncTick });
+  }
+
+  private ownerOf(chartId: string): string | null {
+    for (const [userId, data] of this.users) if (data.charts.has(chartId)) return userId;
+    return null;
+  }
+
+  /** The API half of `begin`: no session needed, the token names the user; a token the fake did not issue is a 401. */
+  private async beginApi(name: string, token: string): Promise<{ id: string; user: UserData }> {
+    this.calls.push(name);
+    if (!this.chartSync) throw new SyncError("unknown", "chart sync is off: no API URL");
+    await this.wait();
+    if (this.offline) throw new SyncError("offline", "network unreachable");
+    if (this.failStatus !== null && this.failTimes > 0 && (!this.failMethods || this.failMethods.includes(name))) {
+      this.failTimes -= 1;
+      const kind = this.failStatus === 401 ? "unauthorized" : this.failStatus === 403 ? "forbidden" : "unknown";
+      throw new SyncError(kind, `request failed with ${this.failStatus}`, this.failStatus);
+    }
+    const id = userOfToken(token);
+    if (!id) throw new SyncError("unauthorized", "The sign-in has expired. Sign in again.", 401);
+    let user = this.users.get(id);
+    if (!user) {
+      user = emptyUser();
+      this.users.set(id, user);
+    }
+    return { id, user };
   }
 
   /**
@@ -305,6 +391,12 @@ export class FakeAuthBackend implements AuthBackend {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  /** The token the fake's API accepts for the signed-in user; null signed out or offline. */
+  async accessToken(): Promise<string | null> {
+    this.calls.push("accessToken");
+    return this.user && !this.offline ? fakeTokenFor(this.user.id) : null;
   }
 
   async deleteAccount(): Promise<void> {

@@ -17,11 +17,25 @@ def fresh_cache():
     v.schema_validator.cache_clear()
 
 
-def test_default_path_is_the_monorepo_schema(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_default_path_is_the_monorepo_schema(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(v.SCHEMA_PATH_ENV, raising=False)
+    monkeypatch.setattr(v, "BUNDLED_SCHEMA_PATH", tmp_path / "no-bundle.json")  # a checkout has no bundled copy
     assert v.schema_path() == v.DEFAULT_SCHEMA_PATH
     assert v.DEFAULT_SCHEMA_PATH.is_file()
     monkeypatch.setenv(v.SCHEMA_PATH_ENV, "   ")
+    assert v.schema_path() == v.DEFAULT_SCHEMA_PATH
+
+
+def test_bundled_copy_wins_over_the_monorepo_path_but_not_over_the_env(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Vercel ships only services/api, so the build copies the schema into the package; that copy is found without any env."""
+    bundled = tmp_path / "barline_api" / "schema" / "barline-chart.schema.json"
+    bundled.parent.mkdir(parents=True)
+    bundled.write_text(v.DEFAULT_SCHEMA_PATH.read_text())
+    monkeypatch.delenv(v.SCHEMA_PATH_ENV, raising=False)
+    monkeypatch.setattr(v, "BUNDLED_SCHEMA_PATH", bundled)
+    assert v.schema_path() == bundled
+    check_schema()
+    monkeypatch.setenv(v.SCHEMA_PATH_ENV, str(v.DEFAULT_SCHEMA_PATH))
     assert v.schema_path() == v.DEFAULT_SCHEMA_PATH
 
 
