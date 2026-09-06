@@ -13,6 +13,27 @@ import { ChartScreen } from "./ChartScreen";
 beforeEach(() => { localStorage.clear(); });
 afterEach(cleanup);
 
+describe("ChartScreen tempo unit", () => {
+  it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
+    const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
+    render(<ChartScreen chart={shuffle} />);
+    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 64");
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    const slider = screen.getByRole("slider", { name: "Tempo in dotted quarter beats per minute" });
+    expect(slider.getAttribute("aria-valuetext")).toBe("64 dotted quarter beats per minute, 100 percent of the written tempo");
+    fireEvent.click(screen.getByRole("button", { name: "Faster by 5 bpm" }));
+    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 69");
+    expect(screen.getByRole("button", { name: "Written \u2669. 64" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[shuffle.id].bpm).toBe(69);
+  });
+  it("keeps the plain quarter for a 4/4 chart", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    expect(document.querySelector(".tempo__bpm")!.textContent).toMatch(/^\u2669 \d+$/);
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeTruthy();
+  });
+});
+
 describe("ChartScreen favourite", () => {
   const chart = CHARTS[0]!;
 

@@ -75,8 +75,9 @@
       "required": ["bpm"],
       "additionalProperties": false,
       "properties": {
-        "bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 400 },
-        "unit": { "$ref": "#/$defs/duration", "description": "Beat unit the bpm refers to. Default 1/4." }
+        "bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 400, "description": "Beats per minute, counted in the unit (with its dots). A plain number is quarter notes per minute." },
+        "unit": { "$ref": "#/$defs/duration", "description": "Beat unit the bpm refers to. Default 1/4." },
+        "dots": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0, "description": "Dots on the unit, as on an event. 1/4 with one dot is the dotted quarter a teacher writes for 6/8 and 12/8." }
       }
     },
 

@@ -10,14 +10,14 @@ Schema: `packages/chart-schema/schema/barline-chart.schema.json`. Design notes: 
 ## Shape
 
 ```
-chart: schemaVersion "1.0", id, title, tempo {bpm}, timeSignature {num, den}, bars[], tags, rights, playback, notes
+chart: schemaVersion "1.0", id, title, tempo {bpm, unit?, dots?}, timeSignature {num, den}, bars[], tags, rights, playback, notes
 bar: section?, text?, dynamic?, timeSignature?, tempo?, repeatStart?, repeatEnd?, ending?, simile?, voices[]
 voice: stem "up" | "down", events[]
 event: { dur "1/8", dots?, notes: [{drum, art?, sticking?}] } or { dur, rest: true }
 tuplet: { tuplet: {actual, normal, base}, events: [event...] }
 ```
 
-Durations are strings ("1/4", "1/8", "1/16") plus a dot count. Positions are never stored. A tuplet's inner events sum to actual x base; the wrapper takes normal x base of real time.
+Durations are strings ("1/4", "1/8", "1/16") plus a dot count. Positions are never stored. A tempo is bpm counted in `unit` (default "1/4") with `dots`; 6/8 and 12/8 charts write `{ "bpm": 64, "unit": "1/4", "dots": 1 }` for dotted quarter = 64, and playback converts to quarters exactly. A tuplet's inner events sum to actual x base; the wrapper takes normal x base of real time.
 
 Drum ids: kick, kick2, snare, tom1, tom2, tom3, floor, floor2, hihat, hhfoot, ride, crash, crash2, china, splash, cowbell, tambourine, clap, aux1, aux2.
 

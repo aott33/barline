@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { Chart, TimeSignature, Voice } from "@barline/chart-schema";
 import { F } from "../src/rational";
 import schema from "@barline/chart-schema/schema";
-import { KEY, beamGroups, beamLevel, beatGroups, countLabels, placeVoice, voiceLength } from "../src/rhythm";
+import { KEY, barContexts, beamGroups, beamLevel, beatGroups, countLabels, placeVoice, quarterBpm, tempoMarkOf, voiceLength } from "../src/rhythm";
 import { validateChart } from "../src/validate";
 
 const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
@@ -121,6 +121,41 @@ describe("fixtures", () => {
     const c = fixture("teacher-beats.chart.json");
     c.rights = { source: "imported", status: "published" };
     expect(rules(c)).toContain(8);
+  });
+});
+
+describe("tempo marks", () => {
+  const withTempo = (tempo: Chart["tempo"], ts: Chart["timeSignature"] = { num: 12, den: 8 }): Chart =>
+    ({ schemaVersion: "1.0", id: "t", title: "t", tempo, timeSignature: ts, bars: [{ voices: [] }, { voices: [] }] });
+  it("reads a plain number as quarter notes per minute", () => {
+    const c = barContexts(withTempo({ bpm: 96 }))[0]!;
+    expect(c.bpm).toBe(96);
+    expect(c.tempo).toEqual({ bpm: 96, unit: "1/4", dots: 0 });
+  });
+  it("converts dotted quarter 64 to quarter 96 exactly, keeping the written mark", () => {
+    const c = barContexts(withTempo({ bpm: 64, unit: "1/4", dots: 1 }))[0]!;
+    expect(c.bpm).toBe(96);
+    expect(c.tempo).toEqual({ bpm: 64, unit: "1/4", dots: 1 });
+    expect(quarterBpm({ bpm: 70, unit: "1/2", dots: 0 })).toBe(140);
+    expect(quarterBpm({ bpm: 200, unit: "1/8", dots: 0 })).toBe(100);
+    expect(quarterBpm({ bpm: 40, unit: "1/2", dots: 1 })).toBe(120);
+  });
+  it("fills the defaults when a chart has no tempo", () => {
+    expect(tempoMarkOf(undefined)).toEqual({ bpm: 100, unit: "1/4", dots: 0 });
+  });
+  it("a bar's tempo change keeps the unit in force unless it names one", () => {
+    const c = withTempo({ bpm: 64, unit: "1/4", dots: 1 });
+    c.bars[1]!.tempo = { bpm: 72 };
+    expect(barContexts(c)[1]!.tempo).toEqual({ bpm: 72, unit: "1/4", dots: 1 });
+    expect(barContexts(c)[1]!.bpm).toBe(108);
+    c.bars[1]!.tempo = { bpm: 72, unit: "1/8" };
+    expect(barContexts(c)[1]!.tempo).toEqual({ bpm: 72, unit: "1/8", dots: 0 });
+    expect(barContexts(c)[1]!.bpm).toBe(36);
+  });
+  it("the catalogue shuffle in 12/8 is written dotted quarter = 64 and plays at quarter 96", () => {
+    const c = barContexts(fixture("catalogue/3-twelve-eight-blues-shuffle.chart.json"))[0]!;
+    expect(c.tempo).toEqual({ bpm: 64, unit: "1/4", dots: 1 });
+    expect(c.bpm).toBe(96);
   });
 });
 

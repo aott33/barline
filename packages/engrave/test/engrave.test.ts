@@ -106,6 +106,11 @@ describe("playback", () => {
     const c = bars(restBar({ repeatStart: true }), restBar({ ending: 1, repeatEnd: 2 }), restBar({ ending: 2 }), restBar());
     expect(expandRepeats(c)).toEqual([0, 1, 0, 2, 3]);
   });
+  it("times the 12/8 shuffle at dotted quarter 64: a bar of twelve eighths takes 3.75 s", () => {
+    const t = buildTimeline(fixture("catalogue/3-twelve-eight-blues-shuffle.chart.json"));
+    expect(t.bars[0]!.length).toBeCloseTo(3.75, 5);
+    expect(t.bars[0]!.beats[1]! - t.bars[0]!.beats[0]!).toBeCloseTo(0.3125, 5);
+  });
   it("times the teacher's beats at 80 bpm", () => {
     const t = buildTimeline(fixture("teacher-beats.chart.json"));
     expect(t.bars.length).toBe(6);
@@ -299,6 +304,32 @@ describe("layout: notes", () => {
     expect(texts(e.shapes).some((t) => t.s.includes("\u2669"))).toBe(false);
     expect(texts(e.shapes).find((t) => t.s === "= 84")!.k).toBe("header");
     expect(e.shapes.filter((s) => s.t === "ellipse" && s.k === "header").length).toBe(1);
+  });
+  it("draws a dotted quarter tempo mark for the 12/8 shuffle: one dot beside the head, then = 64", () => {
+    const e = engrave(fixture("catalogue/3-twelve-eight-blues-shuffle.chart.json"), { width: 860 });
+    const label = texts(e.shapes).find((t) => t.s === "= 64")!;
+    expect(label.k).toBe("header");
+    expect(texts(e.shapes).some((t) => t.s === "= 96")).toBe(false);
+    const head = e.shapes.find((sh): sh is Extract<Shape, { t: "ellipse" }> => sh.t === "ellipse" && sh.k === "header")!;
+    const dots = e.shapes.filter((sh): sh is Extract<Shape, { t: "circle" }> => sh.t === "circle" && sh.k === "header");
+    expect(dots.length).toBe(1);
+    expect(dots[0]!.cx).toBeGreaterThan(head.cx + head.rx);
+    expect(dots[0]!.cx).toBeLessThan(label.x);
+    expect(Math.abs(dots[0]!.cy - head.cy)).toBeLessThan(2);
+  });
+  it("draws a plain quarter mark with no dot, a hollow head for a half, and a flag for an eighth", () => {
+    const mark = (tempo: Chart["tempo"]) => {
+      const c = bars(restBar()); c.tempo = tempo;
+      const e = engrave(c, { width: 400 });
+      const head = e.shapes.find((sh): sh is Extract<Shape, { t: "ellipse" }> => sh.t === "ellipse" && sh.k === "header")!;
+      return { head, dots: e.shapes.filter((sh) => sh.t === "circle" && sh.k === "header").length, flags: e.shapes.filter((sh) => sh.t === "path" && sh.k === "header").length };
+    };
+    expect(mark({ bpm: 80 })).toMatchObject({ dots: 0, flags: 0 });
+    expect(mark({ bpm: 80 }).head.hollow).toBeUndefined();
+    expect(mark({ bpm: 60, unit: "1/2" })).toMatchObject({ dots: 0, flags: 0 });
+    expect(mark({ bpm: 60, unit: "1/2" }).head.hollow).toBe(true);
+    expect(mark({ bpm: 120, unit: "1/8" })).toMatchObject({ dots: 0, flags: 1 });
+    expect(mark({ bpm: 64, unit: "1/4", dots: 1 })).toMatchObject({ dots: 1, flags: 0 });
   });
   it("weights barlines heavier than staff lines", () => {
     const e = engrave(fixture("teacher-beats.chart.json"), { width: 860 });

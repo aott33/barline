@@ -14,8 +14,9 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   const id = loadGlobalSettings(storage).lastChartId;
   const chart = id ? findChart(charts, id) : undefined;
   if (!chart) return null;
-  const s = loadSettings(storage, chart.id, defaultSettings(chartMeta(chart).bpm, false), barContexts(chart));
-  return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ♩ ${s.bpm}` };
+  const meta = chartMeta(chart);
+  const s = loadSettings(storage, chart.id, defaultSettings(meta.bpm, false), barContexts(chart));
+  return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ${meta.tempoGlyph} ${s.bpm}` };
 }
 
 /** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */

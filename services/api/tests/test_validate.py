@@ -32,6 +32,28 @@ def test_schema_rejects_unknown_field() -> None:
     assert validate(doc)[0].rule == 0
 
 
+def test_tempo_unit_and_dots_follow_the_schema() -> None:
+    """A tempo is bpm in its unit with dots, like an event's dur and dots; the schema bounds the shape and no semantic rule is needed."""
+    doc = load("teacher-beats.chart.json")
+    doc["tempo"] = {"bpm": 64, "unit": "1/4", "dots": 1}
+    assert validate(doc) == []
+    doc["tempo"] = {"bpm": 64, "unit": "1/4", "dots": 3}
+    assert validate(doc)[0].rule == 0
+    doc["tempo"] = {"bpm": 64, "unit": "3/8"}
+    assert validate(doc)[0].rule == 0
+    doc["tempo"] = {"bpm": 64, "unit": "1/4", "dots": 1}
+    doc["bars"][1]["tempo"] = {"bpm": 72, "dots": 1}
+    assert validate(doc) == []
+
+
+def test_compound_meter_catalogue_charts_are_written_with_a_dotted_quarter() -> None:
+    for name in ALL_FIXTURES:
+        doc = load(name)
+        ts = doc.get("timeSignature", {"num": 4, "den": 4})
+        if ts["den"] == 8 and ts["num"] % 3 == 0:
+            assert doc["tempo"] == {"bpm": doc["tempo"]["bpm"], "unit": "1/4", "dots": 1}, name
+
+
 def test_short_voice_is_rule_1() -> None:
     doc = load("teacher-beats.chart.json")
     doc["bars"][0]["voices"][0]["events"].pop()

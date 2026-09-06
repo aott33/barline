@@ -23,6 +23,7 @@ chart
       stem: up | down
       events[]
         event { dur, dots, rest | notes[], tie, tremolo }
+  tempo { bpm, unit, dots }          bpm counts the unit with its dots; default quarter
         tuplet { tuplet: {actual, normal, base}, events[] }
   tags, rights, playback, notes, x
 ```
@@ -30,6 +31,8 @@ chart
 ## Time
 
 Durations are strings naming a fraction of a whole note ("1/8"), plus a dot count. Positions are never stored; a note's position is the sum of the written lengths before it in its voice. This is exact for any tuplet and needs no tick resolution. Rendering and playback compute positions with rational arithmetic (`Fraction` in Python, a small rational helper in TypeScript). Never use floats for this.
+
+A tempo is a metronome mark: `{ bpm, unit, dots }`, where `bpm` counts one `unit` with its `dots`, exactly as an event's `dur` and `dots` name a length. The defaults are a quarter with no dots, so the plain `{ "bpm": 80 }` every 4/4 chart carries means quarter = 80. Compound meters write the beat a teacher writes: a 12/8 or 6/8 chart says `{ "bpm": 64, "unit": "1/4", "dots": 1 }` and the engraver draws a dotted quarter = 64. Playback converts to quarter notes per minute with the same rational arithmetic as durations (bpm times the unit's written length over a quarter, so dotted quarter 64 is 3/2 of 64, quarter 96); the number is never rounded on the way. A bar's `tempo` keeps the unit in force unless it names one. The schema bounds the shape (unit from the duration list, dots 0 to 2); no semantic rule restricts which meters may use which unit, since a tempo change into 4/4 may legitimately keep a dotted pulse.
 
 Tuplets are a wrapper around events. Written durations inside sum to `actual x base`; the wrapper occupies `normal x base` of real time. 3:2 over 1/8 is the eighth-note triplet; 6:4 over 1/16 is a sextuplet; 5:4 over 1/16 is a quintuplet. Nested tuplets are out of scope for 1.0 and rejected by validation.
 
