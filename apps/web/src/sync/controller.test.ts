@@ -3,7 +3,8 @@ import { OUTBOX_KEY } from "./engine";
 import { DEVICE_KEY, FAVOURITES_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, listChartRecords, listPracticeDays, loadGlobalSettings, loadSettings, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
 import { importDataFile } from "./dataFile";
 import type { BarMeter } from "../chart/loop";
-import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
+import { deleteMyChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart } from "../myCharts";
+import { FakeAuthBackend, FakeSyncBackend, fakeTokenFor } from "./fakeBackend";
 import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
 /**
@@ -160,7 +161,7 @@ describe("sign-in flow", () => {
     expect(rows.preferences).toEqual({ guideLevel: 40, updatedAt: 6_000 });
     expect(rows.lastChart).toEqual({ chartId: "c1", updatedAt: 6_000 });
     expect(rows.chartSettings).toEqual([{ chartId: "c1", loop: { a: 1, b: 2 }, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 5_000 }]);
-    expect(h.data.calls).toEqual(["pullAll", "pushPreferences", "pushLastChart", "pushChartSettings"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushPreferences", "pushLastChart", "pushChartSettings"]);
     expect(h.controller.outbox()).toEqual([]);
     // Local settings were not touched.
     expect(h.settingsAt("c1").bpm).toBe(100);
@@ -215,7 +216,7 @@ describe("sign-in flow", () => {
         { kind: "chart", chartId: "remote-only", source: "remote" },
       ]);
       expect(h.data.rowsFor("u1").chartSettings.find((r) => r.chartId === "newer-here")).toMatchObject({ bpm: 100, updatedAt: 9_000 });
-      expect(h.data.calls).toEqual(["pullAll", "pushChartSettings"]);
+      expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushChartSettings"]);
     } finally {
       unsub();
     }
@@ -239,7 +240,7 @@ describe("local writes", () => {
     await h.time.advance(1_500); // 1.5 s after the last write: the debounce restarted
     expect(h.data.calls).toEqual([]);
     await h.time.advance(500);
-    expect(h.data.calls).toEqual(["pushChartSettings", "pushPreferences", "pullAll"]); // push, then pull
+    expect(h.data.calls).toEqual(["pushChartSettings", "pushPreferences", "pullAll", "listCharts"]); // push, then pull
     expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ chartId: "c1", bpm: 104 });
     expect(h.data.rowsFor(user.id).preferences).toMatchObject({ guideLevel: 40 });
     expect(h.controller.outbox()).toEqual([]);
@@ -290,7 +291,7 @@ describe("local writes", () => {
     h.data.calls.length = 0;
     await h.controller.actions.syncNow();
     await h.controller.actions.syncNow();
-    expect(h.data.calls).toEqual(["pullAll", "pullAll"]); // and nothing is pushed again
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pullAll", "listCharts"]); // and nothing is pushed again
     // A real change still goes up, with its own (clamped) stamp.
     await h.time.advance(60_000);
     saveSettings(h.storage, "c1", { ...defaults, bpm: 104 }, h.time.clock);
@@ -317,7 +318,7 @@ describe("network trouble", () => {
     h.setOnline(true);
     h.windowEvents.fire("online");
     await settle();
-    expect(h.data.calls).toEqual(["pushChartSettings", "pullAll"]);
+    expect(h.data.calls).toEqual(["pushChartSettings", "pullAll", "listCharts"]);
     expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 100 });
     expect(h.state()).toMatchObject({ sync: "idle", lastSyncedAt: h.time.clock() });
     expect(h.time.pending()).toEqual([]); // the retry the offline branch had set is gone
@@ -340,7 +341,7 @@ describe("network trouble", () => {
     expect(h.time.pending()).toEqual([300_000]); // capped
     h.setOnline(true); // the network is back but no event arrives
     await h.time.advance(300_000);
-    expect(h.data.calls).toEqual(["pushChartSettings", "pullAll"]);
+    expect(h.data.calls).toEqual(["pushChartSettings", "pullAll", "listCharts"]);
     expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 100 });
     expect(h.state().sync).toBe("idle");
     expect(h.time.pending()).toEqual([]);
@@ -393,7 +394,7 @@ describe("network trouble", () => {
     saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
     await h.time.advance(2_000);
     expect(h.auth.calls).toEqual(["refresh"]); // a real refresh, not a look at the stored session
-    expect(h.data.calls).toEqual(["pushChartSettings", "pushChartSettings", "pullAll"]);
+    expect(h.data.calls).toEqual(["pushChartSettings", "pushChartSettings", "pullAll", "listCharts"]);
     expect(h.data.rowsFor(user.id).chartSettings).toHaveLength(1);
     expect(h.state().sync).toBe("idle");
 
@@ -455,13 +456,13 @@ describe("network trouble", () => {
     h.setVisible(true);
     h.documentEvents.fire("visibilitychange");
     await settle();
-    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
     h.data.calls.length = 0;
     const first = h.controller.actions.syncNow();
     const second = h.controller.actions.syncNow();
     await Promise.all([first, second]);
     await settle();
-    expect(h.data.calls).toEqual(["pullAll", "pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pullAll", "listCharts"]);
   });
 });
 
@@ -701,7 +702,7 @@ describe("favourites", () => {
     expect(h.controller.outbox().map((e) => [e.type, e.userId, e.type === "favourite" ? e.record.favourite : null])).toEqual([["favourite", user.id, false], ["favourite", user.id, true]]);
     expect(h.data.calls).toEqual([]);
     await h.time.advance(2_500);
-    expect(h.data.calls).toEqual(["pushFavourites", "pullAll"]);
+    expect(h.data.calls).toEqual(["pushFavourites", "pullAll", "listCharts"]);
     expect(h.data.rowsFor(user.id).favourites.map((r) => [r.chartId, r.favourite]).sort()).toEqual([["c1", false], ["c2", true]]);
     expect(h.controller.outbox()).toEqual([]);
     // A remote apply is not a local write: nothing is queued for it.
@@ -712,7 +713,7 @@ describe("favourites", () => {
     await h.controller.actions.syncNow();
     expect(isFavourite(h.storage, "c3")).toBe(true);
     expect(h.controller.outbox()).toEqual([]);
-    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
   });
 
   it("local newer wins: the local flag is kept and pushed, the older remote copy is not applied", async () => {
@@ -736,7 +737,7 @@ describe("favourites", () => {
 
       expect(readFavouriteRecord(h.storage, "c1")).toEqual({ chartId: "c1", favourite: false, updatedAt: 9_000 });
       expect(h.data.rowsFor("u1").favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 9_000 }]);
-      expect(h.data.calls).toEqual(["pullAll", "pushFavourites"]);
+      expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushFavourites"]);
       expect(changes).toEqual([]);
       expect(h.controller.outbox()).toEqual([]);
     } finally {
@@ -768,7 +769,7 @@ describe("favourites", () => {
         { kind: "favourite", chartId: "c1", source: "remote" },
         { kind: "favourite", chartId: "c2", source: "remote" },
       ]);
-      expect(h.data.calls).toEqual(["pullAll"]);
+      expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
       expect(h.controller.outbox()).toEqual([]);
     } finally {
       unsub();
@@ -788,7 +789,7 @@ describe("favourites", () => {
       { chartId: "c1", favourite: true, updatedAt: 1_000 },
       { chartId: "c2", favourite: false, updatedAt: 3_000 },
     ]);
-    expect(h.data.calls).toEqual(["pullAll", "pushFavourites"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushFavourites"]);
     expect(h.controller.outbox()).toEqual([]);
   });
 
@@ -805,7 +806,7 @@ describe("favourites", () => {
     expect(readFavouriteRecord(h.storage, "c1")).toEqual({ chartId: "c1", favourite: true, updatedAt: clamped });
     h.data.calls.length = 0;
     await h.controller.actions.syncNow();
-    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
   });
 
   it("quarantines one user's queued favourite while another is signed in, and drops it when the account already has a later copy", async () => {
@@ -864,7 +865,7 @@ describe("last chart", () => {
       expect(h.data.rowsFor("u1").preferences).toEqual({ guideLevel: 70, updatedAt: 3_000 });
       expect(h.data.rowsFor("u1").lastChart).toEqual({ chartId: "here", updatedAt: 5_000 });
       expect(changes).toEqual([{ kind: "global", source: "remote" }]);
-      expect(h.data.calls).toEqual(["pullAll", "pushLastChart"]);
+      expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushLastChart"]);
       expect(h.controller.outbox()).toEqual([]);
 
       // Opening a chart later queues the last chart alone; the preferences row is not touched or pushed.
@@ -872,7 +873,7 @@ describe("last chart", () => {
       saveGlobalSettings(h.storage, { ...loadGlobalSettings(h.storage), lastChartId: "next" }, h.time.clock);
       expect(h.controller.outbox().map((e) => e.type)).toEqual(["lastChart"]);
       await h.time.advance(2_500);
-      expect(h.data.calls).toEqual(["pushLastChart", "pullAll"]);
+      expect(h.data.calls).toEqual(["pushLastChart", "pullAll", "listCharts"]);
       expect(h.data.rowsFor("u1").lastChart?.chartId).toBe("next");
       expect(h.data.rowsFor("u1").preferences?.updatedAt).toBe(3_000);
     } finally {
@@ -909,7 +910,7 @@ describe("practice days", () => {
     expect(h.data.calls).toEqual([]);
     await h.time.advance(2_500);
     // Pull first, then this device's rows go up; the other device's row is untouched.
-    expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushPracticeDays"]);
     const today = localDay(t);
     const mine = { chartId: "c1", day: today, deviceId: ME, passes: 2, seconds: 12, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: t + 6_000 };
     const theirs = { chartId: "c1", day: today, deviceId: OTHER, passes: 5, seconds: 150, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 };
@@ -951,13 +952,13 @@ describe("practice days", () => {
         expect(h.data.rowsFor("u1").practiceDays).toHaveLength(2);
         expect(h.data.rowsFor("u1").practiceDays.find((r) => r.deviceId === local.deviceId)).toEqual(local);
         expect(h.data.rowsFor("u1").practiceDays.find((r) => r.deviceId === remote.deviceId)).toEqual(remote);
-        expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+        expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushPracticeDays"]);
         expect(changes).toEqual([{ kind: "practice", chartId: "c1", day, deviceId: remote.deviceId, source: "remote" }]);
         expect(h.controller.outbox()).toEqual([]);
         // Nothing left to say: the next flush only pulls.
         h.data.calls.length = 0;
         await h.controller.actions.syncNow();
-        expect(h.data.calls).toEqual(["pullAll"]);
+        expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
         // This device's row lands on the account a second time (a retry after a lost reply, say): still 8, not 11.
         h.data.signIn({ id: "u1", email: EMAIL });
         await h.data.pushPracticeDays([local], "u1");
@@ -965,7 +966,7 @@ describe("practice days", () => {
         await h.controller.actions.syncNow();
         expect(readPracticeDays(h.storage, "c1")).toEqual([summed]);
         expect(h.data.rowsFor("u1").practiceDays).toHaveLength(2);
-        expect(h.data.calls).toEqual(["pullAll"]);
+        expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
       } finally {
         unsub();
       }
@@ -997,7 +998,7 @@ describe("practice days", () => {
     // The pull before that push saw no practice days yet, so still no cursor; the pull after it sees the row and takes its server time.
     await h.controller.actions.syncNow();
     expect(h.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null, null, null]);
-    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!)).toEqual({ entries: [], cursors: { [user.id]: 1 } });
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!)).toEqual({ entries: [], cursors: { [user.id]: 1 }, chartCursors: {} });
     // Another device adds a day; this device's next pull gets only that row and moves the cursor.
     h.data.signIn(user);
     await h.data.pushPracticeDays([row({ chartId: "c2", passes: 2 })], user.id);
@@ -1069,7 +1070,7 @@ describe("practice days", () => {
     h.data.calls.length = 0;
     recordPass(h.storage, "c2", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
     await h.time.advance(2_500);
-    expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pushPracticeDays"]);
     expect(readPracticeDay(h.storage, "c2", day, OTHER)).toEqual(late);
     expect(readPracticeDays(h.storage, "c2")[0]).toMatchObject({ passes: 5 });
     // The push wrote this device's row only; the late row is on the account as it was.
@@ -1131,7 +1132,7 @@ describe("practice days", () => {
     await h.signIn("a@example.com");
     await h.keep();
     expect(h.controller.outbox()).toEqual([]);
-    expect(h.data.calls).toEqual(["pullAll"]); // the queued row added nothing to this device's account copy: dropped, not pushed
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]); // the queued row added nothing to this device's account copy: dropped, not pushed
     expect(readPracticeDay(h.storage, "c1", day, ME)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
     expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day, passes: 6, seconds: 150, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 }]);
   });
@@ -1299,7 +1300,7 @@ describe("a shared device", () => {
     expect(h.data.rowsFor(b.id).chartSettings.map((r) => r.chartId)).toEqual(["c9"]);
     expect(h.data.rowsFor(b.id).favourites).toEqual([]);
     expect(h.data.rowsFor(b.id).practiceDays).toEqual([]);
-    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
     // Device-only settings survive: the label toggle, play side, keep awake and the device id.
     expect(loadSettings(h.storage, "c1", defaults, bars).labels).toBe(true);
     expect(loadGlobalSettings(h.storage)).toMatchObject({ keepAwake: false, playSide: "left" });
@@ -1358,7 +1359,7 @@ describe("importing a data file", () => {
     expect(h.controller.outbox().map((e) => e.type + ":" + ("chartId" in e.record ? e.record.chartId : "")).sort()).toEqual(["chart:from-file", "favourite:from-file", "preferences:"]);
     await h.time.advance(2_500);
     expect(h.controller.outbox()).toEqual([]);
-    expect(h.data.calls).toEqual(["pushPreferences", "pushChartSettings", "pushFavourites", "pullAll"]); // in the file's order, then the pull
+    expect(h.data.calls).toEqual(["pushPreferences", "pushChartSettings", "pushFavourites", "pullAll", "listCharts"]); // in the file's order, then the pull
     const rows = h.data.rowsFor(user.id);
     expect(rows.chartSettings.find((r) => r.chartId === "from-file")).toMatchObject({ bpm: 72, updatedAt: 7_000 });
     expect(rows.chartSettings.find((r) => r.chartId === "newer-here")).toMatchObject({ bpm: 100, updatedAt: 9_000 });
@@ -1441,7 +1442,7 @@ describe("a pull that came back truncated", () => {
     h.auth.setUser({ id: "u1", email: EMAIL });
     await settle();
     expect(h.state()).toMatchObject({ status: "signed_in", sync: "error", error: "Too much data to sync; contact support." });
-    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
     expect(isFavourite(h.storage, "c0")).toBe(false); // nothing of the page was applied
     expect(listChartRecords(h.storage)).toEqual([]);
     expect(h.reports).toEqual(["sync: the account holds more rows than one pull returns; nothing was applied"]);
@@ -1449,7 +1450,7 @@ describe("a pull that came back truncated", () => {
     // A local write is still queued, and the next flush pulls again and stops the same way, without pushing over unseen rows.
     saveSettings(h.storage, "c9", { ...defaults, bpm: 100 }, h.time.clock);
     await h.time.advance(2_500);
-    expect(h.data.calls).toEqual(["pullAll", "pullAll"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts", "pullAll", "listCharts"]);
     expect(h.controller.outbox()).toHaveLength(1);
   });
 });
@@ -1515,5 +1516,191 @@ describe("sign out and clear this device", () => {
     expect(h.data.rowsFor(b.id).chartSettings).toEqual([]);
     expect(h.data.rowsFor(b.id).favourites).toEqual([]);
     expect(h.data.rowsFor(b.id).practiceDays).toEqual([]);
+  });
+});
+
+describe("my charts", () => {
+  const C1 = "11111111-0000-0000-0000-000000000001";
+  const C2 = "22222222-0000-0000-0000-000000000002";
+  const write = (h: ReturnType<typeof harness>, id: string, title: string, at: number) =>
+    saveMyChart(h.storage, { id, title, chart: newChartDocument(id, title) }, () => at);
+  /** One record as the account would hold it. */
+  const record = (id: string, title: string, updatedAt: number, deletedAt: number | null = null) =>
+    ({ id, title, chart: newChartDocument(id, title), rightsSource: "original" as const, updatedAt, deletedAt });
+
+  it("pushes a chart written here and a deletion after it, one call each, and pulls one written on another device", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+    write(h, C1, "Lesson beat", h.time.clock());
+    expect(h.controller.outbox().map((e) => e.type)).toEqual(["chartDoc"]);
+    await h.time.advance(2_500);
+    expect(h.data.calls).toEqual(["pushChart", "pullAll", "listCharts"]);
+    expect(h.data.chartsFor(user.id).map((r) => [r.title, r.deletedAt])).toEqual([["Lesson beat", null]]);
+    expect(h.controller.outbox()).toEqual([]);
+
+    // A chart another device wrote arrives on the next pull and lands in the store here.
+    await h.data.pushChart(record(C2, "From the laptop", h.time.clock()), fakeTokenFor(user.id));
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    expect(listMyCharts(h.storage).map((r) => r.title)).toEqual(["From the laptop", "Lesson beat"]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
+
+    // Deleting one here goes up as a delete, and the row stays on the account with deletedAt set.
+    deleteMyChart(h.storage, C1, h.time.clock);
+    await h.time.advance(2_500);
+    expect(h.data.calls).toContain("deleteChart");
+    expect(h.data.chartsFor(user.id).find((r) => r.id === C1)!.deletedAt).not.toBeNull();
+    expect(listMyCharts(h.storage).map((r) => r.id)).toEqual([C2]);
+  });
+
+  it("two devices that both wrote the same chart, either order: the later write wins on both sides", async () => {
+    // The phone wrote while it was offline and the laptop wrote to the account; whichever stamp is later is what both hold.
+    for (const phoneLater of [true, false]) {
+      const h = harness();
+      const T = h.time.clock();
+      write(h, C1, phoneLater ? "From the phone, later" : "From the phone", phoneLater ? T : T - 10_000);
+      await h.data.pushChart(record(C1, phoneLater ? "From the laptop" : "From the laptop, later", phoneLater ? T - 10_000 : T), fakeTokenFor("user-1"));
+      h.controller.start();
+      await h.signIn();
+      await h.keep(); // the device already held a chart, so the first sign-in asks and the test keeps it
+      const winner = phoneLater ? "From the phone, later" : "From the laptop, later";
+      expect(listMyCharts(h.storage).map((r) => r.title)).toEqual([winner]);
+      expect(h.data.chartsFor("user-1").map((r) => r.title)).toEqual([winner]);
+      expect(h.controller.outbox()).toEqual([]);
+      // Nothing left to say: the next flush pushes nothing.
+      h.data.calls.length = 0;
+      await h.controller.actions.syncNow();
+      expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
+      h.controller.dispose();
+    }
+  });
+
+  it("a deletion beats an older edit, whichever side it came from", async () => {
+    // Deleted on the other device after this one wrote it: the deletion wins here and the chart leaves the list.
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    write(h, C1, "Written here", h.time.clock());
+    await h.time.advance(2_500);
+    await h.data.deleteChart(C1, fakeTokenFor(user.id)); // the other device deleted it, which is a later write
+    await h.controller.actions.syncNow();
+    expect(listMyCharts(h.storage)).toEqual([]);
+    expect(readMyChartRecord(h.storage, C1)!.deletedAt).not.toBeNull();
+    expect(h.controller.outbox()).toEqual([]);
+    // And the account's older copy of the edit cannot bring it back on the next pull.
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    expect(listMyCharts(h.storage)).toEqual([]);
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
+
+    // The other way round: this device deletes after the account's edit, and the account ends up deleted too.
+    const g = harness();
+    g.controller.start();
+    const other = await g.signIn();
+    await g.data.pushChart(record(C2, "Written there", g.time.clock() - 10_000), fakeTokenFor(other.id));
+    await g.controller.actions.syncNow();
+    expect(listMyCharts(g.storage).map((r) => r.id)).toEqual([C2]);
+    deleteMyChart(g.storage, C2, g.time.clock);
+    await g.time.advance(2_500);
+    expect(g.data.chartsFor(other.id)[0]!.deletedAt).not.toBeNull();
+    expect(listMyCharts(g.storage)).toEqual([]);
+  });
+
+  it("drops a chart the API refuses with 422 and says so once, keeping the others", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    write(h, C1, "Lesson beat", h.time.clock());
+    // The API refuses this one (a bug: the device validated before queueing). The fake answers 422 as its API does.
+    h.data.failWith(422, { methods: ["pushChart"], times: 1 });
+    await h.time.advance(2_500);
+    expect(h.state().error).toBe("This chart could not be saved to your account. request failed with 422");
+    expect(h.reports.some((m) => m.includes("dropped the chart write"))).toBe(true);
+    expect(h.controller.outbox()).toEqual([]); // dropped, not retried for ever
+    expect(h.data.chartsFor(user.id)).toEqual([]);
+    // The chart stays on the device, and a later flush does not queue it again.
+    expect(listMyCharts(h.storage).map((r) => r.title)).toEqual(["Lesson beat"]);
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    expect(h.data.calls).toEqual(["pullAll", "listCharts"]);
+    // A second chart still goes up.
+    write(h, C2, "Another", h.time.clock());
+    await h.time.advance(2_500);
+    expect(h.data.chartsFor(user.id).map((r) => r.title)).toEqual(["Another"]);
+  });
+
+  it("refreshes on a 401 and sends the chart with the new token", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.auth.calls.length = 0;
+    h.data.failWith(401, { methods: ["pushChart"], times: 1 });
+    write(h, C1, "Lesson beat", h.time.clock());
+    await h.time.advance(2_500);
+    expect(h.auth.calls).toContain("refresh");
+    expect(h.data.chartsFor(user.id).map((r) => r.title)).toEqual(["Lesson beat"]);
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
+  it("with chart sync off, makes no call for a chart and My charts still works on the device", async () => {
+    const h = harness();
+    h.data.setChartSync(false);
+    h.controller.start();
+    await h.signIn();
+    h.data.calls.length = 0;
+    write(h, C1, "Lesson beat", h.time.clock());
+    deleteMyChart(h.storage, C1, h.time.clock);
+    write(h, C2, "Another", h.time.clock());
+    await h.time.advance(2_500);
+    await h.controller.actions.syncNow();
+    expect(h.controller.outbox()).toEqual([]); // nothing was ever queued
+    expect(h.data.calls.filter((c) => c === "pushChart" || c === "deleteChart" || c === "listCharts")).toEqual([]);
+    expect(listMyCharts(h.storage).map((r) => r.title)).toEqual(["Another"]);
+  });
+
+  it("asks the shared-device question for a device that holds only charts, and Start fresh takes them", async () => {
+    const h = harness();
+    write(h, C1, "Written before signing in", 1_000);
+    h.controller.start();
+    await h.signIn();
+    expect(h.state().handover).toEqual({ previousAccountId: null });
+    await h.controller.actions.startFresh();
+    await settle();
+    expect(listMyCharts(h.storage)).toEqual([]);
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
+  it("uploads the charts on this device when the first sign-in keeps them", async () => {
+    const h = harness();
+    write(h, C1, "Written before signing in", 1_000);
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    expect(h.data.chartsFor(user.id).map((r) => r.title)).toEqual(["Written before signing in"]);
+  });
+
+  it("puts the charts in the download and reads them back from an imported file", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.signIn();
+    write(h, C1, "Lesson beat", h.time.clock());
+    await h.time.advance(2_500);
+    const file = await h.controller.actions.downloadData();
+    expect(file.charts.map((r) => r.title)).toEqual(["Lesson beat"]);
+
+    // The file lands on a second device, signed out: the chart appears there and nothing was sent.
+    const g = harness();
+    g.controller.start();
+    expect(importDataFile(g.storage, JSON.stringify(file))).toMatchObject({ imported: 1 });
+    expect(listMyCharts(g.storage).map((r) => r.title)).toEqual(["Lesson beat"]);
+    expect(g.data.calls).toEqual([]);
+    // Signed in, an imported chart is queued like a local write and goes up.
+    const other = await g.signIn("second@example.com");
+    await g.keep();
+    write(g, C2, "From the file", h.time.clock());
+    await g.time.advance(2_500);
+    expect(g.data.chartsFor(other.id).map((r) => r.title).sort()).toEqual(["From the file", "Lesson beat"]);
   });
 });

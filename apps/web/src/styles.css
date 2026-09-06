@@ -382,6 +382,16 @@ input { font: inherit; color: inherit; }
 .landing__hint .btn { justify-self: start; }
 .landing__foot { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
 .landing__foot a { justify-self: start; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* My charts: the charts the drummer wrote, above the catalogue, with New chart beside the heading.
+   The rows are library rows; Delete asks in the row itself, so nothing covers the screen on a phone. */
+.mycharts { display: grid; gap: 8px; margin-bottom: 20px; }
+.mycharts__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mycharts__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.mycharts__note { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.mycharts__confirm { flex-wrap: wrap; padding: 10px 4px; gap: 8px; }
+.mycharts__confirm .list__body { flex: 1 1 100%; }
+.mycharts__confirm .list__title { white-space: normal; }
+
 .library__filters { display: grid; gap: 12px; margin-bottom: 8px; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the

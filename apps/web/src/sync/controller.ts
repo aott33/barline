@@ -1,8 +1,9 @@
+import { applyRemoteChart, clearMyCharts, listMyChartRecords, readMyChartRecord } from "../myCharts";
 import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, clearAccountData, listChartRecords, listFavouriteRecords, listPracticeDays, readChartRecord, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, writeDeviceAccount, type Clock, type SettingsChange, type StorageLike } from "../settings";
 import { CODE_TTL_MS, SIGNIN_KEY, readPendingSignIn as readPending, writePendingSignIn as writePending, type AuthBackend, type AuthUser, type PendingSignIn } from "./auth";
-import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
-import { exportLocalData } from "./dataFile";
-import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
+import { SyncError, type PrivateChartList, type PrivateChartRecord, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { exportLocalData, type DataSnapshot } from "./dataFile";
+import { backoffDelay, batches, chartEntries, dropStale, enqueue, entriesFor, entryKey, failurePlan, readChartCursors, readOutbox, readPracticeCursors, reconcile, reconcileCharts, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
 import type { AccountActions, AccountState } from "./useAccount";
 
 /**
@@ -28,6 +29,13 @@ import type { AccountActions, AccountState } from "./useAccount";
  * the user on this device changes, since rows recorded meanwhile were never
  * queued for that account.
  *
+ * The drummer's own charts (myCharts.ts) ride the same flush with two
+ * differences: they are read through their own list, with their own cursor
+ * and the same minute of overlap, and each one is written through the API on
+ * its own call, so a chart the API refuses is dropped without taking the
+ * others with it. A build with no API URL never queues one, so My charts
+ * stays on the device and no call is made for it.
+ *
  * A flush is a chain of awaits, and the user can change under it: another
  * tab signs out, or a second person signs in on the same device. Every
  * sign-in and sign-out bumps a generation counter; a flush that finds the
@@ -37,8 +45,8 @@ import type { AccountActions, AccountState } from "./useAccount";
  *
  * The device remembers the last account that signed in on it (in the device
  * record). When a different account signs in, or when the first account ever
- * signs in on a device that already holds chart settings, favourites or
- * practice, the first sync waits for a choice (`handover` in the state): keep
+ * signs in on a device that already holds chart settings, favourites,
+ * practice or charts of its own, the first sync waits for a choice (`handover` in the state): keep
  * the data saved here and upload it, or start fresh from the account. The
  * same account signing in again, and the first sign-in on an empty device,
  * ask nothing.
@@ -105,6 +113,7 @@ const MESSAGES = {
   verifyFailed: "The code could not be checked. Try again in a moment.",
   deleteFailed: "The account could not be deleted. Check your connection and try again.",
   dropped: "Some changes could not be saved to your account.",
+  chartRefused: "This chart could not be saved to your account.",
   sessionEnded: "You were signed out. Sign in again to keep syncing.",
   tooMuch: "Too much data to sync; contact support.",
 };
@@ -145,6 +154,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
   let unsubscribes: (() => void)[] = [];
   let outbox: Outbox = [];
   let cursors: PracticeCursors = {};
+  let chartCursors: PracticeCursors = {};
   let debounce: unknown = null;
   let retry: unknown = null;
   let attempt = 0;
@@ -157,7 +167,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
   let running: Promise<void> | null = null;
   let runAgain = false;
 
-  const persist = () => writeOutbox(storage, outbox, cursors);
+  const persist = () => writeOutbox(storage, outbox, cursors, chartCursors);
   const clearTimer = (h: unknown) => {
     if (h !== null) timers.clearTimeout(h);
   };
@@ -176,9 +186,11 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * queued for their account, so only a full pull lets the two meet.
    */
   function forgetCursor(userId: string | undefined): void {
-    if (!userId || !(userId in cursors)) return;
+    if (!userId || !(userId in cursors || userId in chartCursors)) return;
     const { [userId]: _gone, ...rest } = cursors;
+    const { [userId]: _alsoGone, ...restCharts } = chartCursors;
     cursors = rest;
+    chartCursors = restCharts;
     persist();
   }
 
@@ -213,15 +225,19 @@ export function createAccountController(deps: ControllerDeps): AccountController
     set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null });
   }
 
-  /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites or practice. */
-  const hasAccountData = (): boolean => listChartRecords(storage).length > 0 || listFavouriteRecords(storage).length > 0 || listPracticeDays(storage).length > 0;
+  /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites, practice or charts of its own. */
+  const hasAccountData = (): boolean =>
+    listChartRecords(storage).length > 0 || listFavouriteRecords(storage).length > 0 || listPracticeDays(storage).length > 0 || listMyChartRecords(storage).length > 0;
 
-  /** Removes the account-synced stores from this device and the user's queued writes and cursor; the device record stays. */
+  /** Removes the account-synced stores from this device (the drummer's own charts among them) and the user's queued writes and cursors; the device record stays. */
   function clearLocalData(userId: string): void {
     clearAccountData(storage);
+    clearMyCharts(storage);
     outbox = withoutUser(outbox, userId);
     const { [userId]: _gone, ...rest } = cursors;
+    const { [userId]: _alsoGone, ...restCharts } = chartCursors;
     cursors = rest;
+    chartCursors = restCharts;
     persist();
   }
 
@@ -254,6 +270,12 @@ export function createAccountController(deps: ControllerDeps): AccountController
         const r = readPracticeDay(storage, change.chartId, change.day, change.deviceId);
         return r && { type: "practice", userId, record: r };
       }
+      case "chart_doc": {
+        // Without an API URL there is nowhere to send a chart, so nothing is queued and My charts stays on the device.
+        if (!data.chartSyncEnabled()) return null;
+        const r = readMyChartRecord(storage, change.id);
+        return r && { type: "chartDoc", userId, record: r };
+      }
     }
   }
 
@@ -282,6 +304,54 @@ export function createAccountController(deps: ControllerDeps): AccountController
       const user = await auth.refresh();
       if (!user) throw new SyncError("signed_out", "the session has ended");
       return await fn();
+    }
+  }
+
+  /**
+   * One chart write through the API: the record when it is a save, a delete
+   * when `deletedAt` is set. The token comes from the session at the moment
+   * of the call, so a refresh after a 401 is picked up by the retry. A
+   * session with no token reads as a 401 for the same reason.
+   */
+  async function sendChart(record: PrivateChartRecord): Promise<void> {
+    const token = await auth.accessToken();
+    if (!token) throw new SyncError("unauthorized", "no access token for the chart write", 401);
+    if (record.deletedAt !== null) return await data.deleteChart(record.id, token);
+    return await data.pushChart(record, token);
+  }
+
+  /** The API's message without the method and path the adapter puts in front of it, so the user reads the rule and not the request. */
+  const chartRefusedLine = (e: unknown): string => {
+    const detail = e instanceof SyncError ? e.message.replace(/^(?:PUT|DELETE) [^\s:]*: /, "").trim() : "";
+    return detail ? `${MESSAGES.chartRefused} ${detail}` : MESSAGES.chartRefused;
+  };
+
+  /**
+   * Sends queued own-chart writes, one call each, so a chart the API refuses
+   * is dropped on its own and the others still go. A 422 (the chart failed
+   * validation there, which is a bug: the device validated before queueing),
+   * a 409 (an id another account holds, or the account at its cap) and any
+   * other 4xx are dropped and reported once, with the API's own line. The
+   * exception is a delete the account answers 404: the chart is not there,
+   * which is what the delete wanted, so it goes quietly.
+   */
+  async function pushCharts(entries: readonly Extract<OutboxEntry, { type: "chartDoc" }>[], gen: number): Promise<void> {
+    if (entries.length === 0 || !data.chartSyncEnabled()) return;
+    for (const entry of entries) {
+      try {
+        await call(() => sendChart(entry.record));
+        outbox = withoutEntries(outbox, [entry]);
+        persist();
+      } catch (e) {
+        if (gen !== generation || failurePlan(kindOf(e), true) !== "drop") throw e;
+        outbox = withoutEntries(outbox, [entry]);
+        refused.add(entryKey(entry));
+        persist();
+        report(`sync: dropped the chart write the account refused (${entry.record.id})`, e);
+        const gone = entry.record.deletedAt !== null && e instanceof SyncError && e.status === 404;
+        if (!gone) set({ error: chartRefusedLine(e) });
+      }
+      if (gen !== generation) return;
     }
   }
 
@@ -315,6 +385,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
    */
   async function pushAll(userId: string, gen: number, beforePull = false): Promise<void> {
     const entries = entriesFor(outbox, userId).filter((e) => !(beforePull && e.type === "practice"));
+    await pushCharts(chartEntries(entries), gen);
+    if (gen !== generation) return;
     for (const batch of batches(entries)) {
       try {
         await call(() => pushBatch(batch, userId));
@@ -345,7 +417,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * every returned row is in storage: a row that could not be written (full
    * or disabled storage) must be pulled again next time, not skipped past.
    */
-  function applyRemote(userId: string, remote: SyncSnapshot, full: boolean): void {
+  function applyRemote(userId: string, remote: SyncSnapshot, full: boolean, charts: PrivateChartList | null = null, chartsFull = false): void {
     const local = { preferences: readPreferencesRecord(storage), lastChart: readLastChartRecord(storage), chartSettings: listChartRecords(storage), favourites: listFavouriteRecords(storage) };
     const plan = reconcile(local, remote);
     if (plan.apply.preferences) applyRemotePreferences(storage, plan.apply.preferences, clock);
@@ -360,7 +432,12 @@ export function createAccountController(deps: ControllerDeps): AccountController
     // Every row in `apply` adds something to the store, so a false here is a write that failed, not a row already held.
     let stored = true;
     for (const r of practice.apply) stored = applyRemotePracticeDay(storage, r) && stored;
-    const { stale } = dropStale(entriesFor(outbox, userId), remote);
+    // The drummer's own charts, latest write wins like the settings records; a deletion travels as `deletedAt`.
+    const chartPlan = charts ? reconcileCharts(listMyChartRecords(storage), charts.charts, chartsFull) : null;
+    let chartsStored = true;
+    for (const r of chartPlan?.apply ?? []) chartsStored = applyRemoteChart(storage, r) && chartsStored;
+    for (const r of chartPlan?.adopt ?? []) applyRemoteChart(storage, r, { force: true });
+    const { stale } = dropStale(entriesFor(outbox, userId), remote, charts?.charts ?? []);
     outbox = withoutEntries(outbox, stale);
     const queue = (entry: OutboxEntry) => {
       if (!refused.has(entryKey(entry))) outbox = enqueue(outbox, entry);
@@ -370,7 +447,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
     for (const r of plan.push.chartSettings) queue({ type: "chart", userId, record: r });
     for (const r of plan.push.favourites) queue({ type: "favourite", userId, record: r });
     for (const r of practice.push) queue({ type: "practice", userId, record: r });
+    for (const r of chartPlan?.push ?? []) queue({ type: "chartDoc", userId, record: r });
     if (remote.practiceCursor !== null && stored) cursors = { ...cursors, [userId]: Math.max(cursors[userId] ?? 0, remote.practiceCursor) };
+    if (charts && charts.cursor !== null && chartsStored) chartCursors = { ...chartCursors, [userId]: Math.max(chartCursors[userId] ?? 0, charts.cursor) };
     persist();
   }
 
@@ -403,13 +482,17 @@ export function createAccountController(deps: ControllerDeps): AccountController
       const since = cursors[user.id] ?? null;
       const remote = await call(() => data.pullAll(user.id, { practiceSince: since }));
       if (gen !== generation) return;
-      if (remote.truncated) {
+      // The drummer's own charts come from their own list, with their own cursor and the same minute of overlap.
+      const chartsSince = chartCursors[user.id] ?? null;
+      const charts = data.chartSyncEnabled() ? await call(() => data.listCharts(user.id, chartsSince)) : null;
+      if (gen !== generation) return;
+      if (remote.truncated || charts?.truncated) {
         // A page of the account, not the whole: applying it would push this device's copies over rows it never saw.
         report("sync: the account holds more rows than one pull returns; nothing was applied");
         set({ sync: "error", error: MESSAGES.tooMuch });
         return;
       }
-      applyRemote(user.id, remote, since === null);
+      applyRemote(user.id, remote, since === null, charts, chartsSince === null);
       reconciled = true;
       await pushAll(user.id, gen);
       if (gen !== generation) return;
@@ -453,6 +536,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
   const onVisibility = () => {
     if (state.status === "signed_in" && visible()) void flush();
   };
+
+  /** Everything the account holds, for the download: the settings snapshot plus the charts, which are read through their own list. Without chart sync the account holds none, so this device's own go in the file instead. */
+  async function accountSnapshot(userId: string): Promise<DataSnapshot> {
+    const snapshot = await data.pullAll(userId);
+    const charts = data.chartSyncEnabled() ? (await data.listCharts(userId)).charts : listMyChartRecords(storage);
+    return { ...snapshot, charts };
+  }
 
   // Actions.
 
@@ -502,7 +592,10 @@ export function createAccountController(deps: ControllerDeps): AccountController
       // The stores go first, while the user is still known, so their queued writes and cursor go with them; then the session.
       const user = state.user;
       if (user) clearLocalData(user.id);
-      else clearAccountData(storage);
+      else {
+        clearAccountData(storage);
+        clearMyCharts(storage);
+      }
       await actions.signOut();
     },
     async deleteAccount() {
@@ -523,7 +616,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     downloadData() {
       // Signed out, and before the handover choice, the file is what this device holds, so a device with no account can be restored from it.
       const user = state.user;
-      return state.status === "signed_in" && user && !state.handover ? data.pullAll(user.id) : Promise.resolve(exportLocalData(storage));
+      return state.status === "signed_in" && user && !state.handover ? accountSnapshot(user.id) : Promise.resolve(exportLocalData(storage));
     },
     async syncNow() {
       set({ error: null });
@@ -557,6 +650,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       started = true;
       outbox = readOutbox(storage);
       cursors = readPracticeCursors(storage);
+      chartCursors = readChartCursors(storage);
       // A code was sent a moment ago and the page was reloaded (or the installed app evicted): back to the code form.
       const pending = readPendingSignIn();
       if (pending) set({ status: "code_sent", email: pending.email, codeSentAt: pending.codeSentAt });

@@ -24,7 +24,7 @@ const FIXTURE = readFileSync(join(__dirname, "../sync/__fixtures__/barline-data.
 const TEACHER = "01J9YB2G7QZ4N8S5T1KX3M9VWE";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
-const snapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
+const snapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null, charts: [] };
 
 function setState(patch: Partial<AccountState>) {
   fake.state = { ...base, ...patch };
@@ -323,7 +323,7 @@ describe("Account screen, signed in", () => {
     expect(screen.getByText(/No analytics, no tracking, nothing shared\./)).toBeTruthy();
     expect(screen.getByText(/Our email and hosting providers keep delivery and access logs for a short time\./)).toBeTruthy();
     expect(screen.getByText(/practice days \(how many passes you played on a chart each day/)).toBeTruthy();
-    expect(screen.getByText(/^A JSON file with your preferences, last chart, chart settings, favourites and practice days\./)).toBeTruthy();
+    expect(screen.getByText(/^A JSON file with your preferences, last chart, chart settings, favourites, practice days and the charts you wrote\./)).toBeTruthy();
     expect(screen.getByText(/import that file on another device/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/practice sessions/);
     expect(screen.getByText(/The settings on this device stay/)).toBeTruthy();

@@ -7,6 +7,7 @@ import { loopLabel } from "../chart/loop";
 import { defaultSettings, latestPracticeByChart, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
+import { MyCharts, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -58,7 +59,12 @@ function useFavourites(): Set<string> {
   return favourites;
 }
 
-export function Library({ charts }: { charts: Chart[] }) {
+/**
+ * The library: the drummer's own charts first, then the catalogue with its
+ * filters. `focus` is set by `#/my-charts` from the menu, which is the same
+ * screen opened on My charts.
+ */
+export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<LibrarySort>("level");
@@ -66,16 +72,19 @@ export function Library({ charts }: { charts: Chart[] }) {
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
+  const mine = useMyCharts();
   const shown = useMemo(() => {
     const filtered = filterCharts(charts, query, kind, favourites);
     return sort === "recent" ? sortByRecentPractice(filtered, latest) : filtered;
   }, [charts, query, kind, favourites, sort, latest]);
-  const resume = useContinueFrom(charts);
+  // The Continue card follows the last chart opened, whether it came from the catalogue or from My charts.
+  const openable = useMemo(() => [...mine.map((r) => r.chart), ...charts], [mine, charts]);
+  const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
 
   return (
     <main className="screen library">
-      <AppBar here="library" />
+      <AppBar here={focus === "mine" ? "myCharts" : "library"} />
       {resume && (
         <a className="continue" href={chartHref(resume.chart.id)} aria-label={`Continue ${resume.chart.title}, ${resume.summary}`}>
           <span className="continue__body">
@@ -87,6 +96,7 @@ export function Library({ charts }: { charts: Chart[] }) {
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </a>
       )}
+      <MyCharts charts={mine} focus={focus === "mine"} />
       <div className="library__filters">
         <input className="field" type="search" placeholder="Filter charts" aria-label="Filter charts"
           value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />

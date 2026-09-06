@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 // The Supabase client must never load for the routing decision; the boundary test allows a test to name the package.
 const supabase = vi.hoisted(() => ({ loaded: 0 }));
@@ -10,6 +10,7 @@ vi.mock("@supabase/supabase-js", () => {
 });
 
 import { App } from "./App";
+import { deleteMyChart, newChartDocument, saveMyChart } from "./myCharts";
 import { DEVICE_KEY, DEFAULT_GLOBAL, saveGlobalSettings } from "./settings";
 import { AUTH_STORAGE_KEY } from "./sync/supabaseBackend";
 
@@ -83,5 +84,56 @@ describe("App routing on first visit", () => {
     expect(location.hash).toBe("#/");
     await waitFor(() => expect(library()).toBeTruthy());
     expect(localStorage.getItem(DEVICE_KEY)).not.toBeNull();
+  });
+});
+
+describe("App routing for the charts a drummer writes", () => {
+  const ID = "11111111-0000-0000-0000-000000000001";
+  const write = (title: string) => saveMyChart(localStorage, { id: ID, title, chart: newChartDocument(ID, title) }, () => 1_000);
+
+  it("opens one of your own charts at #/chart/<id>, with the full chart screen", async () => {
+    write("Lesson beat");
+    location.hash = `#/chart/${ID}`;
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Lesson beat" })).toBeTruthy();
+    expect(document.title).toBe("Lesson beat · Barline");
+    // The chart screen says whose it is, and the dock and the practice link are there as on any chart.
+    expect(screen.getByText("Your chart")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Practice history" })[0]!.getAttribute("href")).toBe(`#/chart/${ID}/practice`);
+    expect(document.querySelector("svg.chart-svg")).toBeTruthy();
+  });
+
+  it("shows its practice history at #/chart/<id>/practice", () => {
+    write("Lesson beat");
+    location.hash = `#/chart/${ID}/practice`;
+    render(<App />);
+    expect(document.title).toBe("Practice · Lesson beat · Barline");
+  });
+
+  it("says the chart is not in the library once it is deleted, and follows a deletion from the account", async () => {
+    location.hash = `#/chart/${ID}`;
+    render(<App />);
+    expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
+    cleanup();
+
+    write("Lesson beat");
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Lesson beat" })).toBeTruthy();
+    act(() => { deleteMyChart(localStorage, ID, () => 2_000); });
+    expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
+  });
+
+  it("#/my-charts is the library, opened on My charts", async () => {
+    write("Lesson beat");
+    location.hash = "#/my-charts";
+    render(<App />);
+    expect(library()).toBeTruthy();
+    const mine = screen.getByRole("region", { name: "My charts" });
+    expect(within(mine).getByText("Lesson beat")).toBeTruthy();
+    // The menu row for it says it is the page you are on.
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const row = screen.getByRole("link", { name: "My charts" });
+    expect(row.getAttribute("href")).toBe("#/my-charts");
+    expect(row.getAttribute("aria-current")).toBe("page");
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { supabaseEnv } from "../env";
 import { safeStorage } from "../settings";
 import type { AuthUser } from "./auth";
-import type { SyncSnapshot } from "./backend";
+import type { DataSnapshot } from "./dataFile";
 import { createAccountController, type AccountController } from "./controller";
 import { supabaseServices } from "./supabaseBackend";
 
@@ -55,12 +55,12 @@ export interface AccountActions {
   /** Back from the code form to the email form. */
   cancelCode(): void;
   signOut(): Promise<void>;
-  /** For a shared kit: removes the account-synced stores from this device (chart settings, preferences, last chart, favourites, practice) and the user's queued writes, keeps the device-only record, then signs out. */
+  /** For a shared kit: removes the account-synced stores from this device (chart settings, preferences, last chart, favourites, practice and the drummer's own charts) and the user's queued writes, keeps the device-only record, then signs out. */
   signOutAndClear(): Promise<void>;
   /** Deletes the account and signs out. Resolves true when the account is gone, false when it is still there (the state carries the message). */
   deleteAccount(): Promise<boolean>;
-  /** Everything the account holds, for the user to download as JSON; signed out (or before the handover choice), everything the stores on this device hold, in the same shape. */
-  downloadData(): Promise<SyncSnapshot>;
+  /** Everything the account holds, for the user to download as JSON, the drummer's own charts included; signed out (or before the handover choice), everything the stores on this device hold, in the same shape. */
+  downloadData(): Promise<DataSnapshot>;
   /** Push the outbox and pull now, for example when the account screen opens. Never throws. */
   syncNow(): Promise<void>;
   /** Answers the handover: keep the data saved on this device and upload it, then sync as usual. Does nothing when no handover is pending. */
@@ -80,7 +80,7 @@ const NO_ACTIONS: AccountActions = {
   signOut: noop,
   signOutAndClear: noop,
   deleteAccount: async () => false,
-  downloadData: async () => ({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null }),
+  downloadData: async () => ({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null, charts: [] }),
   syncNow: noop,
   keepLocalData: noop,
   startFresh: noop,

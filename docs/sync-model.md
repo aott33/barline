@@ -23,6 +23,10 @@ slice 2.
   completed pass's tempo. Recorded from the pass counter since slice 4, signed
   out included. Each device's row is its own record; counts are summed across
   devices for display, never merged into one row (see below).
+- The charts a drummer writes: one `charts` row per chart, the whole document
+  with its title, rights source, `updatedAt` and `deletedAt`. Written through
+  the API, read from the database, latest write wins per chart, deletion sent
+  as `deletedAt`. See Private charts below.
 - Device only, never synced: drum labels (the default depends on the viewport),
   play side, keep awake, and the device id. The id names this device's
   practice rows and travels only inside them.
@@ -39,7 +43,8 @@ same content is saved again. It is the latest-write-wins key. The server adds
 On the device the records live in localStorage under `barline.settings.v2`
 (per chart), `barline.prefs.v2` (guide level), `barline.lastchart.v1` (last
 chart), `barline.favourites.v1` (per chart), `barline.practice.v1` (per chart,
-per day, per device) and `barline.device.v1` (device only). The first load on
+per day, per device), `barline.charts.v1` (the drummer's own charts) and
+`barline.device.v1` (device only). The first load on
 a device with v1 keys copies them into the v2 layout once, stamps the copies
 with the migration time, and leaves the v1 keys as they were. A `lastChartId`
 still sitting in `barline.prefs.v2` from an earlier build moves into
@@ -222,9 +227,50 @@ of a chart the account already holds is let through). A soft-deleted chart
 keeps its slot until the owner removes it.
 
 Chart sync is on only when the build carries `VITE_BARLINE_API_URL`
-(`chartSyncEnabled`); without it My charts stays on the device and the two
-write methods throw without a call. The local store, the My charts section
-and the queue wiring are M3-3; the seam is what this section describes.
+(`chartSyncEnabled`); without it My charts stays on the device, nothing is
+queued and no chart call is made. The API origin must also be named in
+`connect-src` in `apps/web/vercel.json`, or the browser blocks the write
+before it leaves; see `docs/accounts-setup.md`.
+
+On the device the charts live in `barline.charts.v1` (`apps/web/src/myCharts.ts`),
+one entry per id holding the record without its id, which is the key. Every
+read runs `validatePrivateChartRecord`, so an entry whose document does not
+pass the eight rules is dropped rather than shown or pushed. `updatedAt` moves
+only when the content changes (title, rights source, deletion or the document
+itself, compared with the key order ignored, since a chart that went through
+the database comes back with its jsonb keys reordered). A save on a device
+that already holds 200 charts is refused with the same cap the account
+enforces, a soft-deleted chart keeping its slot on both sides. Deleting sets
+`deletedAt` and keeps the row. Every write announces itself as a settings
+change of kind `chart_doc` naming the id, which is how the library re-reads
+and how the queue hears about it.
+
+The queue slot is one per chart id (`chartDoc:<id>`), so a burst of saves on
+one chart is one write and a deletion replaces the save queued before it.
+Chart writes are not batched: each goes to the API on its own call with the
+session's access token, so one chart the API refuses is dropped alone. A 401
+refreshes the session and retries with the new token; a 422 (the chart failed
+validation there, which is a bug, since the device validated before queueing),
+a 409 (an id another account holds, or the account at its cap) and any other
+4xx are dropped and reported once as "This chart could not be saved to your
+account" followed by the API's own line. A delete the account answers 404 goes
+quietly: the chart is not there, which is what the delete wanted.
+
+The pull runs on the same flush as the settings pull, through `listCharts`
+with its own cursor per user, kept beside the practice cursor under
+`barline.outbox.v1`, and the same one-minute overlap. Then per chart: both
+sides, latest wins; only remote, apply; only local, push, but only after a
+full list (no cursor), since from a cursor a chart the list did not return
+means nothing. A remote copy that says what the device already says under an
+older stamp is adopted, not pushed back, as the other records do. The first
+sign-in handover covers charts: a device that holds only charts is still
+asked, Keep and upload sends them, and Start fresh (and Sign out and clear
+this device) removes them with the other account-synced stores.
+
+Download my data carries the charts in `charts`, whole records, and Import
+puts them back by the same latest-write-wins rule, a deletion included; a
+file written before My charts simply has no `charts` list and imports as
+before.
 
 ## Playback never waits
 
@@ -241,9 +287,10 @@ it.
 ## The data file: download and import
 
 Download my data writes `barline-data.json`: one `SyncSnapshot` (preferences,
-last chart, chart settings, favourites, practice days). Signed in it is what
-the account holds; signed out it is what the stores on this device hold, in
-the same shape, so a device with no account can be backed up and restored.
+last chart, chart settings, favourites, practice days) with the drummer's own
+charts beside it in `charts`. Signed in it is what the account holds; signed
+out it is what the stores on this device hold, in the same shape, so a device
+with no account can be backed up and restored.
 
 Import my data reads such a file back into the device (`importDataFile` in
 `apps/web/src/sync/dataFile.ts`). Every record goes through the same
@@ -275,8 +322,8 @@ the pull did not return.
 The device record (`barline.device.v1`) remembers the id of the account that
 last signed in on it. When a different account signs in, or when the first
 account ever signs in on a device that already holds chart settings,
-favourites or practice (the guide level alone does not count), the
-controller holds the first sync and puts the question in the state
+favourites, practice or charts of their own (the guide level alone does not
+count), the controller holds the first sync and puts the question in the state
 (`handover`, with `previousAccountId` null in the second case): keep the
 loops, tempos, favourites and practice saved here, or start fresh. The
 screen adds "If this is not your data, choose Start fresh." Until
@@ -285,7 +332,7 @@ device works as it does signed out (passes are recorded, settings saved and
 queued). Keep and upload proceeds as any first sign-in: pull, then per
 record latest wins, and what is only here goes up. Start fresh removes the
 account-synced stores (chart settings, preferences, last chart, favourites,
-practice history) and the new account's queued writes, keeps the device-only
+practice history and the drummer's own charts) and the new account's queued writes, keeps the device-only
 record (labels, play side, keep awake, the device id) and the other account's
 quarantined queue, then pulls. Either answer records the new account as the
 device's. The same account signing in again, and the first sign-in ever on an
