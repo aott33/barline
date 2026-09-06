@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, PREFS_KEY, STORAGE_KEY, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type StorageLike } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, validateRemoteChartSettings, validateRemotePreferences, type StorageLike } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -119,7 +119,7 @@ describe("global settings", () => {
     expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100 });
     saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
     expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
-    expect(Object.keys(s.data)).toEqual([PREFS_KEY]);
+    expect(Object.keys(s.data)).toEqual([PREFS_KEY, DEVICE_KEY]);
   });
 
   it("ignores corrupt or wrongly typed preferences and never throws", () => {
@@ -139,5 +139,136 @@ describe("global settings", () => {
     expect(clampLevel(-1)).toBe(0);
     expect(clampLevel(100.4)).toBe(100);
     expect(clampLevel(49.5)).toBe(50);
+  });
+});
+
+describe("v2 layout and migration", () => {
+  const at = (ms: number) => () => ms;
+
+  it("moves v1 settings and prefs into the v2 records once, stamping them with the migration time, and leaves v1 in place", () => {
+    const v1Settings = { a: { loop: { a: 1, b: 2 }, bpm: 100, click: true, counts: true, labels: true, barNumbers: false }, b: { countMode: "beats", labels: false } };
+    const v1Prefs = { keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40 };
+    const s = fakeStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(v1Settings), [LEGACY_PREFS_KEY]: JSON.stringify(v1Prefs) });
+    expect(loadSettings(s, "a", defaults, bars, at(5000))).toEqual({ ...defaults, loop: { a: 1, b: 2 }, bpm: 100, countMode: "click", counts: true, labels: true, barNumbers: false });
+    expect(loadSettings(s, "b", defaults, bars, at(6000))).toEqual({ ...defaults, countMode: "beats", labels: false });
+    expect(loadGlobalSettings(s, at(7000))).toEqual({ keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40 });
+    // The v2 records: account fields plus updatedAt, device fields apart, v1 untouched.
+    const store = JSON.parse(s.data[STORAGE_KEY]!);
+    expect(store.a).toEqual({ loop: { a: 1, b: 2 }, bpm: 100, click: true, counts: true, barNumbers: false, updatedAt: 5000 });
+    expect("labels" in store.a).toBe(false);
+    expect(store.b.updatedAt).toBe(5000);
+    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 40, lastChartId: "b", updatedAt: 5000 });
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: false, playSide: "left", labels: { a: true, b: false } });
+    expect(JSON.parse(s.data[LEGACY_STORAGE_KEY]!)).toEqual(v1Settings);
+    expect(JSON.parse(s.data[LEGACY_PREFS_KEY]!)).toEqual(v1Prefs);
+    // A later change to the v1 key is not picked up: the migration ran once.
+    s.data[LEGACY_PREFS_KEY] = JSON.stringify({ guideLevel: 5 });
+    expect(loadGlobalSettings(s, at(8000)).guideLevel).toBe(40);
+  });
+
+  it("migrates when only one v1 key exists and does nothing on a fresh device", () => {
+    const s = fakeStorage({ [LEGACY_PREFS_KEY]: JSON.stringify({ guideLevel: 70 }) });
+    expect(loadGlobalSettings(s, at(1)).guideLevel).toBe(70);
+    expect(Object.keys(s.data).sort()).toEqual([LEGACY_PREFS_KEY, DEVICE_KEY, PREFS_KEY].sort());
+    const fresh = fakeStorage();
+    expect(loadSettings(fresh, "a", defaults, bars)).toEqual(defaults);
+    expect(Object.keys(fresh.data)).toEqual([]);
+  });
+
+  it("stamps updatedAt only when the account fields change", () => {
+    const s = fakeStorage();
+    saveSettings(s, "a", { ...defaults, bpm: 100 }, at(1000));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(1000);
+    // Re-saving what was loaded keeps the old stamp.
+    saveSettings(s, "a", loadSettings(s, "a", defaults, bars), at(2000));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(1000);
+    // A device-only change (labels) does not touch the account record.
+    saveSettings(s, "a", { ...defaults, bpm: 100, labels: true }, at(2500));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(1000);
+    expect(JSON.parse(s.data[DEVICE_KEY]!).labels).toEqual({ a: true });
+    // A real change is stamped.
+    saveSettings(s, "a", { ...defaults, bpm: 104, labels: true }, at(3000));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a).toEqual({ loop: null, bpm: 104, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 3000 });
+    saveSettings(s, "a", { ...defaults, bpm: 104, labels: true, loop: { a: 1, b: 2, aBeat: 1 } }, at(4000));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(4000);
+    saveSettings(s, "a", { ...defaults, bpm: 104, labels: true, loop: { a: 1, b: 2, aBeat: 1 } }, at(5000));
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(4000);
+  });
+
+  it("stamps the preferences record only when guide level or last chart change; device fields never stamp", () => {
+    const s = fakeStorage();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a" }, at(10));
+    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 100, lastChartId: "a", updatedAt: 10 });
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a", keepAwake: false, playSide: "left" }, at(20));
+    expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(10);
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: false, playSide: "left", labels: {} });
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a", guideLevel: 50 }, at(30));
+    expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(30);
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "a", guideLevel: 50 });
+  });
+
+  it("falls back to the defaults on a corrupt v2 record and does not re-run the migration over it", () => {
+    const s = fakeStorage({ [STORAGE_KEY]: "{broken", [LEGACY_STORAGE_KEY]: JSON.stringify({ a: { bpm: 120 } }) });
+    expect(loadSettings(s, "a", defaults, bars)).toEqual(defaults);
+    expect(s.data[STORAGE_KEY]).toBe("{broken");
+    const t = fakeStorage({ [PREFS_KEY]: "[1,2]", [DEVICE_KEY]: "null", [LEGACY_PREFS_KEY]: JSON.stringify({ guideLevel: 5 }) });
+    expect(loadGlobalSettings(t)).toEqual(DEFAULT_GLOBAL);
+    const u = fakeStorage({ [STORAGE_KEY]: JSON.stringify({ a: { bpm: 100, updatedAt: "yesterday" } }) });
+    expect(loadSettings(u, "a", defaults, bars).bpm).toBe(100);
+    saveSettings(u, "a", loadSettings(u, "a", defaults, bars), at(99));
+    expect(JSON.parse(u.data[STORAGE_KEY]!).a.updatedAt).toBe(99); // a missing stamp is replaced, not kept
+  });
+});
+
+describe("remote validation", () => {
+  const good = { loop: { a: 1, b: 2 }, bpm: 100, countMode: "beats", countIn: false, counts: true, barNumbers: true, updatedAt: 1700000000000 };
+
+  it("accepts a well-formed chart record and applies the local clamps", () => {
+    expect(validateRemoteChartSettings(good, bars)).toEqual(good);
+    expect(validateRemoteChartSettings({ ...good, bpm: 999 }, bars)?.bpm).toBe(240);
+    expect(validateRemoteChartSettings({ ...good, loop: null }, bars)?.loop).toBeNull();
+    // Unknown fields are dropped.
+    expect(validateRemoteChartSettings({ ...good, extra: 1 }, bars)).toEqual(good);
+  });
+
+  it("drops a loop outside the chart but keeps the record, like localStorage does", () => {
+    expect(validateRemoteChartSettings({ ...good, loop: { a: 4, b: 9 } }, bars)).toEqual({ ...good, loop: null });
+    expect(validateRemoteChartSettings({ ...good, loop: { a: 3, b: 1 } }, bars)?.loop).toEqual({ a: 1, b: 3 });
+    expect(validateRemoteChartSettings({ ...good, loop: { a: 1, b: 2, aBeat: 0, bBeat: 4 } }, bars)?.loop).toEqual({ a: 1, b: 2 });
+  });
+
+  it("checks the loop shape only when the chart is not to hand", () => {
+    expect(validateRemoteChartSettings({ ...good, loop: { a: 40, b: 90, aBeat: 1 } })?.loop).toEqual({ a: 40, b: 90, aBeat: 1 });
+    expect(validateRemoteChartSettings({ ...good, loop: { a: -1, b: 2 } })?.loop).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, loop: { a: "1", b: 2 } })?.loop).toBeNull();
+  });
+
+  it("rejects a record with a missing or wrongly typed field", () => {
+    expect(validateRemoteChartSettings(null, bars)).toBeNull();
+    expect(validateRemoteChartSettings("{}", bars)).toBeNull();
+    expect(validateRemoteChartSettings([], bars)).toBeNull();
+    const { loop: _loop, ...noLoop } = good;
+    expect(validateRemoteChartSettings(noLoop, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, loop: "all" }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, bpm: "fast" }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, countMode: "loud" }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, countIn: 1 }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, counts: "yes" }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, barNumbers: null }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, updatedAt: -5 }, bars)).toBeNull();
+    expect(validateRemoteChartSettings({ ...good, updatedAt: "2026-09-06" }, bars)).toBeNull();
+    // The old boolean click is not a remote shape.
+    const { countMode: _mode, ...clicky } = good;
+    expect(validateRemoteChartSettings({ ...clicky, click: true }, bars)).toBeNull();
+  });
+
+  it("validates preferences the same way", () => {
+    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: "abc", updatedAt: 5 })).toEqual({ guideLevel: 40, lastChartId: "abc", updatedAt: 5 });
+    expect(validateRemotePreferences({ guideLevel: 250, lastChartId: null, updatedAt: 5 })).toEqual({ guideLevel: 100, lastChartId: null, updatedAt: 5 });
+    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: "", updatedAt: 5 })?.lastChartId).toBeNull();
+    expect(validateRemotePreferences({ guideLevel: "loud", lastChartId: null, updatedAt: 5 })).toBeNull();
+    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: 7, updatedAt: 5 })).toBeNull();
+    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: null })).toBeNull();
+    expect(validateRemotePreferences(undefined)).toBeNull();
   });
 });

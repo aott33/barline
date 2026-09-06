@@ -74,7 +74,7 @@ Longer term, publisher licensing for real songs once revenue supports the legal 
 - Frontend: TypeScript, React, PWA. Engraver is a standalone package, `barline-engrave`, MIT licensed, no framework dependency.
 - Backend: Python, FastAPI, Postgres, background job queue for imports, object storage for assets.
 - Contract: the chart format is a JSON Schema. Pydantic models and TypeScript types are generated from it; both sides validate.
-- Hosting: AWS, small scale for v1 (one small compute instance or container service, managed Postgres, S3 for samples and imports). Local development on Andy's machine; homelab later for batch jobs.
+- Hosting: Vercel for the web app; Supabase for auth and the account database (Postgres with row-level security); the FastAPI service is built and tested in CI and hosted later, when private charts need it. Local development on the owner's machine with the Supabase CLI; homelab later for batch jobs.
 - Repo: GitHub monorepo, CI on push, app code proprietary.
 
 ## Roadmap
@@ -121,6 +121,6 @@ Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one ti
 
 ## Open items
 
-- Catalogue reviewer: Andy's teacher; agree scope and rate
+- Catalogue reviewer: the owner's teacher; agree scope and rate
 - Trademark and domain check on Barline (CIPO, USPTO, app stores); not urgent, rename is acceptable
 - Pick the two launch kits and confirm attribution text

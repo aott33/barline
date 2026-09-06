@@ -179,7 +179,11 @@ export function countUnit(ts: TimeSignature): Frac {
  * [n, "e", "+", "a"] at quarters; an eighth-level onset (any event in any
  * voice starting at the unit midpoint, or any written value of an eighth or
  * shorter) gives [n, "+"]; nothing shorter than a quarter gives [n] alone, so
- * a bar of quarter notes counts "1 2 3 4". Within an eighth unit a written
+ * a bar of quarter notes counts "1 2 3 4". When one quarter mixes a
+ * non-tuplet sixteenth with a triplet-family tuplet (3 or 6) there is no one
+ * syllable scheme that fits both, so the beat gets its number and a "+" at
+ * the midpoint only when some voice actually plays there; nothing is printed
+ * over a point where no voice has an onset. Within an eighth unit a written
  * sixteenth gives [n, "+"] at the midpoint; otherwise [n] alone. The
  * engraver's counts row and the spoken counts both come from here, so they
  * can never disagree.
@@ -198,9 +202,12 @@ export function countLabels(bar: Bar, ts: TimeSignature): CountLabel[] {
     if (unit.gte(F(1, 4))) {
       const mid = start.add(unit.div(2));
       const hasTriplet = inUnit.some((p) => p.tuplet && p.tuplet.actual === 3);
+      const hasTripletFamily = inUnit.some((p) => p.tuplet && p.tuplet.actual % 3 === 0);
       const hasSixteenth = inUnit.some((p) => !p.tuplet && p.written.lte(unit.div(4)));
       const hasEighth = inUnit.some((p) => p.pos.eq(mid) || p.written.lte(unit.div(2)));
-      labels = hasTriplet ? [n, "trip", "let"] : hasSixteenth ? [n, "e", "+", "a"] : hasEighth ? [n, "+"] : [n];
+      const onsetAtMid = inUnit.some((p) => p.pos.eq(mid));
+      if (hasSixteenth && hasTripletFamily) labels = onsetAtMid ? [n, "+"] : [n];
+      else labels = hasTriplet ? [n, "trip", "let"] : hasSixteenth ? [n, "e", "+", "a"] : hasEighth ? [n, "+"] : [n];
     } else {
       const hasHalf = inUnit.some((p) => !p.tuplet && p.written.lte(unit.div(2)));
       labels = hasHalf ? [n, "+"] : [n];

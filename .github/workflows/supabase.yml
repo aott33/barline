@@ -1,0 +1,18 @@
+# Database policy tests. Runs only when something under supabase/ changes, so the
+# fast TypeScript and Python jobs in ci.yml are never held up by Docker.
+name: db
+on:
+  push:
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+  pull_request:
+    paths: ["supabase/**", ".github/workflows/supabase.yml"]
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      # Postgres only, with every migration applied; auth and the API are not needed for pgTAP.
+      - run: supabase db start
+      - run: supabase test db

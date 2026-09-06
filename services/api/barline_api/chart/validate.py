@@ -6,6 +6,7 @@ Keep the two in step; the fixtures under packages/chart-schema/fixtures are the 
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
@@ -14,7 +15,26 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-SCHEMA_PATH = Path(__file__).resolve().parents[4] / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
+
+# Where the schema lives in the monorepo checkout (five directories up from this
+# file). A container copies the schema beside the service and points
+# BARLINE_SCHEMA_PATH at it instead; there the walk stops at the filesystem root
+# without raising, so importing the module stays safe outside the checkout.
+def _repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for _ in range(5):
+        here = here.parent
+    return here
+
+
+DEFAULT_SCHEMA_PATH = _repo_root() / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
+SCHEMA_PATH_ENV = "BARLINE_SCHEMA_PATH"
+
+
+def schema_path() -> Path:
+    """The schema file to load: BARLINE_SCHEMA_PATH when set and not blank, else the monorepo location."""
+    override = os.environ.get(SCHEMA_PATH_ENV, "").strip()
+    return Path(override).expanduser().resolve() if override else DEFAULT_SCHEMA_PATH
 
 CYMBALS = {"hihat", "hhfoot", "ride", "crash", "crash2", "china", "splash"}
 DRUMS = {"snare", "tom1", "tom2", "tom3", "floor", "floor2", "kick", "kick2"}
@@ -31,9 +51,21 @@ class Issue:
 
 @lru_cache(maxsize=1)
 def schema_validator() -> Draft202012Validator:
-    schema = json.loads(SCHEMA_PATH.read_text())
+    """The compiled schema, loaded once. Raises SchemaNotFound when the file is missing or unreadable."""
+    path = schema_path()
+    try:
+        schema = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise SchemaNotFound(
+            f"Chart schema not found or unreadable at {path} ({e.__class__.__name__}: {e}). "
+            f"Set {SCHEMA_PATH_ENV} to the path of barline-chart.schema.json."
+        ) from e
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema)
+
+
+class SchemaNotFound(RuntimeError):
+    """The chart schema could not be loaded; the service cannot validate anything without it."""
 
 
 def schema_issues(doc: dict[str, Any]) -> list[Issue]:

@@ -81,7 +81,7 @@ Rendered marks, all per note:
 - rimshot: head with a slash; crossStick: x head on the snare position; rim: circled head
 - open `o` above the note, halfOpen `ø`, closed `+`; used on hihat, allowed on any cymbal
 - bell: diamond head on the ride position; edge: default x head, playback only; choke: `+` after the note with a short apostrophe
-- dead: dead stroke, head with a dot inside
+- dead: dead stroke, a `+` above the note, the same mark as a closed hi-hat. A dot inside the head is the alternative some publishers use; which one the teacher expects is an open question on the conventions sheet (`docs/conventions-sheet.md`, bar 8)
 
 Per event: `tremolo` 1 to 3 draws slashes on the stem; 3 is the buzz roll and the engraver draws a `z`. `tie` connects to the next event's matching drums.
 
@@ -100,6 +100,14 @@ Beams are derived, never stored. Rules for 1.0:
 ## Counts
 
 Renderers may draw counts above the staff derived from the time signature and the finest subdivision present in each beat: "1 2 3 4" over quarters, "1 + 2 +" where eighths occur, "1 e + a" for sixteenths, "1 trip let" for triplets. Compound and irregular meters count every written unit ("1 2 3 4 5 6 7" in 7/8), adding "+" only under a sixteenth. Counts name onsets; a syllable never sits where nothing can happen. Never stored.
+
+## Spacing
+
+Horizontal spacing is derived, never stored, and it is proportional rather than linear: a bar is not divided into equal slots per unit of time. The onsets of a bar are the union, over every voice, of each note and rest start. Every gap between two consecutive onsets takes at least a minimum width from a publisher table indexed by the gap's length: whole 40, half 34, quarter 28, eighth 22, sixteenth 16, thirty-second 13 pixels at the reference staff size. A gap of a length between two table entries (a tuplet member, a dotted gap) interpolates between them in log2 time, so tuplets are spaced by their real length. On top of the gap, a parenthesised ghost note adds room on each side, a flam, drag or ruff adds room for its grace notes before the head, and a dot adds room after it. The bar's need is its fixed pads (time signature, repeat signs) plus these gap minimums.
+
+Bars in a system take unequal widths: the slack beyond the bars' needs is shared in proportion to need, so a bar of sextuplets is wider than a bar of quarters, and inside a bar each gap grows in proportion to its minimum, so even eighths stay even. A `simile` bar holds only the one-bar repeat sign and takes only that sign's width. The page never goes below the widest bar's need; when it would, the page grows so the reader scrolls sideways rather than the glyphs shrinking.
+
+Playback follows the same map. A bar's position-to-x function is piecewise linear between onsets, and the numeric variant used by the playhead (`xAtNumber`) runs through the same pieces, so the playhead crosses each onset exactly when it sounds and its speed changes from gap to gap: slower over a long gap, quicker through a dense one.
 
 ## Repeats
 
