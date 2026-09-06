@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { HERO_NAME, Landing } from "./Landing";
+import { HERO_NAME, Landing, STRUCTURED_DATA } from "./Landing";
 
 beforeEach(() => { localStorage.clear(); });
 afterEach(cleanup);
@@ -53,6 +53,28 @@ describe("Landing copy", () => {
     unmount();
     render(<Landing back onOpen={() => {}} />);
     expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+  });
+});
+
+describe("Landing document", () => {
+  it("titles the page Barline, with no suffix", () => {
+    document.title = "Library · Barline";
+    render(<Landing onOpen={() => {}} />);
+    expect(document.title).toBe("Barline");
+  });
+
+  it("carries one WebApplication record as JSON-LD and no executable script", () => {
+    const { container } = render(<Landing onOpen={() => {}} />);
+    const scripts = Array.from(container.querySelectorAll("script"));
+    expect(scripts.length).toBe(1);
+    expect(scripts[0]!.getAttribute("type")).toBe("application/ld+json");
+    expect(scripts[0]!.textContent).not.toContain("<");
+    const data = JSON.parse(scripts[0]!.textContent ?? "");
+    expect(data).toEqual(STRUCTURED_DATA);
+    expect(data["@type"]).toBe("WebApplication");
+    expect(data.url).toBe("https://barline.io/");
+    expect(data.offers.price).toBe("0");
+    expect(data.description).toBe("Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.");
   });
 });
 

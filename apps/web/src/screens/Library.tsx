@@ -62,7 +62,7 @@ export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState<LibrarySort>("level");
-  useEffect(() => { document.title = "Barline"; }, []);
+  useEffect(() => { document.title = "Library · Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();

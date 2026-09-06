@@ -18,6 +18,13 @@ const base: AccountState = { status: "signed_out", user: null, email: "", codeSe
 beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);
 
+describe("Library document", () => {
+  it("titles the page Library · Barline, like the other screens", () => {
+    render(<Library charts={CHARTS} />);
+    expect(document.title).toBe("Library · Barline");
+  });
+});
+
 describe("Library Continue card", () => {
   const chart = CHARTS[0]!;
   const other = CHARTS[1]!;

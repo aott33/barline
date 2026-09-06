@@ -15,6 +15,24 @@ export const HERO_CHART_ID = "01J9YB2G7QZ4N8S5T1KX3M9VWE";
 export const HERO_CAPTION = "Beat 1 from the teacher's lesson sheet.";
 export const HERO_NAME = "Beat 1 from the teacher's lesson sheet, quarter note equals 80";
 
+/**
+ * Structured data for the landing page: one WebApplication record for search engines. The tag is
+ * `application/ld+json`, which browsers never execute, so script-src in the CSP does not apply to it.
+ */
+export const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Barline",
+  url: "https://barline.io/",
+  description: "Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.",
+  applicationCategory: "EducationalApplication",
+  operatingSystem: "Any",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
+} as const;
+
+/** The record as JSON safe to sit inside a script tag: no `<` survives, so `</script>` cannot appear. */
+export const structuredDataJson = () => JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c");
+
 export interface LandingProps {
   /** Reached from the library (`#/about`): show the Library back link. */
   back?: boolean;
@@ -34,6 +52,7 @@ export function Landing({ back = false, onOpen }: LandingProps) {
 
   return (
     <main className="screen landing">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredDataJson() }} />
       <header className="landing__head">
         {back && <a className="btn btn--quiet landing__back" href={LIBRARY_HREF}><ChevronLeftIcon /><span>Library</span></a>}
         <h1 className="landing__title">Barline</h1>
