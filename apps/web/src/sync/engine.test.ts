@@ -1,0 +1,202 @@
+import { describe, it, expect } from "vitest";
+import type { StorageLike } from "../settings";
+import type { ChartSettingsRecord, FavouriteRecord, PracticeSessionRecord, PreferencesRecord, SyncSnapshot } from "./backend";
+import { BACKOFF_BASE_MS, BACKOFF_CAP_MS, OUTBOX_KEY, backoffDelay, batches, compare, dropStale, enqueue, entriesFor, entryKey, failurePlan, quarantined, readOutbox, reconcile, validateOutboxEntry, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry } from "./engine";
+
+function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
+  const data = { ...initial };
+  return { data, getItem: (k) => (k in data ? data[k]! : null), setItem: (k, v) => { data[k] = v; }, removeItem: (k) => { delete data[k]; } };
+}
+
+const chart = (chartId: string, bpm: number, updatedAt: number): ChartSettingsRecord =>
+  ({ chartId, bpm, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt });
+const prefs = (guideLevel: number, updatedAt: number): PreferencesRecord => ({ guideLevel, lastChartId: null, updatedAt });
+const fav = (chartId: string, favourite: boolean, updatedAt: number): FavouriteRecord => ({ chartId, favourite, updatedAt });
+const session = (id: string): PracticeSessionRecord => ({ id, chartId: "c1", startedAt: 1000, endedAt: 2000, passes: 3, bpmStart: 80, bpmEnd: 84, loop: null, deviceId: null });
+const empty: SyncSnapshot = { preferences: null, chartSettings: [], favourites: [], practiceSessions: [] };
+
+const A = "user-a", B = "user-b";
+const e = {
+  prefs: (userId: string, level: number, at: number): OutboxEntry => ({ type: "preferences", userId, record: prefs(level, at) }),
+  chart: (userId: string, id: string, bpm: number, at: number): OutboxEntry => ({ type: "chart", userId, record: chart(id, bpm, at) }),
+  fav: (userId: string, id: string, on: boolean, at: number): OutboxEntry => ({ type: "favourite", userId, record: fav(id, on, at) }),
+  session: (userId: string, id: string): OutboxEntry => ({ type: "session", userId, record: session(id) }),
+};
+
+describe("outbox coalescing", () => {
+  it("keeps one slot for preferences, one per chart for settings and favourites, and appends sessions by id", () => {
+    let q: Outbox = [];
+    q = enqueue(q, e.prefs(A, 50, 1));
+    q = enqueue(q, e.prefs(A, 60, 2));
+    q = enqueue(q, e.chart(A, "c1", 100, 1));
+    q = enqueue(q, e.chart(A, "c2", 90, 1));
+    q = enqueue(q, e.chart(A, "c1", 104, 2));
+    q = enqueue(q, e.fav(A, "c1", true, 1));
+    q = enqueue(q, e.fav(A, "c1", false, 2));
+    q = enqueue(q, e.session(A, "s1"));
+    q = enqueue(q, e.session(A, "s2"));
+    q = enqueue(q, { type: "session", userId: A, record: { ...session("s1"), passes: 99 } });
+    expect(q.map(entryKey)).toEqual(["preferences", "chart:c1", "chart:c2", "favourite:c1", "session:s1", "session:s2"]);
+    expect(q[0]!.record).toEqual(prefs(60, 2));
+    expect((q[1]!.record as ChartSettingsRecord).bpm).toBe(104);
+    expect((q[3]!.record as FavouriteRecord).favourite).toBe(false);
+    expect((q[4]!.record as PracticeSessionRecord).passes).toBe(3); // the first session with that id stays
+  });
+
+  it("coalesces per user: the same chart for two users is two entries, and each user sees only their own", () => {
+    let q: Outbox = [];
+    q = enqueue(q, e.chart(A, "c1", 100, 1));
+    q = enqueue(q, e.chart(B, "c1", 60, 1));
+    q = enqueue(q, e.chart(A, "c1", 104, 2));
+    expect(q).toHaveLength(2);
+    expect(entriesFor(q, A)).toEqual([e.chart(A, "c1", 104, 2)]);
+    expect(entriesFor(q, B)).toEqual([e.chart(B, "c1", 60, 1)]);
+    expect(quarantined(q, A)).toEqual([e.chart(B, "c1", 60, 1)]);
+    expect(withoutUser(q, A)).toEqual([e.chart(B, "c1", 60, 1)]);
+  });
+
+  it("removes sent entries by identity, so a write that replaced one meanwhile is kept", () => {
+    const first = e.chart(A, "c1", 100, 1);
+    let q: Outbox = enqueue([], first);
+    const sent = entriesFor(q, A);
+    q = enqueue(q, e.chart(A, "c1", 104, 2)); // arrived while the push was in flight
+    q = withoutEntries(q, sent);
+    expect(q).toEqual([e.chart(A, "c1", 104, 2)]);
+    expect(withoutEntries(q, [])).toBe(q);
+  });
+
+  it("groups entries into one batch per record type, in first-seen order", () => {
+    const q = [e.chart(A, "c1", 100, 1), e.prefs(A, 50, 1), e.chart(A, "c2", 90, 1), e.session(A, "s1"), e.fav(A, "c1", true, 1)];
+    expect(batches(q).map((b) => [b.type, b.entries.length])).toEqual([["chart", 2], ["preferences", 1], ["session", 1], ["favourite", 1]]);
+  });
+});
+
+describe("outbox persistence", () => {
+  it("round-trips through storage under barline.outbox.v1 and removes the key when empty", () => {
+    const s = fakeStorage();
+    const q = [e.prefs(A, 50, 1), e.chart(A, "c1", 100, 1), e.fav(B, "c2", true, 3), e.session(A, "s1")];
+    writeOutbox(s, q);
+    expect(Object.keys(s.data)).toEqual([OUTBOX_KEY]);
+    expect(readOutbox(s)).toEqual(q);
+    writeOutbox(s, []);
+    expect(Object.keys(s.data)).toEqual([]);
+    expect(readOutbox(s)).toEqual([]);
+    expect(readOutbox(null)).toEqual([]);
+  });
+
+  it("validates every entry on read like a remote row and drops the rest", () => {
+    const good = e.chart(A, "c1", 100, 1);
+    const s = fakeStorage({ [OUTBOX_KEY]: JSON.stringify({ entries: [
+      good,
+      { type: "chart", userId: A, record: { ...chart("c1", 100, 1), bpm: "fast" } },
+      { type: "chart", userId: "", record: chart("c1", 100, 1) },
+      { type: "preferences", userId: A, record: { guideLevel: 40, lastChartId: 7, updatedAt: 1 } },
+      { type: "favourite", userId: A, record: { chartId: "c1", favourite: "yes", updatedAt: 1 } },
+      { type: "session", userId: A, record: { ...session("s1"), endedAt: 5 } },
+      { type: "practice_day", userId: A, record: {} },
+      "nonsense",
+      null,
+    ] }) });
+    expect(readOutbox(s)).toEqual([good]);
+    expect(readOutbox(fakeStorage({ [OUTBOX_KEY]: "{broken" }))).toEqual([]);
+    expect(readOutbox(fakeStorage({ [OUTBOX_KEY]: JSON.stringify([1, 2]) }))).toEqual([]);
+  });
+
+  it("accepts each record type when well formed and clamps like the local store", () => {
+    expect(validateOutboxEntry({ type: "preferences", userId: A, record: { guideLevel: 250, lastChartId: "", updatedAt: 1 } }))
+      .toEqual({ type: "preferences", userId: A, record: { guideLevel: 100, lastChartId: null, updatedAt: 1 } });
+    expect(validateOutboxEntry({ type: "chart", userId: A, record: { ...chart("c1", 999, 1), extra: true } })).toEqual(e.chart(A, "c1", 240, 1));
+    expect(validateOutboxEntry({ type: "favourite", userId: A, record: fav("c1", true, 1) })).toEqual(e.fav(A, "c1", true, 1));
+    const full = { ...session("s1"), loop: { a: 1, b: 2, aBeat: 1 }, deviceId: "phone" };
+    expect(validateOutboxEntry({ type: "session", userId: A, record: full })).toEqual({ type: "session", userId: A, record: full });
+    expect(validateOutboxEntry({ type: "session", userId: A, record: { ...session("s1"), loop: "all", deviceId: 4 } })!.record).toEqual({ ...session("s1"), loop: null, deviceId: null });
+  });
+
+  it("never throws on broken storage", () => {
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
+    expect(readOutbox(broken)).toEqual([]);
+    expect(() => writeOutbox(broken, [e.prefs(A, 1, 1)])).not.toThrow();
+    expect(() => writeOutbox(broken, [])).not.toThrow();
+  });
+});
+
+describe("latest write wins", () => {
+  it("picks the later updatedAt and gives a tie to the remote copy", () => {
+    expect(compare(chart("c", 1, 5), chart("c", 2, 4))).toBe("local");
+    expect(compare(chart("c", 1, 4), chart("c", 2, 5))).toBe("remote");
+    expect(compare(chart("c", 1, 5), chart("c", 2, 5))).toBe("remote");
+    expect(compare(chart("c", 1, 5), null)).toBe("local");
+    expect(compare(null, chart("c", 2, 5))).toBe("remote");
+    expect(compare(null, null)).toBe("same");
+  });
+
+  it("reconciles a first sign-in: both sides latest wins, local only pushes, remote only applies", () => {
+    const local = { preferences: prefs(40, 10), chartSettings: [chart("both-local-newer", 100, 20), chart("both-remote-newer", 100, 5), chart("local-only", 90, 7), chart("tie", 100, 9)], favourites: [fav("f-local", true, 3)] };
+    const remote: SyncSnapshot = { ...empty, preferences: prefs(70, 12), chartSettings: [chart("both-local-newer", 60, 15), chart("both-remote-newer", 60, 8), chart("remote-only", 120, 1), chart("tie", 60, 9)], favourites: [fav("f-remote", true, 4)] };
+    const plan = reconcile(local, remote);
+    expect(plan.apply.preferences).toEqual(prefs(70, 12));
+    expect(plan.push.preferences).toBeNull();
+    expect(plan.push.chartSettings.map((r) => r.chartId)).toEqual(["both-local-newer", "local-only"]);
+    expect(plan.apply.chartSettings.map((r) => r.chartId)).toEqual(["both-remote-newer", "tie", "remote-only"]);
+    expect(plan.push.favourites).toEqual([fav("f-local", true, 3)]);
+    expect(plan.apply.favourites).toEqual([fav("f-remote", true, 4)]);
+  });
+
+  it("uploads the whole local store to a brand-new account and applies everything to a fresh device", () => {
+    const local = { preferences: prefs(40, 10), chartSettings: [chart("c1", 100, 1), chart("c2", 90, 2)], favourites: [] };
+    const up = reconcile(local, empty);
+    expect(up.push).toEqual({ preferences: prefs(40, 10), chartSettings: local.chartSettings, favourites: [] });
+    expect(up.apply).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+    const remote: SyncSnapshot = { ...empty, preferences: prefs(40, 10), chartSettings: [chart("c1", 100, 1)] };
+    const down = reconcile({ preferences: null, chartSettings: [], favourites: [] }, remote);
+    expect(down.apply).toEqual({ preferences: prefs(40, 10), chartSettings: [chart("c1", 100, 1)], favourites: [] });
+    expect(down.push).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+    expect(down.adopt).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+  });
+
+  it("adopts the remote stamp, instead of pushing, when the local copy is newer only by its stamp", () => {
+    // A device clock ten minutes ahead: the server clamped every stamp, so the local copies look newer but say the same thing.
+    const local = { preferences: prefs(40, 600), chartSettings: [chart("same", 100, 600), chart("changed", 104, 600)], favourites: [fav("f", true, 600)] };
+    const remote: SyncSnapshot = { ...empty, preferences: prefs(40, 300), chartSettings: [chart("same", 100, 300), chart("changed", 100, 300)], favourites: [fav("f", true, 300)] };
+    const plan = reconcile(local, remote);
+    expect(plan.adopt).toEqual({ preferences: prefs(40, 300), chartSettings: [chart("same", 100, 300)], favourites: [fav("f", true, 300)] });
+    expect(plan.push).toEqual({ preferences: null, chartSettings: [chart("changed", 104, 600)], favourites: [] });
+    expect(plan.apply).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+  });
+
+  it("drops queued writes the account already has a later or equal copy of, and sessions already stored", () => {
+    const remote: SyncSnapshot = { preferences: prefs(1, 10), chartSettings: [chart("c1", 60, 10)], favourites: [fav("c1", true, 10)], practiceSessions: [session("s1")] };
+    const entries = [e.prefs(A, 2, 9), e.prefs(A, 3, 11), e.chart(A, "c1", 100, 10), e.chart(A, "c1", 100, 11), e.chart(A, "c2", 100, 1), e.fav(A, "c1", false, 9), e.fav(A, "c2", true, 1), e.session(A, "s1"), e.session(A, "s2")];
+    const { keep, stale } = dropStale(entries, remote);
+    expect(stale.map(entryKey)).toEqual(["preferences", "chart:c1", "favourite:c1", "session:s1"]);
+    expect(stale.map((x) => (x.type === "session" ? null : x.record.updatedAt))).toEqual([9, 10, 9, null]);
+    expect(keep.map(entryKey)).toEqual(["preferences", "chart:c1", "chart:c2", "favourite:c2", "session:s2"]);
+  });
+
+  it("drops a queued write that says what the account already says, whatever its stamp", () => {
+    const remote: SyncSnapshot = { preferences: prefs(1, 10), chartSettings: [chart("c1", 60, 10)], favourites: [fav("c1", true, 10)], practiceSessions: [] };
+    const { keep, stale } = dropStale([e.prefs(A, 1, 99), e.chart(A, "c1", 60, 99), e.chart(A, "c1", 61, 99), e.fav(A, "c1", true, 99)], remote);
+    expect(stale.map(entryKey)).toEqual(["preferences", "chart:c1", "favourite:c1"]);
+    expect(keep.map((x) => (x.type === "chart" ? x.record.bpm : null))).toEqual([61]);
+  });
+});
+
+describe("backoff and failures", () => {
+  it("doubles from two seconds and caps at five minutes", () => {
+    expect([0, 1, 2, 3, 4].map((n) => backoffDelay(n))).toEqual([2_000, 4_000, 8_000, 16_000, 32_000]);
+    expect(backoffDelay(7)).toBe(256_000);
+    expect(backoffDelay(8)).toBe(BACKOFF_CAP_MS);
+    expect(backoffDelay(1000)).toBe(BACKOFF_CAP_MS);
+    expect(backoffDelay(-3)).toBe(BACKOFF_BASE_MS);
+    expect(backoffDelay(2, 100, 250)).toBe(250);
+  });
+
+  it("maps each failure kind to what the controller does", () => {
+    expect(failurePlan("offline", false)).toBe("wait_offline");
+    expect(failurePlan("unauthorized", false)).toBe("refresh");
+    expect(failurePlan("unauthorized", true)).toBe("wait_error");
+    expect(failurePlan("forbidden", false)).toBe("drop");
+    expect(failurePlan("signed_out", false)).toBe("sign_out");
+    expect(failurePlan("unknown", false)).toBe("wait_error");
+  });
+});

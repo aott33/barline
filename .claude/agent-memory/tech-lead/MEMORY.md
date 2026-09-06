@@ -18,3 +18,13 @@
 - The local settings store has no per-record timestamps; add updatedAt and bump the storage keys to v2 before any sync work. Latest write wins needs it.
 - Sign-in: prefer the six-digit code over the magic link on phones (the link opens in the mail app's browser, not the installed PWA, and the hash router would parse tokens in the fragment).
 - Every public table: enable and force RLS, four verb policies with using and with check, revoke from anon, in the creating migration; a test queries pg_tables and pg_policies.
+
+## Sync engine review (slice 2, 2026-09-06)
+- Layout: engine.ts (pure), controller.ts (state machine, injected clock/timers/events), useAccount.ts (singleton hook), supabaseBackend.ts (only supabase-js importer, library imported inside a function; adapter module itself sits in the main chunk, that is fine). boundary.test.ts enforces both import rules.
+- Recurring hazard: async `run()` captures `state.user` once and never re-checks after awaits. Any user switch mid-flight (other tab, quick sign out and in) can push user A's outbox through user B's session. Ask for a generation counter plus an adapter-side userId check on every push.
+- The 401 "refresh" is `auth.getUser()` = `getSession()`, which only refreshes when the local clock says expired. A server-side reject with a locally valid token loops in backoff. Want an explicit refresh() on AuthBackend.
+- Server clamps updated_at to now+5min; a device clock further ahead re-pushes the same record on every pull because local stays "newer". Content-equal records should adopt the remote stamp, not push.
+- ChartScreen save effects re-save after a remote apply; saveSettings notifies "local" even when nothing changed, so every remote apply echoes one push. Skip notify when the stamp was kept.
+- Controller UI state (email, code_sent) is memory only; iOS kills the PWA while the user reads mail. Persist the code step.
+- Library `continueFrom` is memoised on [charts] only; remote prefs never refresh the Continue card.
+- Test harness pattern worth reusing: fakeTime with advance() firing timers in order and settling microtasks; fake backends with call logs so "zero network calls" is a real assertion.

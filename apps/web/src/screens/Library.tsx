@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
-import { chartHref } from "../route";
+import { ACCOUNT_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage } from "../settings";
-import { ChevronRightIcon } from "../icons";
+import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
+import { ChevronRightIcon, PersonIcon } from "../icons";
+import { useAccount, type AccountState } from "../sync/useAccount";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -16,19 +17,35 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ♩ ${s.bpm}` };
 }
 
+/** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */
+function useContinueFrom(charts: Chart[]) {
+  const [resume, setResume] = useState(() => continueFrom(charts));
+  useEffect(() => {
+    setResume(continueFrom(charts));
+    return subscribeSettings((change) => {
+      if (change.kind === "global" || change.chartId === loadGlobalSettings(safeStorage()).lastChartId) setResume(continueFrom(charts));
+    });
+  }, [charts]);
+  return resume;
+}
+
 export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   useEffect(() => { document.title = "Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const shown = useMemo(() => filterCharts(charts, query, kind), [charts, query, kind]);
-  const resume = useMemo(() => continueFrom(charts), [charts]);
+  const resume = useContinueFrom(charts);
+  const [account] = useAccount();
 
   return (
     <main className="screen library">
       <header className="library__head">
-        <h1 className="library__title">Barline</h1>
-        <p className="muted">Drum charts to read, loop and practise.</p>
+        <div className="library__head-text">
+          <h1 className="library__title">Barline</h1>
+          <p className="muted">Drum charts to read, loop and practise.</p>
+        </div>
+        <AccountLink account={account} />
       </header>
       {resume && (
         <a className="continue" href={chartHref(resume.chart.id)} aria-label={`Continue ${resume.chart.title}, ${resume.summary}`}>
@@ -62,6 +79,20 @@ export function Library({ charts }: { charts: Chart[] }) {
         </div>
       )}
     </main>
+  );
+}
+
+/** The way to the account screen. Absent on a build without sign-in; signed in, it carries a small sync mark. */
+function AccountLink({ account }: { account: AccountState }) {
+  if (account.status === "unavailable") return null;
+  const signedIn = account.status === "signed_in";
+  const synced = signedIn && account.sync === "idle";
+  const mark = signedIn ? (synced ? "Synced" : "Not synced") : null;
+  return (
+    <a className="account-link" href={ACCOUNT_HREF} aria-label={mark ? `Account, ${mark.toLowerCase()}` : "Account"}>
+      <PersonIcon />
+      {mark && <span className={"account-link__mark" + (synced ? " is-synced" : "")} aria-hidden="true">{mark}</span>}
+    </a>
   );
 }
 

@@ -11,6 +11,7 @@ import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { useRemoteSettings } from "./useRemoteSettings";
 
 type Sheet = "none" | "settings" | "help";
 
@@ -71,6 +72,12 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
   useWakeLock(prefs.keepAwake && transport.state.playing);
+
+  // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
+  // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
+  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx)), [storage, chart.id, meta.bpm, ctx]);
+  const rereadGlobal = useCallback(() => setPrefs(loadGlobalSettings(storage)), [storage]);
+  useRemoteSettings(chart.id, transport.state.playing, rereadChart, rereadGlobal);
 
   const onTapBar = (bar: number) => {
     const next = loopFromTap({ loop: settings.loop, selected }, bar);

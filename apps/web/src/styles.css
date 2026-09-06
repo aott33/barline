@@ -25,6 +25,12 @@
   --accent-tint: rgba(245, 165, 36, 0.11);
   --on-accent: #1F2B3A;
 
+  /* destructive: the delete account button and the error line */
+  --danger: #D9534F;
+  --danger-hover: #E4645F;
+  --danger-press: #C6443F;
+  --danger-text: #F2A19E;
+
   /* controls */
   --toggle-off: rgba(255, 255, 255, 0.06);
   --toggle-hover: rgba(255, 255, 255, 0.11);
@@ -134,6 +140,10 @@ input { font: inherit; color: inherit; }
 .btn--primary:active:not(:disabled) { background: var(--accent-press); }
 .btn--quiet { background: transparent; color: var(--text-muted); }
 .btn--quiet:hover { background: var(--toggle-off); color: var(--text); }
+/* Destructive action, used once, for deleting the account. */
+.btn--danger { background: var(--danger); color: #FFFFFF; font-weight: 600; }
+.btn--danger:hover { background: var(--danger-hover); }
+.btn--danger:active:not(:disabled) { background: var(--danger-press); }
 
 /* Labelled toggle: aria-pressed drives the amber state. */
 .toggle {
@@ -220,7 +230,33 @@ input { font: inherit; color: inherit; }
 /* Library */
 
 .library { padding-top: 28px; padding-bottom: 48px; }
-.library__head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px; }
+.library__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.library__head-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* The way to the account screen: an icon button, with a small sync mark once signed in. */
+.account-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 10px;
+  margin-top: -2px;
+  border-radius: 999px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.account-link:hover { background: var(--toggle-hover); color: var(--text); }
+.account-link:active { background: var(--toggle-press); }
+.account-link svg { width: 20px; height: 20px; }
+.account-link__mark { display: inline-flex; align-items: center; gap: 6px; padding-right: 2px; }
+.account-link__mark::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.account-link__mark.is-synced::before { background: var(--accent); }
 .library__title {
   font: italic 400 32px/1.1 var(--font-title);
   letter-spacing: -0.01em;
@@ -272,6 +308,48 @@ input { font: inherit; color: inherit; }
 .continue__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
 .continue__title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .continue__summary { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
+
+.account { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.account__head { display: flex; align-items: center; min-height: var(--target); margin: 0 -8px; }
+.account__back { padding: 0 12px 0 8px; gap: 4px; }
+.account__back svg { width: 20px; height: 20px; }
+.account__card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.account__card--danger { border-color: rgba(217, 83, 79, 0.35); }
+.account__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.account__subtitle { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.account__field { display: grid; gap: 6px; }
+.account__label { font-size: 14px; color: var(--text); }
+.account__code {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 56px;
+}
+.account__submit { width: 100%; }
+.account__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.account__row .btn { flex: 1 1 auto; }
+.account__email { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.account__sync { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 14px; }
+.account__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.account__dot--idle { background: var(--accent); }
+.account__dot--syncing { background: var(--accent); opacity: 0.6; }
+.account__dot--error { background: var(--danger); }
+.account__note { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.account__error { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+.account__done { padding: 12px 16px; border-radius: var(--radius); background: var(--accent-tint); color: var(--text); font-size: 14px; }
+.account__privacy { background: transparent; border-color: transparent; padding: 8px 0 0; }
+.account .field:disabled { opacity: 0.6; }
 
 /* Chart screen */
 
@@ -614,6 +692,7 @@ input { font: inherit; color: inherit; }
 @media (min-width: 768px) {
   html { scrollbar-gutter: stable; }
   .library { padding-top: 48px; }
+  .account { padding-top: 32px; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
   .chart-screen { padding-top: 28px; padding-bottom: 24px; }

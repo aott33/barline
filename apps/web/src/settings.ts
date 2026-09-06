@@ -49,6 +49,35 @@ export const DEVICE_KEY = "barline.device.v1";
 export const LEGACY_STORAGE_KEY = "barline.settings.v1";
 export const LEGACY_PREFS_KEY = "barline.prefs.v1";
 
+/**
+ * What changed in the stored settings: one chart's account record or the
+ * global preferences. Fired after every local save and after the sync engine
+ * applies a remote record, so screens can re-read storage. Screens showing a
+ * chart wait until playback stops before re-reading.
+ */
+export type SettingsChange = { kind: "chart"; chartId: string; source: "local" | "remote" } | { kind: "global"; source: "local" | "remote" };
+
+const listeners = new Set<(change: SettingsChange) => void>();
+
+/** Subscribe to settings changes. Returns the unsubscribe function. Listener errors are swallowed. */
+export function subscribeSettings(listener: (change: SettingsChange) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Notify subscribers. Exported for the sync engine, which writes storage directly when applying remote records. */
+export function notifySettings(change: SettingsChange): void {
+  for (const l of listeners) {
+    try {
+      l(change);
+    } catch {
+      /* a listener must never break a save */
+    }
+  }
+}
+
 export type PlaySide = "left" | "right";
 
 /** Preferences that are not about one chart, as the screens see them. */
@@ -72,6 +101,11 @@ export interface ChartRecord {
   counts: boolean;
   barNumbers: boolean;
   updatedAt: number;
+}
+
+/** One chart's account record with its chart id: one row of `chart_settings`, and the shape the sync engine and outbox move. */
+export interface ChartSettingsRecord extends ChartRecord {
+  chartId: string;
 }
 
 /** The account-global preferences. The `preferences` row when signed in. */
@@ -288,7 +322,11 @@ export function loadSettings(storage: StorageLike | null | undefined, chartId: s
 
 /**
  * Writes one chart's settings, keeping other charts' entries. The account
- * record is stamped with `now()` only when its content changed. Never throws.
+ * record is stamped with `now()` only when its content changed, and
+ * subscribers hear about the save only when something changed: a screen
+ * re-saving what it just loaded (after a remote apply, say) must not read as
+ * a local write, or every remote change would be echoed back as a push.
+ * Never throws.
  */
 export function saveSettings(storage: StorageLike | null | undefined, chartId: string, settings: ChartSettings, now: Clock = Date.now): void {
   if (!storage) return;
@@ -301,10 +339,12 @@ export function saveSettings(storage: StorageLike | null | undefined, chartId: s
     store[chartId] = { ...next, updatedAt: keep ? prev.updatedAt! : now() };
     writeJson(storage, STORAGE_KEY, store);
     const device = readDevice(storage);
-    if (device.labels[chartId] !== settings.labels) {
+    const labelsChanged = device.labels[chartId] !== settings.labels;
+    if (labelsChanged) {
       device.labels[chartId] = settings.labels;
       writeJson(storage, DEVICE_KEY, device);
     }
+    if (!keep || labelsChanged) notifySettings({ kind: "chart", chartId, source: "local" });
   } catch {
     /* quota exceeded, disabled storage: settings simply do not persist */
   }
@@ -323,7 +363,7 @@ export function loadGlobalSettings(storage: StorageLike | null | undefined, now:
   };
 }
 
-/** Writes the global preferences, stamping the account record only when it changed. Never throws. */
+/** Writes the global preferences, stamping the account record only when it changed and notifying only when something did. Never throws. */
 export function saveGlobalSettings(storage: StorageLike | null | undefined, prefs: GlobalSettings, now: Clock = Date.now): void {
   if (!storage) return;
   try {
@@ -333,7 +373,9 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
     const record: PreferencesRecord = { guideLevel: prefs.guideLevel, lastChartId: prefs.lastChartId, updatedAt: same ? prev.updatedAt : now() };
     writeJson(storage, PREFS_KEY, record);
     const device = readDevice(storage);
+    const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide;
     writeJson(storage, DEVICE_KEY, { ...device, keepAwake: prefs.keepAwake, playSide: prefs.playSide } satisfies DeviceRecord);
+    if (!same || deviceChanged) notifySettings({ kind: "global", source: "local" });
   } catch {
     /* quota exceeded, disabled storage: preferences simply do not persist */
   }
@@ -369,4 +411,107 @@ export function validateRemotePreferences(value: unknown): PreferencesRecord | n
   if (!isNum(guideLevel) || !isTimestamp(updatedAt)) return null;
   if (lastChartId !== null && typeof lastChartId !== "string") return null;
   return { guideLevel: clampLevel(guideLevel), lastChartId: lastChartId || null, updatedAt };
+}
+
+// The bridge the sync engine uses: read the local records it pushes and write the remote ones it applies.
+
+/** The account record stored for one chart as the engine would push it; null when the entry has no tempo or write time. */
+function localChartRecord(entry: unknown): ChartRecord | null {
+  if (!isRecord(entry)) return null;
+  const e = entry as StoredChart;
+  if (!isNum(e.bpm) || !isTimestamp(e.updatedAt)) return null;
+  const d = defaultSettings(e.bpm, false);
+  return {
+    loop: shapedLoop(e.loop),
+    bpm: clampBpm(e.bpm),
+    countMode: countModeOf(e, d.countMode),
+    countIn: isBool(e.countIn) ? e.countIn : d.countIn,
+    counts: isBool(e.counts) ? e.counts : d.counts,
+    barNumbers: isBool(e.barNumbers) ? e.barNumbers : d.barNumbers,
+    updatedAt: e.updatedAt,
+  };
+}
+
+/**
+ * Every chart record on this device that is complete enough to sync: it has a
+ * tempo and a write time. Booleans a very old build left out take the
+ * defaults, as loading does. The loop is checked for shape only; the account
+ * screen has no chart to bound it against, and `loadSettings` does that later.
+ */
+export function listChartRecords(storage: StorageLike | null | undefined): ChartSettingsRecord[] {
+  const out: ChartSettingsRecord[] = [];
+  for (const [chartId, entry] of Object.entries(readStore(storage))) {
+    const record = chartId ? localChartRecord(entry) : null;
+    if (record) out.push({ ...record, chartId });
+  }
+  return out;
+}
+
+/** One chart's record as `listChartRecords` would report it, or null. */
+export function readChartRecord(storage: StorageLike | null | undefined, chartId: string): ChartSettingsRecord | null {
+  const record = localChartRecord(readStore(storage)[chartId]);
+  return record ? { ...record, chartId } : null;
+}
+
+/** The stored preferences record, or null when none was ever saved. A record saved without a stamp reads as `updatedAt` 0, so any remote copy wins. */
+export function readPreferencesRecord(storage: StorageLike | null | undefined): PreferencesRecord | null {
+  return readPrefs(storage);
+}
+
+/**
+ * Options for applying a remote record. `force` writes it even when the
+ * stored copy carries a later stamp: the sync engine uses it to adopt the
+ * account's stamp for a record whose content the device already has, so a
+ * device clock ahead of the server's clamp stops re-pushing the same record.
+ * A forced write that changes only the stamp notifies nobody; screens show
+ * content, not stamps.
+ */
+export interface ApplyOptions { force?: boolean }
+
+/**
+ * Writes a chart record that arrived from the account, when it is newer than
+ * the stored one. On an equal stamp the remote copy wins the tie, but a copy
+ * that says the same thing is left alone so nothing is notified for nothing.
+ * The record is validated again here: the caller may hold it from before.
+ * Notifies subscribers with source "remote". Returns whether storage changed.
+ */
+export function applyRemoteChartSettings(storage: StorageLike | null | undefined, record: ChartSettingsRecord, now: Clock = Date.now, options: ApplyOptions = {}): boolean {
+  if (!storage || typeof record.chartId !== "string" || !record.chartId) return false;
+  const next = validateRemoteChartSettings(record);
+  if (!next) return false;
+  try {
+    migrateV1(storage, now);
+    const store = readStore(storage);
+    const prev = store[record.chartId];
+    const prevStamp = prev && isTimestamp(prev.updatedAt) ? prev.updatedAt : -1;
+    const sameContent = !!prev && sameChartFields(prev, next);
+    if (!options.force && next.updatedAt < prevStamp) return false;
+    if (next.updatedAt === prevStamp && sameContent) return false;
+    store[record.chartId] = next;
+    writeJson(storage, STORAGE_KEY, store);
+    if (!sameContent) notifySettings({ kind: "chart", chartId: record.chartId, source: "remote" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The preferences twin of `applyRemoteChartSettings`: writes when newer (or equal and different), then notifies with source "remote". */
+export function applyRemotePreferences(storage: StorageLike | null | undefined, record: PreferencesRecord, now: Clock = Date.now, options: ApplyOptions = {}): boolean {
+  if (!storage) return false;
+  const next = validateRemotePreferences(record);
+  if (!next) return false;
+  try {
+    migrateV1(storage, now);
+    const prev = readPrefs(storage);
+    const prevStamp = prev ? prev.updatedAt : -1;
+    const sameContent = !!prev && prev.guideLevel === next.guideLevel && prev.lastChartId === next.lastChartId;
+    if (!options.force && next.updatedAt < prevStamp) return false;
+    if (next.updatedAt === prevStamp && sameContent) return false;
+    writeJson(storage, PREFS_KEY, next);
+    if (!sameContent) notifySettings({ kind: "global", source: "remote" });
+    return true;
+  } catch {
+    return false;
+  }
 }
