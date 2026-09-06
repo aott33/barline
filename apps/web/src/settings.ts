@@ -49,6 +49,35 @@ export const DEVICE_KEY = "barline.device.v1";
 export const LEGACY_STORAGE_KEY = "barline.settings.v1";
 export const LEGACY_PREFS_KEY = "barline.prefs.v1";
 
+/**
+ * What changed in the stored settings: one chart's account record or the
+ * global preferences. Fired after every local save and after the sync engine
+ * applies a remote record, so screens can re-read storage. Screens showing a
+ * chart wait until playback stops before re-reading.
+ */
+export type SettingsChange = { kind: "chart"; chartId: string; source: "local" | "remote" } | { kind: "global"; source: "local" | "remote" };
+
+const listeners = new Set<(change: SettingsChange) => void>();
+
+/** Subscribe to settings changes. Returns the unsubscribe function. Listener errors are swallowed. */
+export function subscribeSettings(listener: (change: SettingsChange) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Notify subscribers. Exported for the sync engine, which writes storage directly when applying remote records. */
+export function notifySettings(change: SettingsChange): void {
+  for (const l of listeners) {
+    try {
+      l(change);
+    } catch {
+      /* a listener must never break a save */
+    }
+  }
+}
+
 export type PlaySide = "left" | "right";
 
 /** Preferences that are not about one chart, as the screens see them. */
@@ -305,6 +334,7 @@ export function saveSettings(storage: StorageLike | null | undefined, chartId: s
       device.labels[chartId] = settings.labels;
       writeJson(storage, DEVICE_KEY, device);
     }
+    notifySettings({ kind: "chart", chartId, source: "local" });
   } catch {
     /* quota exceeded, disabled storage: settings simply do not persist */
   }
@@ -334,6 +364,7 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
     writeJson(storage, PREFS_KEY, record);
     const device = readDevice(storage);
     writeJson(storage, DEVICE_KEY, { ...device, keepAwake: prefs.keepAwake, playSide: prefs.playSide } satisfies DeviceRecord);
+    notifySettings({ kind: "global", source: "local" });
   } catch {
     /* quota exceeded, disabled storage: preferences simply do not persist */
   }
