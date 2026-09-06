@@ -1,5 +1,5 @@
 import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, clearAccountData, listChartRecords, listFavouriteRecords, listPracticeDays, readChartRecord, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, writeDeviceAccount, type Clock, type SettingsChange, type StorageLike } from "../settings";
-import type { AuthBackend, AuthUser } from "./auth";
+import { CODE_TTL_MS, SIGNIN_KEY, readPendingSignIn as readPending, writePendingSignIn as writePending, type AuthBackend, type AuthUser, type PendingSignIn } from "./auth";
 import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { exportLocalData } from "./dataFile";
 import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
@@ -36,10 +36,12 @@ import type { AccountActions, AccountState } from "./useAccount";
  * refused when the session belongs to someone else.
  *
  * The device remembers the last account that signed in on it (in the device
- * record). When a different account signs in, the first sync waits for a
- * choice (`handover` in the state): keep the data saved here and upload it,
- * or start fresh from the account. The same account signing in again, and
- * the first sign-in ever on a device, ask nothing.
+ * record). When a different account signs in, or when the first account ever
+ * signs in on a device that already holds chart settings, favourites or
+ * practice, the first sync waits for a choice (`handover` in the state): keep
+ * the data saved here and upload it, or start fresh from the account. The
+ * same account signing in again, and the first sign-in on an empty device,
+ * ask nothing.
  */
 
 export interface Timers {
@@ -90,14 +92,10 @@ export interface AccountController {
   outbox(): Outbox;
 }
 
-/** Where the "check your email" step is kept, so an installed app evicted while the user reads mail comes back to the code form. */
-export const SIGNIN_KEY = "barline.signin.v1";
-/** How long a sent code is worth waiting for. The server's expiry is longer; a stale form is worse than asking again. */
-export const CODE_TTL_MS = 10 * 60_000;
+/** The pending sign-in record lives in auth.ts, beside the adapter that also reads it; re-exported so callers keep one import. */
+export { CODE_TTL_MS, SIGNIN_KEY };
 
-interface PendingSignIn { email: string; codeSentAt: number }
-
-const SIGNED_OUT: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
+const SIGNED_OUT: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
 const MESSAGES = {
   noEmail: "Enter your email address.",
@@ -108,6 +106,7 @@ const MESSAGES = {
   deleteFailed: "The account could not be deleted. Check your connection and try again.",
   dropped: "Some changes could not be saved to your account.",
   sessionEnded: "You were signed out. Sign in again to keep syncing.",
+  tooMuch: "Too much data to sync; contact support.",
 };
 
 const kindOf = (e: unknown): SyncErrorKind => (e instanceof SyncError ? e.kind : "unknown");
@@ -163,33 +162,10 @@ export function createAccountController(deps: ControllerDeps): AccountController
     if (h !== null) timers.clearTimeout(h);
   };
 
-  // The persisted "check your email" step.
+  // The persisted "check your email" step (the record itself is defined in auth.ts).
 
-  function readPendingSignIn(): PendingSignIn | null {
-    if (!storage) return null;
-    try {
-      const raw = storage.getItem(SIGNIN_KEY);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return null;
-      const { email, codeSentAt } = parsed as { email?: unknown; codeSentAt?: unknown };
-      if (typeof email !== "string" || !email || typeof codeSentAt !== "number" || !Number.isFinite(codeSentAt)) return null;
-      const age = clock() - codeSentAt;
-      return age >= 0 && age < CODE_TTL_MS ? { email, codeSentAt } : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function writePendingSignIn(pending: PendingSignIn | null): void {
-    if (!storage) return;
-    try {
-      if (pending) storage.setItem(SIGNIN_KEY, JSON.stringify(pending));
-      else storage.removeItem(SIGNIN_KEY);
-    } catch {
-      /* the step lives in memory only */
-    }
-  }
+  const readPendingSignIn = (): PendingSignIn | null => readPending(storage, clock);
+  const writePendingSignIn = (pending: PendingSignIn | null): void => writePending(storage, pending);
 
   // Sign-in state.
 
@@ -216,11 +192,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
     clearTimer(retry);
     retry = null;
     writePendingSignIn(null);
-    // A different account than the device remembers: hold the first sync until the user says what happens to the data here.
+    // A different account than the device remembers, or a first account on a device that already holds someone's
+    // settings, favourites or practice: hold the first sync until the user says what happens to the data here.
     const remembered = readDeviceAccount(storage);
-    const handover = remembered !== null && remembered !== user.id ? { previousAccountId: remembered } : null;
+    const asks = remembered === null ? hasAccountData() : remembered !== user.id;
+    const handover = asks ? { previousAccountId: remembered } : null;
     if (!handover) writeDeviceAccount(storage, user.id);
-    set({ status: "signed_in", user, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover });
+    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover });
     if (!handover) void flush();
   }
 
@@ -232,7 +210,19 @@ export function createAccountController(deps: ControllerDeps): AccountController
     attempt = 0;
     reconciled = false;
     forgetCursor(state.user?.id);
-    set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null, handover: null });
+    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null });
+  }
+
+  /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites or practice. */
+  const hasAccountData = (): boolean => listChartRecords(storage).length > 0 || listFavouriteRecords(storage).length > 0 || listPracticeDays(storage).length > 0;
+
+  /** Removes the account-synced stores from this device and the user's queued writes and cursor; the device record stays. */
+  function clearLocalData(userId: string): void {
+    clearAccountData(storage);
+    outbox = withoutUser(outbox, userId);
+    const { [userId]: _gone, ...rest } = cursors;
+    cursors = rest;
+    persist();
   }
 
   /** Ends the handover with the given account as this device's: from here on the device syncs as usual. */
@@ -411,8 +401,14 @@ export function createAccountController(deps: ControllerDeps): AccountController
         if (gen !== generation) return;
       }
       const since = cursors[user.id] ?? null;
-      const remote = await call(() => data.pullAll({ practiceSince: since }));
+      const remote = await call(() => data.pullAll(user.id, { practiceSince: since }));
       if (gen !== generation) return;
+      if (remote.truncated) {
+        // A page of the account, not the whole: applying it would push this device's copies over rows it never saw.
+        report("sync: the account holds more rows than one pull returns; nothing was applied");
+        set({ sync: "error", error: MESSAGES.tooMuch });
+        return;
+      }
       applyRemote(user.id, remote, since === null);
       reconciled = true;
       await pushAll(user.id, gen);
@@ -473,8 +469,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
       set({ status: "sending", email, error: null });
       try {
         await auth.requestCode(email);
-        writePendingSignIn({ email, codeSentAt: clock() });
-        set({ status: "code_sent" });
+        const codeSentAt = clock();
+        writePendingSignIn({ email, codeSentAt });
+        set({ status: "code_sent", codeSentAt });
       } catch (e) {
         set({ status: "signed_out", error: kindOf(e) === "offline" ? MESSAGES.offline : MESSAGES.sendFailed });
       }
@@ -491,7 +488,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     },
     cancelCode() {
       writePendingSignIn(null);
-      set({ status: "signed_out", error: null });
+      set({ status: "signed_out", codeSentAt: null, error: null });
     },
     async signOut() {
       try {
@@ -500,6 +497,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
         /* the server call failed; the device is signed out regardless */
       }
       becomeSignedOut();
+    },
+    async signOutAndClear() {
+      // The stores go first, while the user is still known, so their queued writes and cursor go with them; then the session.
+      const user = state.user;
+      if (user) clearLocalData(user.id);
+      else clearAccountData(storage);
+      await actions.signOut();
     },
     async deleteAccount() {
       const user = state.user;
@@ -518,7 +522,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
     },
     downloadData() {
       // Signed out, and before the handover choice, the file is what this device holds, so a device with no account can be restored from it.
-      return state.status === "signed_in" && !state.handover ? data.pullAll() : Promise.resolve(exportLocalData(storage));
+      const user = state.user;
+      return state.status === "signed_in" && user && !state.handover ? data.pullAll(user.id) : Promise.resolve(exportLocalData(storage));
     },
     async syncNow() {
       set({ error: null });
@@ -533,11 +538,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       const user = state.user;
       if (state.status !== "signed_in" || !user || !state.handover) return Promise.resolve();
       // The account-synced stores go; the device record (labels, play side, keep awake, the device id) stays.
-      clearAccountData(storage);
-      outbox = withoutUser(outbox, user.id);
-      const { [user.id]: _gone, ...rest } = cursors;
-      cursors = rest;
-      persist();
+      clearLocalData(user.id);
       return settleHandover(user);
     },
   };
@@ -558,7 +559,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       cursors = readPracticeCursors(storage);
       // A code was sent a moment ago and the page was reloaded (or the installed app evicted): back to the code form.
       const pending = readPendingSignIn();
-      if (pending) set({ status: "code_sent", email: pending.email });
+      if (pending) set({ status: "code_sent", email: pending.email, codeSentAt: pending.codeSentAt });
       else writePendingSignIn(null);
       unsubscribes.push(auth.onChange(onAuthChange));
       unsubscribes.push(settings(onSettingsChange));

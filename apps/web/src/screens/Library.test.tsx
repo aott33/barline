@@ -13,7 +13,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 
 import { Library } from "./Library";
 
-const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
+const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
 beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);

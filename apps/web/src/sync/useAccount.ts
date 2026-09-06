@@ -29,18 +29,23 @@ export interface AccountState {
   user: AuthUser | null;
   /** The address typed on the sign-in form, kept while the code is entered. */
   email: string;
+  /** When the last code was sent (milliseconds since the epoch), while one is pending; the screen counts the resend cooldown from it. Null otherwise. */
+  codeSentAt: number | null;
   /** A short sentence for the user, or null. Cleared by the next action. */
   error: string | null;
   sync: SyncStatus;
   /** When the last successful flush finished, milliseconds since the epoch, or null. */
   lastSyncedAt: number | null;
   /**
-   * Set while a different account than the one this device remembers has
-   * just signed in and has not yet said what to do with the data saved here:
-   * keep it and upload it, or start fresh from the account. Sync stays off
+   * Set while an account has just signed in and has not yet said what to do
+   * with the data saved here: keep it and upload it, or start fresh from the
+   * account. Asked when a different account than the one this device
+   * remembers signs in (`previousAccountId` names it), and when the first
+   * account ever signs in on a device that already holds chart settings,
+   * favourites or practice (`previousAccountId` is null). Sync stays off
    * until `keepLocalData` or `startFresh` is called. Null otherwise.
    */
-  handover: { previousAccountId: string } | null;
+  handover: { previousAccountId: string | null } | null;
 }
 
 export interface AccountActions {
@@ -50,6 +55,8 @@ export interface AccountActions {
   /** Back from the code form to the email form. */
   cancelCode(): void;
   signOut(): Promise<void>;
+  /** For a shared kit: removes the account-synced stores from this device (chart settings, preferences, last chart, favourites, practice) and the user's queued writes, keeps the device-only record, then signs out. */
+  signOutAndClear(): Promise<void>;
   /** Deletes the account and signs out. Resolves true when the account is gone, false when it is still there (the state carries the message). */
   deleteAccount(): Promise<boolean>;
   /** Everything the account holds, for the user to download as JSON; signed out (or before the handover choice), everything the stores on this device hold, in the same shape. */
@@ -62,7 +69,7 @@ export interface AccountActions {
   startFresh(): Promise<void>;
 }
 
-export const UNAVAILABLE: AccountState = { status: "unavailable", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
+export const UNAVAILABLE: AccountState = { status: "unavailable", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
 const noop = async () => {};
 const NO_ACTIONS: AccountActions = {
@@ -71,6 +78,7 @@ const NO_ACTIONS: AccountActions = {
   verifyCode: noop,
   cancelCode: () => {},
   signOut: noop,
+  signOutAndClear: noop,
   deleteAccount: async () => false,
   downloadData: async () => ({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null }),
   syncNow: noop,

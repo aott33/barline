@@ -17,6 +17,8 @@ const lib = vi.hoisted(() => {
     rows: {} as Record<string, unknown[]>,
     /** Every filter a select chain added: [table, column, value]. */
     filters: [] as [string, string, unknown][],
+    /** Every range a select chain asked for: [table, from, to]. */
+    ranges: [] as [string, number, number][],
   };
   const auth = {
     onAuthStateChange: vi.fn(),
@@ -29,6 +31,7 @@ const lib = vi.hoisted(() => {
     const reply = () => ({ data: state.rows[table] ?? [], error: null, status: 200 });
     const chain = {
       gt(column: string, value: unknown) { state.filters.push([table, column, value]); return chain; },
+      range(from: number, to: number) { state.ranges.push([table, from, to]); return chain; },
       maybeSingle: async () => ({ data: (state.rows[table] ?? [])[0] ?? null, error: null, status: 200 }),
       then(resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) { return Promise.resolve(reply()).then(resolve, reject); },
     };
@@ -43,6 +46,7 @@ const lib = vi.hoisted(() => {
 });
 vi.mock("@supabase/supabase-js", () => ({ createClient: lib.createClient }));
 
+import { CODE_TTL_MS, SIGNIN_KEY } from "./auth";
 import { AUTH_STORAGE_KEY, PRACTICE_PULL_OVERLAP_MS, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, supabaseServices } from "./supabaseBackend";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -65,6 +69,7 @@ beforeEach(() => {
   lib.state.upserts.length = 0;
   lib.state.rows = {};
   lib.state.filters.length = 0;
+  lib.state.ranges.length = 0;
   lib.createClient.mockClear();
   lib.from.mockClear();
 });
@@ -140,13 +145,13 @@ describe("pulls", () => {
       practice_days: [dayRow, { ...dayRow, chart_id: "c2", synced_at: "2023-11-14T22:13:25.000Z" }, { ...dayRow, chart_id: "", synced_at: "2023-11-14T22:13:30.000Z" }],
     };
     const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
-    const all = await data.pullAll();
+    const all = await data.pullAll("u1");
     expect(lib.state.filters).toEqual([]);
     expect(all.preferences).toEqual({ guideLevel: 60, updatedAt: 1_700_000_000_000 });
     expect(all.lastChart).toEqual({ chartId: "c2", updatedAt: 1_700_000_000_000 });
     expect(all.practiceDays).toEqual([dayRecord, { ...dayRecord, chartId: "c2" }]); // the row with no chart id was dropped
     expect(all.practiceCursor).toBe(1_700_000_010_000); // the newest synced_at seen, dropped rows included
-    const since = await data.pullAll({ practiceSince: 1_700_000_001_000 });
+    const since = await data.pullAll("u1", { practiceSince: 1_700_000_001_000 });
     // The window: synced_at is the writing transaction's start time and the row shows at commit, so a pull between the two would
     // move the cursor past the row; asking from a minute earlier costs nothing, since re-seeing a row merges to the same thing.
     expect(PRACTICE_PULL_OVERLAP_MS).toBe(60_000);
@@ -154,10 +159,10 @@ describe("pulls", () => {
     expect(since.practiceDays).toHaveLength(2); // the mock does not filter; the database does
     expect(since.practiceCursor).toBe(1_700_000_010_000); // the cursor is the newest row seen, not the window's start
     lib.state.filters.length = 0;
-    await data.pullAll({ practiceSince: 5_000 }); // a cursor inside the first minute never asks for a time before the epoch
+    await data.pullAll("u1", { practiceSince: 5_000 }); // a cursor inside the first minute never asks for a time before the epoch
     expect(lib.state.filters).toEqual([["practice_days", "synced_at", "1970-01-01T00:00:00.000Z"]]);
     lib.state.rows.practice_days = [];
-    expect((await data.pullAll({ practiceSince: null })).practiceCursor).toBeNull();
+    expect((await data.pullAll("u1", { practiceSince: null })).practiceCursor).toBeNull();
   });
 
   it("reads Postgres timestamps as PostgREST sends them: six fractional digits and an explicit offset", async () => {
@@ -169,7 +174,7 @@ describe("pulls", () => {
       practice_days: [{ ...dayRow, last_at: pg, updated_at: pg, synced_at: "2026-09-06T05:00:22.987654+00:00" }],
     };
     const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
-    const all = await data.pullAll();
+    const all = await data.pullAll("u1");
     expect(all.preferences).toEqual({ guideLevel: 60, updatedAt: ms });
     expect(all.practiceDays).toEqual([{ ...dayRecord, lastAt: ms, updatedAt: ms }]);
     expect(all.practiceCursor).toBe(Date.UTC(2026, 8, 6, 5, 0, 22, 987));
@@ -234,5 +239,89 @@ describe("rows from the database are validated like localStorage", () => {
     expect(practiceDayFromRow({ ...dayRow, device_id: "" })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, device_id: null as never })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, last_at: "not a date" })).toBeNull();
+  });
+});
+
+describe("pulls name their user too", () => {
+  it("refuses when the session belongs to someone else, and asks nothing of the database", async () => {
+    lib.state.session = { user: { id: "u2" } };
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    const err = await data.pullAll("u1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SyncError);
+    expect((err as SyncError).kind).toBe("signed_out");
+    expect(lib.from).not.toHaveBeenCalled();
+    lib.state.session = null;
+    expect(await data.pullAll("u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
+  });
+
+  it("asks each list for an explicit range of 1000 rows and marks the snapshot truncated when a table fills it", async () => {
+    lib.state.session = { user: { id: "u1" } };
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    const few = await data.pullAll("u1");
+    expect(lib.state.ranges).toEqual([["chart_settings", 0, 999], ["favourites", 0, 999], ["practice_days", 0, 999]]);
+    expect(few.truncated).toBeUndefined();
+    lib.state.rows.favourites = Array.from({ length: 1_000 }, (_, i) => ({ user_id: "u1", chart_id: `c${i}`, favourite: true, updated_at: "2023-11-14T22:13:20.000Z" }));
+    const full = await data.pullAll("u1");
+    expect(full.truncated).toBe(true);
+    expect(full.favourites).toHaveLength(1_000);
+    lib.state.rows.favourites = [];
+    lib.state.rows.practice_days = Array.from({ length: 1_000 }, (_, i) => ({ ...dayRow, chart_id: `c${i}` }));
+    expect((await data.pullAll("u1", { practiceSince: 1_700_000_000_000 })).truncated).toBe(true);
+    lib.state.rows.practice_days = Array.from({ length: 999 }, (_, i) => ({ ...dayRow, chart_id: `c${i}` }));
+    expect((await data.pullAll("u1")).truncated).toBeUndefined();
+  });
+});
+
+describe("a refresh the server could not serve", () => {
+  it("keeps the session and throws unknown on a 429 or a 500; only 400, 401 and 403 end the session", async () => {
+    for (const status of [429, 500, 502]) {
+      lib.state.session = { user: { id: "u1", email: "a@example.com" } };
+      lib.auth.signOut.mockClear();
+      const { auth } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+      lib.state.refreshError = { message: "try later", status };
+      const err = await auth.refresh().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(SyncError);
+      expect((err as SyncError).kind).toBe("unknown");
+      expect((err as SyncError).status).toBe(status);
+      expect(lib.auth.signOut).not.toHaveBeenCalled();
+      lib.state.refreshError = null;
+      expect(await auth.refresh()).toEqual({ id: "u1", email: "a@example.com" }); // the session was kept
+    }
+    for (const status of [400, 401, 403]) {
+      lib.state.session = { user: { id: "u1" } };
+      lib.auth.signOut.mockClear();
+      const { auth } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+      lib.state.refreshError = { message: "Invalid Refresh Token", status };
+      expect(await auth.refresh()).toBeNull();
+      expect(lib.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    }
+  });
+});
+
+describe("a sign-in link", () => {
+  const LINK = "https://barline.io/#access_token=abc&refresh_token=def&type=magiclink";
+  const pending = (codeSentAt: number) => ({ [SIGNIN_KEY]: JSON.stringify({ email: "a@example.com", codeSentAt }) });
+
+  it("is completed only on the device that asked for a code within the last ten minutes; otherwise no client is created and no session exists", async () => {
+    // No code was ever requested here.
+    const cold = services(fakeStorage());
+    expect(await cold.completeLinkSignIn(LINK)).toBe("not_requested");
+    expect(lib.createClient).not.toHaveBeenCalled();
+    expect(await cold.auth.getUser()).toBeNull();
+    // A code was requested, but too long ago.
+    const stale = services(fakeStorage(pending(Date.now() - CODE_TTL_MS)));
+    expect(await stale.completeLinkSignIn(LINK)).toBe("not_requested");
+    expect(lib.createClient).not.toHaveBeenCalled();
+    // A code was requested a moment ago: the client is created with the URL and exchanges the tokens.
+    lib.state.session = { user: { id: "u1", email: "a@example.com" } };
+    const warm = services(fakeStorage(pending(Date.now() - 1_000)));
+    expect(await warm.completeLinkSignIn(LINK)).toBe("completed");
+    expect(lib.createClient).toHaveBeenCalledTimes(1);
+    expect(lib.auth.getSession).toHaveBeenCalled();
+    expect(await warm.auth.getUser()).toEqual({ id: "u1", email: "a@example.com" });
+    // A URL without tokens is nothing to complete, wherever it lands.
+    lib.createClient.mockClear();
+    expect(await cold.completeLinkSignIn("https://barline.io/#/account")).toBe("completed");
+    expect(lib.createClient).not.toHaveBeenCalled();
   });
 });

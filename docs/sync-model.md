@@ -138,6 +138,54 @@ in was queued.
 - First sign-in: pull everything, then per record: both sides, latest wins;
   only local, push; only remote, apply. A new account uploads the local store.
 
+## Sign-in by link
+
+The email carries a six-digit code and a link. The link is completed by
+`completeLinkSignIn` in the adapter before the hash router runs, and only
+on the device that asked for the code: the adapter looks for the pending
+sign-in record (`barline.signin.v1`, written when a code was requested and
+good for ten minutes) and, without one, does not create the client at all,
+so the tokens in the URL are never exchanged and no session exists. The
+account screen then shows "That link was not requested on this device. Ask
+for a code here." Either way main.tsx strips the fragment from the address
+bar before anything renders. The rule closes login CSRF: a crafted link
+cannot sign a device into an account it did not ask for.
+
+Send again waits sixty seconds after any send, counting down in the button
+from the controller's `codeSentAt`, so a re-render or a reload does not
+reset it.
+
+## Row limits and the pull size
+
+Migration 0003 bounds every row (chart and device ids of at most 64
+characters, loops of at most 256 bytes, practice days of at most 86400
+seconds and 10000 passes on a day between 2020 and tomorrow) and caps each
+account at 2000 chart settings, 2000 favourites and 20000 practice days
+(`enforce_row_caps`, a before-insert trigger; an upsert of a row the account
+already holds is let through, so an account at the cap can still update).
+The app validates the same bounds before it writes, so a real account never
+sees them; they are there for a script with the public key.
+
+`pullAll` asks each table for an explicit range of `PULL_LIMIT` (1000) rows,
+the API's page size. A table that fills it may hold more, and the snapshot
+comes back `truncated`; the controller then applies nothing, reports "Too
+much data to sync; contact support." and schedules no retry (the next flush
+trigger tries again). Applying a page as if it were the whole would make the
+device push its own copies over rows it never saw.
+
+`pullAll` names the user it is for, as every push does, and is refused with
+`SyncError("signed_out")` when the session belongs to someone else, so a
+user switch during a flush can neither file writes under the wrong account
+nor apply the wrong account's rows here.
+
+A refresh the server answered with 400, 401 or 403 ends the session (the
+controller signs out with a message). A refresh that got no answer is
+offline; any other status (429, 500) is an unknown failure: the controller
+keeps the session, waits and retries with backoff.
+
+The response headers for the hosted app, the Content-Security-Policy among
+them, live in `apps/web/vercel.json`; see `docs/accounts-setup.md`.
+
 ## Playback never waits
 
 Nothing under `apps/web/src/playback/` imports the sync module (a test greps
@@ -185,9 +233,13 @@ the pull did not return.
 ## A shared device
 
 The device record (`barline.device.v1`) remembers the id of the account that
-last signed in on it. When a different account signs in, the controller
-holds the first sync and puts the question in the state (`handover`): keep
-the loops, tempos, favourites and practice saved here, or start fresh. Until
+last signed in on it. When a different account signs in, or when the first
+account ever signs in on a device that already holds chart settings,
+favourites or practice (the guide level alone does not count), the
+controller holds the first sync and puts the question in the state
+(`handover`, with `previousAccountId` null in the second case): keep the
+loops, tempos, favourites and practice saved here, or start fresh. The
+screen adds "If this is not your data, choose Start fresh." Until
 it is answered no backend call is made, Sync now does nothing, and the
 device works as it does signed out (passes are recorded, settings saved and
 queued). Keep and upload proceeds as any first sign-in: pull, then per
@@ -196,9 +248,14 @@ account-synced stores (chart settings, preferences, last chart, favourites,
 practice history) and the new account's queued writes, keeps the device-only
 record (labels, play side, keep awake, the device id) and the other account's
 quarantined queue, then pulls. Either answer records the new account as the
-device's. The same account signing in again, and the first sign-in ever on a
-device, ask nothing. Download my data while the question is open writes what
-the device holds, so a copy can be kept before starting fresh.
+device's. The same account signing in again, and the first sign-in ever on an
+empty device, ask nothing. Download my data while the question is open writes
+what the device holds, so a copy can be kept before starting fresh.
+
+Sign out and clear this device (`signOutAndClear`) is for the shared kit:
+it removes the account-synced stores and the user's queued writes and
+cursor, keeps the device record, then signs out. The next drummer signs in
+to an empty device and nothing of the last one is uploaded under them.
 
 ## Deleting an account
 
