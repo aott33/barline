@@ -15,7 +15,7 @@ pnpm render ../chart-schema/fixtures/conventions-sheet.chart.json conventions-sh
 
 Open the SVG in a browser and print it landscape, or rasterise it with the screenshot tool used for the other renders. Render at 390 without `--labels` to check it on a phone. The drum label column appears only on the first system, where the five Key bars are, so the labels line up with the key.
 
-The PNG in `docs/renders/conventions-sheet.png` will be regenerated when the note spacing change in `packages/engrave` lands; until then treat the SVG from the command above as the reference.
+The committed render is `docs/renders/conventions-sheet.png`, made from the command above at 1100 wide with counts and labels and rasterised at 2x. Regenerate it whenever a change in `packages/engrave` moves anything on the sheet, and look at it before committing.
 
 Both test suites walk the fixtures folder, so the sheet is validated against the schema and the eight semantic rules on every run of `pnpm test` and `uv run pytest -q`.
 
@@ -67,7 +67,7 @@ Noteheads (bars 6, 7)
 
 Marks (bars 8 to 12)
 
-- Bar 8: accent, marcato, ghost in parentheses, dead stroke as a plus sign. Is the plus sign what you would use for a dead stroke, or a dot inside the head?
+- Bar 8: accent, marcato, ghost in parentheses, dead stroke as a plus sign. Is the plus sign what you would use for a dead stroke, or a dot inside the head? The engraver and the chart model doc both say a plus above the note for now; this is one of the questions where the teacher's answer decides, and the doc changes if the answer is the dot.
 - Bar 9: flam with one slashed grace note, drag with two, ruff with three. Do you slur the grace note to the main note?
 - Bar 11: o, half-open o with a slash, and plus for closed. Do you write the plus on every closed hi-hat note or only after an open one?
 - Bar 12: choke as a small mark after the cymbal, buzz roll as a z on the stem, single and double tremolo slashes. What is missing that a beginner or intermediate student will run into? What is on this sheet that you never use?
@@ -80,7 +80,7 @@ Rhythm (bars 13 to 21)
 - Bar 17: the counts row prints "1 trip let 2 trip let" over the quarter-note triplet. How do you count quarter-note triplets with a student?
 - Bar 18: the counts row prints "1 +" over a sextuplet. What do you say when you count sextuplets?
 - Bar 19: dotted rests rather than two rests. Would you write a quarter rest and an eighth rest instead?
-- Bar 20: a tie between two crash notes to mean let the cymbal ring. Do you use ties, or write "let ring" (bar 35), or a tie into nothing?
+- Bar 20: a tie between two crash notes to mean let the cymbal ring, and a tie from the last crash across the barline into bar 21. A tie whose next bar does not strike the cymbal is drawn to the barline and stops. Do you use ties, or write "let ring" (bar 35), or a tie into nothing?
 
 Two voices and rests (bars 22 to 24)
 
@@ -95,7 +95,7 @@ Structure (bars 25 to 35)
 - Bar 31: tempo mark at a change, written as quarter note = 120.
 - Bars 32, 33: dynamics under the staff at the start of the bar. Do you put them under the first note or under the barline?
 - Bar 34: R and L under the notes. Above or below the staff?
-- Bar 35: "let ring" is printed at the right of the bar. Would you expect it over the note it applies to?
+- Bar 35: "let ring" is printed on the header row over the first beat, after the section label. Is that where you would put it, or closer to the note itself?
 
 Meters (bars 36 to 39)
 

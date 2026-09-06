@@ -8,7 +8,7 @@ export interface EngraveOptions {
   width: number;
   /** Draw beat counts (1 + 2 + ...) above each bar. */
   counts?: boolean;
-  /** Draw drum labels (SD, BD...) at the left of the first system. Omitted when the column would push the widest bar past the page. */
+  /** Draw drum labels (SD, BD...) at the left of the first system. Always honoured: a bar that no longer fits beside the column grows the page (Engraved.width) instead of dropping the labels. */
   labels?: boolean;
   /** Draw a small bar number at the top-left of every bar. Defaults to true when counts are off. */
   barNumbers?: boolean;
@@ -67,12 +67,13 @@ export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
   chart.bars.forEach((b) => b.voices.forEach((v) => placeVoice(v).forEach((p) => p.notes.forEach((n) => usedDrums.add(n.drum)))));
   const plans = chart.bars.map((b, i) => planBar(b, ctx[i]!, i, opts.minBarWidth ?? 0));
   // A one-bar system is the narrowest layout there is, so the widest bar's
-  // content need is the floor. Below it, first give up the label column, then
-  // grow the page so the host scrolls sideways; glyphs never shrink.
+  // content need is the floor. The label column is drawn whenever it was asked
+  // for; below the floor the page grows so the host scrolls sideways. Glyphs
+  // never shrink and labels are never dropped.
   const maxNeed = plans.length ? Math.max(...plans.map((p) => p.need)) : 0;
-  const fitsAt = (w: number, lw: number) => w - LEFT_PAD - lw - CLEF_W - RIGHT_PAD >= maxNeed;
-  const labelW = opts.labels && fitsAt(opts.width, LABEL_W) ? LABEL_W : 0;
-  const width = fitsAt(opts.width, labelW) ? opts.width : LEFT_PAD + labelW + CLEF_W + RIGHT_PAD + maxNeed;
+  const labelW = opts.labels ? LABEL_W : 0;
+  const floor = LEFT_PAD + labelW + CLEF_W + RIGHT_PAD + maxNeed;
+  const width = opts.width >= floor ? opts.width : floor;
   const systems = planSystems(plans, width, labelW);
 
   const S: Shapes = [];
@@ -299,7 +300,9 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
   if (labelW) drawLabels(S, chart, c.usedDrums, top, LEFT_PAD, clefX);
 
   const stick: { x: number; s: string }[] = [];
-  const dyn: { x: number; s: string }[] = [];
+  const dyn: { x: number; s: string; stick: boolean; bottom: number }[] = [];
+  const ends: Map<"up" | "down", VoiceEnds>[] = [];
+  const edges: { bx: number; barW: number; showTs: boolean; repeatEnd: boolean; last: boolean }[] = [];
   const header: ((y: number) => void)[] = [];
   const counts: ((y: number) => void)[] = [];
 
@@ -357,30 +360,59 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
       // "xN" only when the bar repeats more than twice; a first ending already
       // says the section comes round again, so it carries no count.
       if (bar.repeatEnd && bar.repeatEnd > 2 && !bar.ending) { text(S, rx, y, `x${bar.repeatEnd}`, 11, { anchor: "end", weight: 700, k: "header" }); rx -= 26; }
-      if (bar.text) text(S, rx, y, bar.text, 10, { anchor: "end", italic: true, k: "header" });
+      // Text such as "let ring" belongs to this bar, so it starts over the
+      // first beat; when the section label or tempo mark already reaches
+      // past that point it follows them with a gap instead of overlapping.
+      if (bar.text) text(S, Math.max(xAt(F(0)), hx), y, bar.text, 10, { italic: true, k: "header" });
     });
     if (opts.counts && !bar.simile) counts.push((y) => drawCounts(S, bar, ts, xAt, y));
-    if (bar.dynamic) dyn.push({ x: xAt(F(0)) - 4, s: DYN_GLYPH[bar.dynamic] ?? bar.dynamic });
+    edges.push({ bx, barW, showTs, repeatEnd: !!bar.repeatEnd, last });
+    const voiceEnds = new Map<"up" | "down", VoiceEnds>();
+    ends.push(voiceEnds);
 
-    if (bar.simile) { simileSign(S, bx + padL + (barW - padL - padR) / 2, top); continue; }
-
-    const single = bar.voices.length === 1;
-    bar.voices.forEach((voice) => {
-      const placed = placeVoice(voice);
-      engraveVoice(S, chart, placed, voice.stem, ts, top, xAt, { single, len }, stick);
-    });
+    const bodyStart = S.length, stickStart = stick.length;
+    if (!bar.simile) {
+      const single = bar.voices.length === 1;
+      bar.voices.forEach((voice) => {
+        const placed = placeVoice(voice);
+        voiceEnds.set(voice.stem, engraveVoice(S, chart, placed, voice.stem, ts, top, xAt, { single, len }, stick));
+      });
+    } else simileSign(S, bx + padL + (barW - padL - padR) / 2, top);
+    // the dynamic hugs the lowest ink of its own bar: kick stems, down-voice rests, or the staff bottom
+    if (bar.dynamic) dyn.push({ x: xAt(F(0)) - 4, s: DYN_GLYPH[bar.dynamic] ?? bar.dynamic, stick: stick.length > stickStart, bottom: Math.max(top + 4 * SP, bounds(S.slice(bodyStart)).maxY) });
   }
 
-  // rows outside the staff, positioned from the measured body
+  // ties that leave a bar: to the next bar's matching note, or to the barline
+  for (let k = 0; k < ends.length; k++) {
+    const e = edges[k]!;
+    const edgeX = e.bx + e.barW - (e.repeatEnd ? 10 : e.last ? 9 : 3);
+    for (const [stem, v] of ends[k]!) {
+      const dir = stem;
+      if (v.last?.p.tie) {
+        const next = ends[k + 1]?.get(stem)?.first;
+        v.last.p.notes.forEach((n, i) => {
+          const j = next ? next.p.notes.findIndex((m) => m.drum === n.drum) : -1;
+          const y = v.last!.ys[i]!;
+          if (next && j >= 0) tieArc(S, v.last!.x + 6, y, next.x - 6, next.ys[j]!, dir);
+          else tieArc(S, v.last!.x + 6, y, edgeX, y, dir);
+        });
+      }
+      // a tie that arrived over a system break: a half arc from the left edge into the first note
+      if (k === 0 && a > 0 && v.first) {
+        const from = tiedOut(chart.bars[a - 1]!, stem);
+        const startX = e.bx + (e.showTs ? 30 : -10);
+        v.first.p.notes.forEach((n, i) => { if (from.has(n.drum)) tieArc(S, Math.max(startX, v.first!.x - 20), v.first!.ys[i]!, v.first!.x - 6, v.first!.ys[i]!, dir); });
+      }
+    }
+  }
+
+  // rows outside the staff, positioned from the measured body. Sticking is one
+  // row for the system; a dynamic sits under the sticking of its own bar when
+  // that bar has any, otherwise just under its own bar's lowest shape.
   const body = bounds(S);
-  if (stick.length) {
-    const stickY = Math.max(top + (hasDown ? 72 : 48), body.maxY + 10);
-    stick.forEach((s) => text(S, s.x, stickY, s.s, 9, { anchor: "middle" }));
-    dyn.forEach((d) => text(S, d.x, stickY + 14, d.s, 12, { serif: true, italic: true, weight: 700 }));
-  } else {
-    const dynY = Math.max(top + 4 * SP + 16, body.maxY + 14);
-    dyn.forEach((d) => text(S, d.x, dynY, d.s, 12, { serif: true, italic: true, weight: 700 }));
-  }
+  const stickY = Math.max(top + (hasDown ? 72 : 48), body.maxY + 10);
+  stick.forEach((s) => text(S, s.x, stickY, s.s, 9, { anchor: "middle" }));
+  dyn.forEach((d) => text(S, d.x, d.stick ? stickY + 14 : Math.max(top + 4 * SP + 16, d.bottom + 14), d.s, 12, { serif: true, italic: true, weight: 700 }));
   // Rows above the staff hug the tallest ink in the system; a bare staff
   // (simile bars, rests only) keeps just 24px of air instead of stem height.
   const bare = body.minY >= top - 2;
@@ -504,10 +536,34 @@ function headKind(chart: Chart, n: Note) {
   return { def, kind };
 }
 
+/** First and last struck events of a voice in one bar, for ties that cross the barline. */
+interface VoiceEnds { first: NoteGeo | null; last: NoteGeo | null }
+
+/** Drums of the last struck event of the given voice in a bar when that event is tied onward. */
+function tiedOut(bar: Bar, stem: "up" | "down"): Set<string> {
+  const out = new Set<string>();
+  if (bar.simile) return out;
+  const v = bar.voices.find((x) => x.stem === stem);
+  if (!v) return out;
+  const notes = placeVoice(v).filter((p) => !p.rest);
+  const last = notes[notes.length - 1];
+  if (last?.tie) last.notes.forEach((n) => out.add(n.drum));
+  return out;
+}
+
+/**
+ * A tie: a shallow arc on the side away from the stem, from (x1, y1) to
+ * (x2, y2). Both ends may be the same y (a half arc to or from a barline).
+ */
+function tieArc(S: Shapes, x1: number, y1: number, x2: number, y2: number, dir: "up" | "down") {
+  const off = dir === "up" ? 8 : -8;
+  S.push({ t: "path", fill: false, w: 1.3, d: `M${x1},${y1 + off * 0.6} Q${(x1 + x2) / 2},${(y1 + y2) / 2 + off * 1.6} ${x2},${y2 + off * 0.6}` });
+}
+
 function engraveVoice(
   S: Shapes, chart: Chart, placed: Placed[], dir: "up" | "down", ts: TimeSignature, top: number,
   xAt: (p: Frac) => number, o: { single: boolean; len: Frac }, stick: { x: number; s: string }[],
-) {
+): VoiceEnds {
   const sign = dir === "up" ? -1 : 1;
   // Rest rows. A lone voice rests mid-staff: the whole rest hangs from the
   // 4th line (top + SP), the half rest sits on the middle line. In two voices
@@ -524,7 +580,7 @@ function engraveVoice(
   if (placed.length === 1 && placed[0]!.rest && placed[0]!.len.eq(o.len)) {
     const x = xAt(o.len.div(2));
     wholeRest(S, x, wholeLine); ledger(x, wholeLine);
-    return;
+    return { first: null, last: null };
   }
 
   const groups = beamGroups(placed, ts);
@@ -631,19 +687,19 @@ function engraveVoice(
     }
   }
 
-  // ties: connect to the next event that strikes the same drum
+  // ties inside the bar: connect to the next event that strikes the same
+  // drum. A tie on the bar's last event is drawn by the system, which knows
+  // the next bar and the barline.
   allGeo.forEach((g, i) => {
     if (!g.p.tie) return;
     const next = allGeo[i + 1];
     if (!next) return;
     g.p.notes.forEach((n, k) => {
       const j = next.p.notes.findIndex((m) => m.drum === n.drum);
-      if (j < 0) return;
-      const y1 = g.ys[k]!, y2 = next.ys[j]!;
-      const off = dir === "up" ? 8 : -8;
-      S.push({ t: "path", fill: false, w: 1.3, d: `M${g.x + 6},${y1 + off * 0.6} Q${(g.x + next.x) / 2},${(y1 + y2) / 2 + off * 1.6} ${next.x - 6},${y2 + off * 0.6}` });
+      if (j >= 0) tieArc(S, g.x + 6, g.ys[k]!, next.x - 6, next.ys[j]!, dir);
     });
   });
+  return { first: allGeo[0] ?? null, last: allGeo[allGeo.length - 1] ?? null };
 }
 
 interface TupletGeo { geos: NoteGeo[]; rests: Placed[]; beamed: boolean; bracket: boolean; actual: number; actualCount: () => number }

@@ -375,24 +375,28 @@ describe("notation: clef, time signature, repeat", () => {
 
 describe("notation: width floor", () => {
   const c = fixture("example-ghost-groove.chart.json");
-  it("fits the two-voice reference at 390 with its labels, and otherwise drops the column or grows the page", () => {
+  it("keeps the label column at every width and grows the page only when the widest bar cannot fit beside it", () => {
     const e = engrave(c, { width: 390, counts: true, labels: true });
     expect(texts(e.shapes).filter((t) => t.k === "label").length).toBe(e.drums.length);
     expect(e.width).toBe(390);
     // the floor is honest: every onset gap of the densest bar keeps the table minimum and nothing spills past the page
     expectHonestGaps(c, e);
     expect(bounds(e.shapes).maxX).toBeLessThanOrEqual(e.width);
-    // a bar too dense for the page first loses the label column, then grows the page so the host scrolls
+    // labels asked for are always drawn; a bar too dense for the page beside them grows the page so the host scrolls
     const g = fixture("catalogue/5-gospel-fill-hihat-foot.chart.json");
-    const tight = engrave(g, { width: 390, counts: true, labels: true });
-    expect(texts(tight.shapes).filter((t) => t.k === "label").length).toBe(0);
-    expect(tight.width).toBe(390);
-    const grown = engrave(g, { width: 300, counts: true, labels: true });
-    expect(grown.width).toBeGreaterThan(300);
-    expectHonestGaps(g, grown);
-    expect(bounds(grown.shapes).maxX).toBeLessThanOrEqual(grown.width);
-    // and the label column returns once the page is wide enough for it
-    expect(texts(engrave(c, { width: 480, labels: true }).shapes).filter((t) => t.k === "label").length).toBe(engrave(c, { width: 480 }).drums.length);
+    for (const width of [300, 390, 480]) {
+      const t = engrave(g, { width, counts: true, labels: true });
+      expect(texts(t.shapes).filter((x) => x.k === "label").length).toBe(t.drums.length);
+      expect(t.width).toBeGreaterThanOrEqual(width);
+      expectHonestGaps(g, t);
+      expect(bounds(t.shapes).maxX).toBeLessThanOrEqual(t.width);
+    }
+    expect(engrave(g, { width: 390, counts: true, labels: true }).width).toBeGreaterThan(390);
+    // and no growth when the chart fits, with or without the column
+    expect(engrave(g, { width: 390, counts: true }).width).toBe(390);
+    const wide = engrave(c, { width: 480, labels: true });
+    expect(wide.width).toBe(480);
+    expect(texts(wide.shapes).filter((t) => t.k === "label").length).toBe(wide.drums.length);
   });
   it("keeps ghost parentheses clear of the next notehead", () => {
     for (const width of [390, 480, 860]) {
@@ -495,9 +499,10 @@ describe("layout: proportional spacing", () => {
       for (let k = 1; k < members.length; k++) expect(members[k]! - members[k - 1]!).toBeCloseTo(members[1]! - members[0]!, 6);
     }
   });
-  it("keeps the sextuplet catalogue charts on a 390 page", () => {
+  it("keeps the sextuplet catalogue charts on a 390 page, growing it only for labels beside a bar that needs the room", () => {
     expect(engrave(sext, { width: 390, counts: true, labels: true }).width).toBe(390);
-    expect(engrave(gospel, { width: 390, counts: true, labels: true }).width).toBe(390);
+    expect(engrave(gospel, { width: 390, counts: true }).width).toBe(390);
+    expect(engrave(gospel, { width: 390, counts: true, labels: true }).width).toBeGreaterThan(390);
   });
   it("lets the ghost groove's simile bar share a system with the bar it repeats", () => {
     // at phone width the label column costs the pairing, so the phone case is without labels
@@ -570,5 +575,130 @@ describe("layout: proportional spacing", () => {
     expect(over.map((t) => t.s)).toEqual(["1", "+", "2", "+", "3", "+", "4", "+"]);
     const on = new Set(onsetsOf(gospel, 3).map((p) => b.xAt(p).toFixed(6)));
     over.forEach((t) => expect(on.has(t.x.toFixed(6))).toBe(true));
+  });
+});
+
+// ---- ties, text, dynamics ------------------------------------------------------
+
+/** Tie arcs: open 1.3px single-quadratic paths (rest hooks are cubic). Returns start, control and end points. */
+const TIE_RE = /^M([-\d.]+),([-\d.]+) Q([-\d.]+),([-\d.]+) ([-\d.]+),([-\d.]+)$/;
+const tieArcs = (shapes: Shapes) => shapes.filter((s): s is Extract<Shape, { t: "path" }> => s.t === "path" && !s.fill && s.w === 1.3 && TIE_RE.test(s.d))
+  .map((s) => { const m = TIE_RE.exec(s.d)!; return { x1: +m[1]!, y1: +m[2]!, cx: +m[3]!, cy: +m[4]!, x2: +m[5]!, y2: +m[6]! }; });
+const within = (b: BarBox) => (a: { x1: number; y1: number }) => a.x1 >= b.x - 30 && a.x1 <= b.x + b.w && a.y1 >= b.y && a.y1 <= b.y + b.h;
+
+describe("notation: ties across the barline", () => {
+  const sheet = fixture("conventions-sheet.chart.json");
+  it("connects bar 20's last crash to bar 21's first crash when both share a system", () => {
+    const e = engrave(sheet, { width: 1100, counts: true, labels: true });
+    const b20 = e.boxes[19]!, b21 = e.boxes[20]!;
+    expect(b21.y).toBe(b20.y);
+    const arcs = tieArcs(e.shapes).filter(within(b20)).sort((p, q) => p.x1 - q.x1);
+    expect(arcs.length).toBe(2);
+    // beat 1 to beat 2 inside the bar, below the heads (stems up), on the crash line
+    const crashY = b20.staffTop - SP;
+    expect(arcs[0]!.x1).toBeCloseTo(b20.xAt(F(0)) + 6, 6); expect(arcs[0]!.x2).toBeCloseTo(b20.xAt(F(1, 4)) - 6, 6);
+    expect(arcs[0]!.y1).toBeCloseTo(crashY + 4.8, 6); expect(arcs[0]!.cy).toBeGreaterThan(arcs[0]!.y1);
+    // beat 4 across the barline to bar 21's first note
+    expect(arcs[1]!.x1).toBeCloseTo(b20.xAt(F(3, 4)) + 6, 6); expect(arcs[1]!.x2).toBeCloseTo(b21.xAt(F(0)) - 6, 6);
+    expect(arcs[1]!.x2).toBeGreaterThan(b20.x + b20.w);
+    expect(arcs[1]!.y2).toBeCloseTo(crashY + 4.8, 6);
+  });
+  it("ends a tie at the barline when the next bar does not strike the drum, or when the bar closes the chart", () => {
+    const crash = (tie?: true) => ({ dur: "1/4" as const, notes: [{ drum: "crash" }], ...(tie ? { tie: true as const } : {}) });
+    const snare = { dur: "1/4" as const, notes: [{ drum: "snare" }] };
+    const c = bars({ voices: [{ stem: "up", events: [snare, snare, snare, crash(true)] }] }, { voices: [{ stem: "up", events: [snare, snare, snare, crash(true)] }] });
+    const e = engrave(c, { width: 700 });
+    const [b1, b2] = [e.boxes[0]!, e.boxes[1]!];
+    expect(b2.y).toBe(b1.y);
+    const a1 = tieArcs(e.shapes).filter(within(b1)), a2 = tieArcs(e.shapes).filter(within(b2));
+    expect(a1.length).toBe(1); expect(a2.length).toBe(1);
+    // a short arc from the crash toward the barline, stopping before it
+    expect(a1[0]!.x1).toBeCloseTo(b1.xAt(F(3, 4)) + 6, 6);
+    expect(a1[0]!.x2).toBeGreaterThan(a1[0]!.x1 + 10); expect(a1[0]!.x2).toBeLessThan(b1.x + b1.w);
+    expect(a1[0]!.y2).toBe(a1[0]!.y1);
+    // the final barline is double, so the arc stops short of it too
+    expect(a2[0]!.x2).toBeLessThan(b2.x + b2.w - 6); expect(a2[0]!.x2).toBeGreaterThan(a2[0]!.x1 + 10);
+  });
+  it("splits a tie over a system break into an outgoing and an incoming half arc", () => {
+    const crash = (tie?: true) => ({ dur: "1/4" as const, notes: [{ drum: "crash" }], ...(tie ? { tie: true as const } : {}) });
+    const snare = { dur: "1/4" as const, notes: [{ drum: "snare" }] };
+    const c = bars({ voices: [{ stem: "up", events: [snare, snare, snare, crash(true)] }] }, { voices: [{ stem: "up", events: [crash(), snare, snare, snare] }] });
+    const e = engrave(c, { width: 320 });
+    const [b1, b2] = [e.boxes[0]!, e.boxes[1]!];
+    expect(b2.y).toBeGreaterThan(b1.y);
+    const out = tieArcs(e.shapes).filter(within(b1)), inc = tieArcs(e.shapes).filter(within(b2));
+    expect(out.length).toBe(1); expect(inc.length).toBe(1);
+    expect(out[0]!.x1).toBeCloseTo(b1.xAt(F(3, 4)) + 6, 6); expect(out[0]!.x2).toBeLessThan(b1.x + b1.w); expect(out[0]!.x2).toBeGreaterThan(out[0]!.x1 + 10);
+    // the incoming half arrives at the first note from the system's left edge, clear of the clef
+    expect(inc[0]!.x2).toBeCloseTo(b2.xAt(F(0)) - 6, 6);
+    expect(inc[0]!.x1).toBeLessThan(inc[0]!.x2 - 8); expect(inc[0]!.x1).toBeGreaterThanOrEqual(b2.x - 10);
+    expect(inc[0]!.y1).toBeCloseTo(b2.staffTop - SP + 4.8, 6);
+    // no arc arrives when the previous bar did not tie onward
+    const plain = engrave(bars({ voices: [{ stem: "up", events: [snare, snare, snare, crash()] }] }, { voices: [{ stem: "up", events: [crash(), snare, snare, snare] }] }), { width: 320 });
+    expect(tieArcs(plain.shapes).length).toBe(0);
+  });
+});
+
+describe("notation: bar text", () => {
+  it("starts over the bar's first beat, after the section label when there is one", () => {
+    const sheet = fixture("conventions-sheet.chart.json");
+    const e = engrave(sheet, { width: 1100, counts: true, labels: true });
+    const b = e.boxes[34]!;
+    const t = texts(e.shapes).find((x) => x.s === "let ring")!;
+    expect(t.anchor).toBeUndefined();
+    expect(t.x).toBeGreaterThanOrEqual(b.xAt(F(0)));
+    expect(t.x).toBeLessThan(b.x + b.w / 2);
+    const section = texts(e.shapes).find((x) => x.s === "Text")!;
+    expect(t.x).toBeGreaterThanOrEqual(section.x + section.s.length * 6.5);
+    expect(t.y).toBe(section.y);
+    // without a section label the text sits exactly on the first onset
+    // without a section label (and past bar 1's tempo mark) the text sits exactly on the first onset
+    const bare = engrave(bars(restBar(), { text: "let ring", voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "crash" }] }, { dur: "1/2", dots: 1, rest: true }] }] }), { width: 700, counts: true });
+    const lr = texts(bare.shapes).find((x) => x.s === "let ring")!;
+    expect(bare.boxes[1]!.y).toBe(bare.boxes[0]!.y);
+    expect(lr.x).toBeCloseTo(bare.boxes[1]!.xAt(F(0)), 6);
+    expect(lr.k).toBe("header");
+  });
+  it("keeps the ghost groove's build direction over the fill it belongs to", () => {
+    const e = engrave(fixture("example-ghost-groove.chart.json"), { width: 760 });
+    const fill = e.boxes[2]!;
+    const t = texts(e.shapes).find((x) => x.s === "build")!;
+    expect(t.x).toBeGreaterThanOrEqual(fill.xAt(F(0)));
+    expect(t.x).toBeLessThan(fill.x + fill.w / 2);
+  });
+});
+
+describe("notation: dynamics hug their bar", () => {
+  it("keeps pp under its own staff when another bar in the system has sticking", () => {
+    const stuck = { voices: [{ stem: "up" as const, events: ["R", "L", "R", "R", "L", "R", "L", "L"].map((s) => ({ dur: "1/8" as const, notes: [{ drum: "snare", sticking: s as "R" | "L" }] })) }], dynamic: "ff" as const };
+    const quiet = { voices: [{ stem: "up" as const, events: Array.from({ length: 4 }, () => ({ dur: "1/4" as const, notes: [{ drum: "snare" }] })) }], dynamic: "pp" as const };
+    const e = engrave(bars(stuck, quiet), { width: 700 });
+    const [b1, b2] = [e.boxes[0]!, e.boxes[1]!];
+    expect(b2.y).toBe(b1.y);
+    const ff = texts(e.shapes).find((t) => t.s === "ff")!, pp = texts(e.shapes).find((t) => t.s === "pp")!;
+    const stickY = texts(e.shapes).find((t) => t.s === "R")!.y;
+    expect(ff.y).toBe(stickY + 14);
+    expect(pp.y).toBe(b2.staffTop + 4 * SP + 16);
+    expect(pp.y).toBeLessThan(ff.y);
+    expect(pp.x).toBeCloseTo(b2.xAt(F(0)) - 4, 6);
+    // the same two bars in the sheet: pp and ff share a system with the sticking bar and sit 20px above its row
+    const sheet = engrave(fixture("conventions-sheet.chart.json"), { width: 1100, counts: true, labels: true });
+    const sPP = texts(sheet.shapes).find((t) => t.s === "pp")!, sR = texts(sheet.shapes).filter((t) => t.s === "R");
+    const b32 = sheet.boxes[31]!;
+    expect(sR.some((t) => t.y > b32.y && t.y < b32.y + b32.h)).toBe(true);
+    expect(sPP.y).toBe(b32.staffTop + 4 * SP + 16);
+  });
+  it("sits below the kick stems of a two-voice bar", () => {
+    const two = { dynamic: "mf" as const, voices: [
+      { stem: "up" as const, events: Array.from({ length: 4 }, () => ({ dur: "1/4" as const, notes: [{ drum: "hihat" }] })) },
+      { stem: "down" as const, events: Array.from({ length: 4 }, () => ({ dur: "1/4" as const, notes: [{ drum: "kick" }] })) },
+    ] };
+    const e = engrave(bars(two, restBar()), { width: 700 });
+    const mf = texts(e.shapes).find((t) => t.s === "mf")!;
+    const b = e.boxes[0]!;
+    const stemEnd = Math.max(...e.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1.3 && s.x1 > b.x && s.x1 < b.x + b.w).map((s) => Math.max(s.y1, s.y2)));
+    // 14px under the stem's ink (bounds pads a line by half its width)
+    expect(mf.y).toBeCloseTo(stemEnd + 0.65 + 14, 6);
+    expect(mf.y).toBeGreaterThan(b.staffTop + 4 * SP + 16);
   });
 });

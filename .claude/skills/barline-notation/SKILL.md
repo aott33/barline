@@ -30,11 +30,11 @@ china -1.5, crash -1 (ledger line), splash -1, hihat -0.5, ride 0, tom1 0.5, tom
 
 ## Articulations
 
-accent > and marcato ^ above the stem end (below for down stems); ghost in parentheses; flam one grace note with a slash, drag two beamed grace notes, ruff three; rimshot a slash through the head; cross-stick x head on the snare line; rim a circled head; open hi-hat o, half-open ø, closed +; ride bell diamond; choke a small apostrophe after the note; dead stroke +; buzz roll z on the stem; single or double tremolo slashes; sticking R and L below the staff; dynamics pp to ff below the staff at the bar start.
+accent > and marcato ^ above the stem end (below for down stems); ghost in parentheses; flam one grace note with a slash, drag two beamed grace notes, ruff three; rimshot a slash through the head; cross-stick x head on the snare line; rim a circled head; open hi-hat o, half-open ø, closed +; ride bell diamond; choke a small apostrophe after the note; dead stroke + above the note (same mark as the closed hi-hat); buzz roll z on the stem; single or double tremolo slashes; sticking R and L below the staff; dynamics pp to ff below the staff at the bar start.
 
 ## Structure
 
-Section labels italic above the bar. Tempo mark (quarter = bpm) at the first bar and at changes. Time signature at bar 1 and at changes. Repeat barlines with dots; "xN" above the closing repeat when N is more than 2; first and second endings with brackets; one-bar repeat sign for `simile` bars, which still carry their full content. Counts above the staff are optional and derived: "1 + 2 +" for eighths, "1 e + a" for sixteenths.
+Section labels italic above the bar. Tempo mark (quarter = bpm) at the first bar and at changes. Time signature at bar 1 and at changes. Repeat barlines with dots; "xN" above the closing repeat when N is more than 2; first and second endings with brackets; one-bar repeat sign for `simile` bars, which still carry their full content; the sign sits beside the bar it repeats whenever the width allows, never opening a system on its own if it can be avoided. Counts above the staff are optional and derived: "1 + 2 +" for eighths, "1 e + a" for sixteenths; a beat that mixes sixteenths with a triplet or sextuplet gets its number, and a plus only where a voice plays.
 
 ## Time
 
