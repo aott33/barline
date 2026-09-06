@@ -17,6 +17,13 @@ import type { AccountActions, AccountState } from "./useAccount";
  * outbox, pulls everything, applies remote records that are newer, queues
  * local ones that are newer, and pushes again. Signed out, nothing runs and
  * no backend call is made.
+ *
+ * A flush is a chain of awaits, and the user can change under it: another
+ * tab signs out, or a second person signs in on the same device. Every
+ * sign-in and sign-out bumps a generation counter; a flush that finds the
+ * counter moved after an await stops without touching state or storage. The
+ * backend is the second guard: every push names the user it is for and is
+ * refused when the session belongs to someone else.
  */
 
 export interface Timers {
@@ -66,6 +73,13 @@ export interface AccountController {
   /** The outbox as held, for tests. */
   outbox(): Outbox;
 }
+
+/** Where the "check your email" step is kept, so an installed app evicted while the user reads mail comes back to the code form. */
+export const SIGNIN_KEY = "barline.signin.v1";
+/** How long a sent code is worth waiting for. The server's expiry is longer; a stale form is worse than asking again. */
+export const CODE_TTL_MS = 10 * 60_000;
+
+interface PendingSignIn { email: string; codeSentAt: number }
 
 const SIGNED_OUT: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
 
@@ -118,6 +132,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
   let debounce: unknown = null;
   let retry: unknown = null;
   let attempt = 0;
+  /** Bumped on every sign-in and sign-out; a flush that sees it move after an await belongs to a session that is over. */
+  let generation = 0;
   /** Whether the reconcile for the current sign-in has run; before it the flush pulls first, so old local writes never overwrite the account. */
   let reconciled = false;
   /** Slots the account refused with a 403 this sign-in. Reconcile would queue them again every pull, so they are skipped until the next sign-in. */
@@ -130,20 +146,51 @@ export function createAccountController(deps: ControllerDeps): AccountController
     if (h !== null) timers.clearTimeout(h);
   };
 
+  // The persisted "check your email" step.
+
+  function readPendingSignIn(): PendingSignIn | null {
+    if (!storage) return null;
+    try {
+      const raw = storage.getItem(SIGNIN_KEY);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      const { email, codeSentAt } = parsed as { email?: unknown; codeSentAt?: unknown };
+      if (typeof email !== "string" || !email || typeof codeSentAt !== "number" || !Number.isFinite(codeSentAt)) return null;
+      const age = clock() - codeSentAt;
+      return age >= 0 && age < CODE_TTL_MS ? { email, codeSentAt } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writePendingSignIn(pending: PendingSignIn | null): void {
+    if (!storage) return;
+    try {
+      if (pending) storage.setItem(SIGNIN_KEY, JSON.stringify(pending));
+      else storage.removeItem(SIGNIN_KEY);
+    } catch {
+      /* the step lives in memory only */
+    }
+  }
+
   // Sign-in state.
 
   function becomeSignedIn(user: AuthUser): void {
     if (state.status === "signed_in" && state.user?.id === user.id) return;
+    generation += 1;
     reconciled = false;
     refused.clear();
     attempt = 0;
     clearTimer(retry);
     retry = null;
+    writePendingSignIn(null);
     set({ status: "signed_in", user, error: null, sync: online() ? "idle" : "offline", lastSyncedAt: null });
     void flush();
   }
 
   function becomeSignedOut(error: string | null = null): void {
+    generation += 1;
     clearTimer(debounce);
     clearTimer(retry);
     debounce = retry = null;
@@ -152,6 +199,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
     set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null });
   }
 
+  // An auth change from elsewhere (another tab signing out, or deleting the account) ends the session here. Entries
+  // queued for that user stay in the outbox: this tab cannot tell a sign-out from a deletion, and a deleted user's
+  // entries are never sent because nobody can sign in as that user again. Only deleteAccount here clears them.
   const onAuthChange = (user: AuthUser | null) => {
     if (user) becomeSignedIn(user);
     else if (state.status === "signed_in") becomeSignedOut();
@@ -177,55 +227,70 @@ export function createAccountController(deps: ControllerDeps): AccountController
 
   // Flushing.
 
-  /** Runs a backend call; on a 401 asks auth for the user again and retries once. A vanished user ends the session. */
+  /** Runs a backend call; on a 401 asks auth for a fresh token and retries once. A session the server no longer knows ends the sign-in. */
   async function call<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
       if (failurePlan(kindOf(e), false) !== "refresh") throw e;
-      const user = await auth.getUser();
+      const user = await auth.refresh();
       if (!user) throw new SyncError("signed_out", "the session has ended");
       return await fn();
     }
   }
 
-  function pushBatch(batch: PushBatch): Promise<void> {
+  function pushBatch(batch: PushBatch, userId: string): Promise<void> {
     const { entries } = batch;
     switch (batch.type) {
       case "preferences": {
         const prefs = entries.flatMap((e) => (e.type === "preferences" ? [e.record] : []));
-        return data.pushPreferences(prefs[prefs.length - 1]!);
+        return data.pushPreferences(prefs[prefs.length - 1]!, userId);
       }
-      case "chart": return data.pushChartSettings(entries.flatMap((e) => (e.type === "chart" ? [e.record] : [])));
-      case "favourite": return data.pushFavourites(entries.flatMap((e) => (e.type === "favourite" ? [e.record] : [])));
-      case "session": return data.appendPracticeSessions(entries.flatMap((e) => (e.type === "session" ? [e.record] : [])));
+      case "chart": return data.pushChartSettings(entries.flatMap((e) => (e.type === "chart" ? [e.record] : [])), userId);
+      case "favourite": return data.pushFavourites(entries.flatMap((e) => (e.type === "favourite" ? [e.record] : [])), userId);
+      case "session": return data.appendPracticeSessions(entries.flatMap((e) => (e.type === "session" ? [e.record] : [])), userId);
     }
   }
 
-  /** Sends this user's queue, one call per record type. A 403 drops that batch and reports it; anything else stops the flush. */
-  async function pushAll(userId: string): Promise<void> {
+  /**
+   * Sends this user's queue, one call per record type. A 403 drops that
+   * batch and reports it; anything else stops the flush. Sent entries leave
+   * the outbox even if the session changed meanwhile: the backend only
+   * accepts a push for the user it names, so a sent batch did land under the
+   * right account. Everything else stops as soon as the generation moves.
+   */
+  async function pushAll(userId: string, gen: number): Promise<void> {
     for (const batch of batches(entriesFor(outbox, userId))) {
       try {
-        await call(() => pushBatch(batch));
+        await call(() => pushBatch(batch, userId));
         outbox = withoutEntries(outbox, batch.entries);
         persist();
       } catch (e) {
-        if (failurePlan(kindOf(e), true) !== "drop") throw e;
+        if (gen !== generation || failurePlan(kindOf(e), true) !== "drop") throw e;
         outbox = withoutEntries(outbox, batch.entries);
         for (const entry of batch.entries) refused.add(entryKey(entry));
         persist();
         report(`sync: dropped ${batch.entries.length} ${batch.type} write(s) the account refused`, e);
         set({ error: MESSAGES.dropped });
       }
+      if (gen !== generation) return;
     }
   }
 
-  /** Pull, then per record: both sides latest wins; only local push; only remote apply. Stale queued writes are dropped. */
+  /**
+   * Pull, then per record: both sides latest wins; only local push; only
+   * remote apply. A local copy that is newer only by its stamp adopts the
+   * remote stamp instead (a clock ahead of the server's clamp would otherwise
+   * push it on every flush), and any queued write for that slot goes with
+   * it. Stale queued writes are dropped.
+   */
   function applyRemote(userId: string, remote: SyncSnapshot): void {
     const local = { preferences: readPreferencesRecord(storage), chartSettings: listChartRecords(storage), favourites: [] };
     const plan = reconcile(local, remote);
     if (plan.apply.preferences) applyRemotePreferences(storage, plan.apply.preferences, clock);
     for (const r of plan.apply.chartSettings) applyRemoteChartSettings(storage, r, clock);
+    if (plan.adopt.preferences) applyRemotePreferences(storage, plan.adopt.preferences, clock, { force: true });
+    for (const r of plan.adopt.chartSettings) applyRemoteChartSettings(storage, r, clock, { force: true });
     // Favourites and practice sessions have no local store until slices 3 and 4; the engine already handles them.
     const { stale } = dropStale(entriesFor(outbox, userId), remote);
     outbox = withoutEntries(outbox, stale);
@@ -237,35 +302,49 @@ export function createAccountController(deps: ControllerDeps): AccountController
     persist();
   }
 
+  function scheduleRetry(): void {
+    retry = timers.setTimeout(() => {
+      retry = null;
+      void flush();
+    }, backoffDelay(attempt++));
+  }
+
   async function run(): Promise<void> {
     const user = state.user;
     if (state.status !== "signed_in" || !user) return;
+    const gen = generation;
     clearTimer(retry);
     retry = null;
     if (!online()) {
+      // The online event usually brings the flush back; the timer covers a device that never fires it.
       set({ sync: "offline" });
+      scheduleRetry();
       return;
     }
     set({ sync: "syncing" });
     try {
-      if (reconciled) await pushAll(user.id);
+      if (reconciled) {
+        await pushAll(user.id, gen);
+        if (gen !== generation) return;
+      }
       const remote = await call(() => data.pullAll());
+      if (gen !== generation) return;
       applyRemote(user.id, remote);
       reconciled = true;
-      await pushAll(user.id);
+      await pushAll(user.id, gen);
+      if (gen !== generation) return;
       attempt = 0;
       set({ sync: "idle", lastSyncedAt: clock() });
     } catch (e) {
+      // A session that ended on purpose while this flush ran (sign-out, a switch to another user) reports nothing.
+      if (gen !== generation) return;
       const plan = failurePlan(kindOf(e), true);
       if (plan === "sign_out") {
         becomeSignedOut(MESSAGES.sessionEnded);
         return;
       }
       set({ sync: plan === "wait_offline" ? "offline" : "error" });
-      retry = timers.setTimeout(() => {
-        retry = null;
-        void flush();
-      }, backoffDelay(attempt++));
+      scheduleRetry();
     }
   }
 
@@ -310,6 +389,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       set({ status: "sending", email, error: null });
       try {
         await auth.requestCode(email);
+        writePendingSignIn({ email, codeSentAt: clock() });
         set({ status: "code_sent" });
       } catch (e) {
         set({ status: "signed_out", error: kindOf(e) === "offline" ? MESSAGES.offline : MESSAGES.sendFailed });
@@ -326,6 +406,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       }
     },
     cancelCode() {
+      writePendingSignIn(null);
       set({ status: "signed_out", error: null });
     },
     async signOut() {
@@ -338,16 +419,18 @@ export function createAccountController(deps: ControllerDeps): AccountController
     },
     async deleteAccount() {
       const user = state.user;
-      if (!user) return;
+      if (!user) return false;
       try {
         await auth.deleteAccount();
       } catch (e) {
         set({ error: kindOf(e) === "offline" ? MESSAGES.offline : MESSAGES.deleteFailed });
-        return;
+        return false;
       }
+      // The account is gone, so its queued writes have nowhere to go.
       outbox = withoutUser(outbox, user.id);
       persist();
       becomeSignedOut();
+      return true;
     },
     downloadData() {
       return data.pullAll();
@@ -371,6 +454,10 @@ export function createAccountController(deps: ControllerDeps): AccountController
       if (started) return;
       started = true;
       outbox = readOutbox(storage);
+      // A code was sent a moment ago and the page was reloaded (or the installed app evicted): back to the code form.
+      const pending = readPendingSignIn();
+      if (pending) set({ status: "code_sent", email: pending.email });
+      else writePendingSignIn(null);
       unsubscribes.push(auth.onChange(onAuthChange));
       unsubscribes.push(settings(onSettingsChange));
       windowEvents?.addEventListener("online", onOnline);

@@ -4,7 +4,7 @@ import { barContexts } from "barline-engrave";
 import { chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
 import { ACCOUNT_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage } from "../settings";
+import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PersonIcon } from "../icons";
 import { useAccount, type AccountState } from "../sync/useAccount";
 
@@ -17,13 +17,25 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ♩ ${s.bpm}` };
 }
 
+/** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */
+function useContinueFrom(charts: Chart[]) {
+  const [resume, setResume] = useState(() => continueFrom(charts));
+  useEffect(() => {
+    setResume(continueFrom(charts));
+    return subscribeSettings((change) => {
+      if (change.kind === "global" || change.chartId === loadGlobalSettings(safeStorage()).lastChartId) setResume(continueFrom(charts));
+    });
+  }, [charts]);
+  return resume;
+}
+
 export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
   useEffect(() => { document.title = "Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const shown = useMemo(() => filterCharts(charts, query, kind), [charts, query, kind]);
-  const resume = useMemo(() => continueFrom(charts), [charts]);
+  const resume = useContinueFrom(charts);
   const [account] = useAccount();
 
   return (

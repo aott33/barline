@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { PREFS_KEY, STORAGE_KEY, defaultSettings, saveGlobalSettings, saveSettings, subscribeSettings, DEFAULT_GLOBAL, type SettingsChange, type StorageLike } from "../settings";
+import { PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, saveGlobalSettings, saveSettings, subscribeSettings, DEFAULT_GLOBAL, type SettingsChange, type StorageLike } from "../settings";
 import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
-import { createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
+import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
 /**
  * The controller against the fakes, with an injected clock and timers. Time
@@ -182,8 +182,8 @@ describe("sign-in flow", () => {
         { chartId: "older-here", bpm: 60, loop: null, countMode: "counts", countIn: false, counts: true, barNumbers: false, updatedAt: 2_000 },
         { chartId: "newer-here", bpm: 60, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2_000 },
         { chartId: "remote-only", bpm: 120, loop: { a: 0, b: 3 }, countMode: "click", countIn: true, counts: false, barNumbers: true, updatedAt: 3_000 },
-      ]);
-      await h.data.pushPreferences({ guideLevel: 70, lastChartId: "remote-only", updatedAt: 2_000 });
+      ], "u1");
+      await h.data.pushPreferences({ guideLevel: 70, lastChartId: "remote-only", updatedAt: 2_000 }, "u1");
       h.data.signOut();
       h.data.calls.length = 0;
       changes.length = 0;
@@ -234,7 +234,7 @@ describe("local writes", () => {
     expect(h.state()).toMatchObject({ sync: "idle", lastSyncedAt: h.time.clock() });
   });
 
-  it("ignores remote-sourced changes and a device-only save that did not change the account record", async () => {
+  it("ignores remote-sourced changes and a re-save of unchanged content; a device-only change still notifies", async () => {
     const h = harness();
     h.controller.start();
     await h.signIn();
@@ -243,8 +243,48 @@ describe("local writes", () => {
     await h.time.advance(2_500);
     expect(h.controller.outbox()).toEqual([]);
     // The bridge applying a remote record notifies with source remote, which must not re-queue.
-    const { applyRemoteChartSettings } = await import("../settings");
-    applyRemoteChartSettings(h.storage, { chartId: "c1", bpm: 90, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: h.time.clock() + 5 });
+    const remoteStamp = h.time.clock() + 5;
+    applyRemoteChartSettings(h.storage, { chartId: "c1", bpm: 90, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: remoteStamp });
+    expect(h.controller.outbox()).toEqual([]);
+    // A screen re-saving what it just loaded from that remote apply is not a local write either: nothing is queued.
+    saveGlobalSettings(h.storage, DEFAULT_GLOBAL, h.time.clock);
+    await h.time.advance(2_500);
+    expect(h.controller.outbox()).toEqual([]);
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 90 }, h.time.clock);
+    saveGlobalSettings(h.storage, DEFAULT_GLOBAL, h.time.clock);
+    expect(h.controller.outbox()).toEqual([]);
+    // A device-only field changing is still a change the screens may care about, so it notifies; the queued record is the unchanged one.
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 90, labels: true }, h.time.clock);
+    expect(h.controller.outbox().map((e) => (e.type === "chart" ? [e.record.bpm, e.record.updatedAt] : null))).toEqual([[90, remoteStamp]]);
+  });
+
+  it("adopts the server's clamped stamp when the device clock runs ahead, instead of re-pushing the same record on every flush", async () => {
+    const h = harness();
+    // The server clock is ten minutes behind this device; its trigger clamps stamps to five minutes past its own time.
+    h.data.clampStamps(() => h.time.clock() - 600_000);
+    h.controller.start();
+    const user = await h.signIn();
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
+    saveGlobalSettings(h.storage, { ...DEFAULT_GLOBAL, guideLevel: 40 }, h.time.clock);
+    const written = h.time.clock();
+    await h.time.advance(2_500);
+    const clamped = written + 2_000 - 300_000; // the flush ran two seconds after the write, at the server's now plus five minutes
+    expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 100, updatedAt: clamped });
+    // The pull after the push saw a local copy "newer" by its stamp only: the device took the server's stamp and queued nothing.
+    expect(h.settingsAt("c1")).toMatchObject({ bpm: 100, updatedAt: clamped });
+    expect(JSON.parse(h.storage.data[PREFS_KEY]!)).toMatchObject({ guideLevel: 40, updatedAt: clamped });
+    expect(h.controller.outbox()).toEqual([]);
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    await h.controller.actions.syncNow();
+    expect(h.data.calls).toEqual(["pullAll", "pullAll"]); // and nothing is pushed again
+    // A real change still goes up, with its own (clamped) stamp.
+    await h.time.advance(60_000);
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 104 }, h.time.clock);
+    const changed = h.time.clock();
+    await h.time.advance(2_500);
+    expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 104, updatedAt: changed + 2_000 - 300_000 });
+    expect(h.settingsAt("c1")).toMatchObject({ bpm: 104, updatedAt: changed + 2_000 - 300_000 });
     expect(h.controller.outbox()).toEqual([]);
   });
 });
@@ -267,6 +307,30 @@ describe("network trouble", () => {
     expect(h.data.calls).toEqual(["pushChartSettings", "pullAll"]);
     expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 100 });
     expect(h.state()).toMatchObject({ sync: "idle", lastSyncedAt: h.time.clock() });
+    expect(h.time.pending()).toEqual([]); // the retry the offline branch had set is gone
+  });
+
+  it("while the device says offline, retries with backoff anyway, for a device that never fires the online event", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+    h.setOnline(false);
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
+    await h.time.advance(2_000);
+    expect(h.state().sync).toBe("offline");
+    expect(h.time.pending()).toEqual([2_000]);
+    await h.time.advance(2_000);
+    expect(h.data.calls).toEqual([]); // still offline: still no call
+    expect(h.time.pending()).toEqual([4_000]);
+    for (let i = 0; i < 12; i++) await h.time.advance(h.time.pending()[0]!);
+    expect(h.time.pending()).toEqual([300_000]); // capped
+    h.setOnline(true); // the network is back but no event arrives
+    await h.time.advance(300_000);
+    expect(h.data.calls).toEqual(["pushChartSettings", "pullAll"]);
+    expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ bpm: 100 });
+    expect(h.state().sync).toBe("idle");
+    expect(h.time.pending()).toEqual([]);
   });
 
   it("backs off from two seconds, doubling, when the backend is unreachable, and recovers", async () => {
@@ -306,7 +370,7 @@ describe("network trouble", () => {
     expect(h.controller.outbox()).toHaveLength(1);
   });
 
-  it("a 401 asks auth for the user again and retries once; a vanished session signs out", async () => {
+  it("a 401 refreshes the session and retries once; a session the server has dropped signs out", async () => {
     const h = harness();
     h.controller.start();
     const user = await h.signIn();
@@ -315,17 +379,35 @@ describe("network trouble", () => {
     h.data.failWith(401, { times: 1 });
     saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
     await h.time.advance(2_000);
-    expect(h.auth.calls).toEqual(["getUser"]);
+    expect(h.auth.calls).toEqual(["refresh"]); // a real refresh, not a look at the stored session
     expect(h.data.calls).toEqual(["pushChartSettings", "pushChartSettings", "pullAll"]);
     expect(h.data.rowsFor(user.id).chartSettings).toHaveLength(1);
     expect(h.state().sync).toBe("idle");
 
     h.data.failWith(401);
-    h.auth.setOffline(true); // getUser answers null: the session is gone
+    h.auth.failRefresh(true); // the server no longer knows the session
     saveSettings(h.storage, "c2", { ...defaults, bpm: 90 }, h.time.clock);
     await h.time.advance(2_000);
     expect(h.state()).toMatchObject({ status: "signed_out", sync: "off", error: "You were signed out. Sign in again to keep syncing." });
     expect(h.controller.outbox()).toHaveLength(1); // kept for the next sign-in
+    expect(h.time.pending()).toEqual([]); // no retry loop for a dead session
+  });
+
+  it("a 401 while the refresh cannot reach the server waits as offline; a 401 that outlives the refresh backs off", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.signIn();
+    h.data.failWith(401);
+    h.auth.setOffline(true);
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
+    await h.time.advance(2_000);
+    expect(h.state()).toMatchObject({ status: "signed_in", sync: "offline" });
+    expect(h.time.pending()).toEqual([2_000]);
+    h.auth.setOffline(false); // the refresh works but the data call still says 401: a server-side problem, retried with backoff
+    await h.time.advance(2_000);
+    expect(h.state()).toMatchObject({ status: "signed_in", sync: "error" });
+    expect(h.time.pending()).toEqual([4_000]);
+    expect(h.controller.outbox()).toHaveLength(1);
   });
 
   it("a 403 drops that write, reports it, and the rest of the flush goes on", async () => {
@@ -370,6 +452,101 @@ describe("network trouble", () => {
   });
 });
 
+describe("a user switch during a flush", () => {
+  it("never files the first user's queued write under the second, and keeps it queued for its owner", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    h.data.calls.length = 0;
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
+    h.data.setDelay(50); // real milliseconds: the push is in flight when the user changes
+    await h.time.advance(2_000);
+    expect(h.data.calls).toEqual(["pushChartSettings"]);
+    const b = { id: "user-b", email: "b@example.com" };
+    h.auth.setUser(b); // another tab, or a quick sign-out and sign-in as someone else
+    h.data.setDelay(10_000); // B's own flush must not land during this test
+    await new Promise((r) => setTimeout(r, 80));
+    expect(h.data.rowsFor(b.id).chartSettings).toEqual([]);
+    expect(h.data.rowsFor(a.id).chartSettings).toEqual([]);
+    expect(h.controller.outbox()).toEqual([expect.objectContaining({ type: "chart", userId: a.id })]);
+    expect(h.state()).toMatchObject({ status: "signed_in", user: { id: b.id }, error: null });
+  });
+
+  it("does not apply the first user's pull under the second, nor report a session that ended on purpose", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    h.data.signIn(a);
+    await h.data.pushChartSettings([{ chartId: "from-a", bpm: 66, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 1 }], a.id);
+    h.data.setDelay(50);
+    const flushing = h.controller.actions.syncNow(); // pullAll in flight
+    await h.controller.actions.signOut();
+    expect(h.state()).toMatchObject({ status: "signed_out", error: null });
+    await flushing;
+    await new Promise((r) => setTimeout(r, 80));
+    expect(h.state()).toMatchObject({ status: "signed_out", error: null, sync: "off" }); // no "You were signed out" for a deliberate sign-out
+    expect(h.settingsAt("from-a")).toBeUndefined(); // A's rows were never written to the device after the sign-out
+  });
+});
+
+describe("the code step survives a reload", () => {
+  it("remembers the address and the code form under barline.signin.v1 for ten minutes, and clears it on sign-in", async () => {
+    const h = harness();
+    h.controller.start();
+    h.controller.actions.setEmail(EMAIL);
+    await h.controller.actions.requestCode();
+    expect(JSON.parse(h.storage.data[SIGNIN_KEY]!)).toEqual({ email: EMAIL, codeSentAt: h.time.clock() });
+    h.controller.dispose();
+
+    // The installed app was evicted while the user read the email; a fresh controller comes back to the code form.
+    const again = harness({ initial: h.storage.data, clock: () => h.time.clock() + CODE_TTL_MS - 1 });
+    again.controller.start();
+    await settle();
+    expect(again.state()).toMatchObject({ status: "code_sent", email: EMAIL });
+    await again.controller.actions.verifyCode(again.auth.code); // the fake keeps the pending address across controllers? no: ask again
+    expect(again.state().status).toBe("code_sent"); // the wrong-code path: the fake had no pending code for this address
+    await again.controller.actions.requestCode();
+    await again.controller.actions.verifyCode(again.auth.code);
+    await settle();
+    expect(again.state().status).toBe("signed_in");
+    expect(SIGNIN_KEY in again.storage.data).toBe(false);
+  });
+
+  it("forgets it after ten minutes, on Use a different email, and when a session is already stored", async () => {
+    const h = harness();
+    h.controller.start();
+    h.controller.actions.setEmail(EMAIL);
+    await h.controller.actions.requestCode();
+    h.controller.dispose();
+
+    const late = harness({ initial: h.storage.data, clock: () => h.time.clock() + CODE_TTL_MS });
+    late.controller.start();
+    await settle();
+    expect(late.state()).toMatchObject({ status: "signed_out", email: "" });
+    expect(SIGNIN_KEY in late.storage.data).toBe(false);
+
+    const back = harness();
+    back.controller.start();
+    back.controller.actions.setEmail(EMAIL);
+    await back.controller.actions.requestCode();
+    back.controller.actions.cancelCode();
+    expect(SIGNIN_KEY in back.storage.data).toBe(false);
+
+    const stored = harness({ initial: { [SIGNIN_KEY]: JSON.stringify({ email: EMAIL, codeSentAt: 1_700_000_000_000 }) } });
+    stored.auth.setUser({ id: "u1", email: EMAIL });
+    stored.controller.start();
+    await settle();
+    expect(stored.state().status).toBe("signed_in");
+    expect(SIGNIN_KEY in stored.storage.data).toBe(false);
+
+    const corrupt = harness({ initial: { [SIGNIN_KEY]: "{not json" } });
+    corrupt.controller.start();
+    await settle();
+    expect(corrupt.state().status).toBe("signed_out");
+    expect(SIGNIN_KEY in corrupt.storage.data).toBe(false);
+  });
+});
+
 describe("two users on one device", () => {
   it("quarantines the first user's queued writes while the second is signed in, and sends them when the first returns", async () => {
     const h = harness();
@@ -411,7 +588,7 @@ describe("two users on one device", () => {
     await h.controller.actions.signOut();
     // Meanwhile another device wrote c1 later.
     h.data.signIn(a);
-    await h.data.pushChartSettings([{ chartId: "c1", bpm: 60, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2_000 }]);
+    await h.data.pushChartSettings([{ chartId: "c1", bpm: 60, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2_000 }], a.id);
     h.data.signOut();
     h.setOnline(true);
     await h.signIn("a@example.com");
@@ -422,7 +599,7 @@ describe("two users on one device", () => {
 });
 
 describe("account actions", () => {
-  it("deleteAccount removes the rows, clears that user's queue, and is signed out when it resolves; local settings stay", async () => {
+  it("deleteAccount removes the rows, clears that user's queue, and is signed out when it resolves true; local settings stay", async () => {
     const h = harness();
     h.controller.start();
     const user = await h.signIn();
@@ -432,7 +609,7 @@ describe("account actions", () => {
     h.setOnline(false);
     saveSettings(h.storage, "c1", { ...defaults, bpm: 104 }, h.time.clock);
     expect(h.controller.outbox()).toHaveLength(1);
-    await h.controller.actions.deleteAccount();
+    expect(await h.controller.actions.deleteAccount()).toBe(true);
     expect(h.state()).toMatchObject({ status: "signed_out", user: null, sync: "off", error: null });
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.rowsFor(user.id)).toEqual({ preferences: null, chartSettings: [], favourites: [], practiceSessions: [] });
@@ -440,13 +617,15 @@ describe("account actions", () => {
     expect(h.auth.calls.at(-1)).toBe("deleteAccount");
   });
 
-  it("deleteAccount that fails leaves the user signed in with a message", async () => {
+  it("deleteAccount that fails resolves false and leaves the user signed in with a message", async () => {
     const h = harness();
     h.controller.start();
     await h.signIn();
     h.auth.setOffline(true);
-    await h.controller.actions.deleteAccount();
+    expect(await h.controller.actions.deleteAccount()).toBe(false);
     expect(h.state()).toMatchObject({ status: "signed_in", error: "You seem to be offline. Try again when you are back on the network." });
+    h.controller.actions.signOut();
+    expect(await h.controller.actions.deleteAccount()).toBe(false); // nobody signed in
   });
 
   it("downloadData returns everything the account holds and syncNow never throws", async () => {

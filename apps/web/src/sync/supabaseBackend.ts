@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseEnv, type SupabaseEnv } from "../env";
-import { safeStorage, validateRemoteChartSettings, validateRemotePreferences, type StorageLike } from "../settings";
+import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
 import { hasLinkSignIn, type AuthBackend, type AuthUser } from "./auth";
-import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type PracticeSessionRecord, type PreferencesRecord, type SyncBackend, type SyncErrorKind, type SyncSnapshot, type SyncUser } from "./backend";
-import { validateFavouriteRecord, validatePracticeSessionRecord } from "./records";
+import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type PracticeSessionRecord, type PreferencesRecord, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { validateChartSettingsRecord, validateFavouriteRecord, validatePracticeSessionRecord } from "./records";
 
 /**
  * The one file that touches the Supabase client. Everything else depends on
@@ -40,8 +40,6 @@ const fromIso = (s: unknown): number | null => {
   const ms = Date.parse(s);
   return Number.isFinite(ms) ? ms : null;
 };
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-
 /** Network failures arrive with no HTTP status; RLS and auth failures arrive as 401 or 403. */
 function kindOf(status: number | undefined): SyncErrorKind {
   if (!status) return "offline";
@@ -76,11 +74,8 @@ function redirectTarget(): string | undefined {
 export interface SupabaseServices {
   auth: AuthBackend;
   data: SyncBackend;
-}
-
-interface Services extends SupabaseServices {
-  /** The client, created on first use. */
-  client(): Promise<SupabaseClient>;
+  /** Finishes a sign-in that arrived by link; see the module-level `completeLinkSignIn`. */
+  completeLinkSignIn(url: string): Promise<void>;
 }
 
 /**
@@ -89,10 +84,12 @@ interface Services extends SupabaseServices {
  * look for a stored session and answer null without the library when there
  * is none, so a signed-out device never downloads it.
  */
-function createServices(env: SupabaseEnv, storage: StorageLike | null): Services {
+function createServices(env: SupabaseEnv, storage: StorageLike | null): SupabaseServices {
   let clientPromise: Promise<SupabaseClient> | null = null;
   const listeners = new Set<(user: AuthUser | null) => void>();
   let lastUserId: string | null | undefined;
+  /** While set, the client's own auth events are not passed on; `refresh` drops a dead session this way so the controller can report it. */
+  let muted = false;
 
   const emit = (user: AuthUser | null) => {
     const id = user?.id ?? null;
@@ -113,7 +110,9 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
       const c = m.createClient(env.url, env.anonKey, {
         auth: { storageKey: AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
       });
-      c.auth.onAuthStateChange((_event, session) => emit(userOf(session?.user)));
+      c.auth.onAuthStateChange((_event, session) => {
+        if (!muted) emit(userOf(session?.user));
+      });
       return c;
     }));
 
@@ -133,6 +132,34 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Asks the server for a new token now. `getSession` only refreshes when the
+   * local clock says the token is old, so after a real 401 it would hand back
+   * the same rejected token forever. A refused refresh means the session is
+   * over: the local copy goes, quietly, and null is returned for the
+   * controller to end the sign-in with a message. No answer at all is the
+   * network, reported as offline.
+   */
+  async function refresh(): Promise<AuthUser | null> {
+    if (!clientPromise && !hasStoredSession()) return null;
+    const c = await client();
+    const { data, error } = await c.auth.refreshSession();
+    if (error && !error.status) throw authError(error, "refresh session");
+    const user = error ? null : userOf(data.session?.user ?? data.user);
+    if (!user) {
+      muted = true;
+      try {
+        await c.auth.signOut({ scope: "local" });
+      } catch {
+        /* the stored session is gone either way */
+      } finally {
+        muted = false;
+      }
+      lastUserId = null;
+    }
+    return user;
   }
 
   async function requestCode(email: string): Promise<void> {
@@ -174,9 +201,11 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
     emit(null);
   }
 
-  const userId = async (): Promise<string> => {
+  /** The session user's id, which must be the user the push names; otherwise the session changed under the flush and nothing is written. */
+  const userId = async (expected: string): Promise<string> => {
     const user = await getUser();
     if (!user) throw new SyncError("signed_out", "no user is signed in");
+    if (user.id !== expected) throw new SyncError("signed_out", "the session belongs to another user");
     return user.id;
   };
 
@@ -197,16 +226,16 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
     };
   }
 
-  async function pushPreferences(record: PreferencesRecord): Promise<void> {
-    const uid = await userId();
+  async function pushPreferences(record: PreferencesRecord, expectedUserId: string): Promise<void> {
+    const uid = await userId(expectedUserId);
     const row: PreferencesRow = { user_id: uid, guide_level: record.guideLevel, last_chart_id: record.lastChartId, updated_at: toIso(record.updatedAt) };
     const reply = await (await client()).from("preferences").upsert(row, { onConflict: "user_id" });
     if (reply.error) throw new SyncError(kindOf(reply.status), `push preferences: ${reply.error.message}`, reply.status);
   }
 
-  async function pushChartSettings(records: readonly ChartSettingsRecord[]): Promise<void> {
+  async function pushChartSettings(records: readonly ChartSettingsRecord[], expectedUserId: string): Promise<void> {
     if (records.length === 0) return;
-    const uid = await userId();
+    const uid = await userId(expectedUserId);
     const rows: ChartSettingsRow[] = records.map((r) => ({
       user_id: uid, chart_id: r.chartId, bpm: r.bpm, loop: r.loop, count_mode: r.countMode,
       count_in: r.countIn, counts: r.counts, bar_numbers: r.barNumbers, updated_at: toIso(r.updatedAt),
@@ -215,18 +244,18 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
     if (reply.error) throw new SyncError(kindOf(reply.status), `push chart_settings: ${reply.error.message}`, reply.status);
   }
 
-  async function pushFavourites(records: readonly FavouriteRecord[]): Promise<void> {
+  async function pushFavourites(records: readonly FavouriteRecord[], expectedUserId: string): Promise<void> {
     if (records.length === 0) return;
-    const uid = await userId();
+    const uid = await userId(expectedUserId);
     const rows: FavouriteRow[] = records.map((r) => ({ user_id: uid, chart_id: r.chartId, favourite: r.favourite, updated_at: toIso(r.updatedAt) }));
     const reply = await (await client()).from("favourites").upsert(rows, { onConflict: "user_id,chart_id" });
     if (reply.error) throw new SyncError(kindOf(reply.status), `push favourites: ${reply.error.message}`, reply.status);
   }
 
   /** Insert, ignoring ids already stored: a retried batch is harmless. */
-  async function appendPracticeSessions(records: readonly PracticeSessionRecord[]): Promise<void> {
+  async function appendPracticeSessions(records: readonly PracticeSessionRecord[], expectedUserId: string): Promise<void> {
     if (records.length === 0) return;
-    const uid = await userId();
+    const uid = await userId(expectedUserId);
     const rows: PracticeSessionRow[] = records.map((r) => ({
       id: r.id, user_id: uid, chart_id: r.chartId, started_at: toIso(r.startedAt), ended_at: toIso(r.endedAt),
       passes: r.passes, bpm_start: r.bpmStart, bpm_end: r.bpmEnd, loop: r.loop, device_id: r.deviceId,
@@ -235,14 +264,24 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Services
     if (reply.error) throw new SyncError(kindOf(reply.status), `append practice_sessions: ${reply.error.message}`, reply.status);
   }
 
+  /** Loads the client, which reads the tokens out of the URL and stores the session, and waits for it. Never throws. */
+  async function completeLinkSignIn(url: string): Promise<void> {
+    if (!hasLinkSignIn(url)) return;
+    try {
+      await (await client()).auth.getSession();
+    } catch {
+      /* the link was used, expired or the network failed: the account screen shows signed out */
+    }
+  }
+
   return {
-    client,
-    auth: { getUser, requestCode, verifyCode, signOut, onChange, deleteAccount },
+    auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount },
     data: { currentUser: getUser, pullAll, pushPreferences, pushChartSettings, pushFavourites, appendPracticeSessions },
+    completeLinkSignIn,
   };
 }
 
-const shared = new Map<string, Services>();
+const shared = new Map<string, SupabaseServices>();
 
 /** The auth and data backends for this environment, one pair per project URL, so the sign-in link handler and the account controller share the client. */
 export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null = safeStorage()): SupabaseServices {
@@ -253,11 +292,6 @@ export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null =
     shared.set(key, services);
   }
   return services;
-}
-
-/** The data half alone, as slice 1 exposed it. */
-export function createSupabaseBackend(env: SupabaseEnv): SyncBackend {
-  return supabaseServices(env).data;
 }
 
 /**
@@ -271,12 +305,7 @@ export function createSupabaseBackend(env: SupabaseEnv): SyncBackend {
 export async function completeLinkSignIn(url: string): Promise<void> {
   const env = supabaseEnv();
   if (!env || !hasLinkSignIn(url)) return;
-  try {
-    const services = supabaseServices(env) as Services;
-    await (await services.client()).auth.getSession();
-  } catch {
-    /* the link was used, expired or the network failed: the account screen shows signed out */
-  }
+  await supabaseServices(env).completeLinkSignIn(url);
 }
 
 // Row to record. Each returns null for a row that fails validation, so it is dropped.
@@ -286,11 +315,10 @@ export function preferencesFromRow(row: PreferencesRow): PreferencesRecord | nul
 }
 
 export function chartFromRow(row: ChartSettingsRow): ChartSettingsRecord | null {
-  const record = validateRemoteChartSettings({
-    loop: row.loop ?? null, bpm: row.bpm, countMode: row.count_mode, countIn: row.count_in,
+  return validateChartSettingsRecord({
+    chartId: row.chart_id, loop: row.loop ?? null, bpm: row.bpm, countMode: row.count_mode, countIn: row.count_in,
     counts: row.counts, barNumbers: row.bar_numbers, updatedAt: fromIso(row.updated_at),
   });
-  return record && typeof row.chart_id === "string" && row.chart_id ? { ...record, chartId: row.chart_id } : null;
 }
 
 export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {

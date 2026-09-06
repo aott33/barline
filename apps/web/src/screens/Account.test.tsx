@@ -13,6 +13,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
   useAccount: () => [fake.state, fake.actions] as const,
 }));
 
+import { SIGNIN_NOTICE_KEY } from "../sync/auth";
 import { Account, relativeTime, syncLine } from "./Account";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
@@ -30,12 +31,15 @@ beforeEach(() => {
     verifyCode: vi.fn(async () => {}),
     cancelCode: vi.fn(),
     signOut: vi.fn(async () => {}),
-    deleteAccount: vi.fn(async () => {}),
+    deleteAccount: vi.fn(async () => true),
     downloadData: vi.fn(async () => snapshot),
     syncNow: vi.fn(async () => {}),
   };
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 describe("relativeTime and syncLine", () => {
   const now = 1_700_000_000_000;
@@ -158,7 +162,7 @@ describe("Account screen, signed in", () => {
     expect((screen.getByRole("button", { name: "Sign out" }) as HTMLButtonElement).disabled).toBe(false);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sign out" })); });
     expect(fake.actions.signOut).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Signing out keeps the loops and tempos saved on this phone/)).toBeTruthy();
+    expect(screen.getByText(/Signing out keeps the loops and tempos saved on this device/)).toBeTruthy();
   });
 
   it("words the other sync states plainly", () => {
@@ -202,7 +206,64 @@ describe("Account screen, signed in", () => {
     // The controller reports signed out once the account is gone.
     setState({ status: "signed_out" });
     rerender(<Account />);
-    expect(screen.getByText(/Your account is deleted. The settings on this phone stay./)).toBeTruthy();
+    expect(screen.getByText(/Your account is deleted. The settings on this device stay./)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("shows no deletion note when the deletion failed: the user stays signed in and reads the message", async () => {
+    setState({ status: "signed_in", user, sync: "idle" });
+    fake.actions.deleteAccount = vi.fn(async () => false);
+    const { rerender } = render(<Account />);
+    fireEvent.change(screen.getByLabelText("Type delete to confirm"), { target: { value: "delete" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete account" })); });
+    expect(fake.actions.deleteAccount).toHaveBeenCalledTimes(1);
+    setState({ status: "signed_in", user, sync: "idle", error: "The account could not be deleted. Check your connection and try again." });
+    rerender(<Account />);
+    expect(screen.queryByText(/Your account is deleted/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Signed in" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/could not be deleted/);
+    // Signing out later is not a deletion either.
+    setState({ status: "signed_out" });
+    rerender(<Account />);
+    expect(screen.queryByText(/Your account is deleted/)).toBeNull();
+  });
+
+  it("says what is stored in plain words", () => {
+    setState({ status: "signed_in", user, sync: "idle" });
+    render(<Account />);
+    expect(screen.getByText(/No analytics, no tracking, nothing shared\./)).toBeTruthy();
+    expect(screen.getByText(/The settings on this device stay/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/this phone/);
+  });
+});
+
+describe("Account screen, moving between steps", () => {
+  it("moves focus to the new heading when the form changes step and after sign-in", () => {
+    setState({ status: "signed_out", email: "drummer@example.com" });
+    const { rerender } = render(<Account />);
+    expect(document.activeElement).toBe(document.body); // first paint takes nothing
+    setState({ status: "sending", email: "drummer@example.com" });
+    rerender(<Account />);
+    expect(document.activeElement).toBe(document.body); // same step, still sending
+    setState({ status: "code_sent", email: "drummer@example.com" });
+    rerender(<Account />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Check your email" }));
+    setState({ status: "signed_in", user: { id: "u1", email: "drummer@example.com" }, sync: "idle" });
+    rerender(<Account />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Signed in" }));
+    setState({ status: "signed_out" });
+    rerender(<Account />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Sign in" }));
+  });
+
+  it("shows the note a failed sign-in link left behind, once", () => {
+    sessionStorage.setItem(SIGNIN_NOTICE_KEY, "That link has expired. Ask for a new code.");
+    setState({ status: "signed_out" });
+    const { unmount } = render(<Account />);
+    expect(screen.getByRole("status").textContent).toBe("That link has expired. Ask for a new code.");
+    expect(sessionStorage.getItem(SIGNIN_NOTICE_KEY)).toBeNull();
+    unmount();
+    render(<Account />);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

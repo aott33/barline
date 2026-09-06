@@ -62,6 +62,6 @@ Test the whole path from the home-screen app, not a desktop browser, because tha
 2. Tap the icon, type your email, tap Send code. The screen should read "Check your email" with your address, and the app behind it should still play charts.
 3. Open the mail app, read the six digits, switch back to Barline and type them. The screen should read "Signed in" with "Synced just now" a moment later.
 4. Set a loop and a tempo on a chart, then open the same account on a laptop. The Continue card should offer that chart with the same loop and tempo.
-5. On the phone, go to Account, type delete and tap Delete account. You should land on the sign-in form with the note that the settings on this phone stay, and the laptop should sign out on its next sync.
+5. On the phone, go to Account, type delete and tap Delete account. You should land on the sign-in form with the note that the settings on this device stay. The laptop keeps its session until its token expires (an hour by default); the first sync after that cannot renew it, and the laptop shows the sign-in form with a note that it was signed out. Its local settings stay.
 
-If step 3 fails, tap the link in the email instead. It should open the library signed in. If that fails too, check the Redirect URLs list first; it is the usual cause.
+If step 3 fails, tap the link in the email instead. It should open the library signed in. An expired link opens the account screen with "That link has expired. Ask for a new code." If the link fails without that note, check the Redirect URLs list first; it is the usual cause.

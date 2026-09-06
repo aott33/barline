@@ -57,14 +57,21 @@ export class SyncError extends Error {
   }
 }
 
+/**
+ * Every push names the user the records belong to, as the outbox entries
+ * carry it. The backend compares it with the session it holds at the moment
+ * of the call and throws SyncError("signed_out") when they differ, so a
+ * user switch during an in-flight flush can never file one user's writes
+ * under another's account.
+ */
 export interface SyncBackend {
   /** The signed-in user, or null. Never throws; unreachable means null. */
   currentUser(): Promise<SyncUser | null>;
   /** Every record the signed-in user owns. */
   pullAll(): Promise<SyncSnapshot>;
-  pushPreferences(record: PreferencesRecord): Promise<void>;
-  pushChartSettings(records: readonly ChartSettingsRecord[]): Promise<void>;
-  pushFavourites(records: readonly FavouriteRecord[]): Promise<void>;
+  pushPreferences(record: PreferencesRecord, userId: string): Promise<void>;
+  pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void>;
+  pushFavourites(records: readonly FavouriteRecord[], userId: string): Promise<void>;
   /** Appends sessions by id; a session already stored is left as it is. */
-  appendPracticeSessions(records: readonly PracticeSessionRecord[]): Promise<void>;
+  appendPracticeSessions(records: readonly PracticeSessionRecord[], userId: string): Promise<void>;
 }

@@ -126,6 +126,24 @@ export function batches(entries: readonly OutboxEntry[]): PushBatch[] {
 
 // Merge.
 
+const sameLoop = (x: { a: number; b: number; aBeat?: number; bBeat?: number } | null, y: typeof x) =>
+  x === y || (!!x && !!y && x.a === y.a && x.b === y.b && x.aBeat === y.aBeat && x.bBeat === y.bBeat);
+
+/** Whether two chart records say the same thing, the stamp aside. */
+export function sameChartContent(a: ChartSettingsRecord, b: ChartSettingsRecord): boolean {
+  return a.chartId === b.chartId && sameLoop(a.loop, b.loop) && a.bpm === b.bpm && a.countMode === b.countMode
+    && a.countIn === b.countIn && a.counts === b.counts && a.barNumbers === b.barNumbers;
+}
+
+/** Whether two preferences records say the same thing, the stamp aside. */
+export function samePreferencesContent(a: PreferencesRecord, b: PreferencesRecord): boolean {
+  return a.guideLevel === b.guideLevel && a.lastChartId === b.lastChartId;
+}
+
+export function sameFavouriteContent(a: FavouriteRecord, b: FavouriteRecord): boolean {
+  return a.chartId === b.chartId && a.favourite === b.favourite;
+}
+
 /** Which side of one record wins: later `updatedAt`; a tie goes to the remote copy because the server stamped it. */
 export type Winner = "local" | "remote" | "same";
 
@@ -150,8 +168,14 @@ export interface RecordSet {
   favourites: FavouriteRecord[];
 }
 
-/** The outcome of comparing both sides: `apply` to the local store, `push` to the account. */
-export interface ReconcilePlan { apply: RecordSet; push: RecordSet }
+/**
+ * The outcome of comparing both sides: `apply` to the local store, `push` to
+ * the account, and `adopt`: remote copies that say what the device already
+ * says under an older stamp. The device takes the remote stamp instead of
+ * pushing; otherwise a clock running ahead of the server's clamp would push
+ * the same record on every flush, forever.
+ */
+export interface ReconcilePlan { apply: RecordSet; push: RecordSet; adopt: RecordSet }
 
 /**
  * First sign-in and every pull after it: per record, both sides means latest
@@ -164,24 +188,28 @@ export function reconcile(local: LocalStore, remote: SyncSnapshot): ReconcilePla
   const plan: ReconcilePlan = {
     apply: { preferences: null, chartSettings: [], favourites: [] },
     push: { preferences: null, chartSettings: [], favourites: [] },
+    adopt: { preferences: null, chartSettings: [], favourites: [] },
   };
   const prefs = compare(local.preferences, remote.preferences);
-  if (prefs === "local") plan.push.preferences = local.preferences;
+  if (prefs === "local" && local.preferences && remote.preferences && samePreferencesContent(local.preferences, remote.preferences)) plan.adopt.preferences = remote.preferences;
+  else if (prefs === "local") plan.push.preferences = local.preferences;
   else if (prefs === "remote" && remote.preferences) plan.apply.preferences = remote.preferences;
 
   const byChart = <T extends { chartId: string }>(rows: readonly T[]) => new Map(rows.map((r) => [r.chartId, r] as const));
-  const splitByChart = <T extends { chartId: string; updatedAt: number }>(mine: readonly T[], theirs: readonly T[], push: T[], apply: T[]) => {
+  const splitByChart = <T extends { chartId: string; updatedAt: number }>(mine: readonly T[], theirs: readonly T[], same: (a: T, b: T) => boolean, out: { push: T[]; apply: T[]; adopt: T[] }) => {
     const remoteMap = byChart(theirs);
     const localMap = byChart(mine);
     for (const r of mine) {
-      const w = compare(r, remoteMap.get(r.chartId));
-      if (w === "local") push.push(r);
-      else if (w === "remote") apply.push(remoteMap.get(r.chartId)!);
+      const other = remoteMap.get(r.chartId);
+      const w = compare(r, other);
+      if (w === "local" && other && same(r, other)) out.adopt.push(other);
+      else if (w === "local") out.push.push(r);
+      else if (w === "remote") out.apply.push(other!);
     }
-    for (const r of theirs) if (!localMap.has(r.chartId)) apply.push(r);
+    for (const r of theirs) if (!localMap.has(r.chartId)) out.apply.push(r);
   };
-  splitByChart(local.chartSettings, remote.chartSettings, plan.push.chartSettings, plan.apply.chartSettings);
-  splitByChart(local.favourites, remote.favourites, plan.push.favourites, plan.apply.favourites);
+  splitByChart(local.chartSettings, remote.chartSettings, sameChartContent, { push: plan.push.chartSettings, apply: plan.apply.chartSettings, adopt: plan.adopt.chartSettings });
+  splitByChart(local.favourites, remote.favourites, sameFavouriteContent, { push: plan.push.favourites, apply: plan.apply.favourites, adopt: plan.adopt.favourites });
   return plan;
 }
 
@@ -189,19 +217,23 @@ export function reconcile(local: LocalStore, remote: SyncSnapshot): ReconcilePla
  * Splits queued entries into those still worth sending and those the account
  * already has a later (or equal) copy of, which would only push an old write
  * over a newer one. Used when a user signs in with entries that waited on
- * this device. A session whose id is already stored is stale too.
+ * this device. A session whose id is already stored is stale too, and so is
+ * an entry that says what the account already says: sending it again would
+ * only move the server stamp.
  */
 export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot): { keep: OutboxEntry[]; stale: OutboxEntry[] } {
-  const charts = new Map(remote.chartSettings.map((r) => [r.chartId, r.updatedAt] as const));
-  const favs = new Map(remote.favourites.map((r) => [r.chartId, r.updatedAt] as const));
+  const charts = new Map(remote.chartSettings.map((r) => [r.chartId, r] as const));
+  const favs = new Map(remote.favourites.map((r) => [r.chartId, r] as const));
   const sessions = new Set(remote.practiceSessions.map((r) => r.id));
+  const covered = <T extends { updatedAt: number }>(theirs: T | null | undefined, mine: T, same: (a: T, b: T) => boolean) =>
+    !!theirs && (theirs.updatedAt >= mine.updatedAt || same(theirs, mine));
   const keep: OutboxEntry[] = [], stale: OutboxEntry[] = [];
   for (const e of entries) {
     let old = false;
     switch (e.type) {
-      case "preferences": old = !!remote.preferences && remote.preferences.updatedAt >= e.record.updatedAt; break;
-      case "chart": old = (charts.get(e.record.chartId) ?? -1) >= e.record.updatedAt; break;
-      case "favourite": old = (favs.get(e.record.chartId) ?? -1) >= e.record.updatedAt; break;
+      case "preferences": old = covered(remote.preferences, e.record, samePreferencesContent); break;
+      case "chart": old = covered(charts.get(e.record.chartId), e.record, sameChartContent); break;
+      case "favourite": old = covered(favs.get(e.record.chartId), e.record, sameFavouriteContent); break;
       case "session": old = sessions.has(e.record.id); break;
     }
     (old ? stale : keep).push(e);

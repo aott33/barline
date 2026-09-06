@@ -43,7 +43,8 @@ export interface AccountActions {
   /** Back from the code form to the email form. */
   cancelCode(): void;
   signOut(): Promise<void>;
-  deleteAccount(): Promise<void>;
+  /** Deletes the account and signs out. Resolves true when the account is gone, false when it is still there (the state carries the message). */
+  deleteAccount(): Promise<boolean>;
   /** Everything the account holds, for the user to download as JSON. */
   downloadData(): Promise<SyncSnapshot>;
   /** Push the outbox and pull now, for example when the account screen opens. Never throws. */
@@ -59,7 +60,7 @@ const NO_ACTIONS: AccountActions = {
   verifyCode: noop,
   cancelCode: () => {},
   signOut: noop,
-  deleteAccount: noop,
+  deleteAccount: async () => false,
   downloadData: async () => ({ preferences: null, chartSettings: [], favourites: [], practiceSessions: [] }),
   syncNow: noop,
 };
@@ -70,7 +71,12 @@ let singleton: AccountController | null | undefined;
 function controller(): AccountController | null {
   if (singleton === undefined) {
     const env = supabaseEnv();
-    singleton = env ? createAccountController({ ...supabaseServices(env), storage: safeStorage() }) : null;
+    if (env) {
+      const { auth, data } = supabaseServices(env);
+      singleton = createAccountController({ auth, data, storage: safeStorage() });
+    } else {
+      singleton = null;
+    }
   }
   return singleton;
 }

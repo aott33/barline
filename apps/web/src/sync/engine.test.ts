@@ -151,6 +151,17 @@ describe("latest write wins", () => {
     const down = reconcile({ preferences: null, chartSettings: [], favourites: [] }, remote);
     expect(down.apply).toEqual({ preferences: prefs(40, 10), chartSettings: [chart("c1", 100, 1)], favourites: [] });
     expect(down.push).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+    expect(down.adopt).toEqual({ preferences: null, chartSettings: [], favourites: [] });
+  });
+
+  it("adopts the remote stamp, instead of pushing, when the local copy is newer only by its stamp", () => {
+    // A device clock ten minutes ahead: the server clamped every stamp, so the local copies look newer but say the same thing.
+    const local = { preferences: prefs(40, 600), chartSettings: [chart("same", 100, 600), chart("changed", 104, 600)], favourites: [fav("f", true, 600)] };
+    const remote: SyncSnapshot = { ...empty, preferences: prefs(40, 300), chartSettings: [chart("same", 100, 300), chart("changed", 100, 300)], favourites: [fav("f", true, 300)] };
+    const plan = reconcile(local, remote);
+    expect(plan.adopt).toEqual({ preferences: prefs(40, 300), chartSettings: [chart("same", 100, 300)], favourites: [fav("f", true, 300)] });
+    expect(plan.push).toEqual({ preferences: null, chartSettings: [chart("changed", 104, 600)], favourites: [] });
+    expect(plan.apply).toEqual({ preferences: null, chartSettings: [], favourites: [] });
   });
 
   it("drops queued writes the account already has a later or equal copy of, and sessions already stored", () => {
@@ -160,6 +171,13 @@ describe("latest write wins", () => {
     expect(stale.map(entryKey)).toEqual(["preferences", "chart:c1", "favourite:c1", "session:s1"]);
     expect(stale.map((x) => (x.type === "session" ? null : x.record.updatedAt))).toEqual([9, 10, 9, null]);
     expect(keep.map(entryKey)).toEqual(["preferences", "chart:c1", "chart:c2", "favourite:c2", "session:s2"]);
+  });
+
+  it("drops a queued write that says what the account already says, whatever its stamp", () => {
+    const remote: SyncSnapshot = { preferences: prefs(1, 10), chartSettings: [chart("c1", 60, 10)], favourites: [fav("c1", true, 10)], practiceSessions: [] };
+    const { keep, stale } = dropStale([e.prefs(A, 1, 99), e.chart(A, "c1", 60, 99), e.chart(A, "c1", 61, 99), e.fav(A, "c1", true, 99)], remote);
+    expect(stale.map(entryKey)).toEqual(["preferences", "chart:c1", "favourite:c1"]);
+    expect(keep.map((x) => (x.type === "chart" ? x.record.bpm : null))).toEqual([61]);
   });
 });
 

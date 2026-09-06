@@ -362,6 +362,50 @@ describe("sync bridge", () => {
     }
   });
 
+  it("re-saving unchanged content notifies nobody, so a screen re-saving what it loaded is not a local write", () => {
+    const s = fakeStorage();
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      saveSettings(s, "a", { ...defaults, bpm: 100 }, at(5_000));
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40 }, at(5_000));
+      expect(changes).toHaveLength(2);
+      saveSettings(s, "a", { ...defaults, bpm: 100 }, at(6_000));
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40 }, at(6_000));
+      expect(changes).toHaveLength(2);
+      expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(5_000);
+      // Device-only fields still count as a change, without touching the account stamp.
+      saveSettings(s, "a", { ...defaults, bpm: 100, labels: true }, at(7_000));
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40, keepAwake: false }, at(7_000));
+      expect(changes).toHaveLength(4);
+      expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(5_000);
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(5_000);
+    } finally {
+      off();
+    }
+  });
+
+  it("with force, adopts an older remote stamp for the same content without notifying, and still applies different content", () => {
+    const s = fakeStorage();
+    saveSettings(s, "a", { ...defaults, bpm: 100 }, at(9_000));
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40 }, at(9_000));
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(applyRemoteChartSettings(s, record("a", 100, 5_000))).toBe(false); // older: ignored without force
+      expect(applyRemoteChartSettings(s, record("a", 100, 5_000), Date.now, { force: true })).toBe(true);
+      expect(JSON.parse(s.data[STORAGE_KEY]!).a).toMatchObject({ bpm: 100, updatedAt: 5_000 });
+      expect(applyRemotePreferences(s, { guideLevel: 40, lastChartId: null, updatedAt: 5_000 }, Date.now, { force: true })).toBe(true);
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(5_000);
+      expect(changes).toEqual([]); // only stamps moved
+      expect(applyRemoteChartSettings(s, record("a", 60, 4_000), Date.now, { force: true })).toBe(true);
+      expect(changes).toEqual([{ kind: "chart", chartId: "a", source: "remote" }]);
+      expect(loadSettings(s, "a", defaults, bars).bpm).toBe(60);
+    } finally {
+      off();
+    }
+  });
+
   it("runs the v1 migration before writing, so an old device is not left with its v1 data shadowed", () => {
     const s = fakeStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify({ a: { bpm: 100, labels: true } }), [LEGACY_PREFS_KEY]: JSON.stringify({ guideLevel: 40 }) });
     expect(applyRemoteChartSettings(s, record("b", 60, 1), at(9_000))).toBe(true);

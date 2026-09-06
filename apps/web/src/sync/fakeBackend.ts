@@ -24,6 +24,8 @@ export class FakeSyncBackend implements SyncBackend {
   private failMethods: readonly string[] | null = null;
   private failTimes = Infinity;
   private delayMs = 0;
+  private serverClock: (() => number) | null = null;
+  private clampAheadMs = 300_000;
   /** Method names in the order they were called, including failed calls. */
   readonly calls: string[] = [];
 
@@ -56,6 +58,12 @@ export class FakeSyncBackend implements SyncBackend {
     this.delayMs = ms;
   }
 
+  /** Behave like the database trigger: a stored `updatedAt` is clamped to at most `aheadMs` past the server clock. Null turns it off. */
+  clampStamps(serverClock: (() => number) | null, aheadMs = 300_000): void {
+    this.serverClock = serverClock;
+    this.clampAheadMs = aheadMs;
+  }
+
   /** What the store holds for a user, for assertions. */
   rowsFor(userId: string): SyncSnapshot {
     return snapshot(this.users.get(userId) ?? emptyUser());
@@ -78,28 +86,34 @@ export class FakeSyncBackend implements SyncBackend {
     return snapshot(data);
   }
 
-  async pushPreferences(record: PreferencesRecord): Promise<void> {
-    const data = await this.begin("pushPreferences");
-    data.preferences = { ...record };
+  async pushPreferences(record: PreferencesRecord, userId: string): Promise<void> {
+    const data = await this.begin("pushPreferences", userId);
+    data.preferences = this.clamp(record);
   }
 
-  async pushChartSettings(records: readonly ChartSettingsRecord[]): Promise<void> {
-    const data = await this.begin("pushChartSettings");
-    for (const r of records) data.chartSettings.set(r.chartId, { ...r });
+  async pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void> {
+    const data = await this.begin("pushChartSettings", userId);
+    for (const r of records) data.chartSettings.set(r.chartId, this.clamp(r));
   }
 
-  async pushFavourites(records: readonly FavouriteRecord[]): Promise<void> {
-    const data = await this.begin("pushFavourites");
-    for (const r of records) data.favourites.set(r.chartId, { ...r });
+  async pushFavourites(records: readonly FavouriteRecord[], userId: string): Promise<void> {
+    const data = await this.begin("pushFavourites", userId);
+    for (const r of records) data.favourites.set(r.chartId, this.clamp(r));
   }
 
-  async appendPracticeSessions(records: readonly PracticeSessionRecord[]): Promise<void> {
-    const data = await this.begin("appendPracticeSessions");
+  async appendPracticeSessions(records: readonly PracticeSessionRecord[], userId: string): Promise<void> {
+    const data = await this.begin("appendPracticeSessions", userId);
     for (const r of records) if (!data.practiceSessions.has(r.id)) data.practiceSessions.set(r.id, { ...r });
   }
 
-  /** Common entry: record the call, wait, then fail or hand back the signed-in user's rows. */
-  private async begin(name: string): Promise<UserData> {
+  /**
+   * Common entry: record the call, wait, then fail or hand back the signed-in
+   * user's rows. The session is read after the wait, as the real client reads
+   * it when the request goes out, so a user switch during the delay is seen.
+   * A push names its user; when the session belongs to someone else it fails
+   * as signed out and nothing is stored.
+   */
+  private async begin(name: string, userId?: string): Promise<UserData> {
     this.calls.push(name);
     await this.wait();
     if (this.offline) throw new SyncError("offline", "network unreachable");
@@ -109,6 +123,7 @@ export class FakeSyncBackend implements SyncBackend {
       throw new SyncError(kind, `request failed with ${this.failStatus}`, this.failStatus);
     }
     if (!this.user) throw new SyncError("signed_out", "no user is signed in");
+    if (userId !== undefined && userId !== this.user.id) throw new SyncError("signed_out", "the session belongs to another user");
     let data = this.users.get(this.user.id);
     if (!data) {
       data = emptyUser();
@@ -119,6 +134,12 @@ export class FakeSyncBackend implements SyncBackend {
 
   private wait(): Promise<void> {
     return this.delayMs > 0 ? new Promise((r) => setTimeout(r, this.delayMs)) : Promise.resolve();
+  }
+
+  private clamp<T extends { updatedAt: number }>(record: T): T {
+    const copy = { ...record };
+    if (this.serverClock) copy.updatedAt = Math.min(copy.updatedAt, this.serverClock() + this.clampAheadMs);
+    return copy;
   }
 }
 
@@ -148,6 +169,7 @@ export class FakeAuthBackend implements AuthBackend {
   private user: AuthUser | null = null;
   private pendingEmail: string | null = null;
   private offline = false;
+  private refreshDead = false;
   private listeners = new Set<(user: AuthUser | null) => void>();
 
   constructor(private readonly data?: FakeSyncBackend) {}
@@ -163,6 +185,11 @@ export class FakeAuthBackend implements AuthBackend {
     this.offline = offline;
   }
 
+  /** When set, `refresh` answers null (the server no longer knows the session) and the local session is dropped quietly. */
+  failRefresh(dead: boolean): void {
+    this.refreshDead = dead;
+  }
+
   /** The address a code was last requested for, or null. */
   get pending(): string | null {
     return this.pendingEmail;
@@ -171,6 +198,19 @@ export class FakeAuthBackend implements AuthBackend {
   async getUser(): Promise<AuthUser | null> {
     this.calls.push("getUser");
     return this.offline ? null : this.user;
+  }
+
+  async refresh(): Promise<AuthUser | null> {
+    this.calls.push("refresh");
+    if (this.offline) throw new SyncError("offline", "network unreachable");
+    if (!this.user) return null;
+    if (this.refreshDead) {
+      // Dropped without an onChange event, as the contract says: the controller ends the sign-in and says why.
+      this.user = null;
+      this.data?.signOut();
+      return null;
+    }
+    return this.user;
   }
 
   async requestCode(email: string): Promise<void> {
