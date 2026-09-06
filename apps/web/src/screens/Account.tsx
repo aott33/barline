@@ -38,6 +38,15 @@ const CODE_MIN = 6;
 const CODE_MAX = 10;
 const isCode = (s: string) => new RegExp(`^\\d{${CODE_MIN},${CODE_MAX}}$`).test(s);
 
+/** How long after a send the Send again button waits, so a tap cannot flood an inbox or the mailer's rate limit. */
+export const RESEND_COOLDOWN_MS = 60_000;
+
+/** Whole seconds left of the resend cooldown, zero once it is over or when no code was sent. */
+export function resendWait(codeSentAt: number | null, now: number): number {
+  if (codeSentAt === null) return 0;
+  return Math.max(0, Math.ceil((codeSentAt + RESEND_COOLDOWN_MS - now) / 1000));
+}
+
 /** Saves the account data as a JSON file through a temporary link, the only way a web page can offer a download. */
 function saveJson(data: unknown, filename: string): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -128,10 +137,19 @@ function EmailForm({ state, actions, heading }: Props) {
 
 function CodeForm({ state, actions, heading }: Props) {
   const [code, setCode] = useState("");
+  const [now, setNow] = useState(() => Date.now());
   const verifying = state.status === "verifying";
   const ready = isCode(code) && !verifying;
   const submit = (e: FormEvent) => { e.preventDefault(); if (ready) void actions.verifyCode(code); };
   const again = () => { setCode(""); void actions.requestCode(); };
+  // The cooldown counts from the controller's stamp, so a re-render or a reload cannot reset it; the tick only redraws the label.
+  const wait = resendWait(state.codeSentAt, now);
+  useEffect(() => {
+    if (wait === 0) return;
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(t);
+  }, [wait === 0]);
+  useEffect(() => { setNow(Date.now()); }, [state.codeSentAt]);
   return (
     <form className="account__card" onSubmit={submit} aria-labelledby="account-title">
       <h1 id="account-title" className="account__title" ref={heading} tabIndex={-1}>Check your email</h1>
@@ -145,7 +163,7 @@ function CodeForm({ state, actions, heading }: Props) {
       <button type="submit" className="btn btn--primary account__submit" disabled={!ready}>{verifying ? "Checking" : "Sign in"}</button>
       <div className="account__row">
         <button type="button" className="btn" onClick={() => { setCode(""); actions.cancelCode(); }} disabled={verifying}>Use a different email</button>
-        <button type="button" className="btn" onClick={again} disabled={verifying}>Send again</button>
+        <button type="button" className="btn" onClick={again} disabled={verifying || wait > 0}>{wait > 0 ? `Send again (${wait})` : "Send again"}</button>
       </div>
     </form>
   );
@@ -153,7 +171,7 @@ function CodeForm({ state, actions, heading }: Props) {
 
 function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { charts: Chart[]; onDeleted(): void }) {
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<"none" | "sync" | "signout" | "delete" | "keep" | "fresh">("none");
+  const [busy, setBusy] = useState<"none" | "sync" | "signout" | "clear" | "delete" | "keep" | "fresh">("none");
   const [confirm, setConfirm] = useState("");
   const [note, setNote] = useState<string | null>(null);
   // The "Synced 3 minutes ago" line keeps up without a full refresh.
@@ -193,12 +211,21 @@ function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { char
           <button type="button" className="btn" onClick={() => run("signout", actions.signOut)} disabled={busy !== "none"}>Sign out</button>
         </div>
         <p className="account__note">Signing out keeps the loops and tempos saved on this device.</p>
+        <div className="account__row">
+          <button type="button" className="btn" onClick={() => run("clear", actions.signOutAndClear)} disabled={busy !== "none"}>{busy === "clear" ? "Clearing" : "Sign out and clear this device"}</button>
+        </div>
+        <p className="account__note">For a shared kit. Removes the loops, favourites and practice saved here.</p>
       </section>
 
       {pending && (
         <section className="account__card account__card--ask" aria-labelledby="handover-title">
           <h2 id="handover-title" className="account__subtitle">This device</h2>
-          <p className="account__ask">This device was used by another account. Keep the loops, tempos, favourites and practice saved here, or start fresh?</p>
+          <p className="account__ask">
+            {state.handover?.previousAccountId === null
+              ? "This device already has loops, tempos, favourites or practice saved from before you signed in. Keep them and upload them, or start fresh?"
+              : "This device was used by another account. Keep the loops, tempos, favourites and practice saved here, or start fresh?"}
+            {" "}If this is not your data, choose Start fresh.
+          </p>
           <div className="account__row">
             <button type="button" className="btn btn--primary" onClick={() => run("keep", actions.keepLocalData)} disabled={busy !== "none"}>{busy === "keep" ? "Uploading" : "Keep and upload"}</button>
             <button type="button" className="btn" onClick={() => run("fresh", actions.startFresh)} disabled={busy !== "none"}>{busy === "fresh" ? "Clearing" : "Start fresh"}</button>
@@ -293,7 +320,7 @@ function Privacy() {
       <p className="account__note">
         Signed in, Barline stores your email address and your practice settings: the loop, tempo and count mode for each chart,
         your guide level and last chart, your favourites and your practice days (how many passes you played on a chart each
-        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. No
+        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. Our email and hosting providers keep delivery and access logs for a short time. No
         analytics, no tracking, nothing shared.
       </p>
     </section>

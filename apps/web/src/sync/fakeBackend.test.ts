@@ -23,11 +23,11 @@ describe("FakeSyncBackend", () => {
   it("starts empty, signed out, and refuses writes until someone signs in", async () => {
     const b = new FakeSyncBackend();
     expect(await b.currentUser()).toBeNull();
-    expect(await kindOf(b.pullAll())).toBe("signed_out");
+    expect(await kindOf(b.pullAll("a"))).toBe("signed_out");
     expect(await kindOf(b.pushPreferences({ guideLevel: 50, updatedAt: 1 }, "a"))).toBe("signed_out");
     b.signIn(userA);
     expect(await b.currentUser()).toEqual(userA);
-    expect(await b.pullAll()).toEqual(empty);
+    expect(await b.pullAll("a")).toEqual(empty);
   });
 
   it("upserts per record and keeps each user's rows apart", async () => {
@@ -40,16 +40,16 @@ describe("FakeSyncBackend", () => {
     await b.pushChartSettings([chart("c1", 96, 2)], "a");
     await b.pushFavourites([{ chartId: "c1", favourite: true, updatedAt: 1 }], "a");
     await b.pushFavourites([{ chartId: "c1", favourite: false, updatedAt: 2 }], "a");
-    const a = await b.pullAll();
+    const a = await b.pullAll("a");
     expect(a.preferences).toEqual({ guideLevel: 50, updatedAt: 1 });
     expect(a.lastChart).toEqual({ chartId: "c2", updatedAt: 2 });
     expect(a.chartSettings.map((r) => [r.chartId, r.bpm, r.updatedAt])).toEqual([["c1", 96, 2], ["c2", 100, 1]]);
     expect(a.favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 2 }]);
 
     b.signIn(userB);
-    expect(await b.pullAll()).toEqual(empty);
+    expect(await b.pullAll("b")).toEqual(empty);
     await b.pushChartSettings([chart("c1", 60, 5)], "b");
-    expect((await b.pullAll()).chartSettings).toEqual([chart("c1", 60, 5)]);
+    expect((await b.pullAll("b")).chartSettings).toEqual([chart("c1", 60, 5)]);
     expect(b.rowsFor("a").chartSettings.find((r) => r.chartId === "c1")?.bpm).toBe(96);
     b.signOut();
     expect(await b.currentUser()).toBeNull();
@@ -59,19 +59,19 @@ describe("FakeSyncBackend", () => {
     const b = new FakeSyncBackend();
     b.signIn(userA);
     await b.pushPracticeDays([day("c1", "2026-09-01", 3), day("c2", "2026-09-01", 1)], "a");
-    const first = await b.pullAll();
+    const first = await b.pullAll("a");
     expect(first.practiceDays.map((r) => [r.chartId, r.passes])).toEqual([["c1", 3], ["c2", 1]]);
     expect(first.practiceCursor).toBe(1); // the fake's server clock ticks once per write
     // A plain upsert: the later row replaces the earlier one, as the real table does; the merge is the client's job.
     await b.pushPracticeDays([day("c1", "2026-09-01", 1)], "a");
-    const since = await b.pullAll({ practiceSince: first.practiceCursor });
+    const since = await b.pullAll("a", { practiceSince: first.practiceCursor });
     expect(since.practiceDays.map((r) => [r.chartId, r.passes])).toEqual([["c1", 1]]);
     expect(since.practiceCursor).toBe(2);
-    const nothing = await b.pullAll({ practiceSince: since.practiceCursor });
+    const nothing = await b.pullAll("a", { practiceSince: since.practiceCursor });
     expect(nothing.practiceDays).toEqual([]);
     expect(nothing.practiceCursor).toBeNull();
     expect(b.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null, 1, 2]);
-    expect((await b.pullAll({ practiceSince: null })).practiceDays).toHaveLength(2);
+    expect((await b.pullAll("a", { practiceSince: null })).practiceDays).toHaveLength(2);
     expect(b.rowsFor("a").practiceDays).toHaveLength(2);
     // Two devices on the same chart and day are two rows; the same device's row again is one.
     await b.pushPracticeDays([day("c1", "2026-09-01", 5, "d2")], "a");
@@ -88,11 +88,11 @@ describe("FakeSyncBackend", () => {
     await b.pushPracticeDaysAt([day("c3", "2026-09-01", 1)], "a", 1);      // began at 1, commits now (tick 3 passes)
     await b.pushPracticeDays([day("c4", "2026-09-01", 1)], "a");           // tick 4
     expect(b.serverTick).toBe(4);
-    expect((await b.pullAll({ practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c4"]); // c3 is behind the cursor
+    expect((await b.pullAll("a", { practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c4"]); // c3 is behind the cursor
     b.setPullOverlap(1);
-    expect((await b.pullAll({ practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c2", "c4"]);
+    expect((await b.pullAll("a", { practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c2", "c4"]);
     b.setPullOverlap(2);
-    const wide = await b.pullAll({ practiceSince: 2 });
+    const wide = await b.pullAll("a", { practiceSince: 2 });
     expect(wide.practiceDays.map((r) => r.chartId)).toEqual(["c1", "c2", "c3", "c4"]);
     expect(wide.practiceCursor).toBe(4); // the cursor is the newest row seen, not the window
     expect(b.calls.filter((c) => c === "pushPracticeDays")).toHaveLength(4);
@@ -105,10 +105,10 @@ describe("FakeSyncBackend", () => {
     const rec = chart("c1", 90, 1);
     await b.pushChartSettings([rec], "a");
     rec.bpm = 200;
-    const pulled = (await b.pullAll()).chartSettings[0]!;
+    const pulled = (await b.pullAll("a")).chartSettings[0]!;
     expect(pulled.bpm).toBe(90);
     pulled.bpm = 201;
-    expect((await b.pullAll()).chartSettings[0]!.bpm).toBe(90);
+    expect((await b.pullAll("a")).chartSettings[0]!.bpm).toBe(90);
   });
 
   it("can be offline: every call fails with kind offline and currentUser is null", async () => {
@@ -116,11 +116,11 @@ describe("FakeSyncBackend", () => {
     b.signIn(userA);
     b.setOffline(true);
     expect(await b.currentUser()).toBeNull();
-    expect(await kindOf(b.pullAll())).toBe("offline");
+    expect(await kindOf(b.pullAll("a"))).toBe("offline");
     expect(await kindOf(b.pushChartSettings([chart("c1", 90, 1)], "a"))).toBe("offline");
     b.setOffline(false);
     expect(await b.currentUser()).toEqual(userA);
-    expect((await b.pullAll()).chartSettings).toEqual([]); // the offline push did not land
+    expect((await b.pullAll("a")).chartSettings).toEqual([]); // the offline push did not land
   });
 
   it("refuses a push that names another user, as the real adapter does when the session changed under a flush", async () => {
@@ -148,7 +148,7 @@ describe("FakeSyncBackend", () => {
     await b.pushPreferences({ guideLevel: 1, updatedAt: 2_000_000 }, "a");
     await b.pushLastChart({ chartId: "c1", updatedAt: 2_000_000 }, "a");
     await b.pushPracticeDays([{ ...day("c1", "2026-09-01", 1), updatedAt: 2_000_000 }], "a");
-    const rows = await b.pullAll();
+    const rows = await b.pullAll("a");
     expect(rows.chartSettings.map((r) => r.updatedAt)).toEqual([1_300_000, 1_000_000]);
     expect(rows.preferences?.updatedAt).toBe(1_300_000);
     expect(rows.lastChart?.updatedAt).toBe(1_300_000);
@@ -159,16 +159,37 @@ describe("FakeSyncBackend", () => {
     const b = new FakeSyncBackend();
     b.signIn(userA);
     b.failWith(401);
-    expect(await kindOf(b.pullAll())).toBe("unauthorized");
+    expect(await kindOf(b.pullAll("a"))).toBe("unauthorized");
     b.failWith(403);
     const err = await b.pushFavourites([{ chartId: "c1", favourite: true, updatedAt: 1 }], "a").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SyncError);
     expect((err as SyncError).kind).toBe("forbidden");
     expect((err as SyncError).status).toBe(403);
     b.failWith(500);
-    expect(await kindOf(b.pullAll())).toBe("unknown");
+    expect(await kindOf(b.pullAll("a"))).toBe("unknown");
     b.failWith(null);
-    expect(await kindOf(b.pullAll())).toBe("ok");
+    expect(await kindOf(b.pullAll("a"))).toBe("ok");
+  });
+
+  it("refuses a pull for a user other than the session's, like a push, and hands nothing back", async () => {
+    const b = new FakeSyncBackend();
+    b.signIn(userA);
+    await b.pushChartSettings([chart("c1", 90, 1)], "a");
+    expect(await kindOf(b.pullAll("b"))).toBe("signed_out");
+    expect((await b.pullAll("a")).chartSettings).toHaveLength(1);
+    expect(b.calls).toEqual(["pushChartSettings", "pullAll", "pullAll"]);
+  });
+
+  it("caps each list at 1000 rows and marks the snapshot truncated, as one request to the real API is capped", async () => {
+    const b = new FakeSyncBackend();
+    b.signIn(userA);
+    await b.pushFavourites(Array.from({ length: 999 }, (_, i) => ({ chartId: `c${i}`, favourite: true, updatedAt: 1 })), "a");
+    expect((await b.pullAll("a")).truncated).toBeUndefined();
+    await b.pushFavourites([{ chartId: "one-more", favourite: true, updatedAt: 1 }], "a");
+    const capped = await b.pullAll("a");
+    expect(capped.truncated).toBe(true);
+    expect(capped.favourites).toHaveLength(1000);
+    expect(b.rowsFor("a").favourites).toHaveLength(1000); // the store itself is not capped
   });
 
   it("can delay, and records every call in order", async () => {
@@ -176,12 +197,12 @@ describe("FakeSyncBackend", () => {
     b.signIn(userA);
     b.setDelay(20);
     const started = Date.now();
-    await b.pullAll();
+    await b.pullAll("a");
     expect(Date.now() - started).toBeGreaterThanOrEqual(15);
     b.setDelay(0);
     await b.pushPreferences({ guideLevel: 1, updatedAt: 1 }, "a");
     b.setOffline(true);
-    await b.pullAll().catch(() => undefined);
+    await b.pullAll("a").catch(() => undefined);
     expect(b.calls).toEqual(["pullAll", "pushPreferences", "pullAll"]);
   });
 });

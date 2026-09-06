@@ -1,5 +1,5 @@
 import type { AuthBackend, AuthUser } from "./auth";
-import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
 
 /** A stored practice day with the fake's server time of the write, for the pull cursor. */
 interface StoredDay { record: PracticeDayRecord; syncedAt: number }
@@ -88,7 +88,7 @@ export class FakeSyncBackend implements SyncBackend {
 
   /** What the store holds for a user, for assertions. Every practice day, whatever the cursor. */
   rowsFor(userId: string): SyncSnapshot {
-    return snapshot(this.users.get(userId) ?? emptyUser(), null, 0);
+    return snapshot(this.users.get(userId) ?? emptyUser(), null, 0, Infinity);
   }
 
   /** The current server tick, for tests that backdate a write relative to it. */
@@ -108,10 +108,11 @@ export class FakeSyncBackend implements SyncBackend {
     return this.user;
   }
 
-  async pullAll(options?: PullOptions): Promise<SyncSnapshot> {
+  /** The named user's rows, refused like a push when the session belongs to someone else. Each table is capped at `PULL_LIMIT` rows, as the real API caps a request, and the snapshot says so. */
+  async pullAll(userId: string, options?: PullOptions): Promise<SyncSnapshot> {
     this.pulls.push(options);
-    const data = await this.begin("pullAll");
-    return snapshot(data, options?.practiceSince ?? null, this.pullOverlap);
+    const data = await this.begin("pullAll", userId);
+    return snapshot(data, options?.practiceSince ?? null, this.pullOverlap, PULL_LIMIT);
   }
 
   async pushPreferences(record: PreferencesRecord, userId: string): Promise<void> {
@@ -156,8 +157,8 @@ export class FakeSyncBackend implements SyncBackend {
    * Common entry: record the call, wait, then fail or hand back the signed-in
    * user's rows. The session is read after the wait, as the real client reads
    * it when the request goes out, so a user switch during the delay is seen.
-   * A push names its user; when the session belongs to someone else it fails
-   * as signed out and nothing is stored.
+   * A push or pull names its user; when the session belongs to someone else
+   * it fails as signed out and nothing is stored or handed back.
    */
   private async begin(name: string, userId?: string): Promise<UserData> {
     this.calls.push(name);
@@ -189,16 +190,20 @@ export class FakeSyncBackend implements SyncBackend {
   }
 }
 
-function snapshot(data: UserData, practiceSince: number | null, overlap: number): SyncSnapshot {
-  const days = [...data.practiceDays.values()].filter((d) => practiceSince === null || d.syncedAt > practiceSince - overlap);
-  return {
+function snapshot(data: UserData, practiceSince: number | null, overlap: number, limit: number): SyncSnapshot {
+  const days = [...data.practiceDays.values()].filter((d) => practiceSince === null || d.syncedAt > practiceSince - overlap).slice(0, limit);
+  const chartSettings = [...data.chartSettings.values()].slice(0, limit);
+  const favourites = [...data.favourites.values()].slice(0, limit);
+  const out: SyncSnapshot = {
     preferences: data.preferences ? { ...data.preferences } : null,
     lastChart: data.lastChart ? { ...data.lastChart } : null,
-    chartSettings: [...data.chartSettings.values()].map((r) => ({ ...r })),
-    favourites: [...data.favourites.values()].map((r) => ({ ...r })),
+    chartSettings: chartSettings.map((r) => ({ ...r })),
+    favourites: favourites.map((r) => ({ ...r })),
     practiceDays: days.map((d) => ({ ...d.record })),
     practiceCursor: days.length ? Math.max(...days.map((d) => d.syncedAt)) : null,
   };
+  if (chartSettings.length >= limit || favourites.length >= limit || days.length >= limit) out.truncated = true;
+  return out;
 }
 
 /**
@@ -219,6 +224,7 @@ export class FakeAuthBackend implements AuthBackend {
   private pendingEmail: string | null = null;
   private offline = false;
   private refreshDead = false;
+  private refreshStatus: number | null = null;
   private listeners = new Set<(user: AuthUser | null) => void>();
 
   constructor(private readonly data?: FakeSyncBackend) {}
@@ -239,6 +245,11 @@ export class FakeAuthBackend implements AuthBackend {
     this.refreshDead = dead;
   }
 
+  /** When set, `refresh` throws SyncError("unknown") with this status (a 429 or 500, say) and keeps the session, as the adapter does for any status but 400, 401 and 403. Null clears it. */
+  failRefreshWith(status: number | null): void {
+    this.refreshStatus = status;
+  }
+
   /** The address a code was last requested for, or null. */
   get pending(): string | null {
     return this.pendingEmail;
@@ -253,6 +264,7 @@ export class FakeAuthBackend implements AuthBackend {
     this.calls.push("refresh");
     if (this.offline) throw new SyncError("offline", "network unreachable");
     if (!this.user) return null;
+    if (this.refreshStatus !== null) throw new SyncError("unknown", `refresh failed with ${this.refreshStatus}`, this.refreshStatus);
     if (this.refreshDead) {
       // Dropped without an onChange event, as the contract says: the controller ends the sign-in and says why.
       this.user = null;

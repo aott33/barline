@@ -18,12 +18,12 @@ import { join } from "node:path";
 import { CHARTS } from "../charts";
 import { DEVICE_KEY, isFavourite, loadGlobalSettings, readChartRecord, readPracticeDay, safeStorage, saveSettings, defaultSettings } from "../settings";
 import { SIGNIN_NOTICE_KEY } from "../sync/auth";
-import { Account, relativeTime, syncLine } from "./Account";
+import { Account, RESEND_COOLDOWN_MS, relativeTime, resendWait, syncLine } from "./Account";
 
 const FIXTURE = readFileSync(join(__dirname, "../sync/__fixtures__/barline-data.json"), "utf8");
 const TEACHER = "01J9YB2G7QZ4N8S5T1KX3M9VWE";
 
-const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
+const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 const snapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 function setState(patch: Partial<AccountState>) {
@@ -38,6 +38,7 @@ beforeEach(() => {
     verifyCode: vi.fn(async () => {}),
     cancelCode: vi.fn(),
     signOut: vi.fn(async () => {}),
+    signOutAndClear: vi.fn(async () => {}),
     deleteAccount: vi.fn(async () => true),
     downloadData: vi.fn(async () => snapshot),
     syncNow: vi.fn(async () => {}),
@@ -160,6 +161,44 @@ describe("Account screen, code sent", () => {
     expect(fake.actions.requestCode).toHaveBeenCalledTimes(1);
   });
 
+  it("holds Send again for sixty seconds after a send, counting down in the label from the controller's stamp", () => {
+    vi.useFakeTimers();
+    try {
+      const sentAt = Date.now();
+      setState({ status: "code_sent", email: "drummer@example.com", codeSentAt: sentAt });
+      const { rerender } = render(<Account />);
+      const again = () => screen.getByRole("button", { name: /^Send again/ }) as HTMLButtonElement;
+      expect(again().textContent).toBe("Send again (60)");
+      expect(again().disabled).toBe(true);
+      act(() => { vi.advanceTimersByTime(18_000); });
+      expect(again().textContent).toBe("Send again (42)");
+      expect(again().disabled).toBe(true);
+      // A re-render with the same state does not restart the count: the stamp, not the render, is the clock.
+      rerender(<Account />);
+      expect(again().textContent).toBe("Send again (42)");
+      act(() => { vi.advanceTimersByTime(42_000); });
+      expect(again().textContent).toBe("Send again");
+      expect(again().disabled).toBe(false);
+      fireEvent.click(again());
+      expect(fake.actions.requestCode).toHaveBeenCalledTimes(1);
+      // The controller stamps the new send, and the count starts over from that stamp.
+      setState({ status: "code_sent", email: "drummer@example.com", codeSentAt: Date.now() });
+      rerender(<Account />);
+      expect(again().textContent).toBe("Send again (60)");
+      expect(again().disabled).toBe(true);
+      // Use a different email is not held.
+      expect((screen.getByRole("button", { name: "Use a different email" }) as HTMLButtonElement).disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(RESEND_COOLDOWN_MS).toBe(60_000);
+    expect(resendWait(null, 5)).toBe(0);
+    expect(resendWait(1_000, 1_000)).toBe(60);
+    expect(resendWait(1_000, 1_000 + 17_500)).toBe(43);
+    expect(resendWait(1_000, 1_000 + 60_000)).toBe(0);
+    expect(resendWait(1_000, 1_000 + 90_000)).toBe(0);
+  });
+
   it("locks the form while the code is checked", () => {
     setState({ status: "verifying", email: "drummer@example.com" });
     render(<Account />);
@@ -186,6 +225,21 @@ describe("Account screen, signed in", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sign out" })); });
     expect(fake.actions.signOut).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Signing out keeps the loops and tempos saved on this device/)).toBeTruthy();
+  });
+
+  it("offers Sign out and clear this device for a shared kit, with one sentence saying what goes", async () => {
+    setState({ status: "signed_in", user, sync: "idle" });
+    render(<Account />);
+    expect(screen.getByText("For a shared kit. Removes the loops, favourites and practice saved here.")).toBeTruthy();
+    const clear = screen.getByRole("button", { name: "Sign out and clear this device" }) as HTMLButtonElement;
+    expect(clear.disabled).toBe(false);
+    fireEvent.click(clear);
+    expect(fake.actions.signOutAndClear).toHaveBeenCalledTimes(1);
+    expect(fake.actions.signOut).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Clearing" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Sign out" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "Sign out and clear this device" })).toBeTruthy();
   });
 
   it("words the other sync states plainly", () => {
@@ -255,6 +309,7 @@ describe("Account screen, signed in", () => {
     setState({ status: "signed_in", user, sync: "idle" });
     render(<Account />);
     expect(screen.getByText(/No analytics, no tracking, nothing shared\./)).toBeTruthy();
+    expect(screen.getByText(/Our email and hosting providers keep delivery and access logs for a short time\./)).toBeTruthy();
     expect(screen.getByText(/practice days \(how many passes you played on a chart each day/)).toBeTruthy();
     expect(screen.getByText(/^A JSON file with your preferences, last chart, chart settings, favourites and practice days\./)).toBeTruthy();
     expect(screen.getByText(/import that file on another device/)).toBeTruthy();
@@ -359,12 +414,24 @@ describe("Account screen, shared device", () => {
   it("shows the question with both answers while a handover is pending, and holds Sync now", async () => {
     setState({ status: "signed_in", user, sync: "off", handover: { previousAccountId: "u1" } });
     render(<Account charts={CHARTS} />);
-    expect(screen.getByText("This device was used by another account. Keep the loops, tempos, favourites and practice saved here, or start fresh?")).toBeTruthy();
+    expect(screen.getByText(/^This device was used by another account\. Keep the loops, tempos, favourites and practice saved here, or start fresh\?/)).toBeTruthy();
+    expect(screen.getByText(/If this is not your data, choose Start fresh\./)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/u1/); // the previous account is never named
     expect((screen.getByRole("button", { name: "Sync now" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep and upload" })); });
     expect(fake.actions.keepLocalData).toHaveBeenCalledTimes(1);
     expect(fake.actions.startFresh).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start fresh" })); });
+    expect(fake.actions.startFresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the same question, worded for a first account, when the device held data before anyone signed in", async () => {
+    setState({ status: "signed_in", user, sync: "off", handover: { previousAccountId: null } });
+    render(<Account charts={CHARTS} />);
+    expect(screen.getByText(/^This device already has loops, tempos, favourites or practice saved from before you signed in\. Keep them and upload them, or start fresh\?/)).toBeTruthy();
+    expect(screen.getByText(/If this is not your data, choose Start fresh\./)).toBeTruthy();
+    expect(screen.queryByText(/used by another account/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Sync now" }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start fresh" })); });
     expect(fake.actions.startFresh).toHaveBeenCalledTimes(1);
   });

@@ -1,3 +1,4 @@
+import type { Clock, StorageLike } from "../settings";
 import type { SyncUser } from "./backend";
 
 /**
@@ -35,6 +36,66 @@ export interface AuthBackend {
 /** Where main.tsx leaves a one-line message for the account screen to show once, for example after an expired link. */
 export const SIGNIN_NOTICE_KEY = "barline.signin.notice";
 export const LINK_EXPIRED_MESSAGE = "That link has expired. Ask for a new code.";
+/** Shown when a sign-in link arrives on a device that never asked for a code: the link was made for someone else, or for another device. */
+export const LINK_NOT_REQUESTED_MESSAGE = "That link was not requested on this device. Ask for a code here.";
+
+/** Leaves a one-line message for the account screen to show once. Never throws; without session storage the form shows without the note. */
+export function leaveSigninNotice(message: string): void {
+  try {
+    sessionStorage.setItem(SIGNIN_NOTICE_KEY, message);
+  } catch {
+    /* no session storage: the form still shows, without the note */
+  }
+}
+
+/** Where the "check your email" step is kept, so an installed app evicted while the user reads mail comes back to the code form. */
+export const SIGNIN_KEY = "barline.signin.v1";
+/** How long a sent code is worth waiting for. The server's expiry matches it; a stale form is worse than asking again. */
+export const CODE_TTL_MS = 10 * 60_000;
+
+/** The record under `SIGNIN_KEY`: which address a code went to, and when. */
+export interface PendingSignIn { email: string; codeSentAt: number }
+
+/**
+ * The pending sign-in this device asked for, or null when there is none, it
+ * is older than `CODE_TTL_MS`, or the record is unreadable. Read by the
+ * controller to bring back the code form after a reload, and by the adapter
+ * to decide whether a sign-in link may be completed here at all: a link that
+ * arrives on a device that never asked for a code was made for someone else.
+ */
+export function readPendingSignIn(storage: StorageLike | null | undefined, clock: Clock = Date.now): PendingSignIn | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(SIGNIN_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const { email, codeSentAt } = parsed as { email?: unknown; codeSentAt?: unknown };
+    if (typeof email !== "string" || !email || typeof codeSentAt !== "number" || !Number.isFinite(codeSentAt)) return null;
+    const age = clock() - codeSentAt;
+    return age >= 0 && age < CODE_TTL_MS ? { email, codeSentAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Records or clears the pending sign-in. Never throws; without storage the step lives in memory only. */
+export function writePendingSignIn(storage: StorageLike | null | undefined, pending: PendingSignIn | null): void {
+  if (!storage) return;
+  try {
+    if (pending) storage.setItem(SIGNIN_KEY, JSON.stringify(pending));
+    else storage.removeItem(SIGNIN_KEY);
+  } catch {
+    /* the step lives in memory only */
+  }
+}
+
+/** What completing a sign-in link came to. */
+export type LinkSignInResult =
+  /** The tokens were exchanged for a session (or the client tried and the link had expired: the device is simply signed out). */
+  | "completed"
+  /** This device never asked for a code, or asked too long ago: the tokens were not touched and no session exists. */
+  | "not_requested";
 
 /**
  * True when the page URL carries a sign-in link's tokens, or the error a

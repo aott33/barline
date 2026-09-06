@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseEnv, type SupabaseEnv } from "../env";
 import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
-import { hasLinkSignIn, type AuthBackend, type AuthUser } from "./auth";
-import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { hasLinkSignIn, readPendingSignIn, type AuthBackend, type AuthUser, type LinkSignInResult } from "./auth";
+import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord } from "./records";
 
 /**
@@ -88,8 +88,11 @@ export interface SupabaseServices {
   auth: AuthBackend;
   data: SyncBackend;
   /** Finishes a sign-in that arrived by link; see the module-level `completeLinkSignIn`. */
-  completeLinkSignIn(url: string): Promise<void>;
+  completeLinkSignIn(url: string): Promise<LinkSignInResult>;
 }
+
+/** The statuses on which a refused refresh means the session is over, rather than the server having a bad moment. */
+const REFRESH_DEAD_STATUSES: readonly number[] = [400, 401, 403];
 
 /**
  * The auth and data halves over one lazily created client. The client is
@@ -150,16 +153,18 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
   /**
    * Asks the server for a new token now. `getSession` only refreshes when the
    * local clock says the token is old, so after a real 401 it would hand back
-   * the same rejected token forever. A refused refresh means the session is
-   * over: the local copy goes, quietly, and null is returned for the
-   * controller to end the sign-in with a message. No answer at all is the
-   * network, reported as offline.
+   * the same rejected token forever. A refresh the server refused (400, 401
+   * or 403) means the session is over: the local copy goes, quietly, and null
+   * is returned for the controller to end the sign-in with a message. No
+   * answer at all is the network, reported as offline; any other status (a
+   * rate limit, an outage) is thrown as "unknown", so the controller waits
+   * and tries again instead of signing the drummer out over a bad minute.
    */
   async function refresh(): Promise<AuthUser | null> {
     if (!clientPromise && !hasStoredSession()) return null;
     const c = await client();
     const { data, error } = await c.auth.refreshSession();
-    if (error && !error.status) throw authError(error, "refresh session");
+    if (error && !REFRESH_DEAD_STATUSES.includes(error.status ?? 0)) throw authError(error, "refresh session", []);
     const user = error ? null : userOf(data.session?.user ?? data.user);
     if (!user) {
       muted = true;
@@ -222,30 +227,43 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     return user.id;
   };
 
-  /** Practice days from the cursor on: rows whose server write time is later than the last one this device saw, less the overlap (see `PRACTICE_PULL_OVERLAP_MS`). */
-  async function pullAll(options: PullOptions = {}): Promise<SyncSnapshot> {
+  /**
+   * The named user's rows, refused like a push when the session belongs to
+   * someone else. Practice days from the cursor on: rows whose server write
+   * time is later than the last one this device saw, less the overlap (see
+   * `PRACTICE_PULL_OVERLAP_MS`). Each list asks for `PULL_LIMIT` rows by an
+   * explicit range, which is also the API's page size; a table that fills it
+   * may hold more, and the snapshot says so rather than passing a part off as
+   * the whole.
+   */
+  async function pullAll(expectedUserId: string, options: PullOptions = {}): Promise<SyncSnapshot> {
+    await userId(expectedUserId);
     const c = await client();
     const since = options.practiceSince ?? null;
     const daysQuery = c.from("practice_days").select("*");
     const [prefs, last, charts, favs, days] = await Promise.all([
       c.from("preferences").select("*").maybeSingle(),
       c.from("last_chart").select("*").maybeSingle(),
-      c.from("chart_settings").select("*"),
-      c.from("favourites").select("*"),
-      since === null ? daysQuery : daysQuery.gt("synced_at", toIso(Math.max(0, since - PRACTICE_PULL_OVERLAP_MS))),
+      c.from("chart_settings").select("*").range(0, PULL_LIMIT - 1),
+      c.from("favourites").select("*").range(0, PULL_LIMIT - 1),
+      (since === null ? daysQuery : daysQuery.gt("synced_at", toIso(Math.max(0, since - PRACTICE_PULL_OVERLAP_MS)))).range(0, PULL_LIMIT - 1),
     ]);
     if (prefs.error) throw new SyncError(kindOf(prefs.status), `pull preferences: ${prefs.error.message}`, prefs.status);
     if (last.error) throw new SyncError(kindOf(last.status), `pull last_chart: ${last.error.message}`, last.status);
+    const chartRows = unwrap(charts, "pull chart_settings") as ChartSettingsRow[];
+    const favRows = unwrap(favs, "pull favourites") as FavouriteRow[];
     const dayRows = unwrap(days, "pull practice_days") as PracticeDayRow[];
     const syncedAts = dayRows.flatMap((r) => fromIso(r.synced_at) ?? []);
-    return {
+    const out: SyncSnapshot = {
       preferences: prefs.data ? preferencesFromRow(prefs.data as PreferencesRow) : null,
       lastChart: last.data ? lastChartFromRow(last.data as LastChartRow) : null,
-      chartSettings: (unwrap(charts, "pull chart_settings") as ChartSettingsRow[]).flatMap((r) => chartFromRow(r) ?? []),
-      favourites: (unwrap(favs, "pull favourites") as FavouriteRow[]).flatMap((r) => favouriteFromRow(r) ?? []),
+      chartSettings: chartRows.flatMap((r) => chartFromRow(r) ?? []),
+      favourites: favRows.flatMap((r) => favouriteFromRow(r) ?? []),
       practiceDays: dayRows.flatMap((r) => practiceDayFromRow(r) ?? []),
       practiceCursor: syncedAts.length ? Math.max(...syncedAts) : null,
     };
+    if (chartRows.length >= PULL_LIMIT || favRows.length >= PULL_LIMIT || dayRows.length >= PULL_LIMIT) out.truncated = true;
+    return out;
   }
 
   async function pushPreferences(record: PreferencesRecord, expectedUserId: string): Promise<void> {
@@ -293,14 +311,24 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     if (reply.error) throw new SyncError(kindOf(reply.status), `push practice_days: ${reply.error.message}`, reply.status);
   }
 
-  /** Loads the client, which reads the tokens out of the URL and stores the session, and waits for it. Never throws. */
-  async function completeLinkSignIn(url: string): Promise<void> {
-    if (!hasLinkSignIn(url)) return;
+  /**
+   * Loads the client, which reads the tokens out of the URL and stores the
+   * session, and waits for it. Only when this device asked for a code less
+   * than `CODE_TTL_MS` ago: a link that lands here otherwise was made for
+   * someone else (a crafted link, or one meant for another device), and
+   * signing this device into that account would hand its data to whoever
+   * sent it. In that case the client is not created, no session exists, and
+   * the caller shows one line. Never throws.
+   */
+  async function completeLinkSignIn(url: string): Promise<LinkSignInResult> {
+    if (!hasLinkSignIn(url)) return "completed";
+    if (!readPendingSignIn(storage)) return "not_requested";
     try {
       await (await client()).auth.getSession();
     } catch {
       /* the link was used, expired or the network failed: the account screen shows signed out */
     }
+    return "completed";
   }
 
   return {
@@ -326,15 +354,17 @@ export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null =
 /**
  * Finishes a sign-in that arrived by link. main.tsx calls it before the hash
  * router reads the URL, then replaces the hash itself. When the URL carries
- * tokens and the account layer is configured, it loads the client, which
+ * tokens, the account layer is configured and this device asked for a code
+ * (see the service's `completeLinkSignIn`), it loads the client, which
  * exchanges them for a session, and waits for that to finish. A URL without
  * tokens, or no configuration, costs nothing: no client, no network. Never
- * throws; an expired or used link leaves the device signed out.
+ * throws; an expired or used link leaves the device signed out, and a link
+ * this device never asked for is answered "not_requested" without a client.
  */
-export async function completeLinkSignIn(url: string): Promise<void> {
+export async function completeLinkSignIn(url: string): Promise<LinkSignInResult> {
   const env = supabaseEnv();
-  if (!env || !hasLinkSignIn(url)) return;
-  await supabaseServices(env).completeLinkSignIn(url);
+  if (!env || !hasLinkSignIn(url)) return "completed";
+  return supabaseServices(env).completeLinkSignIn(url);
 }
 
 // Row to record. Each returns null for a row that fails validation, so it is dropped.

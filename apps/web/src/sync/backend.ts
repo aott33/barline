@@ -35,7 +35,23 @@ export interface SyncSnapshot {
    * returned no practice days, in which case the caller keeps its cursor.
    */
   practiceCursor: number | null;
+  /**
+   * True when some table answered with `PULL_LIMIT` rows, which is the most a
+   * single request returns: the account may hold more, and applying a part
+   * of it would make the device push its own copies over rows it never saw.
+   * The controller treats it as a sync error instead of applying anything.
+   */
+  truncated?: boolean;
 }
+
+/**
+ * The most rows one pull request asks for per table, the same as the API's
+ * page size, so the adapter can tell a full page from a short one. The row
+ * caps in migration 0003 (2000 chart settings, 2000 favourites, 20000
+ * practice days) are above it on purpose: a device only ever pulls all
+ * practice days once, at sign-in, and by cursor afterwards.
+ */
+export const PULL_LIMIT = 1000;
 
 /** What a pull may leave out. */
 export interface PullOptions {
@@ -68,11 +84,12 @@ export class SyncError extends Error {
 }
 
 /**
- * Every push names the user the records belong to, as the outbox entries
- * carry it. The backend compares it with the session it holds at the moment
- * of the call and throws SyncError("signed_out") when they differ, so a
- * user switch during an in-flight flush can never file one user's writes
- * under another's account.
+ * Every push, and the pull, names the user the records belong to, as the
+ * outbox entries carry it. The backend compares it with the session it holds
+ * at the moment of the call and throws SyncError("signed_out") when they
+ * differ, so a user switch during an in-flight flush can never file one
+ * user's writes under another's account, nor apply another user's rows to
+ * this device.
  *
  * Pushes are plain upserts, practice days included: the merge with what the
  * account already holds happens on the device before the push (pull, merge,
@@ -81,8 +98,8 @@ export class SyncError extends Error {
 export interface SyncBackend {
   /** The signed-in user, or null. Never throws; unreachable means null. */
   currentUser(): Promise<SyncUser | null>;
-  /** Every record the signed-in user owns, practice days from the cursor on when one is given. */
-  pullAll(options?: PullOptions): Promise<SyncSnapshot>;
+  /** Every record the named user owns, practice days from the cursor on when one is given. Refused when the session belongs to someone else. */
+  pullAll(userId: string, options?: PullOptions): Promise<SyncSnapshot>;
   pushPreferences(record: PreferencesRecord, userId: string): Promise<void>;
   pushLastChart(record: LastChartRecord, userId: string): Promise<void>;
   pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void>;

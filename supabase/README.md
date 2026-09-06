@@ -58,7 +58,11 @@ anon access, the `updated_at` clamp (chart settings, favourites, practice days
 and the last chart), `synced_at` moving on update, the practice_days check
 constraints and primary key (one row per user, chart, day and device; two
 devices on one day are two rows, the same device upserts in place), cascade
-on delete across all five tables and `delete_my_account()`.
+on delete across all five tables and `delete_my_account()`. `0003_limits`
+checks every bound migration 0003 adds (id lengths, loop size, seconds,
+passes, day range), that the row cap trigger refuses the row past the cap and
+lets an upsert of an existing row through, and that the rows the earlier
+tests insert still pass.
 
 Without Docker the same files run against any PostgreSQL 16 with the pgTAP
 extension installed: create roles `anon` and `authenticated`, schemas `auth`

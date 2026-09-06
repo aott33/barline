@@ -23,14 +23,25 @@ Under Authentication, Providers, Email:
 - Enable email provider: on.
 - Confirm email: leave on; the code and the link both confirm the address.
 - OTP length: 6. The app accepts six to ten digits, so a different setting still works, but six is what the emails and the walkthrough describe.
-- OTP expiry: the default is fine; one hour is plenty for a code typed at the kit.
+- OTP expiry: 600 seconds. The app gives up on a code after ten minutes and shows the email form again, so a longer window buys nothing; a shorter one leaves less time for guessing at six digits. `supabase/config.toml` sets the same value for the local stack.
 
 Under Authentication, Email templates, Magic Link:
 
 - The template must contain `{{ .Token }}`, which is the code the drummer types. This is the primary path.
 - Do the same to the **Confirm sign up** template: a brand-new address gets that template on its first sign-in instead of Magic Link, so without the token the first email carries only a link.
 - It may keep `{{ .ConfirmationURL }}` as well. Tapping the link also signs in; the app completes it before the router runs.
-- Plain wording. Something like: "Your Barline code is {{ .Token }}. Type it in the app, or tap this link: {{ .ConfirmationURL }}. It expires in an hour."
+- Plain wording. Something like: "Your Barline code is {{ .Token }}. Type it in the app, or tap this link: {{ .ConfirmationURL }}. It expires in ten minutes."
+- The link only works on the device that asked for the code, and only within those ten minutes. A link opened anywhere else is left alone: no session is made, and the account screen says "That link was not requested on this device. Ask for a code here." This is what stops a crafted link from signing a drummer into someone else's account. The code has no such rule; it is typed on the device that asked for it by nature.
+
+## Vercel: security headers
+
+`apps/web/vercel.json` sets the response headers for every path: a Content-Security-Policy, Referrer-Policy, X-Content-Type-Options, X-Frame-Options, Permissions-Policy and Strict-Transport-Security. Vercel reads it because the project's root directory is `apps/web`; nothing to set in the dashboard.
+
+The policy's `connect-src` names the Supabase project URL, `https://itqilhctuncgzyxoyrry.supabase.co`. That URL is public (it is the same value as `VITE_SUPABASE_URL`) and is fine to commit. If the project ever moves, `connect-src` must change with it, or every sign-in and sync call is blocked by the browser while the app itself still loads.
+
+## Row limits
+
+Migration `0003_limits.sql` bounds what one row and one account may hold: chart ids and device ids of at most 64 characters, a loop of at most 256 bytes, a practice day of at most 86400 seconds and 10000 passes on a day between 2020 and tomorrow, and at most 2000 chart settings, 2000 favourites and 20000 practice days per account. A real account never meets the caps; a script with the public key does. The app pulls at most 1000 rows per table in one request and, if a table fills that, shows "Too much data to sync; contact support." rather than treating a part of the account as the whole. Support means: look at the account in the dashboard and delete the rows a script put there.
 
 ## Supabase: custom SMTP through Resend
 
@@ -66,6 +77,11 @@ Migration `0002_practice_days_last_chart.sql` goes with the slice 4 build, and t
 
 If the build goes live before the migration, a signed-in device's sync shows an error and retries with backoff until the tables exist; nothing is lost, the queue waits on the device. Playback and everything signed out are unaffected either way. Do not deploy the build and then leave the migration for later.
 
+Migration `0003_limits.sql` goes with the security review build. It adds check constraints and the row cap trigger and touches no data: every stored row already sits inside the bounds. Apply it the same way:
+
+1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0003`.
+2. Deploy the build. The order matters less here than for 0002, since the app works against either schema; applying first is still the habit to keep.
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.
@@ -75,5 +91,7 @@ Test the whole path from the home-screen app, not a desktop browser, because tha
 3. Open the mail app, read the six digits, switch back to Barline and type them. The screen should read "Signed in" with "Synced just now" a moment later.
 4. Set a loop and a tempo on a chart, then open the same account on a laptop. The Continue card should offer that chart with the same loop and tempo.
 5. On the phone, go to Account, type delete and tap Delete account. You should land on the sign-in form with the note that the settings on this device stay. The laptop keeps its session until its token expires (an hour by default); the first sync after that cannot renew it, and the laptop shows the sign-in form with a note that it was signed out. Its local settings stay.
+6. Sign out, tap Send code and then Send again straight away: the button reads "Send again (59)" and counts down for a minute before it works again.
 
-If step 3 fails, tap the link in the email instead. It should open the library signed in. An expired link opens the account screen with "That link has expired. Ask for a new code." If the link fails without that note, check the Redirect URLs list first; it is the usual cause.
+If step 3 fails, tap the link in the email instead, on the same phone. It should open the library signed in. An expired link opens the account screen with "That link has expired. Ask for a new code." A link opened on another device opens the account screen with "That link was not requested on this device. Ask for a code here." If the link fails without either note, check the Redirect URLs list first; it is the usual cause.
+
