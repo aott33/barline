@@ -6,7 +6,8 @@ import { subscribeSettings } from "../settings";
  * chart is applied at once when stopped; while playing it is remembered and
  * applied when playback stops, so a loop or tempo never moves under a
  * running transport. Global preferences apply at once either way. Local
- * saves are ignored: the screen made them and already holds them.
+ * saves are ignored: the screen made them and already holds them. Favourite
+ * changes are not settings and are left to the screen's own subscription.
  */
 export function useRemoteSettings(chartId: string, playing: boolean, rereadChart: () => void, rereadGlobal: () => void): void {
   const playingRef = useRef(playing);
@@ -18,7 +19,7 @@ export function useRemoteSettings(chartId: string, playing: boolean, rereadChart
       rereadGlobal();
       return;
     }
-    if (change.chartId !== chartId) return;
+    if (change.kind !== "chart" || change.chartId !== chartId) return;
     if (playingRef.current) pending.current = true;
     else rereadChart();
   }), [chartId, rereadChart, rereadGlobal]);

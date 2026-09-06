@@ -22,12 +22,13 @@ Under Authentication, Providers, Email:
 
 - Enable email provider: on.
 - Confirm email: leave on; the code and the link both confirm the address.
-- OTP length: 6. The app's code field takes exactly six digits.
+- OTP length: 6. The app accepts six to ten digits, so a different setting still works, but six is what the emails and the walkthrough describe.
 - OTP expiry: the default is fine; one hour is plenty for a code typed at the kit.
 
 Under Authentication, Email templates, Magic Link:
 
-- The template must contain `{{ .Token }}`, which is the six-digit code the drummer types. This is the primary path.
+- The template must contain `{{ .Token }}`, which is the code the drummer types. This is the primary path.
+- Do the same to the **Confirm sign up** template: a brand-new address gets that template on its first sign-in instead of Magic Link, so without the token the first email carries only a link.
 - It may keep `{{ .ConfirmationURL }}` as well. Tapping the link also signs in; the app completes it before the router runs.
 - Plain wording. Something like: "Your Barline code is {{ .Token }}. Type it in the app, or tap this link: {{ .ConfirmationURL }}. It expires in an hour."
 

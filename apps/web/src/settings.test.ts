@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemotePreferences, clampLevel, defaultSettings, listChartRecords, loadGlobalSettings, loadSettings, readChartRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, validateRemoteChartSettings, validateRemotePreferences, type SettingsChange, type StorageLike } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -419,5 +419,112 @@ describe("sync bridge", () => {
     expect(applyRemoteChartSettings(broken, record("a", 60, 1))).toBe(false);
     expect(applyRemotePreferences(broken, { guideLevel: 1, lastChartId: null, updatedAt: 1 })).toBe(false);
     expect(listChartRecords(broken)).toEqual([]);
+  });
+});
+
+describe("favourites", () => {
+  const at = (ms: number) => () => ms;
+
+  it("starts empty, marks and unmarks a chart, and stamps only when the flag changes", () => {
+    const s = fakeStorage();
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(loadFavourites(s)).toEqual(new Set());
+      expect(isFavourite(s, "a")).toBe(false);
+      expect(loadFavourites(null)).toEqual(new Set());
+      setFavourite(s, "a", true, at(1_000));
+      setFavourite(s, "b", true, at(2_000));
+      expect(loadFavourites(s)).toEqual(new Set(["a", "b"]));
+      expect(isFavourite(s, "a")).toBe(true);
+      // Marking again is not a change: no new stamp, no notification.
+      setFavourite(s, "a", true, at(3_000));
+      expect(readFavouriteRecord(s, "a")).toEqual({ chartId: "a", favourite: true, updatedAt: 1_000 });
+      // Unmarking keeps the entry as false with a new stamp, so removal syncs as a write.
+      setFavourite(s, "a", false, at(4_000));
+      expect(loadFavourites(s)).toEqual(new Set(["b"]));
+      expect(readFavouriteRecord(s, "a")).toEqual({ chartId: "a", favourite: false, updatedAt: 4_000 });
+      expect(listFavouriteRecords(s)).toEqual([
+        { chartId: "a", favourite: false, updatedAt: 4_000 },
+        { chartId: "b", favourite: true, updatedAt: 2_000 },
+      ]);
+      // Unmarking a chart that was never a favourite writes nothing.
+      setFavourite(s, "c", false, at(5_000));
+      expect(readFavouriteRecord(s, "c")).toBeNull();
+      expect(changes).toEqual([
+        { kind: "favourite", chartId: "a", source: "local" },
+        { kind: "favourite", chartId: "b", source: "local" },
+        { kind: "favourite", chartId: "a", source: "local" },
+      ]);
+      expect(JSON.parse(s.data[FAVOURITES_KEY]!)).toEqual({ a: { favourite: false, updatedAt: 4_000 }, b: { favourite: true, updatedAt: 2_000 } });
+    } finally {
+      off();
+    }
+  });
+
+  it("validates each stored entry on read and never throws on broken storage", () => {
+    const s = fakeStorage({ [FAVOURITES_KEY]: JSON.stringify({
+      good: { favourite: true, updatedAt: 1 },
+      off: { favourite: false, updatedAt: 1 },
+      noStamp: { favourite: true },
+      wrongType: { favourite: "yes", updatedAt: 1 },
+      list: [true],
+      "": { favourite: true, updatedAt: 1 },
+    }) });
+    expect(loadFavourites(s)).toEqual(new Set(["good"]));
+    expect(listFavouriteRecords(s)).toEqual([{ chartId: "good", favourite: true, updatedAt: 1 }, { chartId: "off", favourite: false, updatedAt: 1 }]);
+    expect(isFavourite(s, "noStamp")).toBe(false);
+    expect(loadFavourites(fakeStorage({ [FAVOURITES_KEY]: "{broken" }))).toEqual(new Set());
+    const broken: StorageLike = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); }, removeItem: () => {} };
+    expect(() => setFavourite(broken, "a", true)).not.toThrow();
+    expect(loadFavourites(broken)).toEqual(new Set());
+    expect(applyRemoteFavourite(broken, { chartId: "a", favourite: true, updatedAt: 1 })).toBe(false);
+    setFavourite(s, "", true);
+    expect(JSON.parse(s.data[FAVOURITES_KEY]!)[""]).toEqual({ favourite: true, updatedAt: 1 }); // untouched
+  });
+
+  it("validates a remote record strictly", () => {
+    expect(validateRemoteFavourite({ chartId: "a", favourite: true, updatedAt: 5 })).toEqual({ chartId: "a", favourite: true, updatedAt: 5 });
+    expect(validateRemoteFavourite({ chartId: "a", favourite: true, updatedAt: -1 })).toBeNull();
+    expect(validateRemoteFavourite({ chartId: "", favourite: true, updatedAt: 5 })).toBeNull();
+    expect(validateRemoteFavourite({ chartId: "a", favourite: 1, updatedAt: 5 })).toBeNull();
+    expect(validateRemoteFavourite({ chartId: "a", favourite: true })).toBeNull();
+    expect(validateRemoteFavourite(null)).toBeNull();
+    expect(validateRemoteFavourite([])).toBeNull();
+  });
+
+  it("applies a remote favourite only when newer, ties to remote when the flag differs, notifies as remote, and adopts a stamp with force", () => {
+    const s = fakeStorage();
+    setFavourite(s, "a", true, at(5_000));
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: false, updatedAt: 4_000 })).toBe(false); // older: ignored
+      expect(isFavourite(s, "a")).toBe(true);
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: true, updatedAt: 5_000 })).toBe(false); // same stamp, same flag: nothing to do
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: false, updatedAt: 5_000 })).toBe(true); // a tie with a different flag: remote wins
+      expect(isFavourite(s, "a")).toBe(false);
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: true, updatedAt: 6_000 })).toBe(true);
+      expect(readFavouriteRecord(s, "a")).toEqual({ chartId: "a", favourite: true, updatedAt: 6_000 });
+      expect(applyRemoteFavourite(s, { chartId: "new", favourite: true, updatedAt: 1 })).toBe(true); // a chart this device never saw
+      expect(loadFavourites(s)).toEqual(new Set(["a", "new"]));
+      expect(changes).toEqual([
+        { kind: "favourite", chartId: "a", source: "remote" },
+        { kind: "favourite", chartId: "a", source: "remote" },
+        { kind: "favourite", chartId: "new", source: "remote" },
+      ]);
+      // With force, an older stamp for the same flag is adopted quietly; different content is still applied and notified.
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: true, updatedAt: 2_000 }, { force: true })).toBe(true);
+      expect(readFavouriteRecord(s, "a")).toEqual({ chartId: "a", favourite: true, updatedAt: 2_000 });
+      expect(changes).toHaveLength(3);
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: false, updatedAt: 1_000 }, { force: true })).toBe(true);
+      expect(changes).toHaveLength(4);
+      // Malformed records are refused, never written.
+      expect(applyRemoteFavourite(s, { chartId: "a", favourite: "yes" as never, updatedAt: 9_000 })).toBe(false);
+      expect(applyRemoteFavourite(null, { chartId: "a", favourite: true, updatedAt: 9_000 })).toBe(false);
+      expect(isFavourite(s, "a")).toBe(false);
+    } finally {
+      off();
+    }
   });
 });

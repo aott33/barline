@@ -33,3 +33,8 @@ export const SkipStartIcon = () => (
 export const PersonIcon = () => (
   <svg {...base}><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
 );
+
+/** A heart: outlined when the chart is not a favourite, filled when it is. */
+export const HeartIcon = ({ filled = false }: { filled?: boolean }) => (
+  <svg {...base} fill={filled ? "currentColor" : "none"}><path d="M12 20.4 4.9 13.6A4.6 4.6 0 0 1 4.6 7a4.6 4.6 0 0 1 6.5 0l.9.9.9-.9a4.6 4.6 0 0 1 6.5 0 4.6 4.6 0 0 1-.3 6.6Z" /></svg>
+);

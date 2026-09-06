@@ -27,8 +27,11 @@ export function syncLine(sync: SyncStatus, lastSyncedAt: number | null, now: num
   }
 }
 
-const CODE_LENGTH = 6;
-const isCode = (s: string) => new RegExp(`^\\d{${CODE_LENGTH}}$`).test(s);
+// Supabase sends six digits by default and allows up to ten; accept the whole
+// range so a project setting can never lock a drummer out of the code field.
+const CODE_MIN = 6;
+const CODE_MAX = 10;
+const isCode = (s: string) => new RegExp(`^\\d{${CODE_MIN},${CODE_MAX}}$`).test(s);
 
 /** Saves the account data as a JSON file through a temporary link, the only way a web page can offer a download. */
 function saveJson(data: unknown, filename: string): void {
@@ -105,7 +108,7 @@ function EmailForm({ state, actions, heading }: Props) {
   return (
     <form className="account__card" onSubmit={submit} aria-labelledby="account-title">
       <h1 id="account-title" className="account__title" ref={heading} tabIndex={-1}>Sign in</h1>
-      <p className="muted">We email you a six-digit code. No password.</p>
+      <p className="muted">We email you a code to type in. No password.</p>
       <div className="account__field">
         <label className="account__label" htmlFor="account-email">Email</label>
         <input id="account-email" className="field" type="email" name="email" autoComplete="email" inputMode="email" spellCheck={false}
@@ -128,9 +131,9 @@ function CodeForm({ state, actions, heading }: Props) {
       <h1 id="account-title" className="account__title" ref={heading} tabIndex={-1}>Check your email</h1>
       <p className="muted">We sent a code to <strong className="account__email">{state.email}</strong>. Type it here. The link in the email works too.</p>
       <div className="account__field">
-        <label className="account__label" htmlFor="account-code">Six-digit code</label>
+        <label className="account__label" htmlFor="account-code">Code from the email</label>
         <input id="account-code" className="field account__code" type="text" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*"
-          maxLength={CODE_LENGTH} value={code} onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, CODE_LENGTH))} disabled={verifying} />
+          maxLength={CODE_MAX} value={code} onChange={(e) => setCode(e.currentTarget.value.replace(/\D/g, "").slice(0, CODE_MAX))} disabled={verifying} />
       </div>
       {state.error && <p className="account__error" role="alert">{state.error}</p>}
       <button type="submit" className="btn btn--primary account__submit" disabled={!ready}>{verifying ? "Checking" : "Sign in"}</button>

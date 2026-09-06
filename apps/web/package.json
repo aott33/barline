@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@barline/chart-schema": "workspace:*",

@@ -155,7 +155,7 @@ export function compare(local: { updatedAt: number } | null | undefined, remote:
   return "remote";
 }
 
-/** What this device holds of the synced records. Favourites arrive with slice 3; until then the list is empty. */
+/** What this device holds of the synced records. */
 export interface LocalStore {
   preferences: PreferencesRecord | null;
   chartSettings: readonly ChartSettingsRecord[];

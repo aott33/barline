@@ -1,12 +1,12 @@
 import type { LoopRange } from "../playback";
-import { validateRemoteChartSettings, validateRemotePreferences, type ChartSettingsRecord, type PreferencesRecord } from "../settings";
+import { validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type ChartSettingsRecord, type PreferencesRecord } from "../settings";
 import type { FavouriteRecord, PracticeSessionRecord } from "./backend";
 
 /**
  * Validators for the record types the sync layer moves around. The same code
  * checks a row arriving from the database and an outbox entry read back from
- * localStorage: both are untrusted input. Chart settings and preferences reuse
- * the validators in settings.ts; favourites and practice sessions have no
+ * localStorage: both are untrusted input. Chart settings, preferences and
+ * favourites reuse the validators in settings.ts; practice sessions have no
  * local store yet, so their rules live here.
  */
 
@@ -27,10 +27,7 @@ export function validatePreferencesRecord(value: unknown): PreferencesRecord | n
 }
 
 export function validateFavouriteRecord(value: unknown): FavouriteRecord | null {
-  if (!isRecord(value)) return null;
-  const { chartId, favourite, updatedAt } = value;
-  if (!isId(chartId) || typeof favourite !== "boolean" || !isTimestamp(updatedAt)) return null;
-  return { chartId, favourite, updatedAt };
+  return validateRemoteFavourite(value);
 }
 
 /** A loop kept as it was written; sessions are history, so the bars are not bounded against the chart. */

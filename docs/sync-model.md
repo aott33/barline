@@ -11,7 +11,10 @@ slice 2.
   numbers. One `chart_settings` row per chart id.
 - Global, under the account: guide level, last chart id. One `preferences` row.
 - Favourites: one row per chart id with a boolean. Removing a favourite writes
-  `false`; the row stays, so removal syncs like any other write.
+  `false`; the row stays, so removal syncs like any other write. Favourites
+  sync since slice 3: the heart on a card or a chart writes the local store,
+  the write is queued like a chart setting, and the same latest-write-wins rule
+  settles two devices that disagree.
 - Practice sessions: append-only rows with a client-generated id.
 - Device only, never synced: drum labels (the default depends on the viewport),
   play side, keep awake.
@@ -26,8 +29,8 @@ same content is saved again. It is the latest-write-wins key. The server adds
 `synced_at`, its own time of the write, as the tie-breaker.
 
 On the device the records live in localStorage under `barline.settings.v2`
-(per chart), `barline.prefs.v2` (global) and `barline.device.v1` (device
-only). The first load on a device with v1 keys copies them into the v2 layout
+(per chart), `barline.prefs.v2` (global), `barline.favourites.v1` (per chart)
+and `barline.device.v1` (device only). The first load on a device with v1 keys copies them into the v2 layout
 once, stamps the copies with the migration time, and leaves the v1 keys as
 they were.
 
@@ -42,8 +45,8 @@ A trigger clamps `updated_at` to at most five minutes ahead of the server
 clock, so a device with a wrong clock cannot win every conflict for ever.
 
 Remote records are validated on arrival with the same functions that validate
-localStorage (`validateRemoteChartSettings`, `validateRemotePreferences`). A
-record that fails is dropped, never applied.
+localStorage (`validateRemoteChartSettings`, `validateRemotePreferences`,
+`validateRemoteFavourite`). A record that fails is dropped, never applied.
 
 ## Queue rules (slice 2)
 

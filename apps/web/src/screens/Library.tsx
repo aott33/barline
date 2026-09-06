@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
+import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
 import { ACCOUNT_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { defaultSettings, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
+import { defaultSettings, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PersonIcon } from "../icons";
+import { FavouriteButton } from "./FavouriteButton";
 import { useAccount, type AccountState } from "../sync/useAccount";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -23,10 +24,22 @@ function useContinueFrom(charts: Chart[]) {
   useEffect(() => {
     setResume(continueFrom(charts));
     return subscribeSettings((change) => {
-      if (change.kind === "global" || change.chartId === loadGlobalSettings(safeStorage()).lastChartId) setResume(continueFrom(charts));
+      if (change.kind === "global" || (change.kind === "chart" && change.chartId === loadGlobalSettings(safeStorage()).lastChartId)) setResume(continueFrom(charts));
     });
   }, [charts]);
   return resume;
+}
+
+/** The favourited chart ids, re-read on every favourite change from this screen, another screen or the account. */
+function useFavourites(): Set<string> {
+  const [favourites, setFavourites] = useState(() => loadFavourites(safeStorage()));
+  useEffect(() => {
+    setFavourites(loadFavourites(safeStorage()));
+    return subscribeSettings((change) => {
+      if (change.kind === "favourite") setFavourites(loadFavourites(safeStorage()));
+    });
+  }, []);
+  return favourites;
 }
 
 export function Library({ charts }: { charts: Chart[] }) {
@@ -34,9 +47,11 @@ export function Library({ charts }: { charts: Chart[] }) {
   const [kind, setKind] = useState("all");
   useEffect(() => { document.title = "Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
-  const shown = useMemo(() => filterCharts(charts, query, kind), [charts, query, kind]);
+  const favourites = useFavourites();
+  const shown = useMemo(() => filterCharts(charts, query, kind, favourites), [charts, query, kind, favourites]);
   const resume = useContinueFrom(charts);
   const [account] = useAccount();
+  const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
 
   return (
     <main className="screen library">
@@ -63,6 +78,7 @@ export function Library({ charts }: { charts: Chart[] }) {
           value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />
         <div className="segmented" role="group" aria-label="Kind of chart">
           <button type="button" className="segmented__item" aria-pressed={kind === "all"} onClick={() => setKind("all")}>All</button>
+          <button type="button" className="segmented__item" aria-pressed={kind === FAVOURITES_FILTER} onClick={() => setKind(FAVOURITES_FILTER)}>Favourites</button>
           {kinds.map((k) => (
             <button key={k} type="button" className="segmented__item" aria-pressed={kind === k} onClick={() => setKind(k)}>{kindLabel(k)}</button>
           ))}
@@ -70,8 +86,13 @@ export function Library({ charts }: { charts: Chart[] }) {
       </div>
       {shown.length ? (
         <ul className="list" aria-label="Charts">
-          {shown.map((c) => <Row key={c.id} chart={c} />)}
+          {shown.map((c) => <Row key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
         </ul>
+      ) : noFavourites ? (
+        <div className="empty">
+          <p>No favourites yet. Tap the heart on a chart to keep it here.</p>
+          <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+        </div>
       ) : (
         <div className="empty">
           <p>No charts match{query.trim() ? ` "${query.trim()}"` : ""}.</p>
@@ -96,7 +117,14 @@ function AccountLink({ account }: { account: AccountState }) {
   );
 }
 
-function Row({ chart }: { chart: Chart }) {
+/**
+ * One library card. The link is stretched over the whole row (see .list__link
+ * in styles.css), so tapping the title, the meta line or the chevron opens the
+ * chart; the heart sits above the stretched link and only toggles the
+ * favourite. It is a sibling of the link, never inside it, so a tap on it
+ * cannot navigate.
+ */
+function Row({ chart, favourite }: { chart: Chart; favourite: boolean }) {
   return (
     <li className="list__item">
       <a className="list__link" href={chartHref(chart.id)}>
@@ -104,8 +132,9 @@ function Row({ chart }: { chart: Chart }) {
           <span className="list__title">{chart.title}</span>
           <Meta chart={chart} />
         </span>
-        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </a>
+      <FavouriteButton chartId={chart.id} favourite={favourite} className="list__fav" />
+      <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
     </li>
   );
 }

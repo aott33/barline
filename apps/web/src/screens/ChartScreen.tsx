@@ -9,8 +9,9 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
 
 type Sheet = "none" | "settings" | "help";
@@ -78,6 +79,14 @@ export function ChartScreen({ chart }: { chart: Chart }) {
   const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx)), [storage, chart.id, meta.bpm, ctx]);
   const rereadGlobal = useCallback(() => setPrefs(loadGlobalSettings(storage)), [storage]);
   useRemoteSettings(chart.id, transport.state.playing, rereadChart, rereadGlobal);
+  // The favourite flag is not a playback setting: a change from any source shows at once, playing or not.
+  const [favourite, setFavouriteState] = useState(() => isFavourite(storage, chart.id));
+  useEffect(() => {
+    setFavouriteState(isFavourite(storage, chart.id));
+    return subscribeSettings((change) => {
+      if (change.kind === "favourite" && change.chartId === chart.id) setFavouriteState(isFavourite(storage, chart.id));
+    });
+  }, [storage, chart.id]);
 
   const onTapBar = (bar: number) => {
     const next = loopFromTap({ loop: settings.loop, selected }, bar);
@@ -158,6 +167,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         </div>
         <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
+          <FavouriteButton chartId={chart.id} favourite={favourite} className="toolbar__btn" label />
           <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
             onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>
           <button type="button" className="toolbar__btn" aria-label="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
@@ -218,6 +228,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         tools={
           <nav className="dock__tools" aria-label="Chart tools">
             <a className="dock__tool" href={LIBRARY_HREF} aria-label="Back to library" title="Back to library"><ChevronLeftIcon /></a>
+            <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
               onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
