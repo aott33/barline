@@ -191,7 +191,7 @@ function SignedIn({ state, actions, heading, onDeleted }: Props & { onDeleted():
 
       <section className="account__card" aria-labelledby="download-title">
         <h2 id="download-title" className="account__subtitle">Your data</h2>
-        <p className="account__note">A JSON file with your preferences, chart settings, favourites and practice sessions.</p>
+        <p className="account__note">A JSON file with your preferences, last chart, chart settings, favourites and practice days.</p>
         <button type="button" className="btn" onClick={download} disabled={busy !== "none"}>{busy === "download" ? "Preparing" : "Download my data"}</button>
       </section>
 
@@ -215,8 +215,8 @@ function Privacy() {
       <h2 id="privacy-title" className="account__subtitle">Account and privacy</h2>
       <p className="account__note">
         Signed in, Barline stores your email address and your practice settings: the loop, tempo and count mode for each chart,
-        your guide level and last chart, your favourites and your practice sessions. That is all, and it is used only to carry
-        those settings between your own devices. Deleting your account removes every one of those records at once. No
+        your guide level and last chart, your favourites and your practice days (how many passes you played on a chart each
+        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices. Deleting your account removes every one of those records at once. No
         analytics, no tracking, nothing shared.
       </p>
     </section>

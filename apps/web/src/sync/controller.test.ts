@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, isFavourite, readFavouriteRecord, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, type SettingsChange, type StorageLike } from "../settings";
+import { LAST_CHART_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, isFavourite, loadGlobalSettings, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
 import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
 import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
@@ -149,9 +149,10 @@ describe("sign-in flow", () => {
 
     // A brand-new account: pull found nothing, so the local store went up.
     const rows = h.data.rowsFor(user.id);
-    expect(rows.preferences).toEqual({ guideLevel: 40, lastChartId: "c1", updatedAt: 6_000 });
+    expect(rows.preferences).toEqual({ guideLevel: 40, updatedAt: 6_000 });
+    expect(rows.lastChart).toEqual({ chartId: "c1", updatedAt: 6_000 });
     expect(rows.chartSettings).toEqual([{ chartId: "c1", loop: { a: 1, b: 2 }, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 5_000 }]);
-    expect(h.data.calls).toEqual(["pullAll", "pushPreferences", "pushChartSettings"]);
+    expect(h.data.calls).toEqual(["pullAll", "pushPreferences", "pushLastChart", "pushChartSettings"]);
     expect(h.controller.outbox()).toEqual([]);
     // Local settings were not touched.
     expect(h.settingsAt("c1").bpm).toBe(100);
@@ -183,7 +184,8 @@ describe("sign-in flow", () => {
         { chartId: "newer-here", bpm: 60, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2_000 },
         { chartId: "remote-only", bpm: 120, loop: { a: 0, b: 3 }, countMode: "click", countIn: true, counts: false, barNumbers: true, updatedAt: 3_000 },
       ], "u1");
-      await h.data.pushPreferences({ guideLevel: 70, lastChartId: "remote-only", updatedAt: 2_000 }, "u1");
+      await h.data.pushPreferences({ guideLevel: 70, updatedAt: 2_000 }, "u1");
+      await h.data.pushLastChart({ chartId: "remote-only", updatedAt: 2_000 }, "u1");
       h.data.signOut();
       h.data.calls.length = 0;
       changes.length = 0;
@@ -195,9 +197,11 @@ describe("sign-in flow", () => {
       expect(h.settingsAt("older-here")).toMatchObject({ bpm: 60, countMode: "counts", updatedAt: 2_000 });
       expect(h.settingsAt("newer-here")).toMatchObject({ bpm: 100, updatedAt: 9_000 });
       expect(h.settingsAt("remote-only")).toMatchObject({ bpm: 120, loop: { a: 0, b: 3 }, updatedAt: 3_000 });
-      expect(JSON.parse(h.storage.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, lastChartId: "remote-only", updatedAt: 2_000 });
+      expect(JSON.parse(h.storage.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, updatedAt: 2_000 });
+      expect(JSON.parse(h.storage.data[LAST_CHART_KEY]!)).toEqual({ chartId: "remote-only", updatedAt: 2_000 });
       expect(changes).toEqual([
         { kind: "global", source: "remote" },
+        { kind: "lastChart", source: "remote" },
         { kind: "chart", chartId: "older-here", source: "remote" },
         { kind: "chart", chartId: "remote-only", source: "remote" },
       ]);
@@ -612,7 +616,7 @@ describe("account actions", () => {
     expect(await h.controller.actions.deleteAccount()).toBe(true);
     expect(h.state()).toMatchObject({ status: "signed_out", user: null, sync: "off", error: null });
     expect(h.controller.outbox()).toEqual([]);
-    expect(h.data.rowsFor(user.id)).toEqual({ preferences: null, chartSettings: [], favourites: [], practiceSessions: [] });
+    expect(h.data.rowsFor(user.id)).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null });
     expect(h.settingsAt("c1").bpm).toBe(104);
     expect(h.auth.calls.at(-1)).toBe("deleteAccount");
   });
@@ -812,5 +816,180 @@ describe("favourites", () => {
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.rowsFor(a.id).favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 2_000 }]);
     expect(isFavourite(h.storage, "c1")).toBe(false); // and the device took the later copy
+  });
+});
+
+describe("last chart", () => {
+  it("is its own record: the account's newer guide level and this device's newer last chart both win, where one preferences row would have lost one", async () => {
+    const h = harness();
+    const changes: SettingsChange[] = [];
+    const unsub = subscribeSettings((c) => { changes.push(c); });
+    try {
+      // This device: guide level set long ago, then a chart opened just now.
+      saveGlobalSettings(h.storage, { ...DEFAULT_GLOBAL, guideLevel: 40 }, () => 1_000);
+      saveGlobalSettings(h.storage, { ...DEFAULT_GLOBAL, guideLevel: 40, lastChartId: "here" }, () => 5_000);
+      // The account: another device moved the guide level in between and opened a different chart before that.
+      h.data.signIn({ id: "u1", email: EMAIL });
+      await h.data.pushPreferences({ guideLevel: 70, updatedAt: 3_000 }, "u1");
+      await h.data.pushLastChart({ chartId: "there", updatedAt: 2_000 }, "u1");
+      h.data.signOut();
+      changes.length = 0;
+      h.data.calls.length = 0;
+
+      h.controller.start();
+      h.auth.setUser({ id: "u1", email: EMAIL });
+      await settle();
+
+      expect(loadGlobalSettings(h.storage)).toMatchObject({ guideLevel: 70, lastChartId: "here" });
+      expect(h.data.rowsFor("u1").preferences).toEqual({ guideLevel: 70, updatedAt: 3_000 });
+      expect(h.data.rowsFor("u1").lastChart).toEqual({ chartId: "here", updatedAt: 5_000 });
+      expect(changes).toEqual([{ kind: "global", source: "remote" }]);
+      expect(h.data.calls).toEqual(["pullAll", "pushLastChart"]);
+      expect(h.controller.outbox()).toEqual([]);
+
+      // Opening a chart later queues the last chart alone; the preferences row is not touched or pushed.
+      h.data.calls.length = 0;
+      saveGlobalSettings(h.storage, { ...loadGlobalSettings(h.storage), lastChartId: "next" }, h.time.clock);
+      expect(h.controller.outbox().map((e) => e.type)).toEqual(["lastChart"]);
+      await h.time.advance(2_500);
+      expect(h.data.calls).toEqual(["pushLastChart", "pullAll"]);
+      expect(h.data.rowsFor("u1").lastChart?.chartId).toBe("next");
+      expect(h.data.rowsFor("u1").preferences?.updatedAt).toBe(3_000);
+    } finally {
+      unsub();
+    }
+  });
+});
+
+describe("practice days", () => {
+  const T0 = 1_700_000_000_000;
+  const day = localDay(T0);
+  const row = (over: Partial<PracticeDayRecord>): PracticeDayRecord =>
+    ({ chartId: "c1", day, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, lastAt: T0, updatedAt: T0, ...over });
+
+  it("queues today's row per chart and day on each pass, holds it until the pull has merged the account's copy, then pushes the merged row", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+    // Another device already practised this chart today.
+    h.data.signIn(user);
+    await h.data.pushPracticeDays([row({ passes: 5, seconds: 150, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000, updatedAt: T0 + 60_000 })], user.id);
+    h.data.calls.length = 0;
+
+    const t = h.time.clock();
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: t }, h.time.clock);
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 88, at: t + 6_000 }, h.time.clock);
+    recordPass(h.storage, "c2", { seconds: 4, bpm: 100, at: t }, h.time.clock);
+    expect(h.controller.outbox().map((e) => [e.type, e.userId, e.type === "practice" ? [e.record.chartId, e.record.passes] : null]))
+      .toEqual([["practice", user.id, ["c1", 2]], ["practice", user.id, ["c2", 1]]]);
+    expect(h.data.calls).toEqual([]);
+    await h.time.advance(2_500);
+    // Pull first, never a blind upsert over the other device's row; then the merged rows go up.
+    expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+    const today = localDay(t);
+    const merged = { chartId: "c1", day: today, passes: 5, seconds: 150, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 };
+    expect(readPracticeDay(h.storage, "c1", today)).toMatchObject(merged);
+    expect(h.data.rowsFor(user.id).practiceDays.find((r) => r.chartId === "c1")).toMatchObject(merged);
+    expect(h.data.rowsFor(user.id).practiceDays.find((r) => r.chartId === "c2")).toMatchObject({ passes: 1, seconds: 4, bpmLow: 100, bpmHigh: 100 });
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
+  it("two devices recording the same day offline end up with the same merged row, whichever syncs first", async () => {
+    const mine = row({ passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0 + 1_000, updatedAt: T0 + 1_000 });
+    const theirs = row({ passes: 5, seconds: 60, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 5_000 });
+    const expected = { chartId: "c1", day, passes: 5, seconds: 90, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000 };
+    for (const [local, remote] of [[mine, theirs], [theirs, mine]] as const) {
+      const h = harness();
+      const changes: SettingsChange[] = [];
+      const unsub = subscribeSettings((c) => { changes.push(c); });
+      try {
+        // Recorded on this device while signed out, as the pass recorder would write it.
+        h.storage.setItem("barline.practice.v1", JSON.stringify({ c1: { [day]: { passes: local.passes, seconds: local.seconds, bpmLow: local.bpmLow, bpmHigh: local.bpmHigh, bpmLast: local.bpmLast, lastAt: local.lastAt, updatedAt: local.updatedAt } } }));
+        h.data.signIn({ id: "u1", email: EMAIL });
+        await h.data.pushPracticeDays([remote], "u1");
+        h.data.signOut();
+        h.data.calls.length = 0;
+        h.controller.start();
+        h.auth.setUser({ id: "u1", email: EMAIL });
+        await settle();
+        expect(readPracticeDay(h.storage, "c1", day)).toMatchObject(expected);
+        expect(h.data.rowsFor("u1").practiceDays).toHaveLength(1);
+        expect(h.data.rowsFor("u1").practiceDays[0]).toMatchObject(expected);
+        expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+        expect(changes).toEqual([{ kind: "practice", chartId: "c1", source: "remote" }]);
+        expect(h.controller.outbox()).toEqual([]);
+        // Nothing left to say: the next flush only pulls.
+        h.data.calls.length = 0;
+        await h.controller.actions.syncNow();
+        expect(h.data.calls).toEqual(["pullAll"]);
+      } finally {
+        unsub();
+      }
+    }
+  });
+
+  it("pulls practice days from a cursor after the first pull, keeps the cursor across a reload, and starts over after a sign-out", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    expect(h.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null]); // the first pull is full
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
+    await h.time.advance(2_500);
+    // The pull before that push saw no practice days yet, so still no cursor; the pull after it sees the row and takes its server time.
+    await h.controller.actions.syncNow();
+    expect(h.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null, null, null]);
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!)).toEqual({ entries: [], cursors: { [user.id]: 1 } });
+    // Another device adds a day; this device's next pull gets only that row and moves the cursor.
+    h.data.signIn(user);
+    await h.data.pushPracticeDays([row({ chartId: "c2", passes: 2 })], user.id);
+    await h.controller.actions.syncNow();
+    expect(h.data.pulls.at(-1)?.practiceSince).toBe(1);
+    expect(readPracticeDays(h.storage, "c2")).toHaveLength(1);
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).cursors).toEqual({ [user.id]: 2 });
+
+    // A reload keeps the cursor: whatever was recorded signed in was queued, so a full pull is not needed.
+    h.controller.dispose();
+    const again = harness({ initial: h.storage.data });
+    again.auth.setUser(user);
+    again.controller.start();
+    await settle();
+    expect(again.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([2]);
+
+    // Signing out forgets it, so the next sign-in meets every day again (days recorded signed out must be merged).
+    await again.controller.actions.signOut();
+    expect(OUTBOX_KEY in again.storage.data).toBe(false);
+    again.data.pulls.length = 0;
+    await again.signIn();
+    expect(again.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null]);
+  });
+
+  it("quarantines one user's queued practice row while another is signed in, and drops it when the account already covers it", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    h.setOnline(false);
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: T0 }, () => T0);
+    await h.time.advance(2_500);
+    expect(h.controller.outbox().map((e) => [e.type, e.userId])).toEqual([["practice", a.id]]);
+    await h.controller.actions.signOut();
+
+    h.setOnline(true);
+    const b = await h.signIn("b@example.com");
+    // B's first sync uploaded this device's practice, as it uploads its settings; A's queued row stayed put.
+    expect(h.data.rowsFor(b.id).practiceDays.map((r) => r.passes)).toEqual([1]);
+    expect(h.data.rowsFor(a.id).practiceDays).toEqual([]);
+    expect(h.controller.outbox().map((e) => e.userId)).toEqual([a.id]);
+    await h.controller.actions.signOut();
+
+    // Meanwhile A's other device recorded more on that day: the queued row adds nothing and is dropped.
+    h.data.signIn(a);
+    await h.data.pushPracticeDays([row({ passes: 4, seconds: 120, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 })], a.id);
+    h.data.signOut();
+    h.data.calls.length = 0;
+    await h.signIn("a@example.com");
+    expect(h.controller.outbox()).toEqual([]);
+    expect(h.data.calls).toEqual(["pullAll"]);
+    expect(readPracticeDay(h.storage, "c1", day)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
   });
 });

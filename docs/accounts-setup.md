@@ -59,6 +59,8 @@ If a migration was pasted into the SQL editor by hand instead (the first one was
 
     supabase migration repair --status applied 0001
 
+Migration `0002_practice_days_last_chart.sql` must be applied before the slice 4 build goes live: it drops the unused `practice_sessions` table and the `last_chart_id` column, and creates `practice_days` and `last_chart`, which the app reads and writes as soon as someone signs in. Apply it the same way as 0001: `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0002`. It touches no data because none exists yet.
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.

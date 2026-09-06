@@ -17,7 +17,7 @@ import { SIGNIN_NOTICE_KEY } from "../sync/auth";
 import { Account, relativeTime, syncLine } from "./Account";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
-const snapshot = { preferences: null, chartSettings: [], favourites: [], practiceSessions: [] };
+const snapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 function setState(patch: Partial<AccountState>) {
   fake.state = { ...base, ...patch };
@@ -237,6 +237,9 @@ describe("Account screen, signed in", () => {
     setState({ status: "signed_in", user, sync: "idle" });
     render(<Account />);
     expect(screen.getByText(/No analytics, no tracking, nothing shared\./)).toBeTruthy();
+    expect(screen.getByText(/practice days \(how many passes you played on a chart each day/)).toBeTruthy();
+    expect(screen.getByText("A JSON file with your preferences, last chart, chart settings, favourites and practice days.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/practice sessions/);
     expect(screen.getByText(/The settings on this device stay/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/this phone/);
   });

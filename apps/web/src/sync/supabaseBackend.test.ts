@@ -13,6 +13,10 @@ const lib = vi.hoisted(() => {
     session: null as null | { user: { id: string; email?: string } },
     refreshError: null as null | { message: string; status?: number },
     upserts: [] as { table: string; rows: unknown; options: unknown }[],
+    /** Rows each table answers a select with. */
+    rows: {} as Record<string, unknown[]>,
+    /** Every filter a select chain added: [table, column, value]. */
+    filters: [] as [string, string, unknown][],
   };
   const auth = {
     onAuthStateChange: vi.fn(),
@@ -20,15 +24,26 @@ const lib = vi.hoisted(() => {
     refreshSession: vi.fn(async () => (state.refreshError ? { data: { session: null, user: null }, error: state.refreshError } : { data: { session: state.session, user: state.session?.user ?? null }, error: null })),
     signOut: vi.fn(async () => { state.session = null; return { error: null }; }),
   };
+  /** A select chain: awaitable for the rows, `.maybeSingle()` for the first, `.gt()` records a filter and returns the chain. */
+  const select = (table: string) => {
+    const reply = () => ({ data: state.rows[table] ?? [], error: null, status: 200 });
+    const chain = {
+      gt(column: string, value: unknown) { state.filters.push([table, column, value]); return chain; },
+      maybeSingle: async () => ({ data: (state.rows[table] ?? [])[0] ?? null, error: null, status: 200 }),
+      then(resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) { return Promise.resolve(reply()).then(resolve, reject); },
+    };
+    return chain;
+  };
   const from = vi.fn((table: string) => ({
     upsert: vi.fn(async (rows: unknown, options: unknown) => { state.upserts.push({ table, rows, options }); return { data: null, error: null, status: 201 }; }),
+    select: vi.fn(() => select(table)),
   }));
   const createClient = vi.fn((_url: string, _key: string, _options: unknown) => ({ auth, from }));
   return { state, auth, from, createClient };
 });
 vi.mock("@supabase/supabase-js", () => ({ createClient: lib.createClient }));
 
-import { AUTH_STORAGE_KEY, chartFromRow, favouriteFromRow, preferencesFromRow, sessionFromRow, supabaseServices } from "./supabaseBackend";
+import { AUTH_STORAGE_KEY, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, supabaseServices } from "./supabaseBackend";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
@@ -41,10 +56,15 @@ const services = (storage: StorageLike | null) => supabaseServices({ url: `https
 
 const chart = { chartId: "c1", bpm: 90, loop: null, countMode: "off" as const, countIn: true, counts: false, barNumbers: true, updatedAt: 1_700_000_000_000 };
 
+const dayRecord = { chartId: "c1", day: "2026-09-01", passes: 4, seconds: 120, bpmLow: 80, bpmHigh: 88, bpmLast: 84, lastAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 };
+const dayRow = { user_id: "u1", chart_id: "c1", day: "2026-09-01", passes: 4, seconds: 120, bpm_low: 80, bpm_high: 88, bpm_last: 84, last_at: "2023-11-14T22:13:20.000Z", updated_at: "2023-11-14T22:13:20.000Z", synced_at: "2023-11-14T22:13:21.000Z" };
+
 beforeEach(() => {
   lib.state.session = null;
   lib.state.refreshError = null;
   lib.state.upserts.length = 0;
+  lib.state.rows = {};
+  lib.state.filters.length = 0;
   lib.createClient.mockClear();
   lib.from.mockClear();
 });
@@ -88,11 +108,49 @@ describe("pushes name their user", () => {
     const err = await data.pushChartSettings([chart], "u1").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SyncError);
     expect((err as SyncError).kind).toBe("signed_out");
-    expect(await data.pushPreferences({ guideLevel: 50, lastChartId: null, updatedAt: 1 }, "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
+    expect(await data.pushPreferences({ guideLevel: 50, updatedAt: 1 }, "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
+    expect(await data.pushLastChart({ chartId: "c1", updatedAt: 1 }, "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
     expect(await data.pushFavourites([{ chartId: "c1", favourite: true, updatedAt: 1 }], "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
-    expect(await data.appendPracticeSessions([{ id: "s1", chartId: "c1", startedAt: 1, endedAt: 2, passes: 1, bpmStart: 80, bpmEnd: 80, loop: null, deviceId: null }], "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
+    expect(await data.pushPracticeDays([dayRecord], "u1").catch((e: SyncError) => e.kind)).toBe("signed_out");
     expect(lib.state.upserts).toHaveLength(1); // nothing else reached the database
     expect(lib.from).toHaveBeenCalledTimes(1);
+  });
+
+  it("upserts practice days on their chart and day, and the last chart on its own table", async () => {
+    lib.state.session = { user: { id: "u1" } };
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    await data.pushPracticeDays([dayRecord], "u1");
+    await data.pushLastChart({ chartId: "c1", updatedAt: 1_700_000_000_000 }, "u1");
+    await data.pushPreferences({ guideLevel: 50, updatedAt: 1_700_000_000_000 }, "u1");
+    expect(lib.state.upserts[0]).toMatchObject({ table: "practice_days", options: { onConflict: "user_id,chart_id,day" } });
+    const { synced_at: _server, ...sent } = dayRow;
+    expect((lib.state.upserts[0]!.rows as unknown[])[0]).toEqual(sent); // synced_at is the server's, never sent
+    expect(lib.state.upserts[1]).toMatchObject({ table: "last_chart", rows: { user_id: "u1", chart_id: "c1", updated_at: "2023-11-14T22:13:20.000Z" }, options: { onConflict: "user_id" } });
+    expect(lib.state.upserts[2]).toMatchObject({ table: "preferences", rows: { user_id: "u1", guide_level: 50, updated_at: "2023-11-14T22:13:20.000Z" } });
+    expect("last_chart_id" in (lib.state.upserts[2]!.rows as object)).toBe(false);
+  });
+});
+
+describe("pulls", () => {
+  it("read every table, filter practice days by synced_at only when given a cursor, and hand back the newest synced_at as the next cursor", async () => {
+    lib.state.session = { user: { id: "u1" } };
+    lib.state.rows = {
+      preferences: [{ user_id: "u1", guide_level: 60, updated_at: "2023-11-14T22:13:20.000Z" }],
+      last_chart: [{ user_id: "u1", chart_id: "c2", updated_at: "2023-11-14T22:13:20.000Z" }],
+      practice_days: [dayRow, { ...dayRow, chart_id: "c2", synced_at: "2023-11-14T22:13:25.000Z" }, { ...dayRow, chart_id: "", synced_at: "2023-11-14T22:13:30.000Z" }],
+    };
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    const all = await data.pullAll();
+    expect(lib.state.filters).toEqual([]);
+    expect(all.preferences).toEqual({ guideLevel: 60, updatedAt: 1_700_000_000_000 });
+    expect(all.lastChart).toEqual({ chartId: "c2", updatedAt: 1_700_000_000_000 });
+    expect(all.practiceDays).toEqual([dayRecord, { ...dayRecord, chartId: "c2" }]); // the row with no chart id was dropped
+    expect(all.practiceCursor).toBe(1_700_000_010_000); // the newest synced_at seen, dropped rows included
+    const since = await data.pullAll({ practiceSince: 1_700_000_001_000 });
+    expect(lib.state.filters).toEqual([["practice_days", "synced_at", "2023-11-14T22:13:21.000Z"]]);
+    expect(since.practiceDays).toHaveLength(2); // the mock does not filter; the database does
+    lib.state.rows.practice_days = [];
+    expect((await data.pullAll({ practiceSince: null })).practiceCursor).toBeNull();
   });
 });
 
@@ -131,22 +189,25 @@ describe("rows from the database are validated like localStorage", () => {
     expect(chartFromRow({ ...row, updated_at: 5 as never })).toBeNull();
   });
 
-  it("does the same for preferences, favourites and practice sessions", () => {
-    expect(preferencesFromRow({ user_id: "u1", guide_level: 250, last_chart_id: "c1", updated_at: "2023-11-14T22:13:20.000Z" })).toEqual({ guideLevel: 100, lastChartId: "c1", updatedAt: 1_700_000_000_000 });
-    expect(preferencesFromRow({ user_id: "u1", guide_level: 50, last_chart_id: null, updated_at: "2023-11-14T22:13:20.000Z" })?.lastChartId).toBeNull();
-    expect(preferencesFromRow({ user_id: "u1", guide_level: "high" as never, last_chart_id: null, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
-    expect(preferencesFromRow({ user_id: "u1", guide_level: 50, last_chart_id: 3 as never, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
-    expect(preferencesFromRow({ user_id: "u1", guide_level: 50, last_chart_id: null, updated_at: "" })).toBeNull();
+  it("does the same for preferences, the last chart, favourites and practice days", () => {
+    expect(preferencesFromRow({ user_id: "u1", guide_level: 250, updated_at: "2023-11-14T22:13:20.000Z" })).toEqual({ guideLevel: 100, updatedAt: 1_700_000_000_000 });
+    expect(preferencesFromRow({ user_id: "u1", guide_level: "high" as never, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
+    expect(preferencesFromRow({ user_id: "u1", guide_level: 50, updated_at: "" })).toBeNull();
+
+    expect(lastChartFromRow({ user_id: "u1", chart_id: "c1", updated_at: "2023-11-14T22:13:20.000Z" })).toEqual({ chartId: "c1", updatedAt: 1_700_000_000_000 });
+    expect(lastChartFromRow({ user_id: "u1", chart_id: null, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
+    expect(lastChartFromRow({ user_id: "u1", chart_id: "c1", updated_at: "soon" })).toBeNull();
 
     expect(favouriteFromRow({ user_id: "u1", chart_id: "c1", favourite: true, updated_at: "2023-11-14T22:13:20.000Z" })).toEqual({ chartId: "c1", favourite: true, updatedAt: 1_700_000_000_000 });
     expect(favouriteFromRow({ user_id: "u1", chart_id: "c1", favourite: "yes" as never, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
     expect(favouriteFromRow({ user_id: "u1", chart_id: "", favourite: true, updated_at: "2023-11-14T22:13:20.000Z" })).toBeNull();
 
-    const session = { id: "s1", user_id: "u1", chart_id: "c1", started_at: "2023-11-14T22:13:20.000Z", ended_at: "2023-11-14T22:15:20.000Z", passes: 4, bpm_start: 80, bpm_end: 88, loop: { a: 0, b: 3 }, device_id: null };
-    expect(sessionFromRow(session)).toEqual({ id: "s1", chartId: "c1", startedAt: 1_700_000_000_000, endedAt: 1_700_000_120_000, passes: 4, bpmStart: 80, bpmEnd: 88, loop: { a: 0, b: 3 }, deviceId: null });
-    expect(sessionFromRow({ ...session, ended_at: "2023-11-14T22:13:19.000Z" })).toBeNull(); // ends before it starts
-    expect(sessionFromRow({ ...session, passes: -1 })).toBeNull();
-    expect(sessionFromRow({ ...session, id: "" })).toBeNull();
-    expect(sessionFromRow({ ...session, loop: "some" })?.loop).toBeNull();
+    expect(practiceDayFromRow(dayRow)).toEqual(dayRecord);
+    expect(practiceDayFromRow({ ...dayRow, bpm_high: 999 })?.bpmHigh).toBe(240); // clamped like the dial
+    expect(practiceDayFromRow({ ...dayRow, bpm_low: 90 })).toBeNull(); // low above high
+    expect(practiceDayFromRow({ ...dayRow, passes: -1 })).toBeNull();
+    expect(practiceDayFromRow({ ...dayRow, day: "01/09/2026" })).toBeNull();
+    expect(practiceDayFromRow({ ...dayRow, chart_id: "" })).toBeNull();
+    expect(practiceDayFromRow({ ...dayRow, last_at: "not a date" })).toBeNull();
   });
 });

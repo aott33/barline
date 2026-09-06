@@ -21,7 +21,8 @@ Not needed for slices 1 to 4. Keep it building and tested; do not host it until 
 ## What syncs
 
 - Account, per chart: loop, bpm, count mode, count-in, counts, bar numbers.
-- Account, global: guide level, last chart id.
+- Account, global: guide level (one `preferences` row) and the last chart opened (one `last_chart` row, with its own stamp so the two never overwrite each other).
+- Account, per chart per local calendar day: practice history, merged rather than replaced (see below).
 - Device only: drum labels (default depends on viewport), play side, keep awake.
 
 ## Tables
@@ -32,7 +33,13 @@ All user tables carry `user_id uuid references auth.users(id) on delete cascade`
 create table public.preferences (
   user_id uuid primary key references auth.users(id) on delete cascade,
   guide_level smallint not null default 100 check (guide_level between 0 and 100),
-  last_chart_id text,
+  updated_at timestamptz not null,
+  synced_at timestamptz not null default now()
+);
+
+create table public.last_chart (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  chart_id text,
   updated_at timestamptz not null,
   synced_at timestamptz not null default now()
 );
@@ -60,21 +67,27 @@ create table public.favourites (
   primary key (user_id, chart_id)
 );
 
-create table public.practice_sessions (
-  id uuid primary key,
+create table public.practice_days (
   user_id uuid not null references auth.users(id) on delete cascade,
   chart_id text not null,
-  started_at timestamptz not null,
-  ended_at timestamptz not null check (ended_at >= started_at),
+  day date not null,
   passes integer not null check (passes >= 0),
-  bpm_start smallint not null,
-  bpm_end smallint not null,
-  loop jsonb,
-  device_id text
+  seconds integer not null check (seconds >= 0),
+  bpm_low smallint not null,
+  bpm_high smallint not null check (bpm_high >= bpm_low),
+  bpm_last smallint not null,
+  last_at timestamptz not null,
+  updated_at timestamptz not null,
+  synced_at timestamptz not null default now(),
+  primary key (user_id, chart_id, day)
 );
 ```
 
-Favourites are a boolean state, not row presence, so removal is a write and the same conflict rule covers all record types. Sessions are append-only with client-generated ids so retries are idempotent.
+Favourites are a boolean state, not row presence, so removal is a write and the same conflict rule covers them, the preferences, the last chart and the chart settings.
+
+Practice days are the one record type not settled by latest write wins. One row holds what was played on one chart on one local calendar day (the device's calendar): passes, seconds, the lowest and highest tempo used, and the tempo of the last completed pass with when it completed (`bpm_last`, `last_at`). A pass counts only when the loop plays through to the end; Stop mid-pass counts nothing. Two devices that recorded the same day merge by the practice-day rule: larger totals (`passes`, `seconds` each take the max), wider range (`bpm_low` min, `bpm_high` max), later last tempo (the `bpm_last` whose `last_at` is later). The merge is commutative and idempotent, so the order the devices sync in does not matter. The table is a plain upsert target: the client pulls, merges the account's row into its own, and pushes the merged row; a queued practice row is never pushed before that pull, so a blind upsert can never overwrite what another device added. `last_chart_id` was dropped from `preferences` and `practice_sessions` was dropped in migration 0002, before any production data existed.
+
+The pull cursor: `practice_days` is read with `synced_at` greater than the newest value the device has seen for that account (kept per user beside the outbox in localStorage), so the pull does not grow with every day practised. The first pull after a sign-in has no cursor and reads every row; a sign-out clears the cursor, since days recorded while signed out have to meet the account's copies.
 
 ## Policies, per table
 
@@ -89,15 +102,15 @@ create policy own_update on public.chart_settings for update using (auth.uid() =
 create policy own_delete on public.chart_settings for delete using (auth.uid() = user_id);
 ```
 
-Account deletion is a security-definer function that deletes the auth user for `auth.uid()`; the foreign keys cascade. The client then signs out, clears its queue and keeps local data. A client-side "download my data" dumps the four tables to JSON.
+Account deletion is a security-definer function that deletes the auth user for `auth.uid()`; the foreign keys cascade. The client then signs out, clears its queue and keeps local data. A client-side "download my data" dumps the five tables to JSON.
 
 ## Sync rules
 
 - Latest write wins per record on `updated_at`, tie broken by `synced_at`. A trigger clamps `updated_at` to at most five minutes ahead of server time so a wrong clock cannot win forever. Remote records are validated on arrival with the same code that validates localStorage.
 - Local store first: add `updatedAt` to every record, bump the storage keys to v2 with an in-place migration. No Supabase dependency; it unblocks everything.
-- Offline queue in localStorage behind the existing storage seam. Upserts coalesce per record; sessions append. Flush on sign-in, on the `online` event, on becoming visible, and two seconds after a local write. Push, then pull. Backoff with a cap; 401 refreshes and retries; 403 drops the item and reports, because it is a policy bug. Queue entries are tagged with the user id; another user signing in on the same device quarantines the old entries.
+- Offline queue in localStorage behind the existing storage seam. Upserts coalesce per record, practice days per chart and day. Flush on sign-in, on the `online` event, on becoming visible, and two seconds after a local write. Push, then pull. Backoff with a cap; 401 refreshes and retries; 403 drops the item and reports, because it is a policy bug. Queue entries are tagged with the user id; another user signing in on the same device quarantines the old entries.
 - First sign-in: pull everything, then per record: both sides, latest wins; only local, push; only remote, apply. A new account uploads the local store.
-- Never block playback. Nothing under `apps/web/src/playback/` imports the sync module. No await between the user gesture and audio start. Remote hydration is a state update, never awaited before first render. While playing, remote changes to the open chart's loop, bpm and count mode wait until stop. Signed out or unreachable means zero network calls. The Supabase client loads lazily, never in the first paint. Practice sessions are written on stop, never in the scheduler.
+- Never block playback. Nothing under `apps/web/src/playback/` imports the sync module. No await between the user gesture and audio start. Remote hydration is a state update, never awaited before first render. While playing, remote changes to the open chart's loop, bpm and count mode wait until stop. Signed out or unreachable means zero network calls. The Supabase client loads lazily, never in the first paint. Practice passes are recorded from the transport's published state in a React effect, never in the scheduler.
 
 ## Security basics
 

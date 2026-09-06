@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, chartHref, parseRoute } from "./route";
+import { ACCOUNT_HREF, chartHref, parseRoute, practiceHref } from "./route";
 
 describe("parseRoute", () => {
   it("treats the empty, root and unknown hashes as the library", () => {
@@ -23,6 +23,15 @@ describe("parseRoute", () => {
 
   it("falls back to the library on a malformed escape", () => {
     expect(parseRoute("#/chart/%E0%A4%A")).toEqual({ screen: "library" });
+  });
+
+  it("parses a chart's practice route, and nothing else under a chart", () => {
+    expect(practiceHref("abc")).toBe("#/chart/abc/practice");
+    expect(parseRoute(practiceHref("abc"))).toEqual({ screen: "practice", id: "abc" });
+    expect(parseRoute("#/chart/abc/practice/")).toEqual({ screen: "practice", id: "abc" });
+    expect(parseRoute(practiceHref("beats (lesson 1)"))).toEqual({ screen: "practice", id: "beats (lesson 1)" });
+    expect(parseRoute("#/chart/abc/practise")).toEqual({ screen: "library" });
+    expect(parseRoute("#/chart//practice")).toEqual({ screen: "library" });
   });
 
   it("parses the account route, with or without a trailing slash", () => {

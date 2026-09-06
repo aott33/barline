@@ -2,15 +2,19 @@ import { COUNT_MODES, type CountMode, type LoopRange } from "./playback";
 import { normalizeLoop, type BarMeter } from "./chart/loop";
 
 /**
- * Practice settings, persisted in localStorage in four records:
+ * Practice settings, persisted in localStorage in six records:
  *
  * - `barline.settings.v2`: per chart, the account-synced fields (loop, bpm,
  *   count mode, count-in, counts, bar numbers) with an `updatedAt`.
- * - `barline.prefs.v2`: account-global fields (guide level, last chart id)
- *   with an `updatedAt`.
+ * - `barline.prefs.v2`: the account-global guide level with an `updatedAt`.
+ * - `barline.lastchart.v1`: the chart opened last, with its own `updatedAt`,
+ *   so opening a chart on one device and nudging the guide level on another
+ *   never overwrite each other.
  * - `barline.favourites.v1`: per chart, whether it is a favourite, with an
  *   `updatedAt`. A removed favourite is stored as `false`, not deleted, so
  *   removal syncs like any other write.
+ * - `barline.practice.v1`: per chart, per local calendar day, the passes and
+ *   seconds played and the tempo range. Merged across devices, not replaced.
  * - `barline.device.v1`: device-only fields (keep awake, play side, and the
  *   per-chart drum label toggle, whose default depends on the viewport).
  *   Never synced, so no timestamp.
@@ -49,21 +53,26 @@ export const STORAGE_KEY = "barline.settings.v2";
 export const PREFS_KEY = "barline.prefs.v2";
 export const DEVICE_KEY = "barline.device.v1";
 export const FAVOURITES_KEY = "barline.favourites.v1";
+export const LAST_CHART_KEY = "barline.lastchart.v1";
+export const PRACTICE_KEY = "barline.practice.v1";
 /** The keys the first release used; read once by the migration and then left alone. */
 export const LEGACY_STORAGE_KEY = "barline.settings.v1";
 export const LEGACY_PREFS_KEY = "barline.prefs.v1";
 
 /**
  * What changed in the stored settings: one chart's account record, the
- * global preferences, or one chart's favourite flag. Fired after every local
- * save and after the sync engine applies a remote record, so screens can
- * re-read storage. Screens showing a chart wait until playback stops before
- * re-reading its settings; a favourite change applies at once.
+ * global preferences, the last chart, one chart's favourite flag, or one
+ * chart's practice history. Fired after every local save and after the sync
+ * engine applies a remote record, so screens can re-read storage. Screens
+ * showing a chart wait until playback stops before re-reading its settings;
+ * the other kinds apply at once.
  */
 export type SettingsChange =
   | { kind: "chart"; chartId: string; source: "local" | "remote" }
   | { kind: "global"; source: "local" | "remote" }
-  | { kind: "favourite"; chartId: string; source: "local" | "remote" };
+  | { kind: "lastChart"; source: "local" | "remote" }
+  | { kind: "favourite"; chartId: string; source: "local" | "remote" }
+  | { kind: "practice"; chartId: string; source: "local" | "remote" };
 
 const listeners = new Set<(change: SettingsChange) => void>();
 
@@ -119,8 +128,39 @@ export interface ChartSettingsRecord extends ChartRecord {
 /** The account-global preferences. The `preferences` row when signed in. */
 export interface PreferencesRecord {
   guideLevel: number;
-  lastChartId: string | null;
   updatedAt: number;
+}
+
+/** The chart opened last. The `last_chart` row when signed in; its own record so it never races the guide level. */
+export interface LastChartRecord {
+  chartId: string;
+  updatedAt: number;
+}
+
+/**
+ * One row of `practice_days`: what was played on one chart on one local
+ * calendar day. `day` is YYYY-MM-DD on the device's calendar. `bpmLast` is
+ * the tempo of the last completed pass and `lastAt` when it completed, so two
+ * devices agree on which last tempo is later. Rows from two devices merge by
+ * larger totals, wider range and later last tempo; see `mergePracticeDays`.
+ */
+export interface PracticeDayRecord {
+  chartId: string;
+  day: string;
+  passes: number;
+  seconds: number;
+  bpmLow: number;
+  bpmHigh: number;
+  bpmLast: number;
+  lastAt: number;
+  updatedAt: number;
+}
+
+/** One completed pass, as the chart screen reports it: how long it took, the tempo it was played at, and when it ended. */
+export interface CompletedPass {
+  seconds: number;
+  bpm: number;
+  at: number;
 }
 
 /** One row of `favourites`: whether a chart is a favourite. Removal is `favourite: false`, not row deletion, so it syncs like any write. */
@@ -267,9 +307,39 @@ function readPrefs(storage: StorageLike | null | undefined): PreferencesRecord |
   if (Object.keys(entry).length === 0) return null;
   return {
     guideLevel: isNum(entry.guideLevel) ? clampLevel(entry.guideLevel) : DEFAULT_GLOBAL.guideLevel,
-    lastChartId: typeof entry.lastChartId === "string" && entry.lastChartId ? entry.lastChartId : DEFAULT_GLOBAL.lastChartId,
     updatedAt: isTimestamp(entry.updatedAt) ? entry.updatedAt : 0,
   };
+}
+
+/** The stored last chart, validated, or null when none was saved or the entry is malformed. */
+function readLastChart(storage: StorageLike | null | undefined): LastChartRecord | null {
+  const entry = readJson(storage, LAST_CHART_KEY);
+  if (typeof entry.chartId !== "string" || !entry.chartId) return null;
+  return { chartId: entry.chartId, updatedAt: isTimestamp(entry.updatedAt) ? entry.updatedAt : 0 };
+}
+
+/**
+ * One-time move of the last chart out of the v2 preferences record into its
+ * own key. Earlier builds of the account layer kept `lastChartId` beside the
+ * guide level; the two now carry separate stamps. Runs whenever the
+ * preferences entry still carries the field: the field is removed, and the
+ * value moves into the new key only when nothing is there yet, so a last
+ * chart already recorded under the new key is never overwritten by an old one.
+ */
+function migrateLastChart(storage: StorageLike): void {
+  try {
+    const raw = storage.getItem(PREFS_KEY);
+    if (raw === null) return;
+    const entry = readJson(storage, PREFS_KEY);
+    if (!("lastChartId" in entry)) return;
+    const { lastChartId, ...rest } = entry;
+    if (storage.getItem(LAST_CHART_KEY) === null && typeof lastChartId === "string" && lastChartId) {
+      writeJson(storage, LAST_CHART_KEY, { chartId: lastChartId, updatedAt: isTimestamp(rest.updatedAt) ? rest.updatedAt : 0 } satisfies LastChartRecord);
+    }
+    writeJson(storage, PREFS_KEY, rest);
+  } catch {
+    /* unreadable or full storage: the old field stays and is ignored */
+  }
 }
 
 /**
@@ -311,15 +381,23 @@ function migrateV1(storage: StorageLike, now: Clock): void {
     if (Object.keys(oldPrefs).length > 0) {
       const prefs: PreferencesRecord = {
         guideLevel: isNum(oldPrefs.guideLevel) ? clampLevel(oldPrefs.guideLevel) : DEFAULT_GLOBAL.guideLevel,
-        lastChartId: typeof oldPrefs.lastChartId === "string" && oldPrefs.lastChartId ? oldPrefs.lastChartId : null,
         updatedAt: stamp,
       };
       writeJson(storage, PREFS_KEY, prefs);
+      if (typeof oldPrefs.lastChartId === "string" && oldPrefs.lastChartId && storage.getItem(LAST_CHART_KEY) === null) {
+        writeJson(storage, LAST_CHART_KEY, { chartId: oldPrefs.lastChartId, updatedAt: stamp } satisfies LastChartRecord);
+      }
     }
     writeJson(storage, DEVICE_KEY, device);
   } catch {
     /* unreadable or full storage: nothing to migrate, or nowhere to put it */
   }
+}
+
+/** Both one-time moves, in order: the v1 keys into the v2 layout, then the last chart out of the v2 preferences. */
+function migrate(storage: StorageLike, now: Clock): void {
+  migrateV1(storage, now);
+  migrateLastChart(storage);
 }
 
 /**
@@ -328,7 +406,7 @@ function migrateV1(storage: StorageLike, now: Clock): void {
  * (`barContexts(chart)`), which bound the loop's bars and beats.
  */
 export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, ctx: BarMeter, now: Clock = Date.now): ChartSettings {
-  if (storage) migrateV1(storage, now);
+  if (storage) migrate(storage, now);
   const entry = readStore(storage)[chartId];
   const labels = readDevice(storage).labels[chartId];
   const fields = entry && typeof entry === "object" ? chartFieldsOf(entry, defaults, ctx) : accountFields(defaults);
@@ -346,7 +424,7 @@ export function loadSettings(storage: StorageLike | null | undefined, chartId: s
 export function saveSettings(storage: StorageLike | null | undefined, chartId: string, settings: ChartSettings, now: Clock = Date.now): void {
   if (!storage) return;
   try {
-    migrateV1(storage, now);
+    migrate(storage, now);
     const store = readStore(storage);
     const prev = store[chartId];
     const next = accountFields(settings);
@@ -367,30 +445,41 @@ export function saveSettings(storage: StorageLike | null | undefined, chartId: s
 
 /** Stored global preferences over the defaults, each field validated. */
 export function loadGlobalSettings(storage: StorageLike | null | undefined, now: Clock = Date.now): GlobalSettings {
-  if (storage) migrateV1(storage, now);
+  if (storage) migrate(storage, now);
   const prefs = readPrefs(storage);
   const device = readDevice(storage);
   return {
     keepAwake: device.keepAwake,
     playSide: device.playSide,
-    lastChartId: prefs ? prefs.lastChartId : DEFAULT_GLOBAL.lastChartId,
+    lastChartId: readLastChart(storage)?.chartId ?? DEFAULT_GLOBAL.lastChartId,
     guideLevel: prefs ? prefs.guideLevel : DEFAULT_GLOBAL.guideLevel,
   };
 }
 
-/** Writes the global preferences, stamping the account record only when it changed and notifying only when something did. Never throws. */
+/**
+ * Writes the global preferences. The three stores behind them are written
+ * apart: the preferences record and the last chart each get a fresh stamp
+ * only when their own content changed, and each notifies on its own, so a
+ * change to one never looks like a write to the other. Device fields never
+ * stamp anything. Never throws.
+ */
 export function saveGlobalSettings(storage: StorageLike | null | undefined, prefs: GlobalSettings, now: Clock = Date.now): void {
   if (!storage) return;
   try {
-    migrateV1(storage, now);
+    migrate(storage, now);
     const prev = readPrefs(storage);
-    const same = !!prev && prev.guideLevel === prefs.guideLevel && prev.lastChartId === prefs.lastChartId;
-    const record: PreferencesRecord = { guideLevel: prefs.guideLevel, lastChartId: prefs.lastChartId, updatedAt: same ? prev.updatedAt : now() };
+    const same = !!prev && prev.guideLevel === prefs.guideLevel;
+    const record: PreferencesRecord = { guideLevel: prefs.guideLevel, updatedAt: same ? prev.updatedAt : now() };
     writeJson(storage, PREFS_KEY, record);
+    const prevLast = readLastChart(storage);
+    // The last chart only ever moves forward to a chart; there is no way to "un-open" one, so null leaves the record alone.
+    const lastChanged = prefs.lastChartId !== null && prevLast?.chartId !== prefs.lastChartId;
+    if (prefs.lastChartId !== null && lastChanged) writeJson(storage, LAST_CHART_KEY, { chartId: prefs.lastChartId, updatedAt: now() } satisfies LastChartRecord);
     const device = readDevice(storage);
     const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide;
     writeJson(storage, DEVICE_KEY, { ...device, keepAwake: prefs.keepAwake, playSide: prefs.playSide } satisfies DeviceRecord);
     if (!same || deviceChanged) notifySettings({ kind: "global", source: "local" });
+    if (lastChanged) notifySettings({ kind: "lastChart", source: "local" });
   } catch {
     /* quota exceeded, disabled storage: preferences simply do not persist */
   }
@@ -491,10 +580,43 @@ export function validateRemoteChartSettings(value: unknown, ctx?: BarMeter): Cha
 /** A preferences record that arrived from the account, checked like localStorage but strictly; null when rejected. */
 export function validateRemotePreferences(value: unknown): PreferencesRecord | null {
   if (!isRecord(value)) return null;
-  const { guideLevel, lastChartId, updatedAt } = value;
+  const { guideLevel, updatedAt } = value;
   if (!isNum(guideLevel) || !isTimestamp(updatedAt)) return null;
-  if (lastChartId !== null && typeof lastChartId !== "string") return null;
-  return { guideLevel: clampLevel(guideLevel), lastChartId: lastChartId || null, updatedAt };
+  return { guideLevel: clampLevel(guideLevel), updatedAt };
+}
+
+/** A last chart record that arrived from the account, checked strictly; null when rejected (a null chart id included: there is nothing to continue). */
+export function validateRemoteLastChart(value: unknown): LastChartRecord | null {
+  if (!isRecord(value)) return null;
+  const { chartId, updatedAt } = value;
+  if (typeof chartId !== "string" || !chartId || !isTimestamp(updatedAt)) return null;
+  return { chartId, updatedAt };
+}
+
+/** The stored last chart record, or null when no chart was ever opened. */
+export function readLastChartRecord(storage: StorageLike | null | undefined): LastChartRecord | null {
+  if (storage) migrateLastChart(storage);
+  return readLastChart(storage);
+}
+
+/** The last chart twin of `applyRemoteChartSettings`: writes when newer (or equal and different), then notifies with source "remote". */
+export function applyRemoteLastChart(storage: StorageLike | null | undefined, record: LastChartRecord, options: ApplyOptions = {}): boolean {
+  if (!storage) return false;
+  const next = validateRemoteLastChart(record);
+  if (!next) return false;
+  try {
+    migrateLastChart(storage);
+    const prev = readLastChart(storage);
+    const prevStamp = prev ? prev.updatedAt : -1;
+    const sameContent = !!prev && prev.chartId === next.chartId;
+    if (!options.force && next.updatedAt < prevStamp) return false;
+    if (next.updatedAt === prevStamp && sameContent) return false;
+    writeJson(storage, LAST_CHART_KEY, next);
+    if (!sameContent) notifySettings({ kind: "lastChart", source: "remote" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // The bridge the sync engine uses: read the local records it pushes and write the remote ones it applies.
@@ -564,7 +686,7 @@ export function applyRemoteChartSettings(storage: StorageLike | null | undefined
   const next = validateRemoteChartSettings(record);
   if (!next) return false;
   try {
-    migrateV1(storage, now);
+    migrate(storage, now);
     const store = readStore(storage);
     const prev = store[record.chartId];
     const prevStamp = prev && isTimestamp(prev.updatedAt) ? prev.updatedAt : -1;
@@ -586,10 +708,10 @@ export function applyRemotePreferences(storage: StorageLike | null | undefined, 
   const next = validateRemotePreferences(record);
   if (!next) return false;
   try {
-    migrateV1(storage, now);
+    migrate(storage, now);
     const prev = readPrefs(storage);
     const prevStamp = prev ? prev.updatedAt : -1;
-    const sameContent = !!prev && prev.guideLevel === next.guideLevel && prev.lastChartId === next.lastChartId;
+    const sameContent = !!prev && prev.guideLevel === next.guideLevel;
     if (!options.force && next.updatedAt < prevStamp) return false;
     if (next.updatedAt === prevStamp && sameContent) return false;
     writeJson(storage, PREFS_KEY, next);
@@ -615,6 +737,176 @@ export function applyRemoteFavourite(storage: StorageLike | null | undefined, re
     store[next.chartId] = { favourite: next.favourite, updatedAt: next.updatedAt };
     writeJson(storage, FAVOURITES_KEY, store);
     if (!sameContent) notifySettings({ kind: "favourite", chartId: next.chartId, source: "remote" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Practice history: one entry per chart id and local calendar day. Merged across devices, never replaced.
+
+type StoredPracticeDay = Partial<Record<keyof Omit<PracticeDayRecord, "chartId" | "day">, unknown>>;
+type PracticeStore = Record<string, Record<string, StoredPracticeDay>>;
+
+const readPracticeStore = (storage: StorageLike | null | undefined): PracticeStore => {
+  const out: PracticeStore = {};
+  for (const [chartId, days] of Object.entries(readJson(storage, PRACTICE_KEY))) if (chartId && isRecord(days)) out[chartId] = days as Record<string, StoredPracticeDay>;
+  return out;
+};
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** The local calendar day of a moment, as YYYY-MM-DD. Practice is remembered by the day it happened on the device's calendar. */
+export function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+export const isDay = (v: unknown): v is string => typeof v === "string" && DAY_RE.test(v);
+const isCount = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= 0;
+
+/**
+ * A practice day record checked strictly, as it arrives from the account or
+ * is read back from localStorage: every field present and well typed, whole
+ * non-negative counts, tempos within the dial's range and low never above
+ * high. Null when rejected.
+ */
+export function validateRemotePracticeDay(value: unknown): PracticeDayRecord | null {
+  if (!isRecord(value)) return null;
+  const { chartId, day, passes, seconds, bpmLow, bpmHigh, bpmLast, lastAt, updatedAt } = value;
+  if (typeof chartId !== "string" || !chartId || !isDay(day)) return null;
+  if (!isCount(passes) || !isCount(seconds) || !isNum(bpmLow) || !isNum(bpmHigh) || !isNum(bpmLast)) return null;
+  if (!isTimestamp(lastAt) || !isTimestamp(updatedAt)) return null;
+  const low = clampBpm(bpmLow), high = clampBpm(bpmHigh);
+  if (low > high) return null;
+  return { chartId, day, passes, seconds, bpmLow: low, bpmHigh: high, bpmLast: clampBpm(bpmLast), lastAt, updatedAt };
+}
+
+/** Whether two practice day records say the same thing, the write stamp aside. */
+export function samePracticeContent(a: PracticeDayRecord, b: PracticeDayRecord): boolean {
+  return a.chartId === b.chartId && a.day === b.day && a.passes === b.passes && a.seconds === b.seconds
+    && a.bpmLow === b.bpmLow && a.bpmHigh === b.bpmHigh && a.bpmLast === b.bpmLast && a.lastAt === b.lastAt;
+}
+
+/**
+ * The practice-day merge rule: two records of the same chart and day, from
+ * two devices, become one with the larger totals (passes, seconds), the
+ * wider tempo range, and the last tempo of whichever pass completed later
+ * (by `lastAt`; on the same instant the higher tempo, so the result does not
+ * depend on the order of the arguments). The stamp is the later of the two.
+ * Commutative and idempotent, so it can run in any order and any number of
+ * times.
+ */
+export function mergePracticeDays(a: PracticeDayRecord, b: PracticeDayRecord): PracticeDayRecord {
+  const later = a.lastAt > b.lastAt || (a.lastAt === b.lastAt && a.bpmLast >= b.bpmLast) ? a : b;
+  return {
+    chartId: a.chartId,
+    day: a.day,
+    passes: Math.max(a.passes, b.passes),
+    seconds: Math.max(a.seconds, b.seconds),
+    bpmLow: Math.min(a.bpmLow, b.bpmLow),
+    bpmHigh: Math.max(a.bpmHigh, b.bpmHigh),
+    bpmLast: later.bpmLast,
+    lastAt: later.lastAt,
+    updatedAt: Math.max(a.updatedAt, b.updatedAt),
+  };
+}
+
+/** The stored entry as a record, or null when malformed. */
+const localPracticeDay = (chartId: string, day: string, entry: unknown): PracticeDayRecord | null =>
+  isRecord(entry) ? validateRemotePracticeDay({ ...entry, chartId, day }) : null;
+
+/** Every practice day on this device, each entry validated, in storage order. */
+export function listPracticeDays(storage: StorageLike | null | undefined): PracticeDayRecord[] {
+  const out: PracticeDayRecord[] = [];
+  for (const [chartId, days] of Object.entries(readPracticeStore(storage))) {
+    for (const [day, entry] of Object.entries(days)) {
+      const record = localPracticeDay(chartId, day, entry);
+      if (record) out.push(record);
+    }
+  }
+  return out;
+}
+
+/** One chart's practice days, newest first. */
+export function readPracticeDays(storage: StorageLike | null | undefined, chartId: string): PracticeDayRecord[] {
+  const days = readPracticeStore(storage)[chartId] ?? {};
+  const out: PracticeDayRecord[] = [];
+  for (const [day, entry] of Object.entries(days)) {
+    const record = localPracticeDay(chartId, day, entry);
+    if (record) out.push(record);
+  }
+  return out.sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
+}
+
+/** One chart's record for one day, or null. */
+export function readPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string): PracticeDayRecord | null {
+  return localPracticeDay(chartId, day, readPracticeStore(storage)[chartId]?.[day]);
+}
+
+/** The latest day each chart was practised on, with when its last pass completed, for the library's Recently practised order. */
+export function latestPracticeByChart(storage: StorageLike | null | undefined): Map<string, { day: string; lastAt: number }> {
+  const out = new Map<string, { day: string; lastAt: number }>();
+  for (const r of listPracticeDays(storage)) {
+    const prev = out.get(r.chartId);
+    if (!prev || r.day > prev.day || (r.day === prev.day && r.lastAt > prev.lastAt)) out.set(r.chartId, { day: r.day, lastAt: r.lastAt });
+  }
+  return out;
+}
+
+const stripKeys = ({ chartId: _c, day: _d, ...rest }: PracticeDayRecord): StoredPracticeDay => rest;
+
+function writePracticeDay(storage: StorageLike, store: PracticeStore, record: PracticeDayRecord): void {
+  const days = store[record.chartId] ?? (store[record.chartId] = {});
+  days[record.day] = stripKeys(record);
+  writeJson(storage, PRACTICE_KEY, store);
+}
+
+/**
+ * Adds one completed pass to the chart's row for the day it ended on,
+ * creating the row. The tempo range widens to take the pass's tempo in, the
+ * last tempo becomes this one, and the row is stamped with `now()`. Seconds
+ * are kept whole. A pass that was cut short never reaches here: the chart
+ * screen only reports passes the loop played through to the end. Notifies
+ * subscribers with kind "practice". Never throws.
+ */
+export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): void {
+  if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return;
+  try {
+    const day = localDay(pass.at);
+    const bpm = clampBpm(pass.bpm);
+    const seconds = Math.max(0, Math.round(pass.seconds));
+    const store = readPracticeStore(storage);
+    const prev = localPracticeDay(chartId, day, store[chartId]?.[day]);
+    const next: PracticeDayRecord = prev
+      ? { ...prev, passes: prev.passes + 1, seconds: prev.seconds + seconds, bpmLow: Math.min(prev.bpmLow, bpm), bpmHigh: Math.max(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
+      : { chartId, day, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
+    writePracticeDay(storage, store, next);
+    notifySettings({ kind: "practice", chartId, source: "local" });
+  } catch {
+    /* quota exceeded, disabled storage: the pass simply is not remembered */
+  }
+}
+
+/**
+ * Merges a practice day that arrived from the account into the stored one
+ * by `mergePracticeDays`; a day this device never saw is stored as it came.
+ * Unlike the other records there is no latest-write-wins here: both sides
+ * always end up holding the union. Notifies with source "remote" when the
+ * stored content changed. Returns whether storage changed.
+ */
+export function applyRemotePracticeDay(storage: StorageLike | null | undefined, record: PracticeDayRecord): boolean {
+  if (!storage) return false;
+  const remote = validateRemotePracticeDay(record);
+  if (!remote) return false;
+  try {
+    const store = readPracticeStore(storage);
+    const prev = localPracticeDay(remote.chartId, remote.day, store[remote.chartId]?.[remote.day]);
+    const next = prev ? mergePracticeDays(prev, remote) : remote;
+    if (prev && samePracticeContent(prev, next) && prev.updatedAt === next.updatedAt) return false;
+    writePracticeDay(storage, store, next);
+    if (!prev || !samePracticeContent(prev, next)) notifySettings({ kind: "practice", chartId: remote.chartId, source: "remote" });
     return true;
   } catch {
     return false;

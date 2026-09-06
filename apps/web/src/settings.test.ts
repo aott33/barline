@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, validateRemoteLastChart, validateRemotePracticeDay, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -119,14 +119,14 @@ describe("global settings", () => {
     expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100 });
     saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
     expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
-    expect(Object.keys(s.data)).toEqual([PREFS_KEY, DEVICE_KEY]);
+    expect(Object.keys(s.data)).toEqual([PREFS_KEY, LAST_CHART_KEY, DEVICE_KEY]);
   });
 
   it("ignores corrupt or wrongly typed preferences and never throws", () => {
     expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: "nope" }))).toEqual(DEFAULT_GLOBAL);
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes", playSide: "up", lastChartId: 7, guideLevel: "loud" }) }))).toEqual(DEFAULT_GLOBAL);
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ keepAwake: "yes", playSide: "up", guideLevel: "loud" }), [LAST_CHART_KEY]: JSON.stringify({ chartId: 7 }) }))).toEqual(DEFAULT_GLOBAL);
     // An empty id is no id; the level is clamped to whole percentages.
-    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ lastChartId: "", guideLevel: 250 }) }))).toMatchObject({ lastChartId: null, guideLevel: 100 });
+    expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 250 }), [LAST_CHART_KEY]: JSON.stringify({ chartId: "" }) }))).toMatchObject({ lastChartId: null, guideLevel: 100 });
     expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: -3 }) })).guideLevel).toBe(0);
     expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 62.6 }) })).guideLevel).toBe(63);
     expect(loadGlobalSettings(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: Infinity }) })).guideLevel).toBe(100);
@@ -157,7 +157,8 @@ describe("v2 layout and migration", () => {
     expect(store.a).toEqual({ loop: { a: 1, b: 2 }, bpm: 100, click: true, counts: true, barNumbers: false, updatedAt: 5000 });
     expect("labels" in store.a).toBe(false);
     expect(store.b.updatedAt).toBe(5000);
-    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 40, lastChartId: "b", updatedAt: 5000 });
+    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 40, updatedAt: 5000 });
+    expect(JSON.parse(s.data[LAST_CHART_KEY]!)).toEqual({ chartId: "b", updatedAt: 5000 });
     expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: false, playSide: "left", labels: { a: true, b: false } });
     expect(JSON.parse(s.data[LEGACY_STORAGE_KEY]!)).toEqual(v1Settings);
     expect(JSON.parse(s.data[LEGACY_PREFS_KEY]!)).toEqual(v1Prefs);
@@ -195,16 +196,51 @@ describe("v2 layout and migration", () => {
     expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(4000);
   });
 
-  it("stamps the preferences record only when guide level or last chart change; device fields never stamp", () => {
+  it("stamps the preferences record only when the guide level changes and the last chart record only when the chart changes; device fields never stamp", () => {
     const s = fakeStorage();
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a" }, at(10));
-    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 100, lastChartId: "a", updatedAt: 10 });
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a", keepAwake: false, playSide: "left" }, at(20));
-    expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(10);
-    expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: false, playSide: "left", labels: {} });
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a", guideLevel: 50 }, at(30));
-    expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(30);
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "a", guideLevel: 50 });
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a" }, at(10));
+      expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 100, updatedAt: 10 });
+      expect(JSON.parse(s.data[LAST_CHART_KEY]!)).toEqual({ chartId: "a", updatedAt: 10 });
+      expect(changes).toEqual([{ kind: "global", source: "local" }, { kind: "lastChart", source: "local" }]);
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "a", keepAwake: false, playSide: "left" }, at(20));
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(10);
+      expect(JSON.parse(s.data[LAST_CHART_KEY]!).updatedAt).toBe(10);
+      expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: false, playSide: "left", labels: {} });
+      // Opening another chart stamps the last chart alone; the guide level stamp stays where it was.
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "b" }, at(25));
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(10);
+      expect(JSON.parse(s.data[LAST_CHART_KEY]!)).toEqual({ chartId: "b", updatedAt: 25 });
+      expect(changes.at(-1)).toEqual({ kind: "lastChart", source: "local" });
+      // And a guide level change stamps the preferences alone.
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, lastChartId: "b", guideLevel: 50 }, at(30));
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(30);
+      expect(JSON.parse(s.data[LAST_CHART_KEY]!).updatedAt).toBe(25);
+      expect(changes.at(-1)).toEqual({ kind: "global", source: "local" });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "b", guideLevel: 50 });
+      // A null last chart never erases the record: there is no way to un-open a chart.
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 50 }, at(40));
+      expect(loadGlobalSettings(s).lastChartId).toBe("b");
+    } finally {
+      off();
+    }
+  });
+
+  it("moves an existing lastChartId out of the v2 preferences into its own key once, keeping the stamp, and never over a newer record", () => {
+    const s = fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40, lastChartId: "old", updatedAt: 3_000 }) });
+    expect(loadGlobalSettings(s)).toMatchObject({ lastChartId: "old", guideLevel: 40 });
+    expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 40, updatedAt: 3_000 });
+    expect(JSON.parse(s.data[LAST_CHART_KEY]!)).toEqual({ chartId: "old", updatedAt: 3_000 });
+    // The field is gone, so a later value someone puts back is not picked up again... and a record already in the new key wins.
+    const t = fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40, lastChartId: "old", updatedAt: 3_000 }), [LAST_CHART_KEY]: JSON.stringify({ chartId: "new", updatedAt: 9_000 }) });
+    expect(loadGlobalSettings(t).lastChartId).toBe("new");
+    expect("lastChartId" in JSON.parse(t.data[PREFS_KEY]!)).toBe(false);
+    // The bridge reads the record too, and a null id does not migrate.
+    const u = fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40, lastChartId: null, updatedAt: 3_000 }) });
+    expect(readLastChartRecord(u)).toBeNull();
+    expect(JSON.parse(u.data[PREFS_KEY]!)).toEqual({ guideLevel: 40, updatedAt: 3_000 });
   });
 
   it("falls back to the defaults on a corrupt v2 record and does not re-run the migration over it", () => {
@@ -263,13 +299,21 @@ describe("remote validation", () => {
   });
 
   it("validates preferences the same way", () => {
-    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: "abc", updatedAt: 5 })).toEqual({ guideLevel: 40, lastChartId: "abc", updatedAt: 5 });
-    expect(validateRemotePreferences({ guideLevel: 250, lastChartId: null, updatedAt: 5 })).toEqual({ guideLevel: 100, lastChartId: null, updatedAt: 5 });
-    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: "", updatedAt: 5 })?.lastChartId).toBeNull();
-    expect(validateRemotePreferences({ guideLevel: "loud", lastChartId: null, updatedAt: 5 })).toBeNull();
-    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: 7, updatedAt: 5 })).toBeNull();
-    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: null })).toBeNull();
+    expect(validateRemotePreferences({ guideLevel: 40, updatedAt: 5 })).toEqual({ guideLevel: 40, updatedAt: 5 });
+    expect(validateRemotePreferences({ guideLevel: 250, updatedAt: 5 })).toEqual({ guideLevel: 100, updatedAt: 5 });
+    expect(validateRemotePreferences({ guideLevel: 40, lastChartId: "abc", updatedAt: 5 })).toEqual({ guideLevel: 40, updatedAt: 5 }); // an old row's extra field is ignored
+    expect(validateRemotePreferences({ guideLevel: "loud", updatedAt: 5 })).toBeNull();
+    expect(validateRemotePreferences({ guideLevel: 40 })).toBeNull();
     expect(validateRemotePreferences(undefined)).toBeNull();
+  });
+
+  it("validates a last chart record strictly", () => {
+    expect(validateRemoteLastChart({ chartId: "abc", updatedAt: 5 })).toEqual({ chartId: "abc", updatedAt: 5 });
+    expect(validateRemoteLastChart({ chartId: "", updatedAt: 5 })).toBeNull();
+    expect(validateRemoteLastChart({ chartId: null, updatedAt: 5 })).toBeNull();
+    expect(validateRemoteLastChart({ chartId: "abc" })).toBeNull();
+    expect(validateRemoteLastChart({ chartId: "abc", updatedAt: -1 })).toBeNull();
+    expect(validateRemoteLastChart(null)).toBeNull();
   });
 });
 
@@ -305,8 +349,10 @@ describe("sync bridge", () => {
     const s = fakeStorage();
     expect(readPreferencesRecord(s)).toBeNull();
     saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40, lastChartId: "a" }, at(7_000));
-    expect(readPreferencesRecord(s)).toEqual({ guideLevel: 40, lastChartId: "a", updatedAt: 7_000 });
-    expect(readPreferencesRecord(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40 }) }))).toEqual({ guideLevel: 40, lastChartId: null, updatedAt: 0 });
+    expect(readPreferencesRecord(s)).toEqual({ guideLevel: 40, updatedAt: 7_000 });
+    expect(readLastChartRecord(s)).toEqual({ chartId: "a", updatedAt: 7_000 });
+    expect(readPreferencesRecord(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40 }) }))).toEqual({ guideLevel: 40, updatedAt: 0 });
+    expect(readLastChartRecord(fakeStorage())).toBeNull();
   });
 
   it("applies a remote chart record only when it is newer, notifies with source remote, and keeps other charts and device fields", () => {
@@ -346,17 +392,27 @@ describe("sync bridge", () => {
     const changes: SettingsChange[] = [];
     const off = subscribeSettings((c) => { changes.push(c); });
     try {
-      expect(applyRemotePreferences(s, { guideLevel: 70, lastChartId: "x", updatedAt: 4_000 })).toBe(false);
-      expect(applyRemotePreferences(s, { guideLevel: 40, lastChartId: null, updatedAt: 5_000 })).toBe(false);
-      expect(applyRemotePreferences(s, { guideLevel: 70, lastChartId: "x", updatedAt: 6_000 })).toBe(true);
-      expect(applyRemotePreferences(s, { guideLevel: "loud" as never, lastChartId: "x", updatedAt: 7_000 })).toBe(false);
+      expect(applyRemotePreferences(s, { guideLevel: 70, updatedAt: 4_000 })).toBe(false);
+      expect(applyRemotePreferences(s, { guideLevel: 40, updatedAt: 5_000 })).toBe(false);
+      expect(applyRemotePreferences(s, { guideLevel: 70, updatedAt: 6_000 })).toBe(true);
+      expect(applyRemotePreferences(s, { guideLevel: "loud" as never, updatedAt: 7_000 })).toBe(false);
       expect(changes).toEqual([{ kind: "global", source: "remote" }]);
-      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: "x", guideLevel: 70 });
-      expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, lastChartId: "x", updatedAt: 6_000 });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: null, guideLevel: 70 });
+      expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, updatedAt: 6_000 });
       // A device that never saved preferences takes the account's.
       const fresh = fakeStorage();
-      expect(applyRemotePreferences(fresh, { guideLevel: 30, lastChartId: null, updatedAt: 1 })).toBe(true);
+      expect(applyRemotePreferences(fresh, { guideLevel: 30, updatedAt: 1 })).toBe(true);
       expect(loadGlobalSettings(fresh).guideLevel).toBe(30);
+      // The last chart record follows the same rule, on its own stamp, and is what the Continue card reads.
+      saveGlobalSettings(s, { ...DEFAULT_GLOBAL, keepAwake: false, guideLevel: 70, lastChartId: "a" }, at(5_000));
+      changes.length = 0;
+      expect(applyRemoteLastChart(s, { chartId: "x", updatedAt: 4_000 })).toBe(false);
+      expect(applyRemoteLastChart(s, { chartId: "a", updatedAt: 5_000 })).toBe(false);
+      expect(applyRemoteLastChart(s, { chartId: "x", updatedAt: 6_000 })).toBe(true);
+      expect(applyRemoteLastChart(s, { chartId: "", updatedAt: 7_000 })).toBe(false);
+      expect(changes).toEqual([{ kind: "lastChart", source: "remote" }]);
+      expect(loadGlobalSettings(s).lastChartId).toBe("x");
+      expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(6_000); // the guide level stamp did not move
     } finally {
       off();
     }
@@ -395,7 +451,7 @@ describe("sync bridge", () => {
       expect(applyRemoteChartSettings(s, record("a", 100, 5_000))).toBe(false); // older: ignored without force
       expect(applyRemoteChartSettings(s, record("a", 100, 5_000), Date.now, { force: true })).toBe(true);
       expect(JSON.parse(s.data[STORAGE_KEY]!).a).toMatchObject({ bpm: 100, updatedAt: 5_000 });
-      expect(applyRemotePreferences(s, { guideLevel: 40, lastChartId: null, updatedAt: 5_000 }, Date.now, { force: true })).toBe(true);
+      expect(applyRemotePreferences(s, { guideLevel: 40, updatedAt: 5_000 }, Date.now, { force: true })).toBe(true);
       expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(5_000);
       expect(changes).toEqual([]); // only stamps moved
       expect(applyRemoteChartSettings(s, record("a", 60, 4_000), Date.now, { force: true })).toBe(true);
@@ -417,8 +473,134 @@ describe("sync bridge", () => {
   it("never throws on broken storage", () => {
     const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
     expect(applyRemoteChartSettings(broken, record("a", 60, 1))).toBe(false);
-    expect(applyRemotePreferences(broken, { guideLevel: 1, lastChartId: null, updatedAt: 1 })).toBe(false);
+    expect(applyRemotePreferences(broken, { guideLevel: 1, updatedAt: 1 })).toBe(false);
+    expect(applyRemoteLastChart(broken, { chartId: "a", updatedAt: 1 })).toBe(false);
     expect(listChartRecords(broken)).toEqual([]);
+  });
+});
+
+describe("practice days", () => {
+  const at = (ms: number) => () => ms;
+  // A fixed moment: the day is whatever the test machine's calendar says, read through the same helper the store uses.
+  const T0 = Date.UTC(2026, 8, 1, 12, 0, 0);
+  const day = localDay(T0);
+  const row = (over: Partial<PracticeDayRecord> = {}): PracticeDayRecord =>
+    ({ chartId: "c1", day, passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0, updatedAt: T0, ...over });
+
+  it("names the local calendar day as YYYY-MM-DD", () => {
+    expect(localDay(new Date(2026, 8, 2, 23, 59).getTime())).toBe("2026-09-02");
+    expect(localDay(new Date(2026, 0, 5, 0, 0).getTime())).toBe("2026-01-05");
+  });
+
+  it("adds each completed pass to today's row, creating it, widening the range and moving the last tempo", () => {
+    const s = fakeStorage();
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(readPracticeDays(s, "c1")).toEqual([]);
+      recordPass(s, "c1", { seconds: 6.4, bpm: 88, at: T0 }, at(T0 + 1));
+      expect(readPracticeDays(s, "c1")).toEqual([{ chartId: "c1", day, passes: 1, seconds: 6, bpmLow: 88, bpmHigh: 88, bpmLast: 88, lastAt: T0, updatedAt: T0 + 1 }]);
+      recordPass(s, "c1", { seconds: 6.4, bpm: 92, at: T0 + 6_400 }, at(T0 + 6_401));
+      recordPass(s, "c1", { seconds: 6, bpm: 84, at: T0 + 12_400 }, at(T0 + 12_401));
+      expect(readPracticeDay(s, "c1", day)).toEqual({ chartId: "c1", day, passes: 3, seconds: 18, bpmLow: 84, bpmHigh: 92, bpmLast: 84, lastAt: T0 + 12_400, updatedAt: T0 + 12_401 });
+      expect(changes).toEqual([{ kind: "practice", chartId: "c1", source: "local" }, { kind: "practice", chartId: "c1", source: "local" }, { kind: "practice", chartId: "c1", source: "local" }]);
+      // Another chart and another day are their own rows; newest day first.
+      recordPass(s, "c2", { seconds: 4, bpm: 100, at: T0 }, at(T0));
+      const tomorrow = T0 + 24 * 3_600_000;
+      recordPass(s, "c1", { seconds: 4, bpm: 96, at: tomorrow }, at(tomorrow));
+      expect(readPracticeDays(s, "c1").map((r) => [r.day, r.passes])).toEqual([[localDay(tomorrow), 1], [day, 3]]);
+      expect(listPracticeDays(s)).toHaveLength(3);
+      expect(latestPracticeByChart(s)).toEqual(new Map([["c1", { day: localDay(tomorrow), lastAt: tomorrow }], ["c2", { day, lastAt: T0 }]]));
+      // The stored shape: per chart, per day, without repeating the keys.
+      expect(JSON.parse(s.data[PRACTICE_KEY]!).c2[day]).toEqual({ passes: 1, seconds: 4, bpmLow: 100, bpmHigh: 100, bpmLast: 100, lastAt: T0, updatedAt: T0 });
+    } finally {
+      off();
+    }
+  });
+
+  it("refuses nonsense and never throws", () => {
+    const s = fakeStorage();
+    recordPass(s, "", { seconds: 4, bpm: 100, at: T0 });
+    recordPass(s, "c1", { seconds: NaN, bpm: 100, at: T0 });
+    recordPass(s, "c1", { seconds: 4, bpm: 100, at: -5 });
+    recordPass(null, "c1", { seconds: 4, bpm: 100, at: T0 });
+    expect(Object.keys(s.data)).toEqual([]);
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
+    expect(() => recordPass(broken, "c1", { seconds: 4, bpm: 100, at: T0 })).not.toThrow();
+    expect(listPracticeDays(broken)).toEqual([]);
+    expect(applyRemotePracticeDay(broken, row())).toBe(false);
+    // Malformed stored entries are skipped, not repaired.
+    const t = fakeStorage({ [PRACTICE_KEY]: JSON.stringify({ c1: { [day]: { passes: 2 }, "not a day": row(), "2026-09-03": { passes: 1, seconds: 10, bpmLow: 90, bpmHigh: 80, bpmLast: 80, lastAt: 1, updatedAt: 1 } }, c2: "junk" }) });
+    expect(listPracticeDays(t)).toEqual([]);
+    expect(listPracticeDays(fakeStorage({ [PRACTICE_KEY]: "{broken" }))).toEqual([]);
+  });
+
+  it("validates a remote practice day strictly and clamps its tempos like the dial", () => {
+    expect(validateRemotePracticeDay(row())).toEqual(row());
+    expect(validateRemotePracticeDay(row({ bpmLow: 10, bpmHigh: 999, bpmLast: 500 }))).toEqual(row({ bpmLow: 40, bpmHigh: 240, bpmLast: 240 }));
+    expect(validateRemotePracticeDay(row({ bpmLow: 100, bpmHigh: 90 }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ passes: -1 }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ passes: 1.5 }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ seconds: "long" as never }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ day: "2026-9-1" }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ day: "2026-13-01" }))).toBeNull();
+    expect(validateRemotePracticeDay(row({ chartId: "" }))).toBeNull();
+    expect(validateRemotePracticeDay({ ...row(), lastAt: undefined })).toBeNull();
+    expect(validateRemotePracticeDay({ ...row(), updatedAt: "now" })).toBeNull();
+    expect(validateRemotePracticeDay([])).toBeNull();
+  });
+
+  it("merges by larger totals, wider range and later last tempo, the same in either order and with itself", () => {
+    const a = row({ passes: 5, seconds: 150, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0 + 1_000, updatedAt: T0 + 1_000 });
+    const b = row({ passes: 3, seconds: 200, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 500 });
+    const merged = row({ passes: 5, seconds: 200, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 1_000 });
+    expect(mergePracticeDays(a, b)).toEqual(merged);
+    expect(mergePracticeDays(b, a)).toEqual(merged);
+    expect(mergePracticeDays(a, a)).toEqual(a);
+    expect(mergePracticeDays(merged, a)).toEqual(merged);
+    expect(mergePracticeDays(merged, b)).toEqual(merged);
+    // The same instant for the last pass: the higher tempo, so the order of the arguments still does not matter.
+    const c = row({ bpmLast: 84, lastAt: T0 }), d = row({ bpmLast: 90, lastAt: T0 });
+    expect(mergePracticeDays(c, d).bpmLast).toBe(90);
+    expect(mergePracticeDays(d, c).bpmLast).toBe(90);
+    expect(samePracticeContent(a, { ...a, updatedAt: 1 })).toBe(true);
+    expect(samePracticeContent(a, { ...a, passes: 6 })).toBe(false);
+  });
+
+  it("applies a remote day by merging into the stored one, notifies only when the content grew, and stores an unseen day whole", () => {
+    const s = fakeStorage();
+    recordPass(s, "c1", { seconds: 30, bpm: 80, at: T0 }, at(T0));
+    recordPass(s, "c1", { seconds: 30, bpm: 88, at: T0 + 30_000 }, at(T0 + 30_000));
+    const local = readPracticeDay(s, "c1", day)!;
+    expect(local).toMatchObject({ passes: 2, seconds: 60, bpmLow: 80, bpmHigh: 88, bpmLast: 88 });
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      // The other device did more passes at a wider range, but its last pass was earlier.
+      const remote = row({ passes: 5, seconds: 40, bpmLow: 76, bpmHigh: 92, bpmLast: 92, lastAt: T0 + 10_000, updatedAt: T0 + 10_000 });
+      expect(applyRemotePracticeDay(s, remote)).toBe(true);
+      expect(readPracticeDay(s, "c1", day)).toEqual(row({ passes: 5, seconds: 60, bpmLow: 76, bpmHigh: 92, bpmLast: 88, lastAt: T0 + 30_000, updatedAt: T0 + 30_000 }));
+      expect(changes).toEqual([{ kind: "practice", chartId: "c1", source: "remote" }]);
+      // Applying the same thing again, or something the merge already covers, changes and notifies nothing.
+      expect(applyRemotePracticeDay(s, remote)).toBe(false);
+      expect(applyRemotePracticeDay(s, local)).toBe(false);
+      expect(changes).toHaveLength(1);
+      // A day this device never saw is stored as it came, and the remote copy is validated first.
+      expect(applyRemotePracticeDay(s, row({ chartId: "c9", passes: 1 }))).toBe(true);
+      expect(readPracticeDay(s, "c9", day)).toEqual(row({ chartId: "c9", passes: 1 }));
+      expect(applyRemotePracticeDay(s, row({ chartId: "c9", bpmLow: 300, bpmHigh: 10 }))).toBe(false);
+      expect(applyRemotePracticeDay(null, row())).toBe(false);
+      expect(changes).toHaveLength(2);
+      // Both orders reach the same store.
+      const x = fakeStorage(), y = fakeStorage();
+      const p = row({ passes: 2, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: T0 + 1 }), q = row({ passes: 4, bpmLow: 90, bpmHigh: 96, bpmLast: 90, lastAt: T0 + 2 });
+      applyRemotePracticeDay(x, p); applyRemotePracticeDay(x, q);
+      applyRemotePracticeDay(y, q); applyRemotePracticeDay(y, p);
+      expect(readPracticeDay(x, "c1", day)).toEqual(readPracticeDay(y, "c1", day));
+      expect(readPracticeDay(x, "c1", day)).toMatchObject({ passes: 4, bpmLow: 80, bpmHigh: 96, bpmLast: 90 });
+    } finally {
+      off();
+    }
   });
 });
 

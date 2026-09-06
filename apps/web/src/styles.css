@@ -371,6 +371,33 @@ input { font: inherit; color: inherit; }
 .account__privacy { background: transparent; border-color: transparent; padding: 8px 0 0; }
 .account .field:disabled { opacity: 0.6; }
 
+/* Practice view: one card, one total line, one line per day. Words only; nothing to compare or chase. */
+
+.practice { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.practice__head { display: flex; align-items: center; min-height: var(--target); margin: 0 -8px; }
+.practice__back { padding: 0 12px 0 8px; gap: 4px; }
+.practice__back svg { width: 20px; height: 20px; }
+.practice__card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.practice__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.practice__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.practice__total { font-size: 15px; line-height: 1.45; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); font-variant-numeric: tabular-nums; }
+.practice__days { list-style: none; margin: 0; padding: 0; display: grid; }
+.practice__day { padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
+.practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
+.practice__empty .muted { font-size: 14px; }
+
+/* Library sort row: a label and a two-way segmented control. */
+.library__sort { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.library__sort-label { color: var(--text-muted); font-size: 13px; flex: 0 0 auto; }
+
 /* Chart screen */
 
 .chart-screen {
@@ -712,7 +739,8 @@ input { font: inherit; color: inherit; }
 @media (min-width: 768px) {
   html { scrollbar-gutter: stable; }
   .library { padding-top: 48px; }
-  .account { padding-top: 32px; }
+  .account, .practice { padding-top: 32px; }
+  .library__sort { grid-column: 1 / -1; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
   .chart-screen { padding-top: 28px; padding-bottom: 24px; }

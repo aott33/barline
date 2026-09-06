@@ -52,9 +52,18 @@ select set_config('request.jwt.claims', json_build_object('sub', '<user uuid>', 
 ```
 
 `0001_schema_guard` checks every public table for RLS, policies and anon
-privileges. `0002_own_rows` walks two users through inserts, cross-user reads
-and writes, anon access, the `updated_at` clamp, cascade on delete and
-`delete_my_account()`.
+privileges, and that the five tables are the expected ones. `0002_own_rows`
+walks two users through inserts, cross-user reads and writes, anon access, the
+`updated_at` clamp (chart settings, favourites, practice days and the last
+chart), the practice_days check constraints and one-row-per-chart-per-day
+upsert, cascade on delete and `delete_my_account()`.
+
+Without Docker the same files run against any PostgreSQL 16 with the pgTAP
+extension installed: create roles `anon` and `authenticated`, schemas `auth`
+and `extensions` (with usage granted to both roles and `extensions` on the
+search path), a stub `auth.users (id uuid primary key, email text)` and an
+`auth.uid()` that reads the `sub` claim from `request.jwt.claims`, apply the
+migrations in order, then `pg_prove --ext .sql -r supabase/tests/database`.
 
 CI runs the same two commands (`supabase db start`, `supabase test db`) in
 `.github/workflows/supabase.yml` whenever anything under `supabase/` changes.

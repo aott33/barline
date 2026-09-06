@@ -61,7 +61,7 @@ const NO_ACTIONS: AccountActions = {
   cancelCode: () => {},
   signOut: noop,
   deleteAccount: async () => false,
-  downloadData: async () => ({ preferences: null, chartSettings: [], favourites: [], practiceSessions: [] }),
+  downloadData: async () => ({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null }),
   syncNow: noop,
 };
 

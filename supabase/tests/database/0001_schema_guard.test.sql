@@ -3,12 +3,18 @@
 -- privileges for anon. A new table that forgets any of this fails here.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public'),
-  4::bigint,
-  'the four account tables exist in public'
+  5::bigint,
+  'the five account tables exist in public'
+);
+
+select bag_eq(
+  $$select tablename from pg_tables where schemaname = 'public'$$,
+  $$values ('preferences'), ('chart_settings'), ('favourites'), ('practice_days'), ('last_chart')$$,
+  'they are preferences, chart_settings, favourites, practice_days and last_chart'
 );
 
 select is(

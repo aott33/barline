@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseEnv, type SupabaseEnv } from "../env";
 import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
 import { hasLinkSignIn, type AuthBackend, type AuthUser } from "./auth";
-import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type PracticeSessionRecord, type PreferencesRecord, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
-import { validateChartSettingsRecord, validateFavouriteRecord, validatePracticeSessionRecord } from "./records";
+import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord } from "./records";
 
 /**
  * The one file that touches the Supabase client. Everything else depends on
@@ -20,15 +20,17 @@ import { validateChartSettingsRecord, validateFavouriteRecord, validatePracticeS
 export const AUTH_STORAGE_KEY = "barline.auth.v1";
 
 // Row shapes as PostgREST returns them: snake_case, times as ISO strings.
-interface PreferencesRow { user_id: string; guide_level: number; last_chart_id: string | null; updated_at: string }
+interface PreferencesRow { user_id: string; guide_level: number; updated_at: string }
+interface LastChartRow { user_id: string; chart_id: string | null; updated_at: string }
 interface ChartSettingsRow {
   user_id: string; chart_id: string; bpm: number; loop: unknown; count_mode: string;
   count_in: boolean; counts: boolean; bar_numbers: boolean; updated_at: string;
 }
 interface FavouriteRow { user_id: string; chart_id: string; favourite: boolean; updated_at: string }
-interface PracticeSessionRow {
-  id: string; user_id: string; chart_id: string; started_at: string; ended_at: string;
-  passes: number; bpm_start: number; bpm_end: number; loop: unknown; device_id: string | null;
+/** `day` is a Postgres date, which PostgREST returns as YYYY-MM-DD; `synced_at` is read for the cursor and never written. */
+interface PracticeDayRow {
+  user_id: string; chart_id: string; day: string; passes: number; seconds: number;
+  bpm_low: number; bpm_high: number; bpm_last: number; last_at: string; updated_at: string; synced_at?: string;
 }
 
 /** The parts of a PostgREST response the error mapping needs. */
@@ -209,28 +211,44 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     return user.id;
   };
 
-  async function pullAll(): Promise<SyncSnapshot> {
+  /** Practice days from the cursor on: rows whose server write time is later than the last one this device saw. */
+  async function pullAll(options: PullOptions = {}): Promise<SyncSnapshot> {
     const c = await client();
-    const [prefs, charts, favs, sessions] = await Promise.all([
+    const since = options.practiceSince ?? null;
+    const daysQuery = c.from("practice_days").select("*");
+    const [prefs, last, charts, favs, days] = await Promise.all([
       c.from("preferences").select("*").maybeSingle(),
+      c.from("last_chart").select("*").maybeSingle(),
       c.from("chart_settings").select("*"),
       c.from("favourites").select("*"),
-      c.from("practice_sessions").select("*"),
+      since === null ? daysQuery : daysQuery.gt("synced_at", toIso(since)),
     ]);
     if (prefs.error) throw new SyncError(kindOf(prefs.status), `pull preferences: ${prefs.error.message}`, prefs.status);
+    if (last.error) throw new SyncError(kindOf(last.status), `pull last_chart: ${last.error.message}`, last.status);
+    const dayRows = unwrap(days, "pull practice_days") as PracticeDayRow[];
+    const syncedAts = dayRows.flatMap((r) => fromIso(r.synced_at) ?? []);
     return {
       preferences: prefs.data ? preferencesFromRow(prefs.data as PreferencesRow) : null,
+      lastChart: last.data ? lastChartFromRow(last.data as LastChartRow) : null,
       chartSettings: (unwrap(charts, "pull chart_settings") as ChartSettingsRow[]).flatMap((r) => chartFromRow(r) ?? []),
       favourites: (unwrap(favs, "pull favourites") as FavouriteRow[]).flatMap((r) => favouriteFromRow(r) ?? []),
-      practiceSessions: (unwrap(sessions, "pull practice_sessions") as PracticeSessionRow[]).flatMap((r) => sessionFromRow(r) ?? []),
+      practiceDays: dayRows.flatMap((r) => practiceDayFromRow(r) ?? []),
+      practiceCursor: syncedAts.length ? Math.max(...syncedAts) : null,
     };
   }
 
   async function pushPreferences(record: PreferencesRecord, expectedUserId: string): Promise<void> {
     const uid = await userId(expectedUserId);
-    const row: PreferencesRow = { user_id: uid, guide_level: record.guideLevel, last_chart_id: record.lastChartId, updated_at: toIso(record.updatedAt) };
+    const row: PreferencesRow = { user_id: uid, guide_level: record.guideLevel, updated_at: toIso(record.updatedAt) };
     const reply = await (await client()).from("preferences").upsert(row, { onConflict: "user_id" });
     if (reply.error) throw new SyncError(kindOf(reply.status), `push preferences: ${reply.error.message}`, reply.status);
+  }
+
+  async function pushLastChart(record: LastChartRecord, expectedUserId: string): Promise<void> {
+    const uid = await userId(expectedUserId);
+    const row: LastChartRow = { user_id: uid, chart_id: record.chartId, updated_at: toIso(record.updatedAt) };
+    const reply = await (await client()).from("last_chart").upsert(row, { onConflict: "user_id" });
+    if (reply.error) throw new SyncError(kindOf(reply.status), `push last_chart: ${reply.error.message}`, reply.status);
   }
 
   async function pushChartSettings(records: readonly ChartSettingsRecord[], expectedUserId: string): Promise<void> {
@@ -252,16 +270,16 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     if (reply.error) throw new SyncError(kindOf(reply.status), `push favourites: ${reply.error.message}`, reply.status);
   }
 
-  /** Insert, ignoring ids already stored: a retried batch is harmless. */
-  async function appendPracticeSessions(records: readonly PracticeSessionRecord[], expectedUserId: string): Promise<void> {
+  /** A plain upsert: the rows were merged with the account's copies on the device before the push. */
+  async function pushPracticeDays(records: readonly PracticeDayRecord[], expectedUserId: string): Promise<void> {
     if (records.length === 0) return;
     const uid = await userId(expectedUserId);
-    const rows: PracticeSessionRow[] = records.map((r) => ({
-      id: r.id, user_id: uid, chart_id: r.chartId, started_at: toIso(r.startedAt), ended_at: toIso(r.endedAt),
-      passes: r.passes, bpm_start: r.bpmStart, bpm_end: r.bpmEnd, loop: r.loop, device_id: r.deviceId,
+    const rows: PracticeDayRow[] = records.map((r) => ({
+      user_id: uid, chart_id: r.chartId, day: r.day, passes: r.passes, seconds: r.seconds,
+      bpm_low: r.bpmLow, bpm_high: r.bpmHigh, bpm_last: r.bpmLast, last_at: toIso(r.lastAt), updated_at: toIso(r.updatedAt),
     }));
-    const reply = await (await client()).from("practice_sessions").upsert(rows, { onConflict: "id", ignoreDuplicates: true });
-    if (reply.error) throw new SyncError(kindOf(reply.status), `append practice_sessions: ${reply.error.message}`, reply.status);
+    const reply = await (await client()).from("practice_days").upsert(rows, { onConflict: "user_id,chart_id,day" });
+    if (reply.error) throw new SyncError(kindOf(reply.status), `push practice_days: ${reply.error.message}`, reply.status);
   }
 
   /** Loads the client, which reads the tokens out of the URL and stores the session, and waits for it. Never throws. */
@@ -276,7 +294,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
 
   return {
     auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount },
-    data: { currentUser: getUser, pullAll, pushPreferences, pushChartSettings, pushFavourites, appendPracticeSessions },
+    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays },
     completeLinkSignIn,
   };
 }
@@ -311,7 +329,11 @@ export async function completeLinkSignIn(url: string): Promise<void> {
 // Row to record. Each returns null for a row that fails validation, so it is dropped.
 
 export function preferencesFromRow(row: PreferencesRow): PreferencesRecord | null {
-  return validateRemotePreferences({ guideLevel: row.guide_level, lastChartId: row.last_chart_id, updatedAt: fromIso(row.updated_at) });
+  return validateRemotePreferences({ guideLevel: row.guide_level, updatedAt: fromIso(row.updated_at) });
+}
+
+export function lastChartFromRow(row: LastChartRow): LastChartRecord | null {
+  return validateLastChartRecord({ chartId: row.chart_id, updatedAt: fromIso(row.updated_at) });
 }
 
 export function chartFromRow(row: ChartSettingsRow): ChartSettingsRecord | null {
@@ -325,9 +347,9 @@ export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {
   return validateFavouriteRecord({ chartId: row.chart_id, favourite: row.favourite, updatedAt: fromIso(row.updated_at) });
 }
 
-export function sessionFromRow(row: PracticeSessionRow): PracticeSessionRecord | null {
-  return validatePracticeSessionRecord({
-    id: row.id, chartId: row.chart_id, startedAt: fromIso(row.started_at), endedAt: fromIso(row.ended_at),
-    passes: row.passes, bpmStart: row.bpm_start, bpmEnd: row.bpm_end, loop: row.loop, deviceId: row.device_id,
+export function practiceDayFromRow(row: PracticeDayRow): PracticeDayRecord | null {
+  return validatePracticeDayRecord({
+    chartId: row.chart_id, day: row.day, passes: row.passes, seconds: row.seconds,
+    bpmLow: row.bpm_low, bpmHigh: row.bpm_high, bpmLast: row.bpm_last, lastAt: fromIso(row.last_at), updatedAt: fromIso(row.updated_at),
   });
 }

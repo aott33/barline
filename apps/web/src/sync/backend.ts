@@ -1,11 +1,10 @@
-import type { LoopRange } from "../playback";
-import type { ChartRecord, ChartSettingsRecord, FavouriteRecord, PreferencesRecord } from "../settings";
+import type { ChartRecord, ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord } from "../settings";
 
 /**
  * The seam between the app and whatever stores account data. Everything
  * outside `supabaseBackend.ts` depends on this interface and is tested with
- * `FakeSyncBackend`. Record shapes mirror the four tables in
- * supabase/migrations/0001_accounts.sql, in the app's own terms: camelCase,
+ * `FakeSyncBackend`. Record shapes mirror the five tables in
+ * supabase/migrations (0001 and 0002), in the app's own terms: camelCase,
  * and times as milliseconds since the epoch (the adapter converts).
  */
 
@@ -16,28 +15,39 @@ export type { ChartSettingsRecord };
 /** One row of `favourites`. Removal is `favourite: false`, not row deletion, so it syncs like any write. Defined beside the local store, like chart settings. */
 export type { FavouriteRecord };
 
-/** One row of `practice_sessions`. Append-only; the client makes the id so a retry is idempotent. */
-export interface PracticeSessionRecord {
-  id: string;
-  chartId: string;
-  startedAt: number;
-  endedAt: number;
-  passes: number;
-  bpmStart: number;
-  bpmEnd: number;
-  loop: LoopRange | null;
-  deviceId: string | null;
-}
+/** One row of `practice_days`: one chart, one local calendar day. Merged by the practice-day rule, never replaced. Defined beside the local store. */
+export type { PracticeDayRecord };
+
+/** The `last_chart` row: the chart opened last, with its own stamp. Defined beside the local store. */
+export type { LastChartRecord };
 
 /** Everything the account holds for one user, as one pull returns it. */
 export interface SyncSnapshot {
   preferences: PreferencesRecord | null;
+  lastChart: LastChartRecord | null;
   chartSettings: ChartSettingsRecord[];
   favourites: FavouriteRecord[];
-  practiceSessions: PracticeSessionRecord[];
+  /** Every practice day, or only those synced after the cursor the pull was given. */
+  practiceDays: PracticeDayRecord[];
+  /**
+   * The server time (`synced_at`, as milliseconds) of the newest practice day
+   * in this pull, to hand back as the next pull's cursor; null when the pull
+   * returned no practice days, in which case the caller keeps its cursor.
+   */
+  practiceCursor: number | null;
 }
 
-/** The signed-in user, or null. Enough for slice 1; the auth flow arrives in slice 2. */
+/** What a pull may leave out. */
+export interface PullOptions {
+  /**
+   * Only practice days synced after this server time (milliseconds), so a
+   * device that pulls often is not sent every day ever practised each time.
+   * Null or absent means all of them: the first pull after a sign-in.
+   */
+  practiceSince?: number | null;
+}
+
+/** The signed-in user, or null. */
 export interface SyncUser {
   id: string;
   email: string | null;
@@ -59,15 +69,19 @@ export class SyncError extends Error {
  * of the call and throws SyncError("signed_out") when they differ, so a
  * user switch during an in-flight flush can never file one user's writes
  * under another's account.
+ *
+ * Pushes are plain upserts, practice days included: the merge with what the
+ * account already holds happens on the device before the push (pull, merge,
+ * push the merged row), so the backend needs no merge of its own.
  */
 export interface SyncBackend {
   /** The signed-in user, or null. Never throws; unreachable means null. */
   currentUser(): Promise<SyncUser | null>;
-  /** Every record the signed-in user owns. */
-  pullAll(): Promise<SyncSnapshot>;
+  /** Every record the signed-in user owns, practice days from the cursor on when one is given. */
+  pullAll(options?: PullOptions): Promise<SyncSnapshot>;
   pushPreferences(record: PreferencesRecord, userId: string): Promise<void>;
+  pushLastChart(record: LastChartRecord, userId: string): Promise<void>;
   pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void>;
   pushFavourites(records: readonly FavouriteRecord[], userId: string): Promise<void>;
-  /** Appends sessions by id; a session already stored is left as it is. */
-  appendPracticeSessions(records: readonly PracticeSessionRecord[], userId: string): Promise<void>;
+  pushPracticeDays(records: readonly PracticeDayRecord[], userId: string): Promise<void>;
 }

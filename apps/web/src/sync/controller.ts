@@ -1,7 +1,7 @@
-import { applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, listChartRecords, listFavouriteRecords, readChartRecord, readFavouriteRecord, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, listChartRecords, listFavouriteRecords, listPracticeDays, localDay as localDayOf, readChartRecord, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
 import type { AuthBackend, AuthUser } from "./auth";
 import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
-import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, reconcile, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PushBatch } from "./engine";
+import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
 import type { AccountActions, AccountState } from "./useAccount";
 
 /**
@@ -17,6 +17,12 @@ import type { AccountActions, AccountState } from "./useAccount";
  * outbox, pulls everything, applies remote records that are newer, queues
  * local ones that are newer, and pushes again. Signed out, nothing runs and
  * no backend call is made.
+ *
+ * Practice days are the exception to latest write wins: a queued practice
+ * row waits for the pull, is merged with the account's copy, and the merged
+ * row is what goes up. The pull itself asks only for practice days synced
+ * after the last one this device saw (a cursor kept per user beside the
+ * outbox); the first pull after a sign-in asks for all of them.
  *
  * A flush is a chain of awaits, and the user can change under it: another
  * tab signs out, or a second person signs in on the same device. Every
@@ -129,6 +135,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
   let started = false;
   let unsubscribes: (() => void)[] = [];
   let outbox: Outbox = [];
+  let cursors: PracticeCursors = {};
   let debounce: unknown = null;
   let retry: unknown = null;
   let attempt = 0;
@@ -141,7 +148,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
   let running: Promise<void> | null = null;
   let runAgain = false;
 
-  const persist = () => writeOutbox(storage, outbox);
+  const persist = () => writeOutbox(storage, outbox, cursors);
   const clearTimer = (h: unknown) => {
     if (h !== null) timers.clearTimeout(h);
   };
@@ -196,6 +203,12 @@ export function createAccountController(deps: ControllerDeps): AccountController
     debounce = retry = null;
     attempt = 0;
     reconciled = false;
+    // The next sign-in pulls every practice day again: days recorded while signed out have to meet the account's copies.
+    if (state.user && state.user.id in cursors) {
+      const { [state.user.id]: _gone, ...rest } = cursors;
+      cursors = rest;
+      persist();
+    }
     set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null });
   }
 
@@ -209,14 +222,24 @@ export function createAccountController(deps: ControllerDeps): AccountController
 
   // Local writes.
 
+  /** The outbox entry for a local change: the record as stored now, or null when there is nothing complete to send. */
+  function entryFor(change: SettingsChange, userId: string): OutboxEntry | null {
+    switch (change.kind) {
+      case "chart": { const r = readChartRecord(storage, change.chartId); return r && { type: "chart", userId, record: r }; }
+      case "favourite": { const r = readFavouriteRecord(storage, change.chartId); return r && { type: "favourite", userId, record: r }; }
+      case "global": { const r = readPreferencesRecord(storage); return r && { type: "preferences", userId, record: r }; }
+      case "lastChart": { const r = readLastChartRecord(storage); return r && { type: "lastChart", userId, record: r }; }
+      case "practice": {
+        // Today's row for the chart is the one that just grew; the change does not name the day, so the newest row is it.
+        const today = readPracticeDay(storage, change.chartId, localDayOf(clock()));
+        return today && { type: "practice", userId, record: today };
+      }
+    }
+  }
+
   const onSettingsChange = (change: SettingsChange) => {
     if (change.source !== "local" || state.status !== "signed_in" || !state.user) return;
-    const userId = state.user.id;
-    const entry: OutboxEntry | null = change.kind === "chart"
-      ? (() => { const r = readChartRecord(storage, change.chartId); return r ? { type: "chart", userId, record: r } : null; })()
-      : change.kind === "favourite"
-        ? (() => { const r = readFavouriteRecord(storage, change.chartId); return r ? { type: "favourite", userId, record: r } : null; })()
-        : (() => { const r = readPreferencesRecord(storage); return r ? { type: "preferences", userId, record: r } : null; })();
+    const entry = entryFor(change, state.user.id);
     if (!entry) return;
     outbox = enqueue(outbox, entry);
     persist();
@@ -248,9 +271,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
         const prefs = entries.flatMap((e) => (e.type === "preferences" ? [e.record] : []));
         return data.pushPreferences(prefs[prefs.length - 1]!, userId);
       }
+      case "lastChart": {
+        const last = entries.flatMap((e) => (e.type === "lastChart" ? [e.record] : []));
+        return data.pushLastChart(last[last.length - 1]!, userId);
+      }
       case "chart": return data.pushChartSettings(entries.flatMap((e) => (e.type === "chart" ? [e.record] : [])), userId);
       case "favourite": return data.pushFavourites(entries.flatMap((e) => (e.type === "favourite" ? [e.record] : [])), userId);
-      case "session": return data.appendPracticeSessions(entries.flatMap((e) => (e.type === "session" ? [e.record] : [])), userId);
+      case "practice": return data.pushPracticeDays(entries.flatMap((e) => (e.type === "practice" ? [e.record] : [])), userId);
     }
   }
 
@@ -260,9 +287,14 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * the outbox even if the session changed meanwhile: the backend only
    * accepts a push for the user it names, so a sent batch did land under the
    * right account. Everything else stops as soon as the generation moves.
+   *
+   * Before the pull, practice rows stay queued: a plain upsert of a row this
+   * device grew would overwrite what another device added to the same day.
+   * They go up after the pull has merged the account's copy into them.
    */
-  async function pushAll(userId: string, gen: number): Promise<void> {
-    for (const batch of batches(entriesFor(outbox, userId))) {
+  async function pushAll(userId: string, gen: number, beforePull = false): Promise<void> {
+    const entries = entriesFor(outbox, userId).filter((e) => !(beforePull && e.type === "practice"));
+    for (const batch of batches(entries)) {
       try {
         await call(() => pushBatch(batch, userId));
         outbox = withoutEntries(outbox, batch.entries);
@@ -285,25 +317,35 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * remote stamp instead (a clock ahead of the server's clamp would otherwise
    * push it on every flush), and any queued write for that slot goes with
    * it. Stale queued writes are dropped.
+   *
+   * Practice days are merged instead: the union of both sides is stored here
+   * and, when the account's copy was missing something, queued to go up. The
+   * cursor moves to the newest practice day the pull returned.
    */
-  function applyRemote(userId: string, remote: SyncSnapshot): void {
-    const local = { preferences: readPreferencesRecord(storage), chartSettings: listChartRecords(storage), favourites: listFavouriteRecords(storage) };
+  function applyRemote(userId: string, remote: SyncSnapshot, full: boolean): void {
+    const local = { preferences: readPreferencesRecord(storage), lastChart: readLastChartRecord(storage), chartSettings: listChartRecords(storage), favourites: listFavouriteRecords(storage) };
     const plan = reconcile(local, remote);
     if (plan.apply.preferences) applyRemotePreferences(storage, plan.apply.preferences, clock);
+    if (plan.apply.lastChart) applyRemoteLastChart(storage, plan.apply.lastChart);
     for (const r of plan.apply.chartSettings) applyRemoteChartSettings(storage, r, clock);
     for (const r of plan.apply.favourites) applyRemoteFavourite(storage, r);
     if (plan.adopt.preferences) applyRemotePreferences(storage, plan.adopt.preferences, clock, { force: true });
+    if (plan.adopt.lastChart) applyRemoteLastChart(storage, plan.adopt.lastChart, { force: true });
     for (const r of plan.adopt.chartSettings) applyRemoteChartSettings(storage, r, clock, { force: true });
     for (const r of plan.adopt.favourites) applyRemoteFavourite(storage, r, { force: true });
-    // Practice sessions have no local store until slice 4; the engine already handles them.
+    const practice = reconcilePracticeDays(listPracticeDays(storage), remote.practiceDays, full);
+    for (const r of practice.apply) applyRemotePracticeDay(storage, r);
     const { stale } = dropStale(entriesFor(outbox, userId), remote);
     outbox = withoutEntries(outbox, stale);
     const queue = (entry: OutboxEntry) => {
       if (!refused.has(entryKey(entry))) outbox = enqueue(outbox, entry);
     };
     if (plan.push.preferences) queue({ type: "preferences", userId, record: plan.push.preferences });
+    if (plan.push.lastChart) queue({ type: "lastChart", userId, record: plan.push.lastChart });
     for (const r of plan.push.chartSettings) queue({ type: "chart", userId, record: r });
     for (const r of plan.push.favourites) queue({ type: "favourite", userId, record: r });
+    for (const r of practice.push) queue({ type: "practice", userId, record: r });
+    if (remote.practiceCursor !== null) cursors = { ...cursors, [userId]: Math.max(cursors[userId] ?? 0, remote.practiceCursor) };
     persist();
   }
 
@@ -329,12 +371,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
     set({ sync: "syncing" });
     try {
       if (reconciled) {
-        await pushAll(user.id, gen);
+        await pushAll(user.id, gen, true);
         if (gen !== generation) return;
       }
-      const remote = await call(() => data.pullAll());
+      const since = cursors[user.id] ?? null;
+      const remote = await call(() => data.pullAll({ practiceSince: since }));
       if (gen !== generation) return;
-      applyRemote(user.id, remote);
+      applyRemote(user.id, remote, since === null);
       reconciled = true;
       await pushAll(user.id, gen);
       if (gen !== generation) return;
@@ -459,6 +502,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
       if (started) return;
       started = true;
       outbox = readOutbox(storage);
+      cursors = readPracticeCursors(storage);
       // A code was sent a moment ago and the page was reloaded (or the installed app evicted): back to the code form.
       const pending = readPendingSignIn();
       if (pending) set({ status: "code_sent", email: pending.email });
