@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, saveGlobalSettings, saveSettings, subscribeSettings, DEFAULT_GLOBAL, type SettingsChange, type StorageLike } from "../settings";
+import { PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, isFavourite, readFavouriteRecord, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, type SettingsChange, type StorageLike } from "../settings";
 import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
 import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
@@ -665,5 +665,152 @@ describe("account actions", () => {
     await h.signIn();
     h.auth.setUser(null);
     expect(h.state()).toMatchObject({ status: "signed_out", sync: "off" });
+  });
+});
+
+describe("favourites", () => {
+  it("queues a local toggle under the user, coalesces a burst per chart, and pushes it with pushFavourites; removal goes up as favourite false", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+
+    setFavourite(h.storage, "c1", true, h.time.clock);
+    setFavourite(h.storage, "c2", true, h.time.clock);
+    await h.time.advance(500);
+    setFavourite(h.storage, "c1", false, h.time.clock);
+    expect(h.controller.outbox().map((e) => [e.type, e.userId, e.type === "favourite" ? e.record.favourite : null])).toEqual([["favourite", user.id, false], ["favourite", user.id, true]]);
+    expect(h.data.calls).toEqual([]);
+    await h.time.advance(2_500);
+    expect(h.data.calls).toEqual(["pushFavourites", "pullAll"]);
+    expect(h.data.rowsFor(user.id).favourites.map((r) => [r.chartId, r.favourite]).sort()).toEqual([["c1", false], ["c2", true]]);
+    expect(h.controller.outbox()).toEqual([]);
+    // A remote apply is not a local write: nothing is queued for it.
+    h.data.calls.length = 0;
+    h.data.signIn(user);
+    await h.data.pushFavourites([{ chartId: "c3", favourite: true, updatedAt: h.time.clock() + 1 }], user.id);
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    expect(isFavourite(h.storage, "c3")).toBe(true);
+    expect(h.controller.outbox()).toEqual([]);
+    expect(h.data.calls).toEqual(["pullAll"]);
+  });
+
+  it("local newer wins: the local flag is kept and pushed, the older remote copy is not applied", async () => {
+    const h = harness();
+    const changes: SettingsChange[] = [];
+    const unsub = subscribeSettings((c) => { changes.push(c); });
+    try {
+      h.data.signIn({ id: "u1", email: EMAIL });
+      // Another device favourited c1 at 2000; this device removed it at 9000 while signed out.
+      await h.data.pushFavourites([{ chartId: "c1", favourite: true, updatedAt: 2_000 }], "u1");
+      h.data.signOut();
+      setFavourite(h.storage, "c1", true, () => 1_000);
+      setFavourite(h.storage, "c1", false, () => 9_000);
+      changes.length = 0;
+      h.data.calls.length = 0;
+
+      h.controller.start();
+      h.auth.setUser({ id: "u1", email: EMAIL });
+      await settle();
+
+      expect(readFavouriteRecord(h.storage, "c1")).toEqual({ chartId: "c1", favourite: false, updatedAt: 9_000 });
+      expect(h.data.rowsFor("u1").favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 9_000 }]);
+      expect(h.data.calls).toEqual(["pullAll", "pushFavourites"]);
+      expect(changes).toEqual([]);
+      expect(h.controller.outbox()).toEqual([]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it("remote newer wins: the remote flag is applied and notified as remote, and nothing is pushed", async () => {
+    const h = harness();
+    const changes: SettingsChange[] = [];
+    const unsub = subscribeSettings((c) => { changes.push(c); });
+    try {
+      h.data.signIn({ id: "u1", email: EMAIL });
+      // This device favourited c1 at 1000; another device removed it later at 5000. And c2 is a favourite only on the account.
+      await h.data.pushFavourites([{ chartId: "c1", favourite: false, updatedAt: 5_000 }, { chartId: "c2", favourite: true, updatedAt: 3_000 }], "u1");
+      h.data.signOut();
+      setFavourite(h.storage, "c1", true, () => 1_000);
+      changes.length = 0;
+      h.data.calls.length = 0;
+
+      h.controller.start();
+      h.auth.setUser({ id: "u1", email: EMAIL });
+      await settle();
+
+      expect(readFavouriteRecord(h.storage, "c1")).toEqual({ chartId: "c1", favourite: false, updatedAt: 5_000 });
+      expect(isFavourite(h.storage, "c2")).toBe(true);
+      expect(changes).toEqual([
+        { kind: "favourite", chartId: "c1", source: "remote" },
+        { kind: "favourite", chartId: "c2", source: "remote" },
+      ]);
+      expect(h.data.calls).toEqual(["pullAll"]);
+      expect(h.controller.outbox()).toEqual([]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it("first sign-in on a brand-new account uploads the local favourites, removed ones included", async () => {
+    const h = harness();
+    setFavourite(h.storage, "c1", true, () => 1_000);
+    setFavourite(h.storage, "c2", true, () => 2_000);
+    setFavourite(h.storage, "c2", false, () => 3_000);
+    h.controller.start();
+    await settle();
+    const user = await h.signIn();
+    expect(h.data.rowsFor(user.id).favourites).toEqual([
+      { chartId: "c1", favourite: true, updatedAt: 1_000 },
+      { chartId: "c2", favourite: false, updatedAt: 3_000 },
+    ]);
+    expect(h.data.calls).toEqual(["pullAll", "pushFavourites"]);
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
+  it("adopts the server's clamped stamp for a favourite the device already has, instead of re-pushing it", async () => {
+    const h = harness();
+    h.data.clampStamps(() => h.time.clock() - 600_000);
+    h.controller.start();
+    const user = await h.signIn();
+    setFavourite(h.storage, "c1", true, h.time.clock);
+    const written = h.time.clock();
+    await h.time.advance(2_500);
+    const clamped = written + 2_000 - 300_000;
+    expect(h.data.rowsFor(user.id).favourites[0]).toEqual({ chartId: "c1", favourite: true, updatedAt: clamped });
+    expect(readFavouriteRecord(h.storage, "c1")).toEqual({ chartId: "c1", favourite: true, updatedAt: clamped });
+    h.data.calls.length = 0;
+    await h.controller.actions.syncNow();
+    expect(h.data.calls).toEqual(["pullAll"]);
+  });
+
+  it("quarantines one user's queued favourite while another is signed in, and drops it when the account already has a later copy", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    h.setOnline(false);
+    setFavourite(h.storage, "c1", true, () => 1_000);
+    await h.time.advance(2_500);
+    expect(h.controller.outbox().map((e) => [e.type, e.userId])).toEqual([["favourite", a.id]]);
+    await h.controller.actions.signOut();
+
+    h.setOnline(true);
+    const b = await h.signIn("b@example.com");
+    // B's first sync uploaded this device's favourites under B; A's queued entry stayed put.
+    expect(h.data.rowsFor(b.id).favourites).toEqual([{ chartId: "c1", favourite: true, updatedAt: 1_000 }]);
+    expect(h.data.rowsFor(a.id).favourites).toEqual([]);
+    expect(h.controller.outbox().map((e) => e.userId)).toEqual([a.id]);
+    await h.controller.actions.signOut();
+
+    // Meanwhile A removed c1 on another device, later than the queued write.
+    h.data.signIn(a);
+    await h.data.pushFavourites([{ chartId: "c1", favourite: false, updatedAt: 2_000 }], a.id);
+    h.data.signOut();
+    await h.signIn("a@example.com");
+    expect(h.controller.outbox()).toEqual([]);
+    expect(h.data.rowsFor(a.id).favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 2_000 }]);
+    expect(isFavourite(h.storage, "c1")).toBe(false); // and the device took the later copy
   });
 });

@@ -1,5 +1,5 @@
 import type { LoopRange } from "../playback";
-import type { ChartRecord, ChartSettingsRecord, PreferencesRecord } from "../settings";
+import type { ChartRecord, ChartSettingsRecord, FavouriteRecord, PreferencesRecord } from "../settings";
 
 /**
  * The seam between the app and whatever stores account data. Everything
@@ -13,12 +13,8 @@ export type { ChartRecord, PreferencesRecord };
 /** One row of `chart_settings`: the account record for a chart, plus which chart. Defined beside the local store so the bridge can build it. */
 export type { ChartSettingsRecord };
 
-/** One row of `favourites`. Removal is `favourite: false`, not row deletion, so it syncs like any write. */
-export interface FavouriteRecord {
-  chartId: string;
-  favourite: boolean;
-  updatedAt: number;
-}
+/** One row of `favourites`. Removal is `favourite: false`, not row deletion, so it syncs like any write. Defined beside the local store, like chart settings. */
+export type { FavouriteRecord };
 
 /** One row of `practice_sessions`. Append-only; the client makes the id so a retry is idempotent. */
 export interface PracticeSessionRecord {

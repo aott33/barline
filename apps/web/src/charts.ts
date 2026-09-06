@@ -40,11 +40,20 @@ export function kindsOf(charts: Chart[]): string[] {
   return out;
 }
 
-/** Case-insensitive filter over title, subtitle, author, genre and techniques; `kind` is a tag kind or "all". */
-export function filterCharts(charts: Chart[], query: string, kind: string): Chart[] {
+/** The library filter value that shows only favourites; not a tag kind, so no chart can carry it. */
+export const FAVOURITES_FILTER = "favourites";
+
+/**
+ * Case-insensitive filter over title, subtitle, author, genre and techniques;
+ * `kind` is a tag kind, "all", or FAVOURITES_FILTER, which keeps the charts
+ * whose ids are in `favourites`.
+ */
+export function filterCharts(charts: Chart[], query: string, kind: string, favourites: ReadonlySet<string> = new Set()): Chart[] {
   const q = query.trim().toLowerCase();
   return charts.filter((c) => {
-    if (kind !== "all" && c.tags?.kind !== kind) return false;
+    if (kind === FAVOURITES_FILTER) {
+      if (!favourites.has(c.id)) return false;
+    } else if (kind !== "all" && c.tags?.kind !== kind) return false;
     if (!q) return true;
     const hay = [c.title, c.subtitle, c.author, ...(c.tags?.genre ?? []), ...(c.tags?.techniques ?? [])]
       .filter((s): s is string => !!s)

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
-import { applyRemoteChartSettings, applyRemotePreferences, saveGlobalSettings, DEFAULT_GLOBAL } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, isFavourite, saveGlobalSettings, setFavourite, DEFAULT_GLOBAL } from "../settings";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
 vi.mock("../sync/useAccount", async (importOriginal) => ({
@@ -65,5 +65,66 @@ describe("Library account entry point", () => {
     fake.state = { ...fake.state, sync: "offline" };
     render(<Library charts={[]} />);
     expect(screen.getByRole("link", { name: "Account, not synced" }).textContent).toBe("Not synced");
+  });
+});
+
+describe("Library favourites", () => {
+  const chart = CHARTS[0]!;
+  const other = CHARTS[1]!;
+  const list = () => screen.getByRole("list", { name: "Charts" });
+  const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
+  const filter = (name: string) => within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name });
+
+  it("offers a Favourites filter with an empty state that leads back to all charts", () => {
+    render(<Library charts={CHARTS} />);
+    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(filter("Favourites"));
+    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
+    expect(screen.getByText("No favourites yet. Tap the heart on a chart to keep it here.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all charts" }));
+    expect(filter("All").getAttribute("aria-pressed")).toBe("true");
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
+  });
+
+  it("toggles a favourite from the card without opening the chart, and the Favourites filter follows", () => {
+    render(<Library charts={CHARTS} />);
+    const row = within(list()).getAllByRole("listitem")[0]!;
+    const heart = within(row).getByRole("button", { name: "Favourite" });
+    expect(heart.getAttribute("aria-pressed")).toBe("false");
+    expect(heart.closest("a")).toBeNull(); // a sibling of the link, never inside it
+    fireEvent.click(heart);
+    expect(isFavourite(localStorage, chart.id)).toBe(true);
+    expect(within(row).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
+    expect(location.hash).toBe("");
+    // Only the favourited chart shows under the filter; the card there can remove it, and the empty state returns.
+    fireEvent.click(filter("Favourites"));
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(titles()[0]!.startsWith(chart.title)).toBe(true);
+    fireEvent.click(within(list()).getByRole("button", { name: "Remove favourite" }));
+    expect(isFavourite(localStorage, chart.id)).toBe(false);
+    expect(screen.getByText("No favourites yet. Tap the heart on a chart to keep it here.")).toBeTruthy();
+  });
+
+  it("reads stored favourites on first paint and follows a remote change while open", () => {
+    setFavourite(localStorage, other.id, true);
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(filter("Favourites"));
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(titles()[0]!.startsWith(other.title)).toBe(true);
+    act(() => { applyRemoteFavourite(localStorage, { chartId: chart.id, favourite: true, updatedAt: Date.now() }); });
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(2);
+    act(() => { applyRemoteFavourite(localStorage, { chartId: other.id, favourite: false, updatedAt: Date.now() + 1 }); });
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
+    expect(titles()[0]!.startsWith(chart.title)).toBe(true);
+  });
+
+  it("leaves the Continue card alone when a favourite changes", () => {
+    saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: chart.id });
+    render(<Library charts={CHARTS} />);
+    const before = screen.getByRole("link", { name: /^Continue / }).getAttribute("aria-label");
+    fireEvent.click(within(list()).getAllByRole("button", { name: "Favourite" })[0]!);
+    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("aria-label")).toBe(before);
+    expect(within(screen.getByRole("link", { name: /^Continue / })).queryByRole("button")).toBeNull();
   });
 });

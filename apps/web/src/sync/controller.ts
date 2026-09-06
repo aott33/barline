@@ -1,4 +1,4 @@
-import { applyRemoteChartSettings, applyRemotePreferences, listChartRecords, readChartRecord, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, listChartRecords, listFavouriteRecords, readChartRecord, readFavouriteRecord, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
 import type { AuthBackend, AuthUser } from "./auth";
 import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, reconcile, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PushBatch } from "./engine";
@@ -214,7 +214,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
     const userId = state.user.id;
     const entry: OutboxEntry | null = change.kind === "chart"
       ? (() => { const r = readChartRecord(storage, change.chartId); return r ? { type: "chart", userId, record: r } : null; })()
-      : (() => { const r = readPreferencesRecord(storage); return r ? { type: "preferences", userId, record: r } : null; })();
+      : change.kind === "favourite"
+        ? (() => { const r = readFavouriteRecord(storage, change.chartId); return r ? { type: "favourite", userId, record: r } : null; })()
+        : (() => { const r = readPreferencesRecord(storage); return r ? { type: "preferences", userId, record: r } : null; })();
     if (!entry) return;
     outbox = enqueue(outbox, entry);
     persist();
@@ -285,13 +287,15 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * it. Stale queued writes are dropped.
    */
   function applyRemote(userId: string, remote: SyncSnapshot): void {
-    const local = { preferences: readPreferencesRecord(storage), chartSettings: listChartRecords(storage), favourites: [] };
+    const local = { preferences: readPreferencesRecord(storage), chartSettings: listChartRecords(storage), favourites: listFavouriteRecords(storage) };
     const plan = reconcile(local, remote);
     if (plan.apply.preferences) applyRemotePreferences(storage, plan.apply.preferences, clock);
     for (const r of plan.apply.chartSettings) applyRemoteChartSettings(storage, r, clock);
+    for (const r of plan.apply.favourites) applyRemoteFavourite(storage, r);
     if (plan.adopt.preferences) applyRemotePreferences(storage, plan.adopt.preferences, clock, { force: true });
     for (const r of plan.adopt.chartSettings) applyRemoteChartSettings(storage, r, clock, { force: true });
-    // Favourites and practice sessions have no local store until slices 3 and 4; the engine already handles them.
+    for (const r of plan.adopt.favourites) applyRemoteFavourite(storage, r, { force: true });
+    // Practice sessions have no local store until slice 4; the engine already handles them.
     const { stale } = dropStale(entriesFor(outbox, userId), remote);
     outbox = withoutEntries(outbox, stale);
     const queue = (entry: OutboxEntry) => {
@@ -299,6 +303,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     };
     if (plan.push.preferences) queue({ type: "preferences", userId, record: plan.push.preferences });
     for (const r of plan.push.chartSettings) queue({ type: "chart", userId, record: r });
+    for (const r of plan.push.favourites) queue({ type: "favourite", userId, record: r });
     persist();
   }
 

@@ -2,12 +2,15 @@ import { COUNT_MODES, type CountMode, type LoopRange } from "./playback";
 import { normalizeLoop, type BarMeter } from "./chart/loop";
 
 /**
- * Practice settings, persisted in localStorage in three records:
+ * Practice settings, persisted in localStorage in four records:
  *
  * - `barline.settings.v2`: per chart, the account-synced fields (loop, bpm,
  *   count mode, count-in, counts, bar numbers) with an `updatedAt`.
  * - `barline.prefs.v2`: account-global fields (guide level, last chart id)
  *   with an `updatedAt`.
+ * - `barline.favourites.v1`: per chart, whether it is a favourite, with an
+ *   `updatedAt`. A removed favourite is stored as `false`, not deleted, so
+ *   removal syncs like any other write.
  * - `barline.device.v1`: device-only fields (keep awake, play side, and the
  *   per-chart drum label toggle, whose default depends on the viewport).
  *   Never synced, so no timestamp.
@@ -45,17 +48,22 @@ export type Clock = () => number;
 export const STORAGE_KEY = "barline.settings.v2";
 export const PREFS_KEY = "barline.prefs.v2";
 export const DEVICE_KEY = "barline.device.v1";
+export const FAVOURITES_KEY = "barline.favourites.v1";
 /** The keys the first release used; read once by the migration and then left alone. */
 export const LEGACY_STORAGE_KEY = "barline.settings.v1";
 export const LEGACY_PREFS_KEY = "barline.prefs.v1";
 
 /**
- * What changed in the stored settings: one chart's account record or the
- * global preferences. Fired after every local save and after the sync engine
- * applies a remote record, so screens can re-read storage. Screens showing a
- * chart wait until playback stops before re-reading.
+ * What changed in the stored settings: one chart's account record, the
+ * global preferences, or one chart's favourite flag. Fired after every local
+ * save and after the sync engine applies a remote record, so screens can
+ * re-read storage. Screens showing a chart wait until playback stops before
+ * re-reading its settings; a favourite change applies at once.
  */
-export type SettingsChange = { kind: "chart"; chartId: string; source: "local" | "remote" } | { kind: "global"; source: "local" | "remote" };
+export type SettingsChange =
+  | { kind: "chart"; chartId: string; source: "local" | "remote" }
+  | { kind: "global"; source: "local" | "remote" }
+  | { kind: "favourite"; chartId: string; source: "local" | "remote" };
 
 const listeners = new Set<(change: SettingsChange) => void>();
 
@@ -112,6 +120,13 @@ export interface ChartSettingsRecord extends ChartRecord {
 export interface PreferencesRecord {
   guideLevel: number;
   lastChartId: string | null;
+  updatedAt: number;
+}
+
+/** One row of `favourites`: whether a chart is a favourite. Removal is `favourite: false`, not row deletion, so it syncs like any write. */
+export interface FavouriteRecord {
+  chartId: string;
+  favourite: boolean;
   updatedAt: number;
 }
 
@@ -381,6 +396,75 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
   }
 }
 
+// Favourites: one entry per chart id, `favourite` and `updatedAt`. Absent means not a favourite.
+
+type StoredFavourite = { favourite?: unknown; updatedAt?: unknown };
+type FavouriteStore = Record<string, StoredFavourite>;
+
+const readFavouriteStore = (storage: StorageLike | null | undefined): FavouriteStore => readJson(storage, FAVOURITES_KEY) as FavouriteStore;
+
+/** The stored entry as a record, or null when it is missing or malformed. */
+function localFavouriteRecord(chartId: string, entry: unknown): FavouriteRecord | null {
+  if (!chartId || !isRecord(entry) || !isBool(entry.favourite) || !isTimestamp(entry.updatedAt)) return null;
+  return { chartId, favourite: entry.favourite, updatedAt: entry.updatedAt };
+}
+
+/** The ids of every chart marked as a favourite on this device, each entry validated. */
+export function loadFavourites(storage: StorageLike | null | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const [chartId, entry] of Object.entries(readFavouriteStore(storage))) {
+    if (localFavouriteRecord(chartId, entry)?.favourite) out.add(chartId);
+  }
+  return out;
+}
+
+/** Whether one chart is a favourite. */
+export function isFavourite(storage: StorageLike | null | undefined, chartId: string): boolean {
+  return localFavouriteRecord(chartId, readFavouriteStore(storage)[chartId])?.favourite === true;
+}
+
+/**
+ * Marks or unmarks a chart as a favourite. The entry is stamped with `now()`
+ * and subscribers notified only when the flag actually changes; a chart that
+ * was never a favourite being unmarked writes nothing. Never throws.
+ */
+export function setFavourite(storage: StorageLike | null | undefined, chartId: string, favourite: boolean, now: Clock = Date.now): void {
+  if (!storage || !chartId) return;
+  try {
+    const store = readFavouriteStore(storage);
+    const prev = localFavouriteRecord(chartId, store[chartId]);
+    if ((prev?.favourite ?? false) === favourite) return;
+    store[chartId] = { favourite, updatedAt: now() };
+    writeJson(storage, FAVOURITES_KEY, store);
+    notifySettings({ kind: "favourite", chartId, source: "local" });
+  } catch {
+    /* quota exceeded, disabled storage: the favourite simply does not persist */
+  }
+}
+
+/** A favourite record that arrived from the account, checked strictly; null when rejected. */
+export function validateRemoteFavourite(value: unknown): FavouriteRecord | null {
+  if (!isRecord(value)) return null;
+  const { chartId, favourite, updatedAt } = value;
+  if (typeof chartId !== "string" || !chartId || !isBool(favourite) || !isTimestamp(updatedAt)) return null;
+  return { chartId, favourite, updatedAt };
+}
+
+/** Every favourite record on this device, marked and unmarked alike, as the engine would push them. */
+export function listFavouriteRecords(storage: StorageLike | null | undefined): FavouriteRecord[] {
+  const out: FavouriteRecord[] = [];
+  for (const [chartId, entry] of Object.entries(readFavouriteStore(storage))) {
+    const record = localFavouriteRecord(chartId, entry);
+    if (record) out.push(record);
+  }
+  return out;
+}
+
+/** One chart's favourite record as `listFavouriteRecords` would report it, or null. */
+export function readFavouriteRecord(storage: StorageLike | null | undefined, chartId: string): FavouriteRecord | null {
+  return localFavouriteRecord(chartId, readFavouriteStore(storage)[chartId]);
+}
+
 /**
  * A chart settings record that arrived from the account, checked with the
  * same field rules as localStorage but strictly: every field must be present
@@ -510,6 +594,27 @@ export function applyRemotePreferences(storage: StorageLike | null | undefined, 
     if (next.updatedAt === prevStamp && sameContent) return false;
     writeJson(storage, PREFS_KEY, next);
     if (!sameContent) notifySettings({ kind: "global", source: "remote" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The favourites twin of `applyRemoteChartSettings`: writes when newer (or equal and different), then notifies with source "remote". */
+export function applyRemoteFavourite(storage: StorageLike | null | undefined, record: FavouriteRecord, options: ApplyOptions = {}): boolean {
+  if (!storage) return false;
+  const next = validateRemoteFavourite(record);
+  if (!next) return false;
+  try {
+    const store = readFavouriteStore(storage);
+    const prev = localFavouriteRecord(next.chartId, store[next.chartId]);
+    const prevStamp = prev ? prev.updatedAt : -1;
+    const sameContent = !!prev && prev.favourite === next.favourite;
+    if (!options.force && next.updatedAt < prevStamp) return false;
+    if (next.updatedAt === prevStamp && sameContent) return false;
+    store[next.chartId] = { favourite: next.favourite, updatedAt: next.updatedAt };
+    writeJson(storage, FAVOURITES_KEY, store);
+    if (!sameContent) notifySettings({ kind: "favourite", chartId: next.chartId, source: "remote" });
     return true;
   } catch {
     return false;
