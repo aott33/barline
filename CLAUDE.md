@@ -12,6 +12,16 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 - Plain language in docs and UI copy. No em dashes.
 - No personal names in code, fixtures, docs, commit messages or pull request text. Refer to people by role: the teacher, the owner, the reviewer.
 
+## Accounts and sync
+
+- No secrets in the repo. Only public `VITE_` values appear in `.env.example`, with placeholders.
+- The database schema changes only through migrations in `supabase/migrations`. The dashboard is read-only for schema.
+- Every table gets RLS enabled and forced, four verb policies with both clauses, and revoke from anon, in the migration that creates it. The schema guard test enforces it. No data before RLS.
+- Signed out is the complete product. Nothing under `apps/web/src/playback/` imports sync (tested).
+- Every synced record carries `updatedAt`; append-only rows carry a client-generated id.
+- The Supabase client is used in one adapter file, `apps/web/src/sync/supabaseBackend.ts`, loaded lazily. Everything else depends on `SyncBackend` and is tested with the fake.
+- Remote data is validated on arrival with the same code that validates localStorage.
+
 ## Commands
 
 - TypeScript: `pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm --filter @barline/web dev`

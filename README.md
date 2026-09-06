@@ -11,6 +11,7 @@ packages/chart-schema   JSON Schema for the chart format, taxonomy, fixtures, TS
 packages/engrave        barline-engrave: chart in, shapes or SVG out. MIT. No framework dependency.
 apps/web                Vite + React chart viewer (M1)
 services/api            FastAPI service: validation now, catalogue and imports next
+supabase                account database: migrations, RLS policy tests, local stack config
 docs/                   specs, review brief, rendered fixtures, the original prototype
 ```
 

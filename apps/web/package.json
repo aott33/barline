@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@barline/chart-schema": "workspace:*",
+    "@supabase/supabase-js": "^2.115.0",
     "barline-engrave": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

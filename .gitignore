@@ -11,3 +11,7 @@ __pycache__/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Local env files hold project keys; only the placeholder example is committed
+.env*
+!.env.example

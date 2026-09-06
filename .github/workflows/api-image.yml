@@ -1,0 +1,16 @@
+# Builds the API container image so the schema copy and BARLINE_SCHEMA_PATH stay
+# in step with the code. Path-filtered so it never slows the fast jobs.
+name: api-image
+on:
+  push:
+    paths: ["services/api/**", "packages/chart-schema/schema/**", ".dockerignore", ".github/workflows/api-image.yml"]
+  pull_request:
+    paths: ["services/api/**", "packages/chart-schema/schema/**", ".dockerignore", ".github/workflows/api-image.yml"]
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f services/api/Dockerfile -t barline-api .
+      # The startup check must pass inside the image: a wrong schema path fails here, not in production.
+      - run: docker run --rm barline-api uv run --no-sync python -c "from barline_api.main import check_schema; check_schema(); print('schema ok')"

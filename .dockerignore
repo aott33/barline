@@ -1,0 +1,16 @@
+# The API image is built from the repo root; keep everything it does not need out of the context.
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.uv-cache
+.git
+.claude
+apps
+docs
+packages/engrave
+packages/chart-schema/fixtures
+supabase
+.env*

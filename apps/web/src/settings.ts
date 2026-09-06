@@ -1,7 +1,27 @@
 import { COUNT_MODES, type CountMode, type LoopRange } from "./playback";
 import { normalizeLoop, type BarMeter } from "./chart/loop";
 
-/** Per-chart practice settings, persisted in localStorage. */
+/**
+ * Practice settings, persisted in localStorage in three records:
+ *
+ * - `barline.settings.v2`: per chart, the account-synced fields (loop, bpm,
+ *   count mode, count-in, counts, bar numbers) with an `updatedAt`.
+ * - `barline.prefs.v2`: account-global fields (guide level, last chart id)
+ *   with an `updatedAt`.
+ * - `barline.device.v1`: device-only fields (keep awake, play side, and the
+ *   per-chart drum label toggle, whose default depends on the viewport).
+ *   Never synced, so no timestamp.
+ *
+ * `updatedAt` is milliseconds since the epoch, as `Date.now()` returns, and is
+ * the latest-write-wins key for sync. It changes only when the record's
+ * content changes, so re-saving what was loaded never makes an old record
+ * look new. The clock is injectable for tests.
+ *
+ * The screens keep seeing `ChartSettings` and `GlobalSettings` whole; the
+ * split is a storage detail handled by `loadSettings` and friends.
+ */
+
+/** Per-chart practice settings as the screens see them: the account record plus the device-only label toggle. */
 export interface ChartSettings {
   loop: LoopRange | null;
   bpm: number;
@@ -19,12 +39,19 @@ export interface StorageLike {
   removeItem(key: string): void;
 }
 
-export const STORAGE_KEY = "barline.settings.v1";
-export const PREFS_KEY = "barline.prefs.v1";
+/** Milliseconds since the epoch; `Date.now` in the app, a fake in tests. */
+export type Clock = () => number;
 
-/** Preferences that are not about one chart, persisted in localStorage. */
+export const STORAGE_KEY = "barline.settings.v2";
+export const PREFS_KEY = "barline.prefs.v2";
+export const DEVICE_KEY = "barline.device.v1";
+/** The keys the first release used; read once by the migration and then left alone. */
+export const LEGACY_STORAGE_KEY = "barline.settings.v1";
+export const LEGACY_PREFS_KEY = "barline.prefs.v1";
+
 export type PlaySide = "left" | "right";
 
+/** Preferences that are not about one chart, as the screens see them. */
 export interface GlobalSettings {
   /** Ask the browser to keep the screen on while a chart plays. */
   keepAwake: boolean;
@@ -34,6 +61,32 @@ export interface GlobalSettings {
   lastChartId: string | null;
   /** Level of the click and counting voice against the drum kit, 0 to 100 percent. */
   guideLevel: number;
+}
+
+/** The account-synced part of one chart's settings. One row of `chart_settings` when signed in. */
+export interface ChartRecord {
+  loop: LoopRange | null;
+  bpm: number;
+  countMode: CountMode;
+  countIn: boolean;
+  counts: boolean;
+  barNumbers: boolean;
+  updatedAt: number;
+}
+
+/** The account-global preferences. The `preferences` row when signed in. */
+export interface PreferencesRecord {
+  guideLevel: number;
+  lastChartId: string | null;
+  updatedAt: number;
+}
+
+/** Device-only preferences. Never leave the device. */
+export interface DeviceRecord {
+  keepAwake: boolean;
+  playSide: PlaySide;
+  /** Drum label toggle per chart id. Absent means the viewport default. */
+  labels: Record<string, boolean>;
 }
 
 export const GUIDE_LEVEL_DEFAULT = 100;
@@ -65,7 +118,7 @@ export function safeStorage(): StorageLike | null {
 }
 
 /** Stored entries may come from an older build: `click` is the boolean the count mode replaced. */
-type StoredChart = Partial<ChartSettings> & { click?: unknown };
+type StoredChart = Partial<ChartRecord> & { click?: unknown; labels?: unknown };
 type Store = Record<string, StoredChart>;
 
 function readJson(storage: StorageLike | null | undefined, key: string): Record<string, unknown> {
@@ -80,11 +133,18 @@ function readJson(storage: StorageLike | null | undefined, key: string): Record<
   }
 }
 
+function writeJson(storage: StorageLike, key: string, value: unknown): void {
+  storage.setItem(key, JSON.stringify(value));
+}
+
 const readStore = (storage: StorageLike | null | undefined): Store => readJson(storage, STORAGE_KEY) as Store;
 
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isCountMode = (v: unknown): v is CountMode => typeof v === "string" && (COUNT_MODES as readonly string[]).includes(v);
+const isPlaySide = (v: unknown): v is PlaySide => v === "left" || v === "right";
+const isTimestamp = (v: unknown): v is number => isNum(v) && v >= 0;
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** The stored count mode, or the old boolean `click` mapped onto it, or the default. */
 function countModeOf(entry: StoredChart, fallback: CountMode): CountMode {
@@ -106,54 +166,207 @@ function validLoop(v: unknown, ctx: BarMeter): LoopRange | null {
   return normalizeLoop(loop, ctx);
 }
 
-/**
- * Stored values over `defaults`, each field validated; a missing or corrupt
- * entry yields the defaults. `ctx` is the chart's per-bar time signatures
- * (`barContexts(chart)`), which bound the loop's bars and beats.
- */
-export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, ctx: BarMeter): ChartSettings {
-  const entry = readStore(storage)[chartId];
-  if (!entry || typeof entry !== "object") return { ...defaults };
+/** A loop checked for shape only, when the chart is not to hand; the bars are bounded later by `loadSettings`. */
+function shapedLoop(v: unknown): LoopRange | null {
+  if (!v || typeof v !== "object") return null;
+  const { a, b, aBeat, bBeat } = v as { a?: unknown; b?: unknown; aBeat?: unknown; bBeat?: unknown };
+  if (!isNum(a) || !isNum(b) || !Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0) return null;
+  const loop: LoopRange = { a, b };
+  if (isNum(aBeat)) loop.aBeat = aBeat;
+  if (isNum(bBeat)) loop.bBeat = bBeat;
+  return loop;
+}
+
+/** The account fields of a stored entry over `defaults`, each field validated on its own. */
+function chartFieldsOf(entry: StoredChart, defaults: ChartSettings, ctx: BarMeter): Omit<ChartRecord, "updatedAt"> {
   return {
     loop: "loop" in entry ? validLoop(entry.loop, ctx) : defaults.loop,
     bpm: isNum(entry.bpm) ? clampBpm(entry.bpm) : defaults.bpm,
     countMode: countModeOf(entry, defaults.countMode),
     countIn: isBool(entry.countIn) ? entry.countIn : defaults.countIn,
     counts: isBool(entry.counts) ? entry.counts : defaults.counts,
-    labels: isBool(entry.labels) ? entry.labels : defaults.labels,
     barNumbers: isBool(entry.barNumbers) ? entry.barNumbers : defaults.barNumbers,
   };
 }
 
-/** Writes one chart's settings, keeping other charts' entries. Never throws. */
-export function saveSettings(storage: StorageLike | null | undefined, chartId: string, settings: ChartSettings): void {
+/** The account fields of what a screen holds, in the stored order. */
+function accountFields(s: ChartSettings): Omit<ChartRecord, "updatedAt"> {
+  return { loop: s.loop, bpm: s.bpm, countMode: s.countMode, countIn: s.countIn, counts: s.counts, barNumbers: s.barNumbers };
+}
+
+const sameLoop = (x: LoopRange | null | undefined, y: LoopRange | null | undefined) =>
+  x === y || (!!x && !!y && x.a === y.a && x.b === y.b && x.aBeat === y.aBeat && x.bBeat === y.bBeat);
+
+function sameChartFields(prev: StoredChart, next: Omit<ChartRecord, "updatedAt">): boolean {
+  return sameLoop(prev.loop ?? null, next.loop) && prev.bpm === next.bpm && prev.countMode === next.countMode
+    && prev.countIn === next.countIn && prev.counts === next.counts && prev.barNumbers === next.barNumbers;
+}
+
+function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
+  const entry = readJson(storage, DEVICE_KEY);
+  const labels: Record<string, boolean> = {};
+  if (isRecord(entry.labels)) for (const [id, v] of Object.entries(entry.labels)) if (isBool(v)) labels[id] = v;
+  return {
+    keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake,
+    playSide: isPlaySide(entry.playSide) ? entry.playSide : DEFAULT_GLOBAL.playSide,
+    labels,
+  };
+}
+
+function readPrefs(storage: StorageLike | null | undefined): PreferencesRecord | null {
+  const entry = readJson(storage, PREFS_KEY);
+  if (Object.keys(entry).length === 0) return null;
+  return {
+    guideLevel: isNum(entry.guideLevel) ? clampLevel(entry.guideLevel) : DEFAULT_GLOBAL.guideLevel,
+    lastChartId: typeof entry.lastChartId === "string" && entry.lastChartId ? entry.lastChartId : DEFAULT_GLOBAL.lastChartId,
+    updatedAt: isTimestamp(entry.updatedAt) ? entry.updatedAt : 0,
+  };
+}
+
+/**
+ * One-time move from the v1 keys to the v2 layout. Runs when no v2 or device
+ * key exists yet and a v1 key does. It moves fields without validating them
+ * (loading validates, as before) and stamps every migrated record with the
+ * migration time, since the v1 records carried no write time.
+ *
+ * The v1 keys are left in place, not removed: an older build rolled back
+ * onto this device still finds its data, and the cost is a few hundred bytes.
+ * The v2 keys are the guard against running twice.
+ */
+function migrateV1(storage: StorageLike, now: Clock): void {
+  try {
+    if (storage.getItem(STORAGE_KEY) !== null || storage.getItem(PREFS_KEY) !== null || storage.getItem(DEVICE_KEY) !== null) return;
+    const oldStore = readJson(storage, LEGACY_STORAGE_KEY);
+    const oldPrefs = readJson(storage, LEGACY_PREFS_KEY);
+    if (Object.keys(oldStore).length === 0 && Object.keys(oldPrefs).length === 0) return;
+    const stamp = now();
+    const store: Store = {};
+    const device: DeviceRecord = { keepAwake: DEFAULT_GLOBAL.keepAwake, playSide: DEFAULT_GLOBAL.playSide, labels: {} };
+    for (const [chartId, raw] of Object.entries(oldStore)) {
+      if (!isRecord(raw)) continue;
+      const entry = raw as StoredChart;
+      const moved: StoredChart = { updatedAt: stamp };
+      if ("loop" in entry) moved.loop = entry.loop as LoopRange | null;
+      if ("bpm" in entry) moved.bpm = entry.bpm;
+      if ("countMode" in entry) moved.countMode = entry.countMode;
+      else if ("click" in entry) moved.click = entry.click;
+      if ("countIn" in entry) moved.countIn = entry.countIn;
+      if ("counts" in entry) moved.counts = entry.counts;
+      if ("barNumbers" in entry) moved.barNumbers = entry.barNumbers;
+      store[chartId] = moved;
+      if (isBool(entry.labels)) device.labels[chartId] = entry.labels;
+    }
+    if (isBool(oldPrefs.keepAwake)) device.keepAwake = oldPrefs.keepAwake;
+    if (isPlaySide(oldPrefs.playSide)) device.playSide = oldPrefs.playSide;
+    if (Object.keys(store).length > 0) writeJson(storage, STORAGE_KEY, store);
+    if (Object.keys(oldPrefs).length > 0) {
+      const prefs: PreferencesRecord = {
+        guideLevel: isNum(oldPrefs.guideLevel) ? clampLevel(oldPrefs.guideLevel) : DEFAULT_GLOBAL.guideLevel,
+        lastChartId: typeof oldPrefs.lastChartId === "string" && oldPrefs.lastChartId ? oldPrefs.lastChartId : null,
+        updatedAt: stamp,
+      };
+      writeJson(storage, PREFS_KEY, prefs);
+    }
+    writeJson(storage, DEVICE_KEY, device);
+  } catch {
+    /* unreadable or full storage: nothing to migrate, or nowhere to put it */
+  }
+}
+
+/**
+ * Stored values over `defaults`, each field validated; a missing or corrupt
+ * entry yields the defaults. `ctx` is the chart's per-bar time signatures
+ * (`barContexts(chart)`), which bound the loop's bars and beats.
+ */
+export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, ctx: BarMeter, now: Clock = Date.now): ChartSettings {
+  if (storage) migrateV1(storage, now);
+  const entry = readStore(storage)[chartId];
+  const labels = readDevice(storage).labels[chartId];
+  const fields = entry && typeof entry === "object" ? chartFieldsOf(entry, defaults, ctx) : accountFields(defaults);
+  return { ...fields, labels: isBool(labels) ? labels : defaults.labels };
+}
+
+/**
+ * Writes one chart's settings, keeping other charts' entries. The account
+ * record is stamped with `now()` only when its content changed. Never throws.
+ */
+export function saveSettings(storage: StorageLike | null | undefined, chartId: string, settings: ChartSettings, now: Clock = Date.now): void {
   if (!storage) return;
   try {
+    migrateV1(storage, now);
     const store = readStore(storage);
-    store[chartId] = { ...settings };
-    storage.setItem(STORAGE_KEY, JSON.stringify(store));
+    const prev = store[chartId];
+    const next = accountFields(settings);
+    const keep = prev && typeof prev === "object" && isTimestamp(prev.updatedAt) && sameChartFields(prev, next);
+    store[chartId] = { ...next, updatedAt: keep ? prev.updatedAt! : now() };
+    writeJson(storage, STORAGE_KEY, store);
+    const device = readDevice(storage);
+    if (device.labels[chartId] !== settings.labels) {
+      device.labels[chartId] = settings.labels;
+      writeJson(storage, DEVICE_KEY, device);
+    }
   } catch {
     /* quota exceeded, disabled storage: settings simply do not persist */
   }
 }
 
 /** Stored global preferences over the defaults, each field validated. */
-export function loadGlobalSettings(storage: StorageLike | null | undefined): GlobalSettings {
-  const entry = readJson(storage, PREFS_KEY);
+export function loadGlobalSettings(storage: StorageLike | null | undefined, now: Clock = Date.now): GlobalSettings {
+  if (storage) migrateV1(storage, now);
+  const prefs = readPrefs(storage);
+  const device = readDevice(storage);
   return {
-    keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake,
-    playSide: entry.playSide === "left" || entry.playSide === "right" ? entry.playSide : DEFAULT_GLOBAL.playSide,
-    lastChartId: typeof entry.lastChartId === "string" && entry.lastChartId ? entry.lastChartId : DEFAULT_GLOBAL.lastChartId,
-    guideLevel: isNum(entry.guideLevel) ? clampLevel(entry.guideLevel) : DEFAULT_GLOBAL.guideLevel,
+    keepAwake: device.keepAwake,
+    playSide: device.playSide,
+    lastChartId: prefs ? prefs.lastChartId : DEFAULT_GLOBAL.lastChartId,
+    guideLevel: prefs ? prefs.guideLevel : DEFAULT_GLOBAL.guideLevel,
   };
 }
 
-/** Writes the global preferences. Never throws. */
-export function saveGlobalSettings(storage: StorageLike | null | undefined, prefs: GlobalSettings): void {
+/** Writes the global preferences, stamping the account record only when it changed. Never throws. */
+export function saveGlobalSettings(storage: StorageLike | null | undefined, prefs: GlobalSettings, now: Clock = Date.now): void {
   if (!storage) return;
   try {
-    storage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    migrateV1(storage, now);
+    const prev = readPrefs(storage);
+    const same = !!prev && prev.guideLevel === prefs.guideLevel && prev.lastChartId === prefs.lastChartId;
+    const record: PreferencesRecord = { guideLevel: prefs.guideLevel, lastChartId: prefs.lastChartId, updatedAt: same ? prev.updatedAt : now() };
+    writeJson(storage, PREFS_KEY, record);
+    const device = readDevice(storage);
+    writeJson(storage, DEVICE_KEY, { ...device, keepAwake: prefs.keepAwake, playSide: prefs.playSide } satisfies DeviceRecord);
   } catch {
     /* quota exceeded, disabled storage: preferences simply do not persist */
   }
+}
+
+/**
+ * A chart settings record that arrived from the account, checked with the
+ * same field rules as localStorage but strictly: every field must be present
+ * and well typed or the record is rejected (null). A loop outside this
+ * chart's bars is dropped and the rest kept, as it is locally. Without `ctx`
+ * the loop is checked for shape only; `loadSettings` bounds it later.
+ */
+export function validateRemoteChartSettings(value: unknown, ctx?: BarMeter): ChartRecord | null {
+  if (!isRecord(value)) return null;
+  const { loop, bpm, countMode, countIn, counts, barNumbers, updatedAt } = value;
+  if (!("loop" in value) || (loop !== null && !isRecord(loop))) return null;
+  if (!isNum(bpm) || !isCountMode(countMode) || !isBool(countIn) || !isBool(counts) || !isBool(barNumbers) || !isTimestamp(updatedAt)) return null;
+  return {
+    loop: loop === null ? null : ctx ? validLoop(loop, ctx) : shapedLoop(loop),
+    bpm: clampBpm(bpm),
+    countMode,
+    countIn,
+    counts,
+    barNumbers,
+    updatedAt,
+  };
+}
+
+/** A preferences record that arrived from the account, checked like localStorage but strictly; null when rejected. */
+export function validateRemotePreferences(value: unknown): PreferencesRecord | null {
+  if (!isRecord(value)) return null;
+  const { guideLevel, lastChartId, updatedAt } = value;
+  if (!isNum(guideLevel) || !isTimestamp(updatedAt)) return null;
+  if (lastChartId !== null && typeof lastChartId !== "string") return null;
+  return { guideLevel: clampLevel(guideLevel), lastChartId: lastChartId || null, updatedAt };
 }
