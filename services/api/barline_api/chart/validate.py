@@ -15,9 +15,19 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-# Where the schema lives in the monorepo checkout. A container copies the schema
-# beside the service and points BARLINE_SCHEMA_PATH at it instead.
-DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parents[4] / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
+
+# Where the schema lives in the monorepo checkout (five directories up from this
+# file). A container copies the schema beside the service and points
+# BARLINE_SCHEMA_PATH at it instead; there the walk stops at the filesystem root
+# without raising, so importing the module stays safe outside the checkout.
+def _repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for _ in range(5):
+        here = here.parent
+    return here
+
+
+DEFAULT_SCHEMA_PATH = _repo_root() / "packages" / "chart-schema" / "schema" / "barline-chart.schema.json"
 SCHEMA_PATH_ENV = "BARLINE_SCHEMA_PATH"
 
 
