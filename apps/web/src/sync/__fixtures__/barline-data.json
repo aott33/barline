@@ -1,0 +1,21 @@
+{
+  "preferences": { "guideLevel": 60, "updatedAt": 5000 },
+  "lastChart": { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "updatedAt": 5000 },
+  "chartSettings": [
+    { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "loop": { "a": 1, "b": 2 }, "bpm": 96, "countMode": "click", "countIn": true, "counts": false, "barNumbers": true, "updatedAt": 5000 },
+    { "chartId": "01J9YC0ECRASH0N1TW0BARPHR0", "loop": { "a": 0, "b": 5 }, "bpm": 72, "countMode": "off", "countIn": false, "counts": true, "barNumbers": false, "updatedAt": 5000 },
+    { "chartId": "chart-this-build-does-not-have", "loop": { "a": 2, "b": 3 }, "bpm": 110, "countMode": "beats", "countIn": true, "counts": false, "barNumbers": true, "updatedAt": 5000 },
+    { "chartId": "broken", "bpm": "fast", "updatedAt": 5000 }
+  ],
+  "favourites": [
+    { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "favourite": true, "updatedAt": 5000 },
+    { "chartId": "01J9YC0ECRASH0N1TW0BARPHR0", "favourite": false, "updatedAt": 5000 },
+    { "chartId": "broken", "favourite": "yes", "updatedAt": 5000 }
+  ],
+  "practiceDays": [
+    { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "day": "2026-09-01", "deviceId": "device-file", "passes": 5, "seconds": 150, "bpmLow": 80, "bpmHigh": 96, "bpmLast": 96, "lastAt": 1788256800000, "updatedAt": 1788256800000 },
+    { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "day": "2026-09-01", "deviceId": "device-here", "passes": 3, "seconds": 90, "bpmLow": 84, "bpmHigh": 88, "bpmLast": 88, "lastAt": 1788257400000, "updatedAt": 1788257400000 },
+    { "chartId": "01J9YB2G7QZ4N8S5T1KX3M9VWE", "day": "2026-09-01", "deviceId": "device-file", "passes": 1, "seconds": 10, "bpmLow": 100, "bpmHigh": 90, "bpmLast": 90, "lastAt": 1788256800000, "updatedAt": 1788256800000 }
+  ],
+  "practiceCursor": 12
+}
