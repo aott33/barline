@@ -174,4 +174,22 @@ describe("countLabels", () => {
     const c = countLabels(bar(eighths(8), kick), { num: 4, den: 4 });
     expect(show(c.slice(-4))).toEqual(["4@3/4", "e@13/16", "+@7/8", "a@15/16"]);
   });
+  it("counts a beat that mixes sixteenths with a triplet as the number and a + only", () => {
+    const rest = [{ dur: "1/4" as const, rest: true }, { dur: "1/2" as const, rest: true }];
+    const trip = { tuplet: { actual: 3, normal: 2, base: "1/8" as const }, events: Array.from({ length: 3 }, () => ({ dur: "1/8" as const, notes: [{ drum: "kick" }] })) };
+    // hands: four sixteenths; feet: a triplet across the same quarter
+    const hands: Voice = { stem: "up", events: [...Array.from({ length: 4 }, () => ({ dur: "1/16" as const, notes: [{ drum: "snare" }] })), ...rest] };
+    const feet: Voice = { stem: "down", events: [trip, ...rest] };
+    expect(show(countLabels(bar(hands, feet), { num: 4, den: 4 }))).toEqual(["1@0/1", "+@1/8", "2@1/4", "3@1/2", "4@3/4"]);
+    // no syllable where neither voice plays: a sixteenth then a dotted eighth leaves the midpoint silent
+    const early: Voice = { stem: "up", events: [{ dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/8", dots: 1, notes: [{ drum: "snare" }] }, ...rest] };
+    expect(show(countLabels(bar(early, feet), { num: 4, den: 4 })).slice(0, 2)).toEqual(["1@0/1", "2@1/4"]);
+    // a sixteenth pair against a sextuplet is the same situation
+    const sext = { tuplet: { actual: 6, normal: 4, base: "1/16" as const }, events: Array.from({ length: 6 }, () => ({ dur: "1/16" as const, notes: [{ drum: "kick" }] })) };
+    const pair: Voice = { stem: "up", events: [{ dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }, ...rest] };
+    expect(show(countLabels(bar(pair, { stem: "down", events: [sext, ...rest] }), { num: 4, den: 4 })).slice(0, 2)).toEqual(["1@0/1", "+@1/8"]);
+    // a triplet alone still counts trip let, and sixteenths alone still count e + a
+    expect(show(countLabels(bar(feet), { num: 4, den: 4 })).slice(0, 3)).toEqual(["1@0/1", "trip@1/12", "let@1/6"]);
+    expect(show(countLabels(bar(hands), { num: 4, den: 4 })).slice(0, 4)).toEqual(["1@0/1", "e@1/16", "+@1/8", "a@3/16"]);
+  });
 });

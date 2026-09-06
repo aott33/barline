@@ -1,12 +1,29 @@
 import { readFileSync } from "node:fs";
 import type { Chart } from "@barline/chart-schema";
-import { engrave, bounds, type BarBox } from "../src/engrave";
+import { engrave, bounds, gapMin, type BarBox } from "../src/engrave";
 import { SP, type Shape, type Shapes } from "../src/glyphs";
 import { toSvg } from "../src/svg";
 import { buildTimeline, expandRepeats } from "../src/playback";
-import { F } from "../src/rational";
+import { barContexts, barLength, placeVoice } from "../src/rhythm";
+import { F, Frac } from "../src/rational";
 
 const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
+
+/** Onsets of a bar (notes and rests, every voice) in time order, followed by the bar end. */
+const onsetsOf = (c: Chart, i: number): Frac[] => {
+  const len = barLength(barContexts(c)[i]!.ts);
+  const seen = new Map<string, Frac>();
+  c.bars[i]!.voices.forEach((v) => placeVoice(v).forEach((p) => seen.set(p.pos.toString(), p.pos)));
+  return [...seen.values()].sort((a, b) => a.cmp(b)).concat([len]);
+};
+/** Every real bar's consecutive onset gap keeps the table minimum, so x is strictly increasing across onsets. */
+const expectHonestGaps = (c: Chart, e: ReturnType<typeof engrave>) => {
+  e.boxes.forEach((b) => {
+    if (c.bars[b.index]!.simile) return;
+    const on = onsetsOf(c, b.index);
+    for (let k = 1; k < on.length; k++) expect(b.xAt(on[k]!) - b.xAt(on[k - 1]!)).toBeGreaterThanOrEqual(gapMin(on[k]!.sub(on[k - 1]!)) - 1e-6);
+  });
+};
 
 describe("engrave teacher-beats", () => {
   const e = engrave(fixture("teacher-beats.chart.json"), { width: 420, counts: true });
@@ -144,7 +161,8 @@ describe("layout: labels and rows", () => {
     const counts = texts(e.shapes).filter((t) => ["e", "a", "trip", "let"].includes(t.s));
     expect(counts.length).toBeGreaterThan(0);
     counts.forEach((t) => expect(t.k).toBe("count"));
-    texts(e.shapes).filter((t) => t.k === "count").forEach((t) => expect(t.size).toBe(10));
+    // at 480 the fill bar shares its system with the out bar, so its triplet beats are tight and drop to 9px
+    texts(e.shapes).filter((t) => t.k === "count").forEach((t) => expect([9, 10]).toContain(t.size));
   });
   it("numbers every bar on the header row when asked, clear of the counts", () => {
     const n = engrave(c, { width: 860, counts: true, barNumbers: true });
@@ -162,27 +180,33 @@ describe("layout: labels and rows", () => {
 });
 
 describe("layout: bars per system", () => {
-  it("balances the ghost groove as 2+2 at 788px, never 3+1", () => {
-    const e = engrave(fixture("example-ghost-groove.chart.json"), { width: 788 });
-    expect(systemsOf(e.boxes).map((s) => s.length)).toEqual([2, 2]);
+  it("balances the ghost groove as 2+2 at 640px, never 3+1, and fits all four on one system at 788px", () => {
+    const c = fixture("example-ghost-groove.chart.json");
+    expect(systemsOf(engrave(c, { width: 640 }).boxes).map((s) => s.length)).toEqual([2, 2]);
+    // with the simile bar taking only the room its sign needs, the four bars fit a wide system at their table minimums
+    expect(systemsOf(engrave(c, { width: 788 }).boxes).map((s) => s.length)).toEqual([4]);
+    for (let width = 400; width <= 1400; width += 20) {
+      const shape = systemsOf(engrave(c, { width }).boxes).map((s) => s.length);
+      expect(shape).not.toEqual([3, 1]);
+      expect(shape).not.toEqual([1, 3]);
+    }
   });
   it("balances the six teaching beats as 3+3 at 860px", () => {
     const e = engrave(fixture("teacher-beats.chart.json"), { width: 860, counts: true, labels: true });
     expect(systemsOf(e.boxes).map((s) => s.length)).toEqual([3, 3]);
   });
-  it("keeps sixteenths at least 18px apart whenever fewer bars per system are possible", () => {
+  it("keeps every gap between onsets at or above the table minimum at every width", () => {
     const c = fixture("example-ghost-groove.chart.json");
-    for (const width of [500, 640, 788, 860, 1200]) {
-      const e = engrave(c, { width });
-      for (const sys of systemsOf(e.boxes)) {
-        if (sys.length < 2) continue;
-        sys.forEach((b) => { if (!c.bars[b.index]!.simile) expect(b.xAt(F(1, 16)) - b.xAt(F(0))).toBeGreaterThanOrEqual(18); });
-      }
-    }
+    for (const width of [390, 500, 640, 788, 860, 1200]) expectHonestGaps(c, engrave(c, { width }));
   });
   it("uses one bar per system below 360px", () => {
     const e = engrave(fixture("teacher-beats.chart.json"), { width: 320 });
     expect(systemsOf(e.boxes).map((s) => s.length)).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+  it("honours minBarWidth as a floor for real bars when choosing bars per system", () => {
+    const e = engrave(fixture("teacher-beats.chart.json"), { width: 860, minBarWidth: 300 });
+    expect(systemsOf(e.boxes).map((s) => s.length)).toEqual([2, 2, 2]);
+    e.boxes.forEach((b) => expect(b.w).toBeGreaterThanOrEqual(300));
   });
 });
 
@@ -312,10 +336,10 @@ describe("notation: counts row", () => {
     expect(wide.filter((t) => t.s === "let").length).toBe(4);
     expect(wide.every((t) => !["t", "l"].includes(t.s))).toBe(true);
     wide.forEach((t) => expect(t.size).toBe(10));
-    // quarter-note triplets need less room per bar, so eight of them at 1600px leave the beats under 60px
+    // quarter-note triplets need less room per bar, so eight of them at 1500px leave the beats under 60px
     const qTrip = { tuplet: { actual: 3, normal: 2, base: "1/4" as const }, events: [{ dur: "1/4" as const, notes: [{ drum: "snare" }] }, { dur: "1/4" as const, notes: [{ drum: "snare" }] }, { dur: "1/4" as const, notes: [{ drum: "snare" }] }] };
     const qBar: Chart["bars"][number] = { voices: [{ stem: "up", events: [qTrip, { dur: "1/2", notes: [{ drum: "snare" }] }] }] };
-    const eight = engrave(bars(qBar, qBar, qBar, qBar, qBar, qBar, qBar, qBar), { width: 1600, counts: true });
+    const eight = engrave(bars(qBar, qBar, qBar, qBar, qBar, qBar, qBar, qBar), { width: 1500, counts: true });
     const beat = eight.boxes[0]!.xAt(F(1, 4)) - eight.boxes[0]!.xAt(F(0));
     expect(beat).toBeLessThan(60);
     const tight = texts(eight.shapes).filter((t) => t.k === "count");
@@ -351,14 +375,22 @@ describe("notation: clef, time signature, repeat", () => {
 
 describe("notation: width floor", () => {
   const c = fixture("example-ghost-groove.chart.json");
-  it("drops the label column or grows the page rather than squeezing the widest bar", () => {
+  it("fits the two-voice reference at 390 with its labels, and otherwise drops the column or grows the page", () => {
     const e = engrave(c, { width: 390, counts: true, labels: true });
-    const labels = texts(e.shapes).filter((t) => t.k === "label");
-    expect(labels.length === 0 || e.width >= 390 + 46).toBe(true);
-    expect(e.width).toBeGreaterThanOrEqual(390);
-    // the floor is honest: the finest slot of the densest bar keeps its legible spacing and nothing spills past the page
-    e.boxes.forEach((b) => { if (!c.bars[b.index]!.simile) expect(b.xAt(F(1, 16)) - b.xAt(F(0))).toBeGreaterThanOrEqual(18); });
+    expect(texts(e.shapes).filter((t) => t.k === "label").length).toBe(e.drums.length);
+    expect(e.width).toBe(390);
+    // the floor is honest: every onset gap of the densest bar keeps the table minimum and nothing spills past the page
+    expectHonestGaps(c, e);
     expect(bounds(e.shapes).maxX).toBeLessThanOrEqual(e.width);
+    // a bar too dense for the page first loses the label column, then grows the page so the host scrolls
+    const g = fixture("catalogue/5-gospel-fill-hihat-foot.chart.json");
+    const tight = engrave(g, { width: 390, counts: true, labels: true });
+    expect(texts(tight.shapes).filter((t) => t.k === "label").length).toBe(0);
+    expect(tight.width).toBe(390);
+    const grown = engrave(g, { width: 300, counts: true, labels: true });
+    expect(grown.width).toBeGreaterThan(300);
+    expectHonestGaps(g, grown);
+    expect(bounds(grown.shapes).maxX).toBeLessThanOrEqual(grown.width);
     // and the label column returns once the page is wide enough for it
     expect(texts(engrave(c, { width: 480, labels: true }).shapes).filter((t) => t.k === "label").length).toBe(engrave(c, { width: 480 }).drums.length);
   });
@@ -419,5 +451,124 @@ describe("notation: tuplets, counts, dynamics, rolls", () => {
     const z = texts(e.shapes).find((t) => t.s === "z")!;
     expect(z.size).toBe(14); expect(z.weight).toBe(700); expect(z.italic).toBeFalsy(); expect(z.anchor).toBe("middle");
     expect(e.shapes.some((s) => s.t === "line" && s.w === 1.3 && Math.abs(s.x1 - z.x) < 1e-6 && s.y1 > z.y - 20 && s.y2 < z.y + 20)).toBe(true);
+  });
+});
+
+// ---- proportional spacing -----------------------------------------------------
+
+describe("layout: proportional spacing", () => {
+  const ghost = fixture("example-ghost-groove.chart.json");
+  const sext = fixture("catalogue/4-sextuplet-fill.chart.json");
+  const gospel = fixture("catalogue/5-gospel-fill-hihat-foot.chart.json");
+  const note = (drum: string, dur: "1/8" | "1/16" | "1/4") => ({ dur, notes: [{ drum }] });
+  const sextuplet = () => ({ tuplet: { actual: 6, normal: 4, base: "1/16" as const }, events: Array.from({ length: 6 }, () => note("snare", "1/16")) });
+
+  it("reads the gap table at the anchors and between them in log2 time", () => {
+    expect(gapMin(F(1))).toBe(40); expect(gapMin(F(2))).toBe(40);
+    expect(gapMin(F(1, 2))).toBe(34); expect(gapMin(F(1, 4))).toBe(28); expect(gapMin(F(1, 8))).toBe(22);
+    expect(gapMin(F(1, 16))).toBe(16); expect(gapMin(F(1, 32))).toBe(13); expect(gapMin(F(1, 64))).toBe(13);
+    expect(gapMin(F(1, 12))).toBeCloseTo(18.5, 1);
+    expect(gapMin(F(1, 24))).toBeCloseTo(14.2, 1);
+    expect(gapMin(F(1, 6))).toBeCloseTo(24.5, 1);
+    expect(gapMin(F(3, 16))).toBeGreaterThan(22); expect(gapMin(F(3, 16))).toBeLessThan(28);
+  });
+  it("maps onsets to strictly increasing x with gaps no smaller than the table", () => {
+    for (const [c, opts] of [[ghost, { width: 390, counts: true, labels: true }], [ghost, { width: 860, counts: true, labels: true }], [sext, { width: 390, counts: true, labels: true }], [gospel, { width: 860, counts: true, labels: true }]] as const) {
+      const e = engrave(c, opts);
+      expectHonestGaps(c, e);
+      e.boxes.forEach((b) => {
+        const on = onsetsOf(c, b.index);
+        for (let k = 1; k < on.length; k++) expect(b.xAt(on[k]!)).toBeGreaterThan(b.xAt(on[k - 1]!));
+      });
+    }
+  });
+  it("gives the sextuplet half of a bar of eighths plus sextuplets at least 40 percent of the inner width", () => {
+    const bar: Chart["bars"][number] = { voices: [{ stem: "up", events: [note("hihat", "1/8"), note("hihat", "1/8"), note("hihat", "1/8"), note("hihat", "1/8"), sextuplet(), sextuplet()] }] };
+    for (const width of [390, 600, 860]) {
+      const b = engrave(bars(bar), { width, counts: true }).boxes[0]!;
+      const inner = b.xAt(F(1)) - b.xAt(F(0));
+      expect((b.xAt(F(1)) - b.xAt(F(1, 2))) / inner).toBeGreaterThanOrEqual(0.4);
+      // and the eighths are not starved: each keeps its own minimum and they stay even
+      const eighth = [F(0), F(1, 8), F(1, 4), F(3, 8), F(1, 2)].map((p) => b.xAt(p));
+      for (let k = 1; k < eighth.length; k++) { expect(eighth[k]! - eighth[k - 1]!).toBeGreaterThanOrEqual(22); expect(eighth[k]! - eighth[k - 1]!).toBeCloseTo(eighth[1]! - eighth[0]!, 6); }
+      const members = Array.from({ length: 13 }, (_, k) => b.xAt(F(1, 2).add(F(k, 24))));
+      for (let k = 1; k < members.length; k++) expect(members[k]! - members[k - 1]!).toBeCloseTo(members[1]! - members[0]!, 6);
+    }
+  });
+  it("keeps the sextuplet catalogue charts on a 390 page", () => {
+    expect(engrave(sext, { width: 390, counts: true, labels: true }).width).toBe(390);
+    expect(engrave(gospel, { width: 390, counts: true, labels: true }).width).toBe(390);
+  });
+  it("lets the ghost groove's simile bar share a system with the bar it repeats", () => {
+    // at phone width the label column costs the pairing, so the phone case is without labels
+    for (const opts of [{ width: 390, counts: true }, { width: 860, counts: true, labels: true }]) {
+      const e = engrave(ghost, opts);
+      expect(e.width).toBe(opts.width);
+      expect(e.boxes[1]!.y).toBe(e.boxes[0]!.y);
+      expect(e.boxes[1]!.x).toBeCloseTo(e.boxes[0]!.x + e.boxes[0]!.w, 6);
+      expect(e.boxes[1]!.w).toBeLessThan(e.boxes[0]!.w / 3);
+      // the sign sits in the middle of the simile bar's inner width and no system opens with a simile sign
+      systemsOf(e.boxes).forEach((s) => expect(ghost.bars[s[0]!.index]!.simile).toBeFalsy());
+    }
+    // two similes in a row stay with their groove when the room is there (with labels at 390 it is not: 292px for a 328px trio)
+    const four = fixture("catalogue/2-four-bar-groove-snare-floor-fill.chart.json");
+    expect(systemsOf(engrave(four, { width: 390, counts: true }).boxes).map((s) => s.map((b) => b.index))).toEqual([[0, 1, 2], [3]]);
+    expect(systemsOf(engrave(four, { width: 860, counts: true, labels: true }).boxes).map((s) => s.length)).toEqual([4]);
+    expect(systemsOf(engrave(four, { width: 390, counts: true, labels: true }).boxes).map((s) => s.map((b) => b.index))).toEqual([[0, 1], [2, 3]]);
+  });
+  it("shares slack in proportion to need, so eighths stay even and a stretched bar keeps its shape", () => {
+    const six = fixture("teacher-beats.chart.json");
+    for (const width of [390, 860, 1400]) {
+      const e = engrave(six, { width, counts: true, labels: true });
+      e.boxes.forEach((b) => {
+        const xs = Array.from({ length: 9 }, (_, k) => b.xAt(F(k, 8)));
+        for (let k = 1; k < xs.length; k++) expect(xs[k]! - xs[k - 1]!).toBeCloseTo(xs[1]! - xs[0]!, 6);
+      });
+    }
+    const e = engrave(ghost, { width: 1200 });
+    const [groove, simile] = [e.boxes[0]!, e.boxes[1]!];
+    expect(groove.w / simile.w).toBeGreaterThan(3);
+  });
+  it("runs xAtNumber through the same piecewise map as xAt", () => {
+    for (const [c, opts] of [[ghost, { width: 860, counts: true, labels: true }], [sext, { width: 390 }], [fixture("teacher-beats.chart.json"), { width: 420 }]] as const) {
+      const e = engrave(c, opts);
+      for (const b of e.boxes) {
+        expect(b.xAtNumber(0)).toBeCloseTo(b.xAt(F(0)), 9);
+        expect(b.xAtNumber(1)).toBeCloseTo(b.xAt(b.length), 9);
+        expect(b.xAtNumber(-0.5)).toBe(b.xAtNumber(0));
+        expect(b.xAtNumber(1.5)).toBe(b.xAtNumber(1));
+        // exact positions agree, and the motion between them is continuous and never runs backwards
+        for (let k = 0; k <= 48; k++) expect(b.xAtNumber(k / 48)).toBeCloseTo(b.xAt(b.length.mul(F(k, 48))), 6);
+        let prev = b.xAtNumber(0);
+        for (let k = 1; k <= 400; k++) { const x = b.xAtNumber(k / 400); expect(x).toBeGreaterThanOrEqual(prev); expect(x - prev).toBeLessThan(b.w / 20); prev = x; }
+      }
+    }
+  });
+  it("keeps xAt monotonic so beat boundaries and onset midpoints stay in order for loop handles", () => {
+    const e = engrave(ghost, { width: 860, counts: true, labels: true });
+    for (const b of e.boxes) {
+      const beats = [0, 1, 2, 3, 4].map((k) => b.xAt(F(k, 4)));
+      for (let k = 1; k < beats.length; k++) expect(beats[k]!).toBeGreaterThan(beats[k - 1]!);
+      expect(beats[0]!).toBeGreaterThan(b.x); expect(beats[4]!).toBeLessThan(b.x + b.w);
+      const on = onsetsOf(ghost, b.index);
+      for (let k = 1; k < on.length; k++) {
+        const mid = (b.xAt(on[k - 1]!) + b.xAt(on[k]!)) / 2;
+        expect(mid).toBeGreaterThan(b.xAt(on[k - 1]!)); expect(mid).toBeLessThan(b.xAt(on[k]!));
+        // a position inside the gap lands inside it in x as well
+        const inside = on[k - 1]!.add(on[k]!.sub(on[k - 1]!).div(3));
+        expect(b.xAt(inside)).toBeGreaterThan(b.xAt(on[k - 1]!)); expect(b.xAt(inside)).toBeLessThan(b.xAt(on[k]!));
+      }
+    }
+    // a simile bar has no onsets of its own and maps time linearly across its inner width
+    const sim = e.boxes[1]!;
+    expect(sim.xAt(F(1, 2))).toBeCloseTo((sim.xAt(F(0)) + sim.xAt(F(1))) / 2, 6);
+  });
+  it("counts stay over their onsets", () => {
+    const e = engrave(gospel, { width: 860, counts: true, labels: true });
+    const b = e.boxes[3]!;
+    const over = texts(e.shapes).filter((t) => t.k === "count" && t.x >= b.x && t.x <= b.x + b.w && t.y >= b.y && t.y <= b.y + b.h);
+    expect(over.map((t) => t.s)).toEqual(["1", "+", "2", "+", "3", "+", "4", "+"]);
+    const on = new Set(onsetsOf(gospel, 3).map((p) => b.xAt(p).toFixed(6)));
+    over.forEach((t) => expect(on.has(t.x.toFixed(6))).toBe(true));
   });
 });
