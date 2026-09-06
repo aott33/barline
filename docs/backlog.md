@@ -32,8 +32,30 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [x] M2-14 Thumb side: a "Play button on the right" preference that mirrors the dock so Play sits under the near thumb in portrait and landscape; note in help that Space and Bluetooth page-turner pedals start and stop playback | done
 - [ ] M2-15 Practice finder: treat an empty genre as matching every genre answer, so pad rudiments with no genre still appear for "Practice pad" and "Faster hands" | todo
 
+## M2 accounts and sync
+
+Brief: docs/m2-accounts-brief.md. Local-first, sign-in optional, Supabase beside FastAPI, Vercel hosting. Five PRs in order.
+
+- [ ] M2-16 Decision: Supabase tier, region and project name; free tier only with the pause behaviour noted and an upgrade before public v1 | todo | owner
+- [ ] M2-17 Account tables, migrations and RLS: profiles, preferences, chart_settings, favourites, practice_days with updated_at; two-user RLS test and cascade-on-delete test; catalogue schema doc updated | todo | backend dev then tech-lead
+- [ ] M2-18 Environment plumbing and local dev: supabase start, .env.example for web and API, Vite env with a signed-out fallback when absent, Vercel env documented, CI runs migrations and the RLS test | todo | backend dev then tech-lead
+- [ ] M2-19 API verifies Supabase JWTs: FastAPI dependency against JWKS, 401 on bad tokens, catalogue read and validation still work with no token, tests for valid, expired, wrong-issuer and missing | todo | backend dev then tech-lead
+- [ ] M2-20 Magic-link sign-in and sign-out: account sheet from the library, Check your email state, link works on the same or another device, signed-out behaviour unchanged and all web tests pass | todo | frontend dev then tech-lead
+- [ ] M2-21 Sync queue and preference sync: outbox in settings.ts, latest write wins per record, push online and pull on start, sign-in and focus, playback never awaits the network (tested), lastChartId syncs, Synced or Not synced mark | todo | frontend dev then tech-lead and drum-coach
+- [ ] M2-22 Decision: local data on first sign-in on a device that already has settings; proposed keep local and upload, then latest write wins | todo | owner
+- [ ] M2-23 Delete account removes everything: typed confirmation, auth user and every row gone in one transaction (tested), device stays signed out with local settings, short Account and privacy page | todo | backend dev then tech-lead
+- [ ] M2-24 Favourites, local and in the library: toggle on chart and card, stored locally signed out, Favourites filter with an empty state, Continue card unaffected | todo | frontend dev then drum-coach
+- [ ] M2-25 Favourites sync: record type in the queue with an on flag so removal syncs as a write; both conflict orders tested | todo | frontend dev then tech-lead
+- [ ] M2-26 Decision: practice history records every pass or one row per chart per day; drum-coach recommends in one paragraph, proposed per day | todo | owner with drum-coach
+- [ ] M2-27 Record practice locally from the pass counter: today's row per chart gains a pass at each transport wrap with seconds and low, high and last tempo; cut-short passes do not count; fake-clock test | todo | frontend dev then drum-coach
+- [ ] M2-28 Per-chart practice view: recent days newest first with passes and tempo range, one-line total, empty state, no graphs or streaks; drum-coach reviews wording | todo | frontend dev then drum-coach
+- [ ] M2-29 Practice history sync and Recently practised sort: practice days merged by larger totals, wider range and later last tempo (two-device test), library sort by latest practice day, no 7 day cap until M4 | todo | frontend dev then tech-lead
+- [ ] M2-30 Private charts table, RLS and validated write: owner_id on charts, visible when published or owned, publishing constraint in place, FastAPI write runs the validator and eight rules, 422 on invalid, private charts never publishable (tested) | todo | backend dev then tech-lead
+- [ ] M2-31 My charts in the library: section for the signed-in user's private charts, absent signed out, opens with the full dock and per-chart settings, cached for offline, appears only in the owner's library (tested) | todo | frontend dev then tech-lead
+
 ## Changelog
 
+- 2026-09-06 M2 accounts and sync brief written (docs/m2-accounts-brief.md): local-first with optional magic-link sign-in, Supabase beside FastAPI, five PR slices from data model to private charts, stories M2-16 to M2-31 added with three owner decisions called out.
 - 2026-09-05 Practice flow: the library opens with a Continue card for the last chart and its saved loop and tempo; the Loop button counts passes while playing; a Tap tempo button (and the T key) sets the bpm from taps on the beat; a Click and voice level slider balances the guide sounds against the kit.
 - 2026-09-05 Catalogue: twenty original charts at levels 1 to 5 added under fixtures/catalogue, reviewed by the drum-coach agent; both test suites and the app library now discover every chart file; compact landscape layout.
 - 2026-09-05 M0 done: product spec, chart schema, taxonomy, catalogue schema. M1 started: engraver ported with tests, Python validator, chart viewer.
