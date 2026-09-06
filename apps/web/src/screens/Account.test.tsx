@@ -13,10 +13,17 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
   useAccount: () => [fake.state, fake.actions] as const,
 }));
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CHARTS } from "../charts";
+import { DEVICE_KEY, isFavourite, loadGlobalSettings, readChartRecord, readPracticeDay, safeStorage, saveSettings, defaultSettings } from "../settings";
 import { SIGNIN_NOTICE_KEY } from "../sync/auth";
 import { Account, relativeTime, syncLine } from "./Account";
 
-const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
+const FIXTURE = readFileSync(join(__dirname, "../sync/__fixtures__/barline-data.json"), "utf8");
+const TEACHER = "01J9YB2G7QZ4N8S5T1KX3M9VWE";
+
+const base: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
 const snapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 function setState(patch: Partial<AccountState>) {
@@ -34,12 +41,23 @@ beforeEach(() => {
     deleteAccount: vi.fn(async () => true),
     downloadData: vi.fn(async () => snapshot),
     syncNow: vi.fn(async () => {}),
+    keepLocalData: vi.fn(async () => {}),
+    startFresh: vi.fn(async () => {}),
   };
 });
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  localStorage.clear();
 });
+
+/** Picks a file in the Import my data control, as a drummer would from the file picker. */
+async function pickFile(text: string, name = "barline-data.json") {
+  const input = screen.getByLabelText(/Import my data/) as HTMLInputElement;
+  const file = new File([text], name, { type: "application/json" });
+  await act(async () => { fireEvent.change(input, { target: { files: [file] } }); });
+  await act(async () => {});
+}
 
 describe("relativeTime and syncLine", () => {
   const now = 1_700_000_000_000;
@@ -238,7 +256,8 @@ describe("Account screen, signed in", () => {
     render(<Account />);
     expect(screen.getByText(/No analytics, no tracking, nothing shared\./)).toBeTruthy();
     expect(screen.getByText(/practice days \(how many passes you played on a chart each day/)).toBeTruthy();
-    expect(screen.getByText("A JSON file with your preferences, last chart, chart settings, favourites and practice days.")).toBeTruthy();
+    expect(screen.getByText(/^A JSON file with your preferences, last chart, chart settings, favourites and practice days\./)).toBeTruthy();
+    expect(screen.getByText(/import that file on another device/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/practice sessions/);
     expect(screen.getByText(/The settings on this device stay/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/this phone/);
@@ -273,5 +292,88 @@ describe("Account screen, moving between steps", () => {
     unmount();
     render(<Account />);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("Account screen, your data", () => {
+  const user = { id: "u1", email: "drummer@example.com" };
+
+  it("offers Download and Import signed out too, and the download is what the controller hands back", async () => {
+    setState({ status: "signed_out" });
+    const createObjectURL = vi.fn(() => "blob:barline");
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<Account charts={CHARTS} />);
+    expect(screen.getByText(/saved on this device\./)).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Download my data" })); });
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(fake.actions.downloadData).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+    const input = screen.getByLabelText(/Import my data/) as HTMLInputElement;
+    expect(input.type).toBe("file");
+    expect(input.getAttribute("accept")).toBe("application/json,.json");
+    expect(input.closest("label")?.classList.contains("btn")).toBe(true); // the label is the button-sized target
+  });
+
+  it("imports a data file into this device and says how many records were taken, signed out", async () => {
+    setState({ status: "signed_out" });
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-here", keepAwake: true, playSide: "right", labels: {} }));
+    render(<Account charts={CHARTS} />);
+    await pickFile(FIXTURE);
+    expect(screen.getByRole("status").textContent).toBe("Imported 9 records, 3 skipped.");
+    const storage = safeStorage();
+    expect(readChartRecord(storage, TEACHER)).toMatchObject({ bpm: 96, loop: { a: 1, b: 2 } });
+    expect(readChartRecord(storage, "01J9YC0ECRASH0N1TW0BARPHR0")).toMatchObject({ loop: null, bpm: 72 }); // a loop past the chart's two bars is dropped, the record kept
+    expect(loadGlobalSettings(storage)).toMatchObject({ guideLevel: 60, lastChartId: TEACHER });
+    expect(isFavourite(storage, TEACHER)).toBe(true);
+    expect(readPracticeDay(storage, TEACHER, "2026-09-01", "device-file")).toMatchObject({ passes: 5 });
+    expect(readPracticeDay(storage, TEACHER, "2026-09-01", "device-here")).toMatchObject({ passes: 3 });
+    // The same file again: nothing newer in it.
+    await pickFile(FIXTURE);
+    expect(screen.getByRole("status").textContent).toBe("Imported 0 records, 12 skipped.");
+  });
+
+  it("skips records older than what is here and counts one record in the singular", async () => {
+    setState({ status: "signed_in", user, sync: "idle" });
+    saveSettings(safeStorage(), TEACHER, { ...defaultSettings(80, false), bpm: 120 }, () => 9_000);
+    render(<Account charts={CHARTS} />);
+    await pickFile(JSON.stringify({ preferences: { guideLevel: 20, updatedAt: 1 }, lastChart: null, chartSettings: [{ chartId: TEACHER, loop: null, bpm: 60, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 5_000 }], favourites: [], practiceDays: [] }));
+    expect(screen.getByText("Imported 1 record, 1 skipped.")).toBeTruthy();
+    expect(readChartRecord(safeStorage(), TEACHER)).toMatchObject({ bpm: 120 });
+  });
+
+  it("says when the file is not a Barline export: corrupt JSON, and JSON of another shape", async () => {
+    setState({ status: "signed_out" });
+    render(<Account charts={CHARTS} />);
+    await pickFile("{ this is not json");
+    expect(screen.getByRole("alert").textContent).toBe("That file is not a Barline export.");
+    await pickFile(JSON.stringify({ id: "x", title: "A chart, not an export", bars: [] }), "chart.json");
+    expect(screen.getByRole("alert").textContent).toBe("That file is not a Barline export.");
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("Account screen, shared device", () => {
+  const user = { id: "u2", email: "second@example.com" };
+
+  it("shows the question with both answers while a handover is pending, and holds Sync now", async () => {
+    setState({ status: "signed_in", user, sync: "off", handover: { previousAccountId: "u1" } });
+    render(<Account charts={CHARTS} />);
+    expect(screen.getByText("This device was used by another account. Keep the loops, tempos, favourites and practice saved here, or start fresh?")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/u1/); // the previous account is never named
+    expect((screen.getByRole("button", { name: "Sync now" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Keep and upload" })); });
+    expect(fake.actions.keepLocalData).toHaveBeenCalledTimes(1);
+    expect(fake.actions.startFresh).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start fresh" })); });
+    expect(fake.actions.startFresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no question once answered, or when the same account came back", () => {
+    setState({ status: "signed_in", user, sync: "idle", handover: null });
+    render(<Account charts={CHARTS} />);
+    expect(screen.queryByText(/used by another account/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Keep and upload" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Sync now" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

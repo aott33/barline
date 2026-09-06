@@ -150,6 +150,56 @@ nothing runs in the scheduler. Signed out or unreachable means zero network
 calls, and the Supabase client is imported lazily, so first paint never loads
 it.
 
+## The data file: download and import
+
+Download my data writes `barline-data.json`: one `SyncSnapshot` (preferences,
+last chart, chart settings, favourites, practice days). Signed in it is what
+the account holds; signed out it is what the stores on this device hold, in
+the same shape, so a device with no account can be backed up and restored.
+
+Import my data reads such a file back into the device (`importDataFile` in
+`apps/web/src/sync/dataFile.ts`). Every record goes through the same
+validators that check a row from the account, and the local stores are
+written by the same rules a pull uses: latest write wins per record, so a
+record older than the copy here, or saying what is already here, is skipped;
+practice rows merge by the practice-day rule, this device's own rows with its
+own, and rows of other devices stored beside them and summed on read. A chart
+record for a chart this build knows has its loop bounded by the chart's bars
+and dropped when outside (the record is kept), as loading does; for a chart
+this build does not know the loop is kept by shape and bounded when the chart
+is next opened, which is how a pulled record is treated too. The result is
+one line: "Imported 9 records, 3 skipped." A file that is not JSON, or JSON
+of another shape, is "not a Barline export" and nothing is written.
+
+What the import changed is announced with source "import": screens re-read
+it as they would a remote write, and, signed in, the sync queue sends it as
+it would a local one, so the changed records reach the account through the
+normal push and the unchanged ones send nothing. The one exception is
+practice rows of other devices, announced as "remote" and not queued: a
+pull from the cursor could not show this device whether the account's copy
+of such a row is larger, so a queued upsert might shrink it. They count in
+this device's sums at once, and they reach the account on the next full pull
+(the first after a sign-in), merged with the account's copy as any local row
+the pull did not return.
+
+## A shared device
+
+The device record (`barline.device.v1`) remembers the id of the account that
+last signed in on it. When a different account signs in, the controller
+holds the first sync and puts the question in the state (`handover`): keep
+the loops, tempos, favourites and practice saved here, or start fresh. Until
+it is answered no backend call is made, Sync now does nothing, and the
+device works as it does signed out (passes are recorded, settings saved and
+queued). Keep and upload proceeds as any first sign-in: pull, then per
+record latest wins, and what is only here goes up. Start fresh removes the
+account-synced stores (chart settings, preferences, last chart, favourites,
+practice history) and the new account's queued writes, keeps the device-only
+record (labels, play side, keep awake, the device id) and the other account's
+quarantined queue, then pulls. Either answer records the new account as the
+device's. The same account signing in again, and the first sign-in ever on a
+device, ask nothing. Download my data while the question is open writes what
+the device holds, so a copy can be kept before starting fresh.
+
 ## Deleting an account
 
 `public.delete_my_account()` deletes the signed-in user's auth row; the foreign

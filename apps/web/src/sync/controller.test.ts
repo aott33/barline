@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { DEVICE_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, loadGlobalSettings, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
+import { DEVICE_KEY, FAVOURITES_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, listChartRecords, listPracticeDays, loadGlobalSettings, loadSettings, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
+import { importDataFile } from "./dataFile";
+import type { BarMeter } from "../chart/loop";
 import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
 import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
@@ -80,8 +82,13 @@ function harness(overrides: Partial<ControllerDeps> & { initial?: Record<string,
     await settle();
     return controller.getState().user!;
   };
+  /** Answers the shared-device question with Keep and upload, and waits for the first sync it starts. */
+  const keep = async () => {
+    await controller.actions.keepLocalData();
+    await settle();
+  };
   return {
-    data, auth, storage, time, windowEvents, documentEvents, controller, reports, signIn,
+    data, auth, storage, time, windowEvents, documentEvents, controller, reports, signIn, keep,
     setOnline(v: boolean) { isOnline = v; }, setVisible(v: boolean) { isVisible = v; },
     state: () => controller.getState(),
     settingsAt: (chartId: string) => JSON.parse(storage.data[STORAGE_KEY] ?? "{}")[chartId],
@@ -568,6 +575,7 @@ describe("two users on one device", () => {
     h.data.calls.length = 0;
     const b = await h.signIn("b@example.com");
     expect(b.id).not.toBe(a.id);
+    await h.keep(); // the device remembers A, so B is asked; keeping is the old behaviour
     // B's first sync uploaded the local store (this device's settings) under B; A's queued entry stayed put and was never sent.
     expect(h.data.rowsFor(a.id).chartSettings).toEqual([]);
     expect(h.controller.outbox().map((e) => e.userId)).toEqual([a.id]);
@@ -578,6 +586,7 @@ describe("two users on one device", () => {
     await h.controller.actions.signOut();
 
     await h.signIn("a@example.com");
+    await h.keep(); // the device now remembers B, so A is asked on the way back
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.rowsFor(a.id).chartSettings.find((r) => r.chartId === "c1")).toMatchObject({ bpm: 100 });
   });
@@ -632,15 +641,18 @@ describe("account actions", () => {
     expect(await h.controller.actions.deleteAccount()).toBe(false); // nobody signed in
   });
 
-  it("downloadData returns everything the account holds and syncNow never throws", async () => {
+  it("downloadData returns everything the account holds, or what this device holds when signed out, and syncNow never throws", async () => {
     const h = harness();
     h.controller.start();
-    await expect(h.controller.actions.downloadData()).rejects.toMatchObject({ kind: "signed_out" });
+    saveSettings(h.storage, "local-only", { ...defaults, bpm: 90 }, h.time.clock);
+    const local = await h.controller.actions.downloadData();
+    expect(local.chartSettings.map((r) => r.chartId)).toEqual(["local-only"]); // signed out: the device's stores, in the account file's shape
+    expect(h.data.calls).toEqual([]);
     await h.signIn();
     saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, h.time.clock);
     await h.time.advance(2_500);
     const snapshot = await h.controller.actions.downloadData();
-    expect(snapshot.chartSettings.map((r) => r.chartId)).toEqual(["c1"]);
+    expect(snapshot.chartSettings.map((r) => r.chartId).sort()).toEqual(["c1", "local-only"]); // signed in: the account, which the sign-in filled
     h.data.failWith(500);
     await expect(h.controller.actions.syncNow()).resolves.toBeUndefined();
     expect(h.state().sync).toBe("error");
@@ -802,6 +814,7 @@ describe("favourites", () => {
 
     h.setOnline(true);
     const b = await h.signIn("b@example.com");
+    await h.keep();
     // B's first sync uploaded this device's favourites under B; A's queued entry stayed put.
     expect(h.data.rowsFor(b.id).favourites).toEqual([{ chartId: "c1", favourite: true, updatedAt: 1_000 }]);
     expect(h.data.rowsFor(a.id).favourites).toEqual([]);
@@ -813,6 +826,7 @@ describe("favourites", () => {
     await h.data.pushFavourites([{ chartId: "c1", favourite: false, updatedAt: 2_000 }], a.id);
     h.data.signOut();
     await h.signIn("a@example.com");
+    await h.keep();
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.rowsFor(a.id).favourites).toEqual([{ chartId: "c1", favourite: false, updatedAt: 2_000 }]);
     expect(isFavourite(h.storage, "c1")).toBe(false); // and the device took the later copy
@@ -1095,6 +1109,7 @@ describe("practice days", () => {
 
     h.setOnline(true);
     const b = await h.signIn("b@example.com");
+    await h.keep();
     // B's first sync uploaded this device's practice, as it uploads its settings; A's queued row stayed put.
     expect(h.data.rowsFor(b.id).practiceDays.map((r) => [r.deviceId, r.passes])).toEqual([[ME, 1]]);
     expect(h.data.rowsFor(a.id).practiceDays).toEqual([]);
@@ -1107,9 +1122,236 @@ describe("practice days", () => {
     h.data.signOut();
     h.data.calls.length = 0;
     await h.signIn("a@example.com");
+    await h.keep();
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.calls).toEqual(["pullAll"]); // the queued row added nothing to this device's account copy: dropped, not pushed
     expect(readPracticeDay(h.storage, "c1", day, ME)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
     expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day, passes: 6, seconds: 150, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 }]);
+  });
+});
+
+describe("a shared device", () => {
+  const bars: BarMeter = Array.from({ length: 4 }, () => ({ ts: { num: 4, den: 4 } }));
+
+  it("asks nothing on the first sign-in ever, remembers the account, and asks nothing when the same account signs in again", async () => {
+    const h = harness();
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, () => 1_000);
+    h.controller.start();
+    expect(readDeviceAccount(h.storage)).toBeNull();
+    const a = await h.signIn("a@example.com");
+    expect(h.state()).toMatchObject({ status: "signed_in", handover: null, sync: "idle" });
+    expect(readDeviceAccount(h.storage)).toBe(a.id);
+    expect(h.data.rowsFor(a.id).chartSettings.map((r) => r.chartId)).toEqual(["c1"]); // uploaded at once, as before
+    await h.controller.actions.signOut();
+    h.data.calls.length = 0;
+    await h.signIn("a@example.com");
+    expect(h.state()).toMatchObject({ status: "signed_in", handover: null, sync: "idle" });
+    expect(h.data.calls[0]).toBe("pullAll");
+    // A stored session on a reload is the same account too.
+    h.controller.dispose();
+    const again = harness({ initial: h.storage.data });
+    again.auth.setUser(a);
+    again.controller.start();
+    await settle();
+    expect(again.state()).toMatchObject({ status: "signed_in", handover: null });
+  });
+
+  it("asks when a different account signs in, and until answered makes no backend call while playback and local saves go on", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    await h.controller.actions.signOut();
+    h.data.calls.length = 0;
+    const b = await h.signIn("b@example.com");
+    expect(h.state()).toMatchObject({ status: "signed_in", user: { id: b.id }, handover: { previousAccountId: a.id }, sync: "off" });
+    expect(readDeviceAccount(h.storage)).toBe(a.id); // nothing recorded until the choice
+    // Nothing moves: not on its own, not on the events, not on Sync now.
+    await h.time.advance(10_000);
+    h.windowEvents.fire("online");
+    h.documentEvents.fire("visibilitychange");
+    await h.controller.actions.syncNow();
+    expect(h.data.calls).toEqual([]);
+    expect(h.state().handover).toEqual({ previousAccountId: a.id });
+    // The device still works: a pass is recorded and a setting saved, only the upload waits.
+    recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 88 }, h.time.clock);
+    await h.time.advance(2_500);
+    expect(h.data.calls).toEqual([]);
+    expect(readPracticeDays(h.storage, "c1")[0]).toMatchObject({ passes: 1 });
+    // Signing out drops the question; the device still remembers A.
+    await h.controller.actions.signOut();
+    expect(h.state()).toMatchObject({ status: "signed_out", handover: null });
+    expect(readDeviceAccount(h.storage)).toBe(a.id);
+  });
+
+  it("Keep and upload sends what the device holds to the new account and records the account as this device's", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, () => 1_000);
+    setFavourite(h.storage, "c1", true, () => 1_000);
+    await h.time.advance(2_500);
+    await h.controller.actions.signOut();
+    const b = await h.signIn("b@example.com");
+    expect(h.state().handover).toEqual({ previousAccountId: a.id });
+    h.data.calls.length = 0;
+    await h.controller.actions.keepLocalData();
+    await settle();
+    expect(h.state()).toMatchObject({ handover: null, sync: "idle" });
+    expect(readDeviceAccount(h.storage)).toBe(b.id);
+    expect(h.data.calls[0]).toBe("pullAll");
+    expect(h.data.rowsFor(b.id).chartSettings).toEqual([expect.objectContaining({ chartId: "c1", bpm: 100 })]);
+    expect(h.data.rowsFor(b.id).favourites).toEqual([{ chartId: "c1", favourite: true, updatedAt: 1_000 }]);
+    expect(h.data.rowsFor(a.id).chartSettings).toEqual([expect.objectContaining({ chartId: "c1", bpm: 100 })]); // A's copy is untouched
+    // Answering twice is harmless.
+    await h.controller.actions.keepLocalData();
+    expect(h.state().handover).toBeNull();
+  });
+
+  it("Start fresh clears the account records here, keeps the device-only settings, drops the new account's queued writes and pulls from the account", async () => {
+    const h = harness();
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100, labels: true }, () => 1_000);
+    saveGlobalSettings(h.storage, { keepAwake: false, playSide: "left", guideLevel: 35, lastChartId: "c1" }, () => 1_000);
+    setFavourite(h.storage, "c1", true, () => 1_000);
+    recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
+    const me = deviceId(h.storage);
+    await h.time.advance(2_500);
+    h.setOnline(false);
+    saveSettings(h.storage, "c2", { ...defaults, bpm: 60 }, h.time.clock); // A's write, stuck in the queue
+    await h.time.advance(2_500);
+    await h.controller.actions.signOut();
+    h.setOnline(true);
+
+    // B's account holds its own settings.
+    const b = await h.signIn("b@example.com");
+    h.data.signIn(b);
+    await h.data.pushChartSettings([{ chartId: "c9", bpm: 130, loop: { a: 0, b: 1 }, countMode: "counts", countIn: false, counts: true, barNumbers: true, updatedAt: 3_000 }], b.id);
+    await h.data.pushPreferences({ guideLevel: 80, updatedAt: 3_000 }, b.id);
+    expect(h.state().handover).toEqual({ previousAccountId: a.id });
+    saveSettings(h.storage, "c3", { ...defaults, bpm: 70 }, h.time.clock); // a write during the question, queued under B
+    expect(h.controller.outbox().map((e) => [e.type, e.userId])).toEqual([["chart", a.id], ["chart", b.id]]);
+    const changes: SettingsChange[] = [];
+    const unsub = subscribeSettings((c) => { changes.push(c); });
+    h.data.calls.length = 0;
+    try {
+      await h.controller.actions.startFresh();
+      await settle();
+    } finally {
+      unsub();
+    }
+    expect(h.state()).toMatchObject({ handover: null, sync: "idle" });
+    expect(readDeviceAccount(h.storage)).toBe(b.id);
+    // A's records are gone from the device and B's account was pulled; nothing of A's went up under B.
+    expect(listChartRecords(h.storage).map((r) => r.chartId)).toEqual(["c9"]);
+    expect(loadGlobalSettings(h.storage)).toMatchObject({ guideLevel: 80, lastChartId: null });
+    expect(isFavourite(h.storage, "c1")).toBe(false);
+    expect(listPracticeDays(h.storage)).toEqual([]);
+    expect(h.data.rowsFor(b.id).chartSettings.map((r) => r.chartId)).toEqual(["c9"]);
+    expect(h.data.rowsFor(b.id).favourites).toEqual([]);
+    expect(h.data.rowsFor(b.id).practiceDays).toEqual([]);
+    expect(h.data.calls).toEqual(["pullAll"]);
+    // Device-only settings survive: the label toggle, play side, keep awake and the device id.
+    expect(loadSettings(h.storage, "c1", defaults, bars).labels).toBe(true);
+    expect(loadGlobalSettings(h.storage)).toMatchObject({ keepAwake: false, playSide: "left" });
+    expect(deviceId(h.storage)).toBe(me);
+    // B's queued write was dropped with the data; A's stays quarantined for A.
+    expect(h.controller.outbox().map((e) => [e.type, e.userId])).toEqual([["chart", a.id]]);
+    // Screens were told, as remote changes, so nothing was queued for the clearing itself.
+    expect(changes.filter((c) => c.source !== "remote")).toEqual([]);
+    expect(changes.slice(0, 2)).toEqual([{ kind: "global", source: "remote" }, { kind: "lastChart", source: "remote" }]);
+    expect(changes).toContainEqual({ kind: "favourite", chartId: "c1", source: "remote" });
+    expect(changes).toContainEqual({ kind: "chart", chartId: "c9", source: "remote" });
+    expect(h.storage.data[FAVOURITES_KEY]).toBeUndefined();
+    // A returning is asked in turn, and Keep uploads what is here now (B's data) under A: the drummer chose it.
+    await h.controller.actions.signOut();
+    await h.signIn("a@example.com");
+    expect(h.state().handover).toEqual({ previousAccountId: b.id });
+  });
+
+  it("answers nothing when no question is open, signed in or out", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.controller.actions.startFresh();
+    await h.controller.actions.keepLocalData();
+    expect(h.state()).toMatchObject({ status: "signed_out", handover: null });
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 100 }, () => 1_000);
+    await h.signIn();
+    h.data.calls.length = 0;
+    await h.controller.actions.startFresh(); // no question open: nothing is cleared, nothing pulled
+    expect(h.settingsAt("c1")).toMatchObject({ bpm: 100 });
+    expect(h.data.calls).toEqual([]);
+  });
+});
+
+describe("importing a data file", () => {
+  const file = (records: object) => JSON.stringify({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], ...records });
+
+  it("signed in, queues the records the file changed and sends them; unchanged and older ones are left alone", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    saveSettings(h.storage, "same", { ...defaults, bpm: 100 }, () => 5_000);
+    saveSettings(h.storage, "newer-here", { ...defaults, bpm: 100 }, () => 9_000);
+    await h.time.advance(2_500);
+    h.data.calls.length = 0;
+    const result = importDataFile(h.storage, file({
+      chartSettings: [
+        { chartId: "same", loop: null, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 5_000 },
+        { chartId: "newer-here", loop: null, bpm: 60, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 6_000 },
+        { chartId: "from-file", loop: { a: 0, b: 1 }, bpm: 72, countMode: "click", countIn: true, counts: false, barNumbers: true, updatedAt: 7_000 },
+      ],
+      favourites: [{ chartId: "from-file", favourite: true, updatedAt: 7_000 }],
+      preferences: { guideLevel: 45, updatedAt: 7_000 },
+    }), { clock: h.time.clock });
+    expect(result).toEqual({ imported: 3, skipped: 2 });
+    expect(h.controller.outbox().map((e) => e.type + ":" + ("chartId" in e.record ? e.record.chartId : "")).sort()).toEqual(["chart:from-file", "favourite:from-file", "preferences:"]);
+    await h.time.advance(2_500);
+    expect(h.controller.outbox()).toEqual([]);
+    expect(h.data.calls).toEqual(["pushPreferences", "pushChartSettings", "pushFavourites", "pullAll"]); // in the file's order, then the pull
+    const rows = h.data.rowsFor(user.id);
+    expect(rows.chartSettings.find((r) => r.chartId === "from-file")).toMatchObject({ bpm: 72, updatedAt: 7_000 });
+    expect(rows.chartSettings.find((r) => r.chartId === "newer-here")).toMatchObject({ bpm: 100, updatedAt: 9_000 });
+    expect(rows.favourites).toEqual([{ chartId: "from-file", favourite: true, updatedAt: 7_000 }]);
+    expect(rows.preferences).toEqual({ guideLevel: 45, updatedAt: 7_000 });
+  });
+
+  it("signed in, this device's practice rows from the file go up merged; another device's rows are shown in the sum and go up only when a full pull has shown the account's copies", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    const day = localDay(h.time.clock());
+    recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
+    const me = deviceId(h.storage);
+    await h.time.advance(2_500);
+    await h.controller.actions.syncNow(); // this pull returns the pushed row and sets the practice cursor
+    expect(h.data.rowsFor(user.id).practiceDays.map((r) => [r.deviceId, r.passes])).toEqual([[me, 1]]);
+    h.data.calls.length = 0;
+    const row = (deviceId: string, passes: number) => ({ chartId: "c1", day, deviceId, passes, seconds: passes * 10, bpmLow: 80, bpmHigh: 90, bpmLast: 90, lastAt: h.time.clock(), updatedAt: h.time.clock() });
+    expect(importDataFile(h.storage, file({ practiceDays: [row(me, 4), row("some-other-device", 2)] }), { clock: h.time.clock })).toEqual({ imported: 2, skipped: 0 });
+    // Only this device's row is queued by the import.
+    expect(h.controller.outbox().map((e) => e.type === "practice" ? e.record.deviceId : e.type)).toEqual([me]);
+    await h.time.advance(2_500);
+    expect(h.controller.outbox()).toEqual([]);
+    // A pull from the cursor cannot show whether the account holds more of the other device's row, so that row stays here.
+    expect(h.data.rowsFor(user.id).practiceDays.map((r) => [r.deviceId, r.passes])).toEqual([[me, 4]]);
+    expect(readPracticeDays(h.storage, "c1")[0]).toMatchObject({ passes: 6 });
+    // The next full pull (the first after a sign-in) shows every row the account holds, and the other device's row goes up merged, as any local row would.
+    await h.controller.actions.signOut();
+    await h.signIn();
+    expect(h.data.rowsFor(user.id).practiceDays.map((r) => [r.deviceId, r.passes]).sort()).toEqual([[me, 4], ["some-other-device", 2]]);
+    expect(readPracticeDays(h.storage, "c1")[0]).toMatchObject({ passes: 6 });
+  });
+
+  it("signed out, imports and queues nothing", async () => {
+    const h = harness();
+    h.controller.start();
+    await settle();
+    expect(importDataFile(h.storage, file({ preferences: { guideLevel: 45, updatedAt: 7_000 } }))).toEqual({ imported: 1, skipped: 0 });
+    await h.time.advance(2_500);
+    expect(h.controller.outbox()).toEqual([]);
+    expect(h.data.calls).toEqual([]);
+    expect(loadGlobalSettings(h.storage).guideLevel).toBe(45);
   });
 });

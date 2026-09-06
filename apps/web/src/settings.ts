@@ -62,6 +62,16 @@ export const LEGACY_STORAGE_KEY = "barline.settings.v1";
 export const LEGACY_PREFS_KEY = "barline.prefs.v1";
 
 /**
+ * Where a change came from. "local": a screen on this device saved it, so
+ * the screen already holds it and the sync queue must send it. "remote": the
+ * sync engine wrote it from the account, so screens re-read it and the queue
+ * leaves it alone. "import": a data file written into the store, which is
+ * both at once: screens re-read it like a remote write, and the queue sends
+ * it like a local one.
+ */
+export type SettingsSource = "local" | "remote" | "import";
+
+/**
  * What changed in the stored settings: one chart's account record, the
  * global preferences, the last chart, one chart's favourite flag, or one
  * chart's practice history. Fired after every local save and after the sync
@@ -70,12 +80,12 @@ export const LEGACY_PREFS_KEY = "barline.prefs.v1";
  * the other kinds apply at once.
  */
 export type SettingsChange =
-  | { kind: "chart"; chartId: string; source: "local" | "remote" }
-  | { kind: "global"; source: "local" | "remote" }
-  | { kind: "lastChart"; source: "local" | "remote" }
-  | { kind: "favourite"; chartId: string; source: "local" | "remote" }
+  | { kind: "chart"; chartId: string; source: SettingsSource }
+  | { kind: "global"; source: SettingsSource }
+  | { kind: "lastChart"; source: SettingsSource }
+  | { kind: "favourite"; chartId: string; source: SettingsSource }
   /** Names the exact row that changed, so a pass recorded at 23:59:59 and handled at 00:00:00 still finds its day. */
-  | { kind: "practice"; chartId: string; day: string; deviceId: string; source: "local" | "remote" };
+  | { kind: "practice"; chartId: string; day: string; deviceId: string; source: SettingsSource };
 
 const listeners = new Set<(change: SettingsChange) => void>();
 
@@ -196,6 +206,8 @@ export interface FavouriteRecord {
 export interface DeviceRecord {
   /** A stable random id for this device, made on the first pass recorded here. Absent until then. */
   id?: string;
+  /** The id of the account that last signed in on this device, so a different account signing in can be asked about the data here. Absent before any sign-in. */
+  lastAccountId?: string;
   keepAwake: boolean;
   playSide: PlaySide;
   /** Drum label toggle per chart id. Absent means the viewport default. */
@@ -325,6 +337,7 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
     labels,
   };
   if (typeof entry.id === "string" && entry.id) device.id = entry.id;
+  if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
   return device;
 }
 
@@ -344,6 +357,11 @@ function newDeviceId(): string {
  * practice rows, so two devices practising on the same day never share a row.
  * Without storage every call is a new id; nothing can be recorded then anyway.
  */
+/** This device's id as stored, or null when no pass was ever recorded here. Makes none. */
+export function readDeviceId(storage: StorageLike | null | undefined): string | null {
+  return readDevice(storage).id ?? null;
+}
+
 export function deviceId(storage: StorageLike | null | undefined): string {
   const device = readDevice(storage);
   if (device.id) return device.id;
@@ -356,6 +374,23 @@ export function deviceId(storage: StorageLike | null | undefined): string {
     }
   }
   return id;
+}
+
+/** The id of the account that last signed in on this device, or null before any sign-in. */
+export function readDeviceAccount(storage: StorageLike | null | undefined): string | null {
+  return readDevice(storage).lastAccountId ?? null;
+}
+
+/** Records the account that now uses this device. Never throws. */
+export function writeDeviceAccount(storage: StorageLike | null | undefined, accountId: string): void {
+  if (!storage || !accountId) return;
+  try {
+    const device = readDevice(storage);
+    if (device.lastAccountId === accountId) return;
+    writeJson(storage, DEVICE_KEY, { ...device, lastAccountId: accountId } satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the next sign-in asks again */
+  }
 }
 
 function readPrefs(storage: StorageLike | null | undefined): PreferencesRecord | null {
@@ -671,7 +706,7 @@ export function applyRemoteLastChart(storage: StorageLike | null | undefined, re
     if (!options.force && next.updatedAt < prevStamp) return false;
     if (next.updatedAt === prevStamp && sameContent) return false;
     writeJson(storage, LAST_CHART_KEY, next);
-    if (!sameContent) notifySettings({ kind: "lastChart", source: "remote" });
+    if (!sameContent) notifySettings({ kind: "lastChart", source: options.source ?? "remote" });
     return true;
   } catch {
     return false;
@@ -729,9 +764,11 @@ export function readPreferencesRecord(storage: StorageLike | null | undefined): 
  * account's stamp for a record whose content the device already has, so a
  * device clock ahead of the server's clamp stops re-pushing the same record.
  * A forced write that changes only the stamp notifies nobody; screens show
- * content, not stamps.
+ * content, not stamps. `source` is what the change notice carries: "remote"
+ * unless said otherwise; a data file being imported says "import", so the
+ * queue sends what it changed.
  */
-export interface ApplyOptions { force?: boolean }
+export interface ApplyOptions { force?: boolean; source?: Exclude<SettingsSource, "local"> }
 
 /**
  * Writes a chart record that arrived from the account, when it is newer than
@@ -754,7 +791,7 @@ export function applyRemoteChartSettings(storage: StorageLike | null | undefined
     if (next.updatedAt === prevStamp && sameContent) return false;
     store[record.chartId] = next;
     writeJson(storage, STORAGE_KEY, store);
-    if (!sameContent) notifySettings({ kind: "chart", chartId: record.chartId, source: "remote" });
+    if (!sameContent) notifySettings({ kind: "chart", chartId: record.chartId, source: options.source ?? "remote" });
     return true;
   } catch {
     return false;
@@ -774,7 +811,7 @@ export function applyRemotePreferences(storage: StorageLike | null | undefined, 
     if (!options.force && next.updatedAt < prevStamp) return false;
     if (next.updatedAt === prevStamp && sameContent) return false;
     writeJson(storage, PREFS_KEY, next);
-    if (!sameContent) notifySettings({ kind: "global", source: "remote" });
+    if (!sameContent) notifySettings({ kind: "global", source: options.source ?? "remote" });
     return true;
   } catch {
     return false;
@@ -795,7 +832,7 @@ export function applyRemoteFavourite(storage: StorageLike | null | undefined, re
     if (next.updatedAt === prevStamp && sameContent) return false;
     store[next.chartId] = { favourite: next.favourite, updatedAt: next.updatedAt };
     writeJson(storage, FAVOURITES_KEY, store);
-    if (!sameContent) notifySettings({ kind: "favourite", chartId: next.chartId, source: "remote" });
+    if (!sameContent) notifySettings({ kind: "favourite", chartId: next.chartId, source: options.source ?? "remote" });
     return true;
   } catch {
     return false;
@@ -1000,7 +1037,7 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
  * always end up holding the union. Notifies with source "remote" when the
  * stored content changed. Returns whether storage changed.
  */
-export function applyRemotePracticeDay(storage: StorageLike | null | undefined, record: PracticeDayRecord): boolean {
+export function applyRemotePracticeDay(storage: StorageLike | null | undefined, record: PracticeDayRecord, options: ApplyOptions = {}): boolean {
   if (!storage) return false;
   const remote = validateRemotePracticeDay(record);
   if (!remote) return false;
@@ -1010,9 +1047,37 @@ export function applyRemotePracticeDay(storage: StorageLike | null | undefined, 
     const next = prev ? mergePracticeDays(prev, remote) : remote;
     if (prev && samePracticeContent(prev, next) && prev.updatedAt === next.updatedAt) return false;
     writePracticeDay(storage, store, next);
-    if (!prev || !samePracticeContent(prev, next)) notifySettings({ kind: "practice", chartId: remote.chartId, day: remote.day, deviceId: remote.deviceId, source: "remote" });
+    if (!prev || !samePracticeContent(prev, next)) notifySettings({ kind: "practice", chartId: remote.chartId, day: remote.day, deviceId: remote.deviceId, source: options.source ?? "remote" });
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Removes every account-synced record from this device: chart settings,
+ * preferences, the last chart, favourites and practice history. The device
+ * record (labels, play side, keep awake, the device id and the remembered
+ * account) stays. Used when a different account signs in on a device and
+ * chooses to start fresh. Notifies with source "remote" for every record
+ * removed, so an open screen re-reads and the sync queue sends nothing.
+ * Never throws.
+ */
+export function clearAccountData(storage: StorageLike | null | undefined): void {
+  if (!storage) return;
+  try {
+    const charts = Object.keys(readStore(storage));
+    const favourites = Object.keys(readFavouriteStore(storage));
+    const practice = listPracticeDays(storage);
+    const hadPrefs = readPrefs(storage) !== null;
+    const hadLast = readLastChart(storage) !== null;
+    for (const key of [STORAGE_KEY, PREFS_KEY, LAST_CHART_KEY, FAVOURITES_KEY, PRACTICE_KEY]) storage.removeItem(key);
+    if (hadPrefs) notifySettings({ kind: "global", source: "remote" });
+    if (hadLast) notifySettings({ kind: "lastChart", source: "remote" });
+    for (const chartId of charts) if (chartId) notifySettings({ kind: "chart", chartId, source: "remote" });
+    for (const chartId of favourites) if (chartId) notifySettings({ kind: "favourite", chartId, source: "remote" });
+    for (const r of practice) notifySettings({ kind: "practice", chartId: r.chartId, day: r.day, deviceId: r.deviceId, source: "remote" });
+  } catch {
+    /* disabled storage: nothing to clear */
   }
 }

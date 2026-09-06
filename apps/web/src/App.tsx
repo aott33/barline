@@ -16,7 +16,7 @@ export function App() {
     if (!chart) return <NotFound />;
     return route.screen === "chart" ? <ChartScreen key={chart.id} chart={chart} /> : <PracticeScreen key={chart.id} chart={chart} />;
   }
-  if (route.screen === "account") return <Account />;
+  if (route.screen === "account") return <Account charts={CHARTS} />;
   return <Library charts={CHARTS} />;
 }
 

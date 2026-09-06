@@ -1,6 +1,7 @@
-import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, listChartRecords, listFavouriteRecords, listPracticeDays, readChartRecord, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, clearAccountData, listChartRecords, listFavouriteRecords, listPracticeDays, readChartRecord, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, writeDeviceAccount, type Clock, type SettingsChange, type StorageLike } from "../settings";
 import type { AuthBackend, AuthUser } from "./auth";
 import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { exportLocalData } from "./dataFile";
 import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
 import type { AccountActions, AccountState } from "./useAccount";
 
@@ -33,6 +34,12 @@ import type { AccountActions, AccountState } from "./useAccount";
  * counter moved after an await stops without touching state or storage. The
  * backend is the second guard: every push names the user it is for and is
  * refused when the session belongs to someone else.
+ *
+ * The device remembers the last account that signed in on it (in the device
+ * record). When a different account signs in, the first sync waits for a
+ * choice (`handover` in the state): keep the data saved here and upload it,
+ * or start fresh from the account. The same account signing in again, and
+ * the first sign-in ever on a device, ask nothing.
  */
 
 export interface Timers {
@@ -90,7 +97,7 @@ export const CODE_TTL_MS = 10 * 60_000;
 
 interface PendingSignIn { email: string; codeSentAt: number }
 
-const SIGNED_OUT: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
+const SIGNED_OUT: AccountState = { status: "signed_out", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
 
 const MESSAGES = {
   noEmail: "Enter your email address.",
@@ -209,8 +216,12 @@ export function createAccountController(deps: ControllerDeps): AccountController
     clearTimer(retry);
     retry = null;
     writePendingSignIn(null);
-    set({ status: "signed_in", user, error: null, sync: online() ? "idle" : "offline", lastSyncedAt: null });
-    void flush();
+    // A different account than the device remembers: hold the first sync until the user says what happens to the data here.
+    const remembered = readDeviceAccount(storage);
+    const handover = remembered !== null && remembered !== user.id ? { previousAccountId: remembered } : null;
+    if (!handover) writeDeviceAccount(storage, user.id);
+    set({ status: "signed_in", user, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover });
+    if (!handover) void flush();
   }
 
   function becomeSignedOut(error: string | null = null): void {
@@ -221,7 +232,14 @@ export function createAccountController(deps: ControllerDeps): AccountController
     attempt = 0;
     reconciled = false;
     forgetCursor(state.user?.id);
-    set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null });
+    set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null, handover: null });
+  }
+
+  /** Ends the handover with the given account as this device's: from here on the device syncs as usual. */
+  function settleHandover(user: AuthUser): Promise<void> {
+    writeDeviceAccount(storage, user.id);
+    set({ handover: null, error: null, sync: online() ? "idle" : "offline" });
+    return flush();
   }
 
   // An auth change from elsewhere (another tab signing out, or deleting the account) ends the session here. Entries
@@ -249,8 +267,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
     }
   }
 
+  // A local save and an imported record both queue; a record the engine wrote from the account does not.
   const onSettingsChange = (change: SettingsChange) => {
-    if (change.source !== "local" || state.status !== "signed_in" || !state.user) return;
+    if (change.source === "remote" || state.status !== "signed_in" || !state.user) return;
     const entry = entryFor(change, state.user.id);
     if (!entry) return;
     outbox = enqueue(outbox, entry);
@@ -374,7 +393,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
 
   async function run(): Promise<void> {
     const user = state.user;
-    if (state.status !== "signed_in" || !user) return;
+    // Nothing moves while the handover question is open: the user has not said whether the data here is theirs to upload.
+    if (state.status !== "signed_in" || !user || state.handover) return;
     const gen = generation;
     clearTimer(retry);
     retry = null;
@@ -497,11 +517,28 @@ export function createAccountController(deps: ControllerDeps): AccountController
       return true;
     },
     downloadData() {
-      return data.pullAll();
+      // Signed out, and before the handover choice, the file is what this device holds, so a device with no account can be restored from it.
+      return state.status === "signed_in" && !state.handover ? data.pullAll() : Promise.resolve(exportLocalData(storage));
     },
     async syncNow() {
       set({ error: null });
       await flush();
+    },
+    keepLocalData() {
+      const user = state.user;
+      if (state.status !== "signed_in" || !user || !state.handover) return Promise.resolve();
+      return settleHandover(user);
+    },
+    startFresh() {
+      const user = state.user;
+      if (state.status !== "signed_in" || !user || !state.handover) return Promise.resolve();
+      // The account-synced stores go; the device record (labels, play side, keep awake, the device id) stays.
+      clearAccountData(storage);
+      outbox = withoutUser(outbox, user.id);
+      const { [user.id]: _gone, ...rest } = cursors;
+      cursors = rest;
+      persist();
+      return settleHandover(user);
     },
   };
 

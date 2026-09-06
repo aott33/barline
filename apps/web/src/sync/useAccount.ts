@@ -34,6 +34,13 @@ export interface AccountState {
   sync: SyncStatus;
   /** When the last successful flush finished, milliseconds since the epoch, or null. */
   lastSyncedAt: number | null;
+  /**
+   * Set while a different account than the one this device remembers has
+   * just signed in and has not yet said what to do with the data saved here:
+   * keep it and upload it, or start fresh from the account. Sync stays off
+   * until `keepLocalData` or `startFresh` is called. Null otherwise.
+   */
+  handover: { previousAccountId: string } | null;
 }
 
 export interface AccountActions {
@@ -45,13 +52,17 @@ export interface AccountActions {
   signOut(): Promise<void>;
   /** Deletes the account and signs out. Resolves true when the account is gone, false when it is still there (the state carries the message). */
   deleteAccount(): Promise<boolean>;
-  /** Everything the account holds, for the user to download as JSON. */
+  /** Everything the account holds, for the user to download as JSON; signed out (or before the handover choice), everything the stores on this device hold, in the same shape. */
   downloadData(): Promise<SyncSnapshot>;
   /** Push the outbox and pull now, for example when the account screen opens. Never throws. */
   syncNow(): Promise<void>;
+  /** Answers the handover: keep the data saved on this device and upload it, then sync as usual. Does nothing when no handover is pending. */
+  keepLocalData(): Promise<void>;
+  /** Answers the handover: clear the account-synced data on this device, keep the device-only settings, then pull from the account. Does nothing when no handover is pending. */
+  startFresh(): Promise<void>;
 }
 
-export const UNAVAILABLE: AccountState = { status: "unavailable", user: null, email: "", error: null, sync: "off", lastSyncedAt: null };
+export const UNAVAILABLE: AccountState = { status: "unavailable", user: null, email: "", error: null, sync: "off", lastSyncedAt: null, handover: null };
 
 const noop = async () => {};
 const NO_ACTIONS: AccountActions = {
@@ -63,6 +74,8 @@ const NO_ACTIONS: AccountActions = {
   deleteAccount: async () => false,
   downloadData: async () => ({ preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null }),
   syncNow: noop,
+  keepLocalData: noop,
+  startFresh: noop,
 };
 
 /** The one controller for the page, made on first use; null when the environment has no Supabase values. */

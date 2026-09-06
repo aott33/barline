@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from "react";
+import type { Chart } from "@barline/chart-schema";
+import { barContexts } from "barline-engrave";
+import { CHARTS, findChart } from "../charts";
 import { LIBRARY_HREF } from "../route";
+import { safeStorage } from "../settings";
 import { SIGNIN_NOTICE_KEY } from "../sync/auth";
+import { NOT_A_DATA_FILE, importDataFile, importSummary } from "../sync/dataFile";
 import { useAccount, type AccountState, type SyncStatus } from "../sync/useAccount";
 import { ChevronLeftIcon } from "../icons";
 
@@ -62,7 +67,7 @@ function takeNotice(): string | null {
   }
 }
 
-export function Account() {
+export function Account({ charts = CHARTS }: { charts?: Chart[] }) {
   const [state, actions] = useAccount();
   const [deleted, setDeleted] = useState(false);
   const [notice] = useState(takeNotice);
@@ -92,7 +97,8 @@ export function Account() {
         <>
           {deleted && state.status === "signed_out" && <p className="account__done" role="status">Your account is deleted. The settings on this device stay.</p>}
           {notice && step === "email" && <p className="account__done" role="status">{notice}</p>}
-          {state.status === "signed_in" ? <SignedIn state={state} actions={actions} heading={heading} onDeleted={() => setDeleted(true)} /> : step === "email" ? <EmailForm state={state} actions={actions} heading={heading} /> : <CodeForm state={state} actions={actions} heading={heading} />}
+          {state.status === "signed_in" ? <SignedIn state={state} actions={actions} heading={heading} charts={charts} onDeleted={() => setDeleted(true)} /> : step === "email" ? <EmailForm state={state} actions={actions} heading={heading} /> : <CodeForm state={state} actions={actions} heading={heading} />}
+          {state.status !== "signed_in" && <YourData actions={actions} charts={charts} signedIn={false} />}
           <Privacy />
         </>
       )}
@@ -145,9 +151,9 @@ function CodeForm({ state, actions, heading }: Props) {
   );
 }
 
-function SignedIn({ state, actions, heading, onDeleted }: Props & { onDeleted(): void }) {
+function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { charts: Chart[]; onDeleted(): void }) {
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<"none" | "sync" | "download" | "signout" | "delete">("none");
+  const [busy, setBusy] = useState<"none" | "sync" | "signout" | "delete" | "keep" | "fresh">("none");
   const [confirm, setConfirm] = useState("");
   const [note, setNote] = useState<string | null>(null);
   // The "Synced 3 minutes ago" line keeps up without a full refresh.
@@ -168,9 +174,9 @@ function SignedIn({ state, actions, heading, onDeleted }: Props & { onDeleted():
       setBusy("none");
     }
   };
-  const download = () => run("download", async () => saveJson(await actions.downloadData(), "barline-data.json"));
   const remove = () => run("delete", async () => { if (await actions.deleteAccount()) onDeleted(); });
   const canDelete = confirm.trim().toLowerCase() === "delete" && busy === "none";
+  const pending = state.handover !== null;
 
   return (
     <>
@@ -183,17 +189,25 @@ function SignedIn({ state, actions, heading, onDeleted }: Props & { onDeleted():
         </p>
         {(state.error || note) && <p className="account__error" role="alert">{note ?? state.error}</p>}
         <div className="account__row">
-          <button type="button" className="btn btn--primary" onClick={() => run("sync", actions.syncNow)} disabled={busy !== "none" || state.sync === "syncing"}>Sync now</button>
+          <button type="button" className="btn btn--primary" onClick={() => run("sync", actions.syncNow)} disabled={busy !== "none" || pending || state.sync === "syncing"}>Sync now</button>
           <button type="button" className="btn" onClick={() => run("signout", actions.signOut)} disabled={busy !== "none"}>Sign out</button>
         </div>
         <p className="account__note">Signing out keeps the loops and tempos saved on this device.</p>
       </section>
 
-      <section className="account__card" aria-labelledby="download-title">
-        <h2 id="download-title" className="account__subtitle">Your data</h2>
-        <p className="account__note">A JSON file with your preferences, last chart, chart settings, favourites and practice days.</p>
-        <button type="button" className="btn" onClick={download} disabled={busy !== "none"}>{busy === "download" ? "Preparing" : "Download my data"}</button>
-      </section>
+      {pending && (
+        <section className="account__card account__card--ask" aria-labelledby="handover-title">
+          <h2 id="handover-title" className="account__subtitle">This device</h2>
+          <p className="account__ask">This device was used by another account. Keep the loops, tempos, favourites and practice saved here, or start fresh?</p>
+          <div className="account__row">
+            <button type="button" className="btn btn--primary" onClick={() => run("keep", actions.keepLocalData)} disabled={busy !== "none"}>{busy === "keep" ? "Uploading" : "Keep and upload"}</button>
+            <button type="button" className="btn" onClick={() => run("fresh", actions.startFresh)} disabled={busy !== "none"}>{busy === "fresh" ? "Clearing" : "Start fresh"}</button>
+          </div>
+          <p className="account__note">Keep uploads what is saved here to your account. Start fresh clears it and loads your account. Drum labels and the play side stay either way.</p>
+        </section>
+      )}
+
+      <YourData actions={actions} charts={charts} signedIn={!pending} />
 
       <section className="account__card account__card--danger" aria-labelledby="delete-title">
         <h2 id="delete-title" className="account__subtitle">Delete account</h2>
@@ -209,6 +223,69 @@ function SignedIn({ state, actions, heading, onDeleted }: Props & { onDeleted():
   );
 }
 
+/**
+ * Download and import, signed in or not. Signed in, the download is what the
+ * account holds; signed out, what this device holds, in the same file shape,
+ * so a device with no account can be backed up and restored. Importing reads
+ * a file back into this device by the same rules a sync uses (latest write
+ * wins per record) and, signed in, the changed records sync up as usual.
+ */
+function YourData({ actions, charts, signedIn }: { actions: Props["actions"]; charts: Chart[]; signedIn: boolean }) {
+  const [busy, setBusy] = useState<"none" | "download" | "import">("none");
+  const [line, setLine] = useState<{ text: string; ok: boolean } | null>(null);
+  const download = async () => {
+    setBusy("download");
+    setLine(null);
+    try {
+      saveJson(await actions.downloadData(), "barline-data.json");
+    } catch {
+      setLine({ text: "That did not work. Check the connection and try again.", ok: false });
+    } finally {
+      setBusy("none");
+    }
+  };
+  const meterOf = (chartId: string) => {
+    const chart = findChart(charts, chartId);
+    return chart ? barContexts(chart) : null;
+  };
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setBusy("import");
+    setLine(null);
+    try {
+      const result = importDataFile(safeStorage(), await file.text(), { meterOf });
+      setLine(result ? { text: importSummary(result), ok: true } : { text: NOT_A_DATA_FILE, ok: false });
+    } catch {
+      setLine({ text: "That file could not be read.", ok: false });
+    } finally {
+      setBusy("none");
+      // The same file can be picked again; a change event needs the value to change.
+      input.value = "";
+    }
+  };
+  return (
+    <section className="account__card" aria-labelledby="download-title">
+      <h2 id="download-title" className="account__subtitle">Your data</h2>
+      <p className="account__note">
+        {signedIn
+          ? "A JSON file with your preferences, last chart, chart settings, favourites and practice days."
+          : "A JSON file with the preferences, last chart, chart settings, favourites and practice days saved on this device."}
+        {" "}Import puts a file like it back, keeping whichever copy of each record is newer.
+      </p>
+      {line && <p className={line.ok ? "account__done" : "account__error"} role={line.ok ? "status" : "alert"}>{line.text}</p>}
+      <div className="account__row">
+        <button type="button" className="btn" onClick={download} disabled={busy !== "none"}>{busy === "download" ? "Preparing" : "Download my data"}</button>
+        <label className={`btn account__file${busy !== "none" ? " is-disabled" : ""}`}>
+          <input type="file" className="visually-hidden" accept="application/json,.json" onChange={onFile} disabled={busy !== "none"} />
+          {busy === "import" ? "Importing" : "Import my data"}
+        </label>
+      </div>
+    </section>
+  );
+}
+
 function Privacy() {
   return (
     <section className="account__card account__privacy" aria-labelledby="privacy-title">
@@ -216,7 +293,7 @@ function Privacy() {
       <p className="account__note">
         Signed in, Barline stores your email address and your practice settings: the loop, tempo and count mode for each chart,
         your guide level and last chart, your favourites and your practice days (how many passes you played on a chart each
-        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices. Deleting your account removes every one of those records at once. No
+        day, for how long and at what tempos). That is all, and it is used only to carry those settings between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. No
         analytics, no tracking, nothing shared.
       </p>
     </section>
