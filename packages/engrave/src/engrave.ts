@@ -560,6 +560,23 @@ function tieArc(S: Shapes, x1: number, y1: number, x2: number, y2: number, dir: 
   S.push({ t: "path", fill: false, w: 1.3, d: `M${x1},${y1 + off * 0.6} Q${(x1 + x2) / 2},${(y1 + y2) / 2 + off * 1.6} ${x2},${y2 + off * 0.6}` });
 }
 
+/**
+ * Which way a partial beam stub points. A stub belongs with the note that
+ * completes the subdivision it sits in, so at beam level L it points left
+ * when the note starts an odd number of level-L units after the start of its
+ * beat (the "e" or the "a" of a sixteenth beat) and right otherwise. A
+ * sixteenth on the "e" stubs left even when a rest opens the beat, and a
+ * sixteenth on the beat stubs right. The count is an exact rational, never a
+ * float. A note that does not land on the level's grid (a tuplet member
+ * against a plain grid) has no metric answer, so it stubs back toward
+ * whatever precedes it in the beam group.
+ */
+function stubPointsLeft(p: Placed, level: number, beatStart: Frac, hasPrev: boolean): boolean {
+  const unit = F(1, 2 ** (level + 2)).mul(p.tuplet ? F(p.tuplet.normal, p.tuplet.actual) : F(1));
+  const units = p.pos.sub(beatStart).div(unit);
+  return units.d === 1 ? Math.abs(units.n) % 2 === 1 : hasPrev;
+}
+
 function engraveVoice(
   S: Shapes, chart: Chart, placed: Placed[], dir: "up" | "down", ts: TimeSignature, top: number,
   xAt: (p: Frac) => number, o: { single: boolean; len: Frac }, stick: { x: number; s: string }[],
@@ -584,6 +601,8 @@ function engraveVoice(
   }
 
   const groups = beamGroups(placed, ts);
+  const beats = beatGroups(ts);
+  const beatStart = (pos: Frac) => (beats.find((b) => pos.gte(b.start) && pos.lt(b.end)) ?? beats[0]!).start;
   const allGeo: NoteGeo[] = [];
   const tupletGeos = new Map<number, TupletGeo>();
 
@@ -657,7 +676,7 @@ function engraveVoice(
           const nextHas = next && beamLevel(next.p.written) >= L;
           const prevHas = prev && beamLevel(prev.p.written) >= L;
           if (nextHas) beam(g.stemX, next!.stemX, y);
-          else if (!prevHas) beam(g.stemX, g.stemX + (prev ? -8 : 8), y);
+          else if (!prevHas) beam(g.stemX, g.stemX + (stubPointsLeft(g.p, L, beatStart(g.p.pos), !!prev) ? -8 : 8), y);
         });
       }
       // a tuplet whose notes all sit in this beam group is fully beamed

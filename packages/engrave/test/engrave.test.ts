@@ -489,6 +489,81 @@ describe("notation: tuplets, counts, dynamics, rolls", () => {
   });
 });
 
+// ---- partial beam stubs --------------------------------------------------
+
+/** Beams are 4px tall rects; a stub is an 8px one, plus the 0.65px overhang the beam adds at each end. */
+const stubRects = (shapes: Shapes) => shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4 && Math.abs(s.w - 9.3) < 1e-6);
+const beamRects = (shapes: Shapes) => shapes.filter((s): s is Extract<Shape, { t: "rect" }> => s.t === "rect" && s.h === 4);
+/** The stem of the note at pos: the one vertical 1.3px line beside its head. */
+const stemXAt = (shapes: Shapes, b: BarBox, pos: Frac) => {
+  const x = b.xAt(pos);
+  const xs = shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1.3 && s.x1 === s.x2 && Math.abs(s.x1 - x) < 8).map((s) => s.x1);
+  expect(xs.length).toBe(1);
+  return xs[0]!;
+};
+/** Which way the stub on the note at pos points from that note's stem. */
+const stubDir = (shapes: Shapes, b: BarBox, pos: Frac): "left" | "right" => {
+  const stemX = stemXAt(shapes, b, pos);
+  const near = stubRects(shapes).filter((s) => Math.abs(s.x + s.w / 2 - stemX) < 6);
+  expect(near.length).toBe(1);
+  return near[0]!.x + near[0]!.w / 2 < stemX ? "left" : "right";
+};
+/** One bar of 4/4 in a single stems-up voice. */
+const oneBar = (...events: Chart["bars"][number]["voices"][number]["events"]): Chart => bars({ voices: [{ stem: "up", events }] });
+const hit = (dur: "1/4" | "1/8" | "1/16", o: { dots?: 1 } = {}) => ({ dur, ...o, notes: [{ drum: "snare" }] });
+const silence = (dur: "1/4" | "1/8" | "1/16") => ({ dur, rest: true as const });
+const quarters = [hit("1/4"), hit("1/4"), hit("1/4")];
+
+describe("notation: partial beam stubs", () => {
+  it("points the stub of a sixteenth on the e toward the beat it completes", () => {
+    // sixteenth rest, sixteenth on the "e", eighth on the "+": the stub belongs with beat 1, so it points left
+    const e = engrave(oneBar(silence("1/16"), hit("1/16"), hit("1/8"), ...quarters), { width: 700 });
+    expect(stubDir(e.shapes, e.boxes[0]!, F(1, 16))).toBe("left");
+  });
+  it("points the stub of a dotted eighth plus a sixteenth left", () => {
+    const e = engrave(oneBar(hit("1/8", { dots: 1 }), hit("1/16"), ...quarters), { width: 700 });
+    expect(stubDir(e.shapes, e.boxes[0]!, F(3, 16))).toBe("left");
+  });
+  it("points the stub of a sixteenth on the a left, over the rest before it", () => {
+    // eighth on the beat, sixteenth rest on the "+", sixteenth on the "a"
+    const e = engrave(oneBar(hit("1/8"), silence("1/16"), hit("1/16"), ...quarters), { width: 700 });
+    const b = e.boxes[0]!;
+    expect(stubDir(e.shapes, b, F(3, 16))).toBe("left");
+    // the stub hangs off the sixteenth's stem, not off the eighth's
+    expect(stubRects(e.shapes).length).toBe(1);
+  });
+  it("points the stub of a sixteenth on the beat right", () => {
+    // sixteenth on the beat, sixteenth rest on the "e", eighth on the "+"
+    const e = engrave(oneBar(hit("1/16"), silence("1/16"), hit("1/8"), ...quarters), { width: 700 });
+    expect(stubDir(e.shapes, e.boxes[0]!, F(0))).toBe("right");
+  });
+  it("keeps a secondary beam across an internal rest and stops it at the last sounding note", () => {
+    // sixteenths on 1, +, a with a rest on the "e", then a rest closing the beat
+    const e = engrave(oneBar(hit("1/16"), silence("1/16"), hit("1/16"), hit("1/16"), silence("1/4"), hit("1/4"), hit("1/4")), { width: 700 });
+    const b = e.boxes[0]!;
+    expect(stubRects(e.shapes).length).toBe(0);
+    const first = stemXAt(e.shapes, b, F(0)), last = stemXAt(e.shapes, b, F(3, 16));
+    const beams = beamRects(e.shapes);
+    // one beam per level over the pairs that carry it, and nothing reaching past the last sounding note
+    expect(Math.min(...beams.map((r) => r.x))).toBeCloseTo(first - 0.65, 6);
+    expect(Math.max(...beams.map((r) => r.x + r.w))).toBeCloseTo(last + 0.65, 6);
+    // the second beam carries on over the rest on the "e"
+    const primaryY = Math.min(...beams.map((r) => r.y));
+    const restX = b.xAt(F(1, 16));
+    expect(beams.some((r) => r.y > primaryY && r.x < restX && r.x + r.w > restX)).toBe(true);
+  });
+  it("leaves eighth beams alone: one full beam per half bar and no stubs", () => {
+    const e = engrave(oneBar(...Array.from({ length: 8 }, () => hit("1/8"))), { width: 700 });
+    const b = e.boxes[0]!;
+    expect(stubRects(e.shapes).length).toBe(0);
+    const beams = beamRects(e.shapes).sort((p, q) => p.x - q.x);
+    expect(beams.length).toBe(2);
+    expect(beams[0]!.x).toBeCloseTo(stemXAt(e.shapes, b, F(0)) - 0.65, 6);
+    expect(beams[0]!.x + beams[0]!.w).toBeCloseTo(stemXAt(e.shapes, b, F(3, 8)) - 0.65 + 1.3, 6);
+    expect(beams[1]!.x).toBeCloseTo(stemXAt(e.shapes, b, F(1, 2)) - 0.65, 6);
+  });
+});
+
 // ---- proportional spacing -----------------------------------------------------
 
 describe("layout: proportional spacing", () => {
