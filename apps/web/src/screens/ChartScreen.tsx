@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
-import { LIBRARY_HREF } from "../route";
+import { LIBRARY_HREF, practiceHref } from "../route";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
 import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
@@ -10,9 +10,10 @@ import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { CalendarIcon, ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
+import { usePracticeRecorder } from "./usePracticeRecorder";
 
 type Sheet = "none" | "settings" | "help";
 
@@ -73,6 +74,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
   useWakeLock(prefs.keepAwake && transport.state.playing);
+  // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
+  usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
@@ -168,6 +171,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
           <FavouriteButton chartId={chart.id} favourite={favourite} className="toolbar__btn" label />
+          <a className="toolbar__btn" href={practiceHref(chart.id)} aria-label="Practice history"><CalendarIcon /><span>Practice</span></a>
           <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
             onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>
           <button type="button" className="toolbar__btn" aria-label="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
@@ -229,6 +233,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
           <nav className="dock__tools" aria-label="Chart tools">
             <a className="dock__tool" href={LIBRARY_HREF} aria-label="Back to library" title="Back to library"><ChevronLeftIcon /></a>
             <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
+            <a className="dock__tool" href={practiceHref(chart.id)} aria-label="Practice history" title="Practice history"><CalendarIcon /></a>
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
               onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}

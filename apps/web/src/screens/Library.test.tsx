@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
-import { applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, isFavourite, saveGlobalSettings, setFavourite, DEFAULT_GLOBAL } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, isFavourite, localDay, recordPass, saveGlobalSettings, setFavourite, DEFAULT_GLOBAL } from "../settings";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
 vi.mock("../sync/useAccount", async (importOriginal) => ({
@@ -25,13 +25,13 @@ describe("Library Continue card", () => {
   it("appears when the account sets a last chart while the library is open, and follows that chart's settings", () => {
     render(<Library charts={CHARTS} />);
     expect(screen.queryByRole("link", { name: /^Continue / })).toBeNull();
-    act(() => { applyRemotePreferences(localStorage, { guideLevel: 100, lastChartId: chart.id, updatedAt: 1 }); });
+    act(() => { applyRemoteLastChart(localStorage, { chartId: chart.id, updatedAt: 1 }); });
     const card = screen.getByRole("link", { name: /^Continue / });
     expect(card.getAttribute("href")).toBe(`#/chart/${chart.id}`);
     expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, whole chart`)).toBe(true);
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("aria-label")).toMatch(/♩ 72$/);
-    act(() => { applyRemotePreferences(localStorage, { guideLevel: 100, lastChartId: other.id, updatedAt: 3 }); });
+    act(() => { applyRemoteLastChart(localStorage, { chartId: other.id, updatedAt: 3 }); });
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`#/chart/${other.id}`);
   });
 
@@ -126,5 +126,33 @@ describe("Library favourites", () => {
     fireEvent.click(within(list()).getAllByRole("button", { name: "Favourite" })[0]!);
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("aria-label")).toBe(before);
     expect(within(screen.getByRole("link", { name: /^Continue / })).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("Library sort", () => {
+  const list = () => screen.getByRole("list", { name: "Charts" });
+  const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
+  const sortButton = (name: string) => within(screen.getByRole("group", { name: "Sort" })).getByRole("button", { name });
+  const T0 = Date.UTC(2026, 8, 1, 12);
+
+  it("keeps the level order by default and puts the most recently practised charts first when asked, following new passes", () => {
+    const [a, b, c] = [CHARTS[0]!, CHARTS[1]!, CHARTS[2]!];
+    recordPass(localStorage, b.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
+    recordPass(localStorage, c.id, { seconds: 6, bpm: 80, at: T0 + 24 * 3_600_000 }, () => T0);
+    render(<Library charts={CHARTS} />);
+    expect(sortButton("By level").getAttribute("aria-pressed")).toBe("true");
+    expect(titles().slice(0, 3)).toEqual([a.title, b.title, c.title]);
+    fireEvent.click(sortButton("Recently practised"));
+    expect(sortButton("Recently practised").getAttribute("aria-pressed")).toBe("true");
+    expect(titles().slice(0, 3)).toEqual([c.title, b.title, a.title]); // c yesterday, b the day before, then the rest in level order
+    expect(titles()).toHaveLength(CHARTS.length);
+    // A pass played now on a, or a day that arrives from the account, moves that chart up while the library is open.
+    act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * 24 * 3_600_000 }, () => T0); });
+    expect(titles()[0]).toBe(a.title);
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * 24 * 3_600_000), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
+    expect(titles().slice(0, 2)).toEqual([b.title, a.title]); // the latest day on any device counts
+    // The filters still apply on top of the order.
+    fireEvent.click(within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name: "Favourites" }));
+    expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
   });
 });

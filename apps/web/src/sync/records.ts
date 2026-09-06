@@ -1,19 +1,15 @@
-import type { LoopRange } from "../playback";
-import { validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type ChartSettingsRecord, type PreferencesRecord } from "../settings";
-import type { FavouriteRecord, PracticeSessionRecord } from "./backend";
+import { validateRemoteChartSettings, validateRemoteFavourite, validateRemoteLastChart, validateRemotePracticeDay, validateRemotePreferences, type ChartSettingsRecord, type PreferencesRecord } from "../settings";
+import type { FavouriteRecord, LastChartRecord, PracticeDayRecord } from "./backend";
 
 /**
  * Validators for the record types the sync layer moves around. The same code
  * checks a row arriving from the database and an outbox entry read back from
- * localStorage: both are untrusted input. Chart settings, preferences and
- * favourites reuse the validators in settings.ts; practice sessions have no
- * local store yet, so their rules live here.
+ * localStorage: both are untrusted input. Every record type has a local
+ * store in settings.ts, so every validator lives there and is reused here.
  */
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0;
-const isTimestamp = (v: unknown): v is number => isNum(v) && v >= 0;
 
 /** A chart settings record with its chart id, checked strictly; null when rejected. */
 export function validateChartSettingsRecord(value: unknown): ChartSettingsRecord | null {
@@ -26,28 +22,14 @@ export function validatePreferencesRecord(value: unknown): PreferencesRecord | n
   return validateRemotePreferences(value);
 }
 
+export function validateLastChartRecord(value: unknown): LastChartRecord | null {
+  return validateRemoteLastChart(value);
+}
+
 export function validateFavouriteRecord(value: unknown): FavouriteRecord | null {
   return validateRemoteFavourite(value);
 }
 
-/** A loop kept as it was written; sessions are history, so the bars are not bounded against the chart. */
-function loopOf(v: unknown): LoopRange | null {
-  if (!isRecord(v) || !isNum(v.a) || !isNum(v.b)) return null;
-  const loop: LoopRange = { a: v.a, b: v.b };
-  if (isNum(v.aBeat)) loop.aBeat = v.aBeat;
-  if (isNum(v.bBeat)) loop.bBeat = v.bBeat;
-  return loop;
-}
-
-export function validatePracticeSessionRecord(value: unknown): PracticeSessionRecord | null {
-  if (!isRecord(value)) return null;
-  const { id, chartId, startedAt, endedAt, passes, bpmStart, bpmEnd, loop, deviceId } = value;
-  if (!isId(id) || !isId(chartId)) return null;
-  if (!isTimestamp(startedAt) || !isTimestamp(endedAt) || endedAt < startedAt) return null;
-  if (!isNum(passes) || passes < 0 || !isNum(bpmStart) || !isNum(bpmEnd)) return null;
-  return {
-    id, chartId, startedAt, endedAt, passes, bpmStart, bpmEnd,
-    loop: loop === null || loop === undefined ? null : loopOf(loop),
-    deviceId: typeof deviceId === "string" && deviceId ? deviceId : null,
-  };
+export function validatePracticeDayRecord(value: unknown): PracticeDayRecord | null {
+  return validateRemotePracticeDay(value);
 }

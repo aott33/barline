@@ -3,17 +3,18 @@ import { CHARTS, findChart } from "./charts";
 import { LIBRARY_HREF, useRoute } from "./route";
 import { Library } from "./screens/Library";
 import { ChartScreen } from "./screens/ChartScreen";
+import { PracticeScreen } from "./screens/PracticeScreen";
 import { Account } from "./screens/Account";
 
 export function App() {
   const route = useRoute();
-  const key = route.screen === "chart" ? route.id : route.screen;
+  const key = route.screen === "chart" || route.screen === "practice" ? `${route.screen}:${route.id}` : route.screen;
   useEffect(() => { window.scrollTo(0, 0); }, [key]);
 
-  if (route.screen === "chart") {
+  if (route.screen === "chart" || route.screen === "practice") {
     const chart = findChart(CHARTS, route.id);
-    if (chart) return <ChartScreen key={chart.id} chart={chart} />;
-    return <NotFound />;
+    if (!chart) return <NotFound />;
+    return route.screen === "chart" ? <ChartScreen key={chart.id} chart={chart} /> : <PracticeScreen key={chart.id} chart={chart} />;
   }
   if (route.screen === "account") return <Account />;
   return <Library charts={CHARTS} />;

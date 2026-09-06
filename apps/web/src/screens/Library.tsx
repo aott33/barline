@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "../charts";
+import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, sortByRecentPractice, type LastPractice } from "../charts";
 import { ACCOUNT_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { defaultSettings, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
+import { defaultSettings, latestPracticeByChart, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PersonIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
 import { useAccount, type AccountState } from "../sync/useAccount";
@@ -24,11 +24,26 @@ function useContinueFrom(charts: Chart[]) {
   useEffect(() => {
     setResume(continueFrom(charts));
     return subscribeSettings((change) => {
-      if (change.kind === "global" || (change.kind === "chart" && change.chartId === loadGlobalSettings(safeStorage()).lastChartId)) setResume(continueFrom(charts));
+      if (change.kind === "lastChart" || (change.kind === "chart" && change.chartId === loadGlobalSettings(safeStorage()).lastChartId)) setResume(continueFrom(charts));
     });
   }, [charts]);
   return resume;
 }
+
+/** When each chart was last practised, re-read on every practice change from this device or the account. */
+function useLatestPractice(): Map<string, LastPractice> {
+  const [latest, setLatest] = useState(() => latestPracticeByChart(safeStorage()));
+  useEffect(() => {
+    setLatest(latestPracticeByChart(safeStorage()));
+    return subscribeSettings((change) => {
+      if (change.kind === "practice") setLatest(latestPracticeByChart(safeStorage()));
+    });
+  }, []);
+  return latest;
+}
+
+/** The library order: by level (the default) or by the latest practice day. */
+export type LibrarySort = "level" | "recent";
 
 /** The favourited chart ids, re-read on every favourite change from this screen, another screen or the account. */
 function useFavourites(): Set<string> {
@@ -45,10 +60,15 @@ function useFavourites(): Set<string> {
 export function Library({ charts }: { charts: Chart[] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
+  const [sort, setSort] = useState<LibrarySort>("level");
   useEffect(() => { document.title = "Barline"; }, []);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
-  const shown = useMemo(() => filterCharts(charts, query, kind, favourites), [charts, query, kind, favourites]);
+  const latest = useLatestPractice();
+  const shown = useMemo(() => {
+    const filtered = filterCharts(charts, query, kind, favourites);
+    return sort === "recent" ? sortByRecentPractice(filtered, latest) : filtered;
+  }, [charts, query, kind, favourites, sort, latest]);
   const resume = useContinueFrom(charts);
   const [account] = useAccount();
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
@@ -82,6 +102,13 @@ export function Library({ charts }: { charts: Chart[] }) {
           {kinds.map((k) => (
             <button key={k} type="button" className="segmented__item" aria-pressed={kind === k} onClick={() => setKind(k)}>{kindLabel(k)}</button>
           ))}
+        </div>
+        <div className="library__sort">
+          <span className="library__sort-label" id="library-sort-label">Sort</span>
+          <div className="segmented" role="group" aria-labelledby="library-sort-label">
+            <button type="button" className="segmented__item" aria-pressed={sort === "level"} onClick={() => setSort("level")}>By level</button>
+            <button type="button" className="segmented__item" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recently practised</button>
+          </div>
         </div>
       </div>
       {shown.length ? (

@@ -1,6 +1,6 @@
-import type { StorageLike } from "../settings";
-import type { ChartSettingsRecord, FavouriteRecord, PracticeSessionRecord, PreferencesRecord, SyncErrorKind, SyncSnapshot } from "./backend";
-import { validateChartSettingsRecord, validateFavouriteRecord, validatePracticeSessionRecord, validatePreferencesRecord } from "./records";
+import { mergePracticeDays, samePracticeContent, type StorageLike } from "../settings";
+import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, SyncErrorKind, SyncSnapshot } from "./backend";
+import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePreferencesRecord } from "./records";
 
 /**
  * The sync engine as pure functions: the outbox and its coalescing rules, the
@@ -15,36 +15,39 @@ export const OUTBOX_KEY = "barline.outbox.v1";
 /** One queued write, tagged with the user who made it. Entries of another user are quarantined: kept, never sent for the current one. */
 export type OutboxEntry =
   | { type: "preferences"; userId: string; record: PreferencesRecord }
+  | { type: "lastChart"; userId: string; record: LastChartRecord }
   | { type: "chart"; userId: string; record: ChartSettingsRecord }
   | { type: "favourite"; userId: string; record: FavouriteRecord }
-  | { type: "session"; userId: string; record: PracticeSessionRecord };
+  | { type: "practice"; userId: string; record: PracticeDayRecord };
 
 export type OutboxEntryType = OutboxEntry["type"];
 export type Outbox = readonly OutboxEntry[];
 
 export const EMPTY_OUTBOX: Outbox = [];
 
-/** The slot an entry occupies: preferences have one, chart settings and favourites one per chart, sessions one per id. */
+/** The slot an entry occupies: preferences and the last chart have one each, chart settings and favourites one per chart, practice one per chart, day and device. */
 export function entryKey(entry: OutboxEntry): string {
   switch (entry.type) {
     case "preferences": return "preferences";
+    case "lastChart": return "lastChart";
     case "chart": return `chart:${entry.record.chartId}`;
     case "favourite": return `favourite:${entry.record.chartId}`;
-    case "session": return `session:${entry.record.id}`;
+    case "practice": return `practice:${entry.record.chartId}:${entry.record.day}:${entry.record.deviceId}`;
   }
 }
+
+/** The slot a practice row occupies, for maps keyed by chart, day and device. */
+export const practiceKey = (r: { chartId: string; day: string; deviceId: string }) => `${r.chartId}\n${r.day}\n${r.deviceId}`;
 
 /**
  * Adds an entry, coalescing with the one already in its slot for the same
  * user: a second change to the same chart replaces the queued one, so a burst
- * of tempo nudges is one upsert. A session with an id already queued is left
- * as it is; sessions are appended, never rewritten.
+ * of tempo nudges is one upsert and ten passes on one chart are one row.
  */
 export function enqueue(outbox: Outbox, entry: OutboxEntry): Outbox {
   const key = entryKey(entry);
   const index = outbox.findIndex((e) => e.userId === entry.userId && entryKey(e) === key);
   if (index === -1) return [...outbox, entry];
-  if (entry.type === "session") return outbox;
   const next = [...outbox];
   next[index] = entry;
   return next;
@@ -79,33 +82,66 @@ export function validateOutboxEntry(value: unknown): OutboxEntry | null {
   if (typeof userId !== "string" || !userId) return null;
   switch (type) {
     case "preferences": { const r = validatePreferencesRecord(record); return r && { type, userId, record: r }; }
+    case "lastChart": { const r = validateLastChartRecord(record); return r && { type, userId, record: r }; }
     case "chart": { const r = validateChartSettingsRecord(record); return r && { type, userId, record: r }; }
     case "favourite": { const r = validateFavouriteRecord(record); return r && { type, userId, record: r }; }
-    case "session": { const r = validatePracticeSessionRecord(record); return r && { type, userId, record: r }; }
+    case "practice": { const r = validatePracticeDayRecord(record); return r && { type, userId, record: r }; }
     default: return null;
+  }
+}
+
+/**
+ * The practice pull cursor per user id: the server time of the newest
+ * practice day this device has seen for that account. Kept under the outbox
+ * key, beside the entries, because it has the same life: it exists only
+ * while someone syncs on this device and is cleared when they sign out.
+ */
+export type PracticeCursors = Readonly<Record<string, number>>;
+
+export const NO_CURSORS: PracticeCursors = {};
+
+function readOutboxStore(storage: StorageLike | null | undefined): { entries: unknown[]; cursors: Record<string, unknown> } {
+  const empty = { entries: [], cursors: {} };
+  if (!storage) return empty;
+  try {
+    const raw = storage.getItem(OUTBOX_KEY);
+    if (!raw) return empty;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
+    const { entries, cursors } = parsed as { entries?: unknown; cursors?: unknown };
+    return {
+      entries: Array.isArray(entries) ? entries : [],
+      cursors: cursors && typeof cursors === "object" && !Array.isArray(cursors) ? (cursors as Record<string, unknown>) : {},
+    };
+  } catch {
+    return empty;
   }
 }
 
 /** The stored outbox, each entry validated; corrupt entries are dropped and an unreadable store is empty. Never throws. */
 export function readOutbox(storage: StorageLike | null | undefined): Outbox {
-  if (!storage) return EMPTY_OUTBOX;
-  try {
-    const raw = storage.getItem(OUTBOX_KEY);
-    if (!raw) return EMPTY_OUTBOX;
-    const parsed: unknown = JSON.parse(raw);
-    const entries = parsed && typeof parsed === "object" && Array.isArray((parsed as { entries?: unknown }).entries) ? (parsed as { entries: unknown[] }).entries : [];
-    return entries.flatMap((e) => validateOutboxEntry(e) ?? []);
-  } catch {
-    return EMPTY_OUTBOX;
-  }
+  return readOutboxStore(storage).entries.flatMap((e) => validateOutboxEntry(e) ?? []);
 }
 
-/** Writes the outbox; an empty one removes the key so a device that never syncs keeps no trace. Never throws. */
-export function writeOutbox(storage: StorageLike | null | undefined, outbox: Outbox): void {
+/** The stored practice cursors, each a finite non-negative number, or none. Never throws. */
+export function readPracticeCursors(storage: StorageLike | null | undefined): PracticeCursors {
+  const out: Record<string, number> = {};
+  for (const [userId, at] of Object.entries(readOutboxStore(storage).cursors)) {
+    if (userId && typeof at === "number" && Number.isFinite(at) && at >= 0) out[userId] = at;
+  }
+  return out;
+}
+
+/**
+ * Writes the outbox and the cursors together; when both are empty the key is
+ * removed, so a device that never syncs keeps no trace. Cursors left out are
+ * kept as stored. Never throws.
+ */
+export function writeOutbox(storage: StorageLike | null | undefined, outbox: Outbox, cursors: PracticeCursors = readPracticeCursors(storage)): void {
   if (!storage) return;
   try {
-    if (outbox.length === 0) storage.removeItem(OUTBOX_KEY);
-    else storage.setItem(OUTBOX_KEY, JSON.stringify({ entries: outbox }));
+    if (outbox.length === 0 && Object.keys(cursors).length === 0) storage.removeItem(OUTBOX_KEY);
+    else storage.setItem(OUTBOX_KEY, JSON.stringify({ entries: outbox, cursors }));
   } catch {
     /* quota exceeded or disabled storage: the queue lives in memory until the next write */
   }
@@ -137,7 +173,16 @@ export function sameChartContent(a: ChartSettingsRecord, b: ChartSettingsRecord)
 
 /** Whether two preferences records say the same thing, the stamp aside. */
 export function samePreferencesContent(a: PreferencesRecord, b: PreferencesRecord): boolean {
-  return a.guideLevel === b.guideLevel && a.lastChartId === b.lastChartId;
+  return a.guideLevel === b.guideLevel;
+}
+
+export function sameLastChartContent(a: LastChartRecord, b: LastChartRecord): boolean {
+  return a.chartId === b.chartId;
+}
+
+/** Whether the account's copy of a practice row already holds everything in `mine`: the same chart, day and device, and merging `mine` in would change nothing. Another device's row never covers this one. */
+export function coversPracticeDay(theirs: PracticeDayRecord, mine: PracticeDayRecord): boolean {
+  return practiceKey(theirs) === practiceKey(mine) && samePracticeContent(mergePracticeDays(theirs, mine), theirs);
 }
 
 export function sameFavouriteContent(a: FavouriteRecord, b: FavouriteRecord): boolean {
@@ -155,15 +200,17 @@ export function compare(local: { updatedAt: number } | null | undefined, remote:
   return "remote";
 }
 
-/** What this device holds of the synced records. */
+/** What this device holds of the latest-write-wins records. Practice days are reconciled apart, by `reconcilePracticeDays`. */
 export interface LocalStore {
   preferences: PreferencesRecord | null;
+  lastChart: LastChartRecord | null;
   chartSettings: readonly ChartSettingsRecord[];
   favourites: readonly FavouriteRecord[];
 }
 
 export interface RecordSet {
   preferences: PreferencesRecord | null;
+  lastChart: LastChartRecord | null;
   chartSettings: ChartSettingsRecord[];
   favourites: FavouriteRecord[];
 }
@@ -186,14 +233,19 @@ export interface ReconcilePlan { apply: RecordSet; push: RecordSet; adopt: Recor
  */
 export function reconcile(local: LocalStore, remote: SyncSnapshot): ReconcilePlan {
   const plan: ReconcilePlan = {
-    apply: { preferences: null, chartSettings: [], favourites: [] },
-    push: { preferences: null, chartSettings: [], favourites: [] },
-    adopt: { preferences: null, chartSettings: [], favourites: [] },
+    apply: { preferences: null, lastChart: null, chartSettings: [], favourites: [] },
+    push: { preferences: null, lastChart: null, chartSettings: [], favourites: [] },
+    adopt: { preferences: null, lastChart: null, chartSettings: [], favourites: [] },
   };
   const prefs = compare(local.preferences, remote.preferences);
   if (prefs === "local" && local.preferences && remote.preferences && samePreferencesContent(local.preferences, remote.preferences)) plan.adopt.preferences = remote.preferences;
   else if (prefs === "local") plan.push.preferences = local.preferences;
   else if (prefs === "remote" && remote.preferences) plan.apply.preferences = remote.preferences;
+
+  const last = compare(local.lastChart, remote.lastChart);
+  if (last === "local" && local.lastChart && remote.lastChart && sameLastChartContent(local.lastChart, remote.lastChart)) plan.adopt.lastChart = remote.lastChart;
+  else if (last === "local") plan.push.lastChart = local.lastChart;
+  else if (last === "remote" && remote.lastChart) plan.apply.lastChart = remote.lastChart;
 
   const byChart = <T extends { chartId: string }>(rows: readonly T[]) => new Map(rows.map((r) => [r.chartId, r] as const));
   const splitByChart = <T extends { chartId: string; updatedAt: number }>(mine: readonly T[], theirs: readonly T[], same: (a: T, b: T) => boolean, out: { push: T[]; apply: T[]; adopt: T[] }) => {
@@ -214,17 +266,45 @@ export function reconcile(local: LocalStore, remote: SyncSnapshot): ReconcilePla
 }
 
 /**
+ * Practice rows are not latest write wins: both sides end up holding the
+ * merge. Rows are per chart, day and device, so a remote row only ever meets
+ * the local copy of the same device's row; rows of other devices are stored
+ * beside this device's and never merged with it. For each remote row, the
+ * merge with the local copy (or the remote row itself when the device never
+ * saw it) is applied locally when it adds something to the local copy and
+ * pushed when it adds something to the account's. On a full pull (no cursor)
+ * the account holds every row, so a local row the pull did not return is the
+ * account's first sight of it and goes up; on a pull from a cursor an absent
+ * row means nothing and only queued writes carry local changes.
+ */
+export function reconcilePracticeDays(local: readonly PracticeDayRecord[], remote: readonly PracticeDayRecord[], full: boolean): { apply: PracticeDayRecord[]; push: PracticeDayRecord[] } {
+  const apply: PracticeDayRecord[] = [], push: PracticeDayRecord[] = [];
+  const mine = new Map(local.map((r) => [practiceKey(r), r] as const));
+  const theirs = new Set(remote.map(practiceKey));
+  for (const r of remote) {
+    const l = mine.get(practiceKey(r));
+    if (!l) { apply.push(r); continue; }
+    const merged = mergePracticeDays(l, r);
+    if (!samePracticeContent(merged, l)) apply.push(merged);
+    if (!samePracticeContent(merged, r)) push.push(merged);
+  }
+  if (full) for (const l of local) if (!theirs.has(practiceKey(l))) push.push(l);
+  return { apply, push };
+}
+
+/**
  * Splits queued entries into those still worth sending and those the account
  * already has a later (or equal) copy of, which would only push an old write
  * over a newer one. Used when a user signs in with entries that waited on
- * this device. A session whose id is already stored is stale too, and so is
- * an entry that says what the account already says: sending it again would
- * only move the server stamp.
+ * this device. An entry that says what the account already says is stale
+ * too: sending it again would only move the server stamp. A practice row is
+ * stale when the account's copy of that device's row already covers it,
+ * whatever the stamps.
  */
 export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot): { keep: OutboxEntry[]; stale: OutboxEntry[] } {
   const charts = new Map(remote.chartSettings.map((r) => [r.chartId, r] as const));
   const favs = new Map(remote.favourites.map((r) => [r.chartId, r] as const));
-  const sessions = new Set(remote.practiceSessions.map((r) => r.id));
+  const days = new Map(remote.practiceDays.map((r) => [practiceKey(r), r] as const));
   const covered = <T extends { updatedAt: number }>(theirs: T | null | undefined, mine: T, same: (a: T, b: T) => boolean) =>
     !!theirs && (theirs.updatedAt >= mine.updatedAt || same(theirs, mine));
   const keep: OutboxEntry[] = [], stale: OutboxEntry[] = [];
@@ -232,9 +312,10 @@ export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot)
     let old = false;
     switch (e.type) {
       case "preferences": old = covered(remote.preferences, e.record, samePreferencesContent); break;
+      case "lastChart": old = covered(remote.lastChart, e.record, sameLastChartContent); break;
       case "chart": old = covered(charts.get(e.record.chartId), e.record, sameChartContent); break;
       case "favourite": old = covered(favs.get(e.record.chartId), e.record, sameFavouriteContent); break;
-      case "session": old = sessions.has(e.record.id); break;
+      case "practice": { const theirs = days.get(practiceKey(e.record)); old = !!theirs && coversPracticeDay(theirs, e.record); break; }
     }
     (old ? stale : keep).push(e);
   }

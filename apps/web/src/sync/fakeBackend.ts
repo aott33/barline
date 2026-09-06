@@ -1,14 +1,20 @@
 import type { AuthBackend, AuthUser } from "./auth";
-import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type PracticeSessionRecord, type PreferencesRecord, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+
+/** A stored practice day with the fake's server time of the write, for the pull cursor. */
+interface StoredDay { record: PracticeDayRecord; syncedAt: number }
 
 interface UserData {
   preferences: PreferencesRecord | null;
+  lastChart: LastChartRecord | null;
   chartSettings: Map<string, ChartSettingsRecord>;
   favourites: Map<string, FavouriteRecord>;
-  practiceSessions: Map<string, PracticeSessionRecord>;
+  practiceDays: Map<string, StoredDay>;
 }
 
-const emptyUser = (): UserData => ({ preferences: null, chartSettings: new Map(), favourites: new Map(), practiceSessions: new Map() });
+const emptyUser = (): UserData => ({ preferences: null, lastChart: null, chartSettings: new Map(), favourites: new Map(), practiceDays: new Map() });
+/** The table's primary key beside the user: chart, day and device. */
+const dayKey = (r: { chartId: string; day: string; deviceId: string }) => `${r.chartId}\n${r.day}\n${r.deviceId}`;
 
 /**
  * An in-memory SyncBackend for tests. Rows are kept per user, as the real
@@ -28,6 +34,17 @@ export class FakeSyncBackend implements SyncBackend {
   private clampAheadMs = 300_000;
   /** Method names in the order they were called, including failed calls. */
   readonly calls: string[] = [];
+  /** The options of every pullAll call, in order, so a test can see which cursor a pull carried. */
+  readonly pulls: (PullOptions | undefined)[] = [];
+  /** The fake's server clock for `synced_at`: one tick per write, so cursors are small and deterministic. */
+  private syncTick = 0;
+  /**
+   * How many ticks before the cursor a pull from a cursor still returns: the
+   * fake's stand-in for the adapter's one-minute overlap window (see
+   * `PRACTICE_PULL_OVERLAP_MS` in supabaseBackend.ts). Zero by default so
+   * cursor tests read plainly; a test about the overlap sets it.
+   */
+  private pullOverlap = 0;
 
   signIn(user: SyncUser): void {
     this.user = user;
@@ -64,9 +81,19 @@ export class FakeSyncBackend implements SyncBackend {
     this.clampAheadMs = aheadMs;
   }
 
-  /** What the store holds for a user, for assertions. */
+  /** Pulls from a cursor also return rows up to this many ticks before it, as the adapter's overlap window does in seconds. */
+  setPullOverlap(ticks: number): void {
+    this.pullOverlap = ticks;
+  }
+
+  /** What the store holds for a user, for assertions. Every practice day, whatever the cursor. */
   rowsFor(userId: string): SyncSnapshot {
-    return snapshot(this.users.get(userId) ?? emptyUser());
+    return snapshot(this.users.get(userId) ?? emptyUser(), null, 0);
+  }
+
+  /** The current server tick, for tests that backdate a write relative to it. */
+  get serverTick(): number {
+    return this.syncTick;
   }
 
   /** Removes every row of a user, as the foreign keys cascade when the auth user is deleted. */
@@ -81,14 +108,20 @@ export class FakeSyncBackend implements SyncBackend {
     return this.user;
   }
 
-  async pullAll(): Promise<SyncSnapshot> {
+  async pullAll(options?: PullOptions): Promise<SyncSnapshot> {
+    this.pulls.push(options);
     const data = await this.begin("pullAll");
-    return snapshot(data);
+    return snapshot(data, options?.practiceSince ?? null, this.pullOverlap);
   }
 
   async pushPreferences(record: PreferencesRecord, userId: string): Promise<void> {
     const data = await this.begin("pushPreferences", userId);
     data.preferences = this.clamp(record);
+  }
+
+  async pushLastChart(record: LastChartRecord, userId: string): Promise<void> {
+    const data = await this.begin("pushLastChart", userId);
+    data.lastChart = this.clamp(record);
   }
 
   async pushChartSettings(records: readonly ChartSettingsRecord[], userId: string): Promise<void> {
@@ -101,9 +134,22 @@ export class FakeSyncBackend implements SyncBackend {
     for (const r of records) data.favourites.set(r.chartId, this.clamp(r));
   }
 
-  async appendPracticeSessions(records: readonly PracticeSessionRecord[], userId: string): Promise<void> {
-    const data = await this.begin("appendPracticeSessions", userId);
-    for (const r of records) if (!data.practiceSessions.has(r.id)) data.practiceSessions.set(r.id, { ...r });
+  /** A plain upsert on chart, day and device, as the real table is: the merge with the account's copy happened on the device before the push. */
+  async pushPracticeDays(records: readonly PracticeDayRecord[], userId: string): Promise<void> {
+    await this.pushPracticeDaysAt(records, userId, null);
+  }
+
+  /**
+   * The same upsert, but the rows carry the given `syncedAt` instead of the
+   * next tick: a write whose transaction began at that earlier server time
+   * and only commits now, as Postgres stamps `synced_at` with the transaction
+   * start. The tick still advances, so later writes are later. Null means the
+   * next tick, as a plain push.
+   */
+  async pushPracticeDaysAt(records: readonly PracticeDayRecord[], userId: string, syncedAt: number | null): Promise<void> {
+    const data = await this.begin("pushPracticeDays", userId);
+    const tick = ++this.syncTick;
+    for (const r of records) data.practiceDays.set(dayKey(r), { record: this.clamp(r), syncedAt: syncedAt ?? tick });
   }
 
   /**
@@ -143,12 +189,15 @@ export class FakeSyncBackend implements SyncBackend {
   }
 }
 
-function snapshot(data: UserData): SyncSnapshot {
+function snapshot(data: UserData, practiceSince: number | null, overlap: number): SyncSnapshot {
+  const days = [...data.practiceDays.values()].filter((d) => practiceSince === null || d.syncedAt > practiceSince - overlap);
   return {
     preferences: data.preferences ? { ...data.preferences } : null,
+    lastChart: data.lastChart ? { ...data.lastChart } : null,
     chartSettings: [...data.chartSettings.values()].map((r) => ({ ...r })),
     favourites: [...data.favourites.values()].map((r) => ({ ...r })),
-    practiceSessions: [...data.practiceSessions.values()].map((r) => ({ ...r })),
+    practiceDays: days.map((d) => ({ ...d.record })),
+    practiceCursor: days.length ? Math.max(...days.map((d) => d.syncedAt)) : null,
   };
 }
 

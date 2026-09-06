@@ -31,4 +31,14 @@ describe("ChartScreen favourite", () => {
     act(() => { applyRemoteFavourite(localStorage, { chartId: chart.id, favourite: true, updatedAt: Date.now() + 1 }); });
     expect(hearts().every((b) => b.getAttribute("aria-pressed") === "true")).toBe(true);
   });
+
+  it("offers the practice view from the header toolbar, beside the heart, and from the dock tools", () => {
+    render(<ChartScreen chart={chart} />);
+    const links = screen.getAllByRole("link", { name: "Practice history" });
+    expect(links).toHaveLength(2);
+    expect(links.every((a) => a.getAttribute("href") === `#/chart/${chart.id}/practice`)).toBe(true);
+    const toolbar = document.querySelector<HTMLElement>(".toolbar")!;
+    const order = Array.from(toolbar.children).map((el) => el.textContent);
+    expect(order.indexOf("Practice")).toBe(order.indexOf("Favourite") + 1);
+  });
 });

@@ -59,6 +59,13 @@ If a migration was pasted into the SQL editor by hand instead (the first one was
 
     supabase migration repair --status applied 0001
 
+Migration `0002_practice_days_last_chart.sql` goes with the slice 4 build, and the order matters:
+
+1. Apply 0002 to the hosted project first: `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0002`. It drops the unused `practice_sessions` table and the `last_chart_id` column, and creates `practice_days` (one row per user, chart, day and device) and `last_chart`. It touches no data because none exists yet.
+2. Only then deploy the app build that contains slice 4. That build reads and writes `practice_days` and `last_chart` as soon as someone signs in.
+
+If the build goes live before the migration, a signed-in device's sync shows an error and retries with backoff until the tables exist; nothing is lost, the queue waits on the device. Playback and everything signed out are unaffected either way. Do not deploy the build and then leave the migration for later.
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.

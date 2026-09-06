@@ -14,6 +14,23 @@ export function sortCharts(charts: Chart[]): Chart[] {
 
 export const CHARTS: Chart[] = sortCharts(Object.values(files));
 
+/** When a chart was last practised: its latest practice day and when that day's last pass completed. */
+export interface LastPractice { day: string; lastAt: number }
+
+/**
+ * The "Recently practised" order: charts practised most recently first (by
+ * day, then by the last pass within the day), and charts never practised after
+ * them in the order they came. The sort is stable, so the default order holds
+ * among charts with no history.
+ */
+export function sortByRecentPractice(charts: Chart[], latest: ReadonlyMap<string, LastPractice>): Chart[] {
+  return [...charts].sort((a, b) => {
+    const la = latest.get(a.id), lb = latest.get(b.id);
+    if (la && lb) return lb.day.localeCompare(la.day) || lb.lastAt - la.lastAt;
+    return la ? -1 : lb ? 1 : 0;
+  });
+}
+
 export const findChart = (charts: Chart[], id: string): Chart | undefined => charts.find((c) => c.id === id);
 
 const KIND_LABEL: Record<string, string> = {
