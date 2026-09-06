@@ -30,6 +30,8 @@ pnpm --filter @barline/web dev     # http://localhost:5173
 pnpm --filter @barline/web build
 ```
 
+The package names differ on purpose: the engraver is `barline-engrave`, unscoped because it is meant to be published on its own under the MIT licence, while `@barline/chart-schema` and `@barline/web` belong to this repository. Use those exact names with `--filter`.
+
 Python, from `services/api`:
 
 ```

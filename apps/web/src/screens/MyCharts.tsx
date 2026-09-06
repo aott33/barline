@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import type { PrivateChartRecord } from "../sync/backend";
 import { chartMeta } from "../charts";
-import { chartHref } from "../route";
+import { chartHref, editHref } from "../route";
 import { MY_CHARTS_CAP, countMyCharts, createMyChart, deleteMyChart, listMyCharts } from "../myCharts";
 import { loadFavourites, safeStorage, subscribeSettings } from "../settings";
-import { ChevronRightIcon, PlusIcon, TrashIcon } from "../icons";
+import { ChevronRightIcon, PencilIcon, PlusIcon, TrashIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
 
 /**
@@ -14,8 +14,10 @@ import { FavouriteButton } from "./FavouriteButton";
  * by id.
  *
  * New chart makes a starting point (one bar of 4/4 with hi-hat eighths) and
- * opens it; the editor that turns it into a beat is the next story. Delete
- * asks first, in the row itself, so a mis-tap on a phone costs nothing.
+ * opens it in the editor, so the fastest beat is six taps: New chart, kick on
+ * 1 and 3, snare on 2 and 4, Save. Every row has an Edit action back into the
+ * editor. Delete asks first, in the row itself, so a mis-tap on a phone costs
+ * nothing.
  */
 
 /** The charts on this device, re-read whenever one is written here or arrives from the account. */
@@ -65,7 +67,7 @@ export function MyCharts({ charts, focus = false }: { charts: PrivateChartRecord
       return;
     }
     setNote(null);
-    location.hash = chartHref(record.id).slice(1);
+    location.hash = editHref(record.id).slice(1);
   };
   const remove = (id: string) => {
     deleteMyChart(safeStorage(), id);
@@ -103,6 +105,9 @@ export function MyCharts({ charts, focus = false }: { charts: PrivateChartRecord
                     <span className="list__title">{record.title}</span>
                     <Meta record={record} />
                   </span>
+                </a>
+                <a className="list__fav" href={editHref(record.id)} aria-label={`Edit ${record.title}`} title="Edit">
+                  <PencilIcon />
                 </a>
                 <FavouriteButton chartId={record.id} favourite={favourites.has(record.id)} className="list__fav" />
                 <button type="button" className="list__fav" aria-label={`Delete ${record.title}`} title="Delete" onClick={() => setConfirming(record.id)}>

@@ -82,12 +82,74 @@ The rule: nothing under `apps/web/src/playback/` imports the sync module, and no
 
 ## The web app shell
 
-- Routing: a hash router in `route.ts`. `#/` is the library, `#/my-charts` the library opened on My charts, `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history, `#/account` the account screen. A chart id is looked up in the catalogue first and then in the drummer's own charts, so both open on the same screen with the same tools. A landing page for first visits is described in `docs/landing-page-brief.md`. `main.tsx` completes a sign-in link before the router runs so tokens never reach it.
-- Screens in `screens/`: `Library` (search, filters, sort by level or recently practised, the Continue card), `MyCharts` (the drummer's own charts above the catalogue, New chart, delete with a confirming tap), `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts), `PracticeScreen` (days, passes, tempo range) and `Account`.
+- Routing: a hash router in `route.ts`. `#/` is the library, `#/my-charts` the library opened on My charts, `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history, `#/chart/<id>/edit` the editor for one of your own charts, `#/account` the account screen. A chart id is looked up in the catalogue first and then in the drummer's own charts, so both open on the same screen with the same tools. A landing page for first visits is described in `docs/landing-page-brief.md`. `main.tsx` completes a sign-in link before the router runs so tokens never reach it.
+- Screens in `screens/`: `Library` (search, filters, sort by level or recently practised, the Continue card), `MyCharts` (the drummer's own charts above the catalogue, New chart, Edit, delete with a confirming tap), `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts), `PracticeScreen` (days, passes, tempo range) and `Account`. The editor is its own folder, `editor/`, described below.
 - The catalogue is `charts.ts`: every `*.chart.json` under `packages/chart-schema/fixtures`, picked up at build time with `import.meta.glob`.
 - Settings live in `settings.ts` as small validated stores over localStorage. Account records, which sync: `barline.settings.v2` (per chart: bpm, loop, count mode, count-in, counts, bar numbers), `barline.prefs.v2` (guide level), `barline.lastchart.v1`, `barline.favourites.v1`, `barline.practice.v1`. The device record, which never leaves the device: `barline.device.v1` (drum labels, play side, keep awake, the device id, the last account). Every read goes through a validator that drops bad fields one by one and never throws, and the same validators check rows arriving from the account.
 - The charts a drummer writes live in `myCharts.ts` over `barline.charts.v1`, one entry per chart id, on the same pattern: validated on read (the shape and the engraver's eight rules), stamped only on a content change, deleted softly by `deletedAt`, capped at 200 like the account, and working signed out.
 - Every save fires a `SettingsChange` event with a `source` of `local`, `remote` or `import`. Screens re-read on remote changes (a chart screen waits until playback stops); the sync queue sends local and import changes.
+
+## The editor
+
+The chart editor (`apps/web/src/editor/`, story M3-4) is a grid of taps that
+writes a chart. It splits in two: a pure model with no React in it, and the
+screen around it.
+
+- `grid.ts` is the model. A `Grid` is `rows` (drum ids, top to bottom in staff
+  order) and `bars`, each bar `{ resolution: "1/8" | "1/16", label?, cells }`
+  with one cell per row per slot, a cell being `{ on, art }`. `GridMeta` is
+  everything in a chart that is not its bars. `gridFromChart(chart)` reads a
+  chart in or says why it cannot; `chartFromGrid(grid, meta)` writes one back.
+  Every position and length inside is a `Frac` from the engraver, so nothing
+  in musical time is a float.
+- The rows a beginner needs are crash, hi-hat, high tom, snare, floor tom and
+  kick, which is six rows in portrait at a 36px cell. The hi-hat row switches
+  between hi-hat and ride, since a beginner plays one or the other. A chart
+  that already carries another drum (a hi-hat foot, say) gets an extra row in
+  staff order, so reading one in never drops a note.
+- `EditorScreen.tsx` holds the document (the grid and the chart's own fields)
+  in an undo stack fifty deep (`history.ts`), rebuilds the chart on every tap,
+  and draws it with the same `ChartView` the chart screen uses. Play is the
+  same transport. Save goes through `saveMyChart`, so the editor writes
+  exactly what the store validates: the shape and the engraver's eight rules.
+- `GridPad.tsx` is the pad: a block per bar, cells never under 36px, a bar of
+  sixteenths scrolling sideways rather than shrinking, a tap to toggle and a
+  400ms long press for the marks menu. Undo, Redo, Play and Save are pinned in
+  the bottom third, under the thumb.
+- The subset the first cut edits is single voice, stems up, 4/4, eighths or
+  sixteenths. Accent, open hi-hat and closed hi-hat are in the palette; a
+  ghost, a flam or a cross-stick already in a chart is kept on the way in and
+  on the way out but is not offered. A chart with two voices, tuplets,
+  sticking, tremolo, ties, another meter or a mark outside that set opens
+  read-only with one line: "This chart uses notation the editor cannot edit
+  yet", naming the reason.
+
+### The grid to chart rule
+
+This is the whole of how a grid of taps becomes written durations. The
+notation expert settled it; the tests in `grid.test.ts` are the table.
+
+Take the bar's onsets as exact rationals. A note runs to the next onset, but
+never past the end of its own beat, and never past the next half-beat boundary
+unless it starts on the beat or on the half beat. So on a sixteenth grid, from
+the beat you may write a sixteenth, an eighth, a dotted eighth or a quarter;
+from the "e" or the "a" only a sixteenth; from the "+" only a sixteenth or an
+eighth. A hit on the beat followed by a hit on the "a" is a dotted eighth. A
+hit on the "e" followed by nothing until beat 2 is a sixteenth plus an eighth
+rest, not a dotted eighth.
+
+What is left over is filled with the fewest rests obeying the same boundaries,
+largest first, left to right: an empty beat is one quarter rest, never a half
+rest joining two beats; a wholly empty bar is a single whole rest. On an
+eighth grid the same rule yields eighths, quarters and eighth or quarter rests
+only.
+
+Reading a chart in and writing it back out is the identity for everything the
+editor can hold. The round trip is pinned to `teacher-beats.chart.json` and
+nine catalogue charts, and every chart the editor produces passes
+`validateChart`. Bar fields the editor has no control for (the text above a
+bar, `simile`, the repeat marks, an ending) travel through untouched, and a
+note order a chart wrote that is not staff order is kept as it was.
 
 ## Accounts and sync
 

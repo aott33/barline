@@ -221,8 +221,8 @@ export function clearMyCharts(storage: StorageLike | null | undefined): void {
 
 /** The title a new chart starts with. The editor (M3-4) is where it gets a name of its own. */
 export const NEW_CHART_TITLE = "New chart";
-/** The tempo a new chart starts at: a beginner's counting speed, in the middle of the dial. */
-export const NEW_CHART_BPM = 90;
+/** The tempo a new chart starts at: the speed the teacher writes a first beat at, and the editor's default (M3-4). */
+export const NEW_CHART_BPM = 80;
 
 /** A fresh chart id: a UUID where the platform offers one, otherwise a UUID-shaped random string, because the column is a uuid. */
 export function newChartId(): string {

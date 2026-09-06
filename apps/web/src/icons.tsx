@@ -70,6 +70,11 @@ export const PlusIcon = () => (
 );
 
 /** A waste bin: delete one of your own charts. */
+/** A pencil: the way into the editor. */
+export const PencilIcon = () => (
+  <svg {...base}><path d="M4 20h4l10-10a2.83 2.83 0 0 0-4-4L4 16v4Z" /><path d="M13.5 6.5l4 4" /></svg>
+);
+
 export const TrashIcon = () => (
   <svg {...base}><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
 );
