@@ -1,4 +1,4 @@
-import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, listChartRecords, listFavouriteRecords, listPracticeDays, localDay as localDayOf, readChartRecord, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
+import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, applyRemotePreferences, listChartRecords, listFavouriteRecords, listPracticeDays, readChartRecord, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPreferencesRecord, subscribeSettings, type Clock, type SettingsChange, type StorageLike } from "../settings";
 import type { AuthBackend, AuthUser } from "./auth";
 import { SyncError, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { backoffDelay, batches, dropStale, enqueue, entriesFor, entryKey, failurePlan, readOutbox, readPracticeCursors, reconcile, reconcilePracticeDays, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry, type PracticeCursors, type PushBatch } from "./engine";
@@ -18,11 +18,14 @@ import type { AccountActions, AccountState } from "./useAccount";
  * local ones that are newer, and pushes again. Signed out, nothing runs and
  * no backend call is made.
  *
- * Practice days are the exception to latest write wins: a queued practice
- * row waits for the pull, is merged with the account's copy, and the merged
- * row is what goes up. The pull itself asks only for practice days synced
- * after the last one this device saw (a cursor kept per user beside the
- * outbox); the first pull after a sign-in asks for all of them.
+ * Practice rows are the exception to latest write wins: a queued practice
+ * row (this device's, for one chart and day) waits for the pull, is merged
+ * with the account's copy of the same row, and the merged row is what goes
+ * up. The pull itself asks only for practice rows synced after the last one
+ * this device saw (a cursor kept per user beside the outbox); the first pull
+ * after a sign-in asks for all of them, and the cursor is forgotten whenever
+ * the user on this device changes, since rows recorded meanwhile were never
+ * queued for that account.
  *
  * A flush is a chain of awaits, and the user can change under it: another
  * tab signs out, or a second person signs in on the same device. Every
@@ -183,8 +186,22 @@ export function createAccountController(deps: ControllerDeps): AccountController
 
   // Sign-in state.
 
+  /**
+   * Forgets a user's practice cursor, so their next sign-in pulls every
+   * practice row again. Called when they sign out and when someone else
+   * signs in over them: rows recorded on this device meanwhile were never
+   * queued for their account, so only a full pull lets the two meet.
+   */
+  function forgetCursor(userId: string | undefined): void {
+    if (!userId || !(userId in cursors)) return;
+    const { [userId]: _gone, ...rest } = cursors;
+    cursors = rest;
+    persist();
+  }
+
   function becomeSignedIn(user: AuthUser): void {
     if (state.status === "signed_in" && state.user?.id === user.id) return;
+    if (state.user && state.user.id !== user.id) forgetCursor(state.user.id);
     generation += 1;
     reconciled = false;
     refused.clear();
@@ -203,12 +220,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     debounce = retry = null;
     attempt = 0;
     reconciled = false;
-    // The next sign-in pulls every practice day again: days recorded while signed out have to meet the account's copies.
-    if (state.user && state.user.id in cursors) {
-      const { [state.user.id]: _gone, ...rest } = cursors;
-      cursors = rest;
-      persist();
-    }
+    forgetCursor(state.user?.id);
     set({ status: "signed_out", user: null, error, sync: "off", lastSyncedAt: null });
   }
 
@@ -230,9 +242,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
       case "global": { const r = readPreferencesRecord(storage); return r && { type: "preferences", userId, record: r }; }
       case "lastChart": { const r = readLastChartRecord(storage); return r && { type: "lastChart", userId, record: r }; }
       case "practice": {
-        // Today's row for the chart is the one that just grew; the change does not name the day, so the newest row is it.
-        const today = readPracticeDay(storage, change.chartId, localDayOf(clock()));
-        return today && { type: "practice", userId, record: today };
+        // The change names the exact row (chart, day, device), so a pass recorded just before midnight is queued under its own day.
+        const r = readPracticeDay(storage, change.chartId, change.day, change.deviceId);
+        return r && { type: "practice", userId, record: r };
       }
     }
   }
@@ -318,9 +330,11 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * push it on every flush), and any queued write for that slot goes with
    * it. Stale queued writes are dropped.
    *
-   * Practice days are merged instead: the union of both sides is stored here
+   * Practice rows are merged instead: the union of both sides is stored here
    * and, when the account's copy was missing something, queued to go up. The
-   * cursor moves to the newest practice day the pull returned.
+   * cursor moves to the newest practice row the pull returned, but only once
+   * every returned row is in storage: a row that could not be written (full
+   * or disabled storage) must be pulled again next time, not skipped past.
    */
   function applyRemote(userId: string, remote: SyncSnapshot, full: boolean): void {
     const local = { preferences: readPreferencesRecord(storage), lastChart: readLastChartRecord(storage), chartSettings: listChartRecords(storage), favourites: listFavouriteRecords(storage) };
@@ -334,7 +348,9 @@ export function createAccountController(deps: ControllerDeps): AccountController
     for (const r of plan.adopt.chartSettings) applyRemoteChartSettings(storage, r, clock, { force: true });
     for (const r of plan.adopt.favourites) applyRemoteFavourite(storage, r, { force: true });
     const practice = reconcilePracticeDays(listPracticeDays(storage), remote.practiceDays, full);
-    for (const r of practice.apply) applyRemotePracticeDay(storage, r);
+    // Every row in `apply` adds something to the store, so a false here is a write that failed, not a row already held.
+    let stored = true;
+    for (const r of practice.apply) stored = applyRemotePracticeDay(storage, r) && stored;
     const { stale } = dropStale(entriesFor(outbox, userId), remote);
     outbox = withoutEntries(outbox, stale);
     const queue = (entry: OutboxEntry) => {
@@ -345,7 +361,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     for (const r of plan.push.chartSettings) queue({ type: "chart", userId, record: r });
     for (const r of plan.push.favourites) queue({ type: "favourite", userId, record: r });
     for (const r of practice.push) queue({ type: "practice", userId, record: r });
-    if (remote.practiceCursor !== null) cursors = { ...cursors, [userId]: Math.max(cursors[userId] ?? 0, remote.practiceCursor) };
+    if (remote.practiceCursor !== null && stored) cursors = { ...cursors, [userId]: Math.max(cursors[userId] ?? 0, remote.practiceCursor) };
     persist();
   }
 

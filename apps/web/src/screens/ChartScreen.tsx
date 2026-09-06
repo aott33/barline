@@ -74,7 +74,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
   useWakeLock(prefs.keepAwake && transport.state.playing);
-  // Every pass the loop plays through to the end goes into today's practice row for this chart.
+  // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
   usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits

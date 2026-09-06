@@ -25,19 +25,19 @@ export type Outbox = readonly OutboxEntry[];
 
 export const EMPTY_OUTBOX: Outbox = [];
 
-/** The slot an entry occupies: preferences and the last chart have one each, chart settings and favourites one per chart, practice one per chart and day. */
+/** The slot an entry occupies: preferences and the last chart have one each, chart settings and favourites one per chart, practice one per chart, day and device. */
 export function entryKey(entry: OutboxEntry): string {
   switch (entry.type) {
     case "preferences": return "preferences";
     case "lastChart": return "lastChart";
     case "chart": return `chart:${entry.record.chartId}`;
     case "favourite": return `favourite:${entry.record.chartId}`;
-    case "practice": return `practice:${entry.record.chartId}:${entry.record.day}`;
+    case "practice": return `practice:${entry.record.chartId}:${entry.record.day}:${entry.record.deviceId}`;
   }
 }
 
-/** The slot a practice day occupies, for maps keyed by chart and day. */
-export const practiceKey = (r: { chartId: string; day: string }) => `${r.chartId}\n${r.day}`;
+/** The slot a practice row occupies, for maps keyed by chart, day and device. */
+export const practiceKey = (r: { chartId: string; day: string; deviceId: string }) => `${r.chartId}\n${r.day}\n${r.deviceId}`;
 
 /**
  * Adds an entry, coalescing with the one already in its slot for the same
@@ -180,9 +180,9 @@ export function sameLastChartContent(a: LastChartRecord, b: LastChartRecord): bo
   return a.chartId === b.chartId;
 }
 
-/** Whether the account's copy of a practice day already holds everything in `mine`: merging `mine` in would change nothing. */
+/** Whether the account's copy of a practice row already holds everything in `mine`: the same chart, day and device, and merging `mine` in would change nothing. Another device's row never covers this one. */
 export function coversPracticeDay(theirs: PracticeDayRecord, mine: PracticeDayRecord): boolean {
-  return samePracticeContent(mergePracticeDays(theirs, mine), theirs);
+  return practiceKey(theirs) === practiceKey(mine) && samePracticeContent(mergePracticeDays(theirs, mine), theirs);
 }
 
 export function sameFavouriteContent(a: FavouriteRecord, b: FavouriteRecord): boolean {
@@ -266,14 +266,16 @@ export function reconcile(local: LocalStore, remote: SyncSnapshot): ReconcilePla
 }
 
 /**
- * Practice days are not latest write wins: both sides end up holding the
- * merge. For each remote day, the merge with the local day (or the remote
- * day itself when the device never saw it) is applied locally when it adds
- * something to the local copy and pushed when it adds something to the
- * account's. On a full pull (no cursor) the account holds every day, so a
- * local day the pull did not return is the account's first sight of it and
- * goes up; on a pull from a cursor an absent day means nothing and only
- * queued writes carry local changes.
+ * Practice rows are not latest write wins: both sides end up holding the
+ * merge. Rows are per chart, day and device, so a remote row only ever meets
+ * the local copy of the same device's row; rows of other devices are stored
+ * beside this device's and never merged with it. For each remote row, the
+ * merge with the local copy (or the remote row itself when the device never
+ * saw it) is applied locally when it adds something to the local copy and
+ * pushed when it adds something to the account's. On a full pull (no cursor)
+ * the account holds every row, so a local row the pull did not return is the
+ * account's first sight of it and goes up; on a pull from a cursor an absent
+ * row means nothing and only queued writes carry local changes.
  */
 export function reconcilePracticeDays(local: readonly PracticeDayRecord[], remote: readonly PracticeDayRecord[], full: boolean): { apply: PracticeDayRecord[]; push: PracticeDayRecord[] } {
   const apply: PracticeDayRecord[] = [], push: PracticeDayRecord[] = [];
@@ -295,8 +297,9 @@ export function reconcilePracticeDays(local: readonly PracticeDayRecord[], remot
  * already has a later (or equal) copy of, which would only push an old write
  * over a newer one. Used when a user signs in with entries that waited on
  * this device. An entry that says what the account already says is stale
- * too: sending it again would only move the server stamp. A practice day is
- * stale when the account's copy already covers it, whatever the stamps.
+ * too: sending it again would only move the server stamp. A practice row is
+ * stale when the account's copy of that device's row already covers it,
+ * whatever the stamps.
  */
 export function dropStale(entries: readonly OutboxEntry[], remote: SyncSnapshot): { keep: OutboxEntry[]; stale: OutboxEntry[] } {
   const charts = new Map(remote.chartSettings.map((r) => [r.chartId, r] as const));

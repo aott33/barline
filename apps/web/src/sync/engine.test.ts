@@ -13,8 +13,9 @@ const chart = (chartId: string, bpm: number, updatedAt: number): ChartSettingsRe
 const prefs = (guideLevel: number, updatedAt: number): PreferencesRecord => ({ guideLevel, updatedAt });
 const last = (chartId: string, updatedAt: number): LastChartRecord => ({ chartId, updatedAt });
 const fav = (chartId: string, favourite: boolean, updatedAt: number): FavouriteRecord => ({ chartId, favourite, updatedAt });
+/** A practice row of device "d1" unless `over` names another. */
 const day = (chartId: string, d: string, passes: number, over: Partial<PracticeDayRecord> = {}): PracticeDayRecord =>
-  ({ chartId, day: d, passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000, ...over });
+  ({ chartId, day: d, deviceId: "d1", passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000, ...over });
 const empty: SyncSnapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 const A = "user-a", B = "user-b";
@@ -23,11 +24,11 @@ const e = {
   last: (userId: string, id: string, at: number): OutboxEntry => ({ type: "lastChart", userId, record: last(id, at) }),
   chart: (userId: string, id: string, bpm: number, at: number): OutboxEntry => ({ type: "chart", userId, record: chart(id, bpm, at) }),
   fav: (userId: string, id: string, on: boolean, at: number): OutboxEntry => ({ type: "favourite", userId, record: fav(id, on, at) }),
-  day: (userId: string, id: string, d: string, passes: number): OutboxEntry => ({ type: "practice", userId, record: day(id, d, passes) }),
+  day: (userId: string, id: string, d: string, passes: number, over: Partial<PracticeDayRecord> = {}): OutboxEntry => ({ type: "practice", userId, record: day(id, d, passes, over) }),
 };
 
 describe("outbox coalescing", () => {
-  it("keeps one slot for preferences and the last chart, one per chart for settings and favourites, one per chart and day for practice", () => {
+  it("keeps one slot for preferences and the last chart, one per chart for settings and favourites, one per chart, day and device for practice", () => {
     let q: Outbox = [];
     q = enqueue(q, e.prefs(A, 50, 1));
     q = enqueue(q, e.prefs(A, 60, 2));
@@ -41,12 +42,14 @@ describe("outbox coalescing", () => {
     q = enqueue(q, e.day(A, "c1", "2026-09-01", 1));
     q = enqueue(q, e.day(A, "c1", "2026-09-02", 1));
     q = enqueue(q, e.day(A, "c1", "2026-09-01", 2));
-    expect(q.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "chart:c2", "favourite:c1", "practice:c1:2026-09-01", "practice:c1:2026-09-02"]);
+    q = enqueue(q, e.day(A, "c1", "2026-09-01", 9, { deviceId: "d2" })); // another device's row for the same day: its own slot
+    expect(q.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "chart:c2", "favourite:c1", "practice:c1:2026-09-01:d1", "practice:c1:2026-09-02:d1", "practice:c1:2026-09-01:d2"]);
     expect(q[0]!.record).toEqual(prefs(60, 2));
     expect((q[1]!.record as LastChartRecord).chartId).toBe("c2");
     expect((q[2]!.record as ChartSettingsRecord).bpm).toBe(104);
     expect((q[4]!.record as FavouriteRecord).favourite).toBe(false);
     expect((q[5]!.record as PracticeDayRecord).passes).toBe(2); // ten passes on one day are one row
+    expect((q[7]!.record as PracticeDayRecord).passes).toBe(9);
   });
 
   it("coalesces per user: the same chart for two users is two entries, and each user sees only their own", () => {
@@ -117,6 +120,7 @@ describe("outbox persistence", () => {
       { type: "lastChart", userId: A, record: { chartId: null, updatedAt: 1 } },
       { type: "favourite", userId: A, record: { chartId: "c1", favourite: "yes", updatedAt: 1 } },
       { type: "practice", userId: A, record: { ...day("c1", "2026-09-01", 1), bpmHigh: 60 } },
+      { type: "practice", userId: A, record: { ...day("c1", "2026-09-01", 1), deviceId: "" } },
       { type: "session", userId: A, record: {} },
       "nonsense",
       null,
@@ -190,24 +194,25 @@ describe("latest write wins", () => {
     expect(plan.apply).toEqual({ preferences: null, lastChart: null, chartSettings: [], favourites: [] });
   });
 
-  it("drops queued writes the account already has a later or equal copy of, and practice days it already covers", () => {
+  it("drops queued writes the account already has a later or equal copy of, and practice rows the same device's account copy already covers", () => {
     const remote: SyncSnapshot = { ...empty, preferences: prefs(1, 10), lastChart: last("c1", 10), chartSettings: [chart("c1", 60, 10)], favourites: [fav("c1", true, 10)], practiceDays: [day("c1", "2026-09-01", 5)] };
-    const entries = [e.prefs(A, 2, 9), e.prefs(A, 3, 11), e.last(A, "c2", 9), e.last(A, "c2", 11), e.chart(A, "c1", 100, 10), e.chart(A, "c1", 100, 11), e.chart(A, "c2", 100, 1), e.fav(A, "c1", false, 9), e.fav(A, "c2", true, 1), e.day(A, "c1", "2026-09-01", 3), e.day(A, "c1", "2026-09-01", 6), e.day(A, "c1", "2026-09-02", 1)];
+    const entries = [e.prefs(A, 2, 9), e.prefs(A, 3, 11), e.last(A, "c2", 9), e.last(A, "c2", 11), e.chart(A, "c1", 100, 10), e.chart(A, "c1", 100, 11), e.chart(A, "c2", 100, 1), e.fav(A, "c1", false, 9), e.fav(A, "c2", true, 1), e.day(A, "c1", "2026-09-01", 3), e.day(A, "c1", "2026-09-01", 6), e.day(A, "c1", "2026-09-02", 1), e.day(A, "c1", "2026-09-01", 1, { deviceId: "d2" })];
     const { keep, stale } = dropStale(entries, remote);
-    expect(stale.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "favourite:c1", "practice:c1:2026-09-01"]);
+    expect(stale.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "favourite:c1", "practice:c1:2026-09-01:d1"]);
     expect(stale.map((x) => (x.type === "practice" ? x.record.passes : x.record.updatedAt))).toEqual([9, 9, 10, 9, 3]);
-    expect(keep.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "chart:c2", "favourite:c2", "practice:c1:2026-09-01", "practice:c1:2026-09-02"]);
+    // Another device's row is never covered by d1's, however small: a different record.
+    expect(keep.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "chart:c2", "favourite:c2", "practice:c1:2026-09-01:d1", "practice:c1:2026-09-02:d1", "practice:c1:2026-09-01:d2"]);
   });
 
   it("drops a queued write that says what the account already says, whatever its stamp", () => {
     const remote: SyncSnapshot = { ...empty, preferences: prefs(1, 10), lastChart: last("c1", 10), chartSettings: [chart("c1", 60, 10)], favourites: [fav("c1", true, 10)], practiceDays: [day("c1", "2026-09-01", 5, { updatedAt: 10 })] };
     const { keep, stale } = dropStale([e.prefs(A, 1, 99), e.last(A, "c1", 99), e.chart(A, "c1", 60, 99), e.chart(A, "c1", 61, 99), e.fav(A, "c1", true, 99), { type: "practice", userId: A, record: day("c1", "2026-09-01", 5, { updatedAt: 99 }) }], remote);
-    expect(stale.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "favourite:c1", "practice:c1:2026-09-01"]);
+    expect(stale.map(entryKey)).toEqual(["preferences", "lastChart", "chart:c1", "favourite:c1", "practice:c1:2026-09-01:d1"]);
     expect(keep.map((x) => (x.type === "chart" ? x.record.bpm : null))).toEqual([61]);
   });
 });
 
-describe("practice days merge instead of replacing", () => {
+describe("practice rows merge per device instead of replacing", () => {
   const sept1 = "2026-09-01", sept2 = "2026-09-02";
 
   it("covers: the account's copy holds everything in mine when merging mine in changes nothing", () => {
@@ -217,6 +222,26 @@ describe("practice days merge instead of replacing", () => {
     expect(coversPracticeDay(theirs, day("c1", sept1, 6))).toBe(false);          // more passes
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLow: 76 }))).toBe(false); // a lower tempo
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLast: 88, lastAt: 9_000 }))).toBe(false); // a later last pass
+    expect(coversPracticeDay(theirs, day("c1", sept1, 1, { deviceId: "d2" }))).toBe(false); // another device's row, however small
+  });
+
+  it("keeps two devices' rows for the same day apart: each is applied or pushed on its own, never merged into one", () => {
+    const mine = day("c1", sept1, 3, { deviceId: "me", bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: 1_000 });
+    const theirs = day("c1", sept1, 5, { deviceId: "other", bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: 2_000 });
+    for (const [local, remote] of [[mine, theirs], [theirs, mine]] as const) {
+      const plan = reconcilePracticeDays([local], [remote], true);
+      expect(plan.apply).toEqual([remote]);   // stored beside the local row, as it came
+      expect(plan.push).toEqual([local]);     // the account lacks the local device's row entirely
+      expect(plan.apply[0]!.passes + local.passes).toBe(8); // what the screen will show: 5 and 3
+      expect(reconcilePracticeDays([local], [remote], false)).toEqual({ apply: [remote], push: [] });
+    }
+    // Both rows already on both sides: nothing to do, in either order.
+    expect(reconcilePracticeDays([mine, theirs], [theirs, mine], true)).toEqual({ apply: [], push: [] });
+    // The same device's row on both sides still merges, and a re-pushed identical copy is a no-op.
+    expect(reconcilePracticeDays([mine], [mine], true)).toEqual({ apply: [], push: [] });
+    const grown = { ...mine, passes: 4, lastAt: 3_000 };
+    expect(reconcilePracticeDays([grown], [mine], false)).toEqual({ apply: [], push: [grown] });
+    expect(reconcilePracticeDays([mine], [grown], false)).toEqual({ apply: [grown], push: [] });
   });
 
   it("applies the merge where the local copy lacks something, pushes it where the account's copy does, and on a full pull pushes local-only days", () => {

@@ -43,7 +43,7 @@ const lib = vi.hoisted(() => {
 });
 vi.mock("@supabase/supabase-js", () => ({ createClient: lib.createClient }));
 
-import { AUTH_STORAGE_KEY, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, supabaseServices } from "./supabaseBackend";
+import { AUTH_STORAGE_KEY, PRACTICE_PULL_OVERLAP_MS, chartFromRow, favouriteFromRow, lastChartFromRow, practiceDayFromRow, preferencesFromRow, supabaseServices } from "./supabaseBackend";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...initial };
@@ -56,8 +56,8 @@ const services = (storage: StorageLike | null) => supabaseServices({ url: `https
 
 const chart = { chartId: "c1", bpm: 90, loop: null, countMode: "off" as const, countIn: true, counts: false, barNumbers: true, updatedAt: 1_700_000_000_000 };
 
-const dayRecord = { chartId: "c1", day: "2026-09-01", passes: 4, seconds: 120, bpmLow: 80, bpmHigh: 88, bpmLast: 84, lastAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 };
-const dayRow = { user_id: "u1", chart_id: "c1", day: "2026-09-01", passes: 4, seconds: 120, bpm_low: 80, bpm_high: 88, bpm_last: 84, last_at: "2023-11-14T22:13:20.000Z", updated_at: "2023-11-14T22:13:20.000Z", synced_at: "2023-11-14T22:13:21.000Z" };
+const dayRecord = { chartId: "c1", day: "2026-09-01", deviceId: "dev-1", passes: 4, seconds: 120, bpmLow: 80, bpmHigh: 88, bpmLast: 84, lastAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 };
+const dayRow = { user_id: "u1", chart_id: "c1", day: "2026-09-01", device_id: "dev-1", passes: 4, seconds: 120, bpm_low: 80, bpm_high: 88, bpm_last: 84, last_at: "2023-11-14T22:13:20.000Z", updated_at: "2023-11-14T22:13:20.000Z", synced_at: "2023-11-14T22:13:21.000Z" };
 
 beforeEach(() => {
   lib.state.session = null;
@@ -116,13 +116,13 @@ describe("pushes name their user", () => {
     expect(lib.from).toHaveBeenCalledTimes(1);
   });
 
-  it("upserts practice days on their chart and day, and the last chart on its own table", async () => {
+  it("upserts practice days on their chart, day and device, and the last chart on its own table", async () => {
     lib.state.session = { user: { id: "u1" } };
     const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
     await data.pushPracticeDays([dayRecord], "u1");
     await data.pushLastChart({ chartId: "c1", updatedAt: 1_700_000_000_000 }, "u1");
     await data.pushPreferences({ guideLevel: 50, updatedAt: 1_700_000_000_000 }, "u1");
-    expect(lib.state.upserts[0]).toMatchObject({ table: "practice_days", options: { onConflict: "user_id,chart_id,day" } });
+    expect(lib.state.upserts[0]).toMatchObject({ table: "practice_days", options: { onConflict: "user_id,chart_id,day,device_id" } });
     const { synced_at: _server, ...sent } = dayRow;
     expect((lib.state.upserts[0]!.rows as unknown[])[0]).toEqual(sent); // synced_at is the server's, never sent
     expect(lib.state.upserts[1]).toMatchObject({ table: "last_chart", rows: { user_id: "u1", chart_id: "c1", updated_at: "2023-11-14T22:13:20.000Z" }, options: { onConflict: "user_id" } });
@@ -132,7 +132,7 @@ describe("pushes name their user", () => {
 });
 
 describe("pulls", () => {
-  it("read every table, filter practice days by synced_at only when given a cursor, and hand back the newest synced_at as the next cursor", async () => {
+  it("read every table, filter practice days by synced_at a minute before the cursor when given one, and hand back the newest synced_at as the next cursor", async () => {
     lib.state.session = { user: { id: "u1" } };
     lib.state.rows = {
       preferences: [{ user_id: "u1", guide_level: 60, updated_at: "2023-11-14T22:13:20.000Z" }],
@@ -147,10 +147,33 @@ describe("pulls", () => {
     expect(all.practiceDays).toEqual([dayRecord, { ...dayRecord, chartId: "c2" }]); // the row with no chart id was dropped
     expect(all.practiceCursor).toBe(1_700_000_010_000); // the newest synced_at seen, dropped rows included
     const since = await data.pullAll({ practiceSince: 1_700_000_001_000 });
-    expect(lib.state.filters).toEqual([["practice_days", "synced_at", "2023-11-14T22:13:21.000Z"]]);
+    // The window: synced_at is the writing transaction's start time and the row shows at commit, so a pull between the two would
+    // move the cursor past the row; asking from a minute earlier costs nothing, since re-seeing a row merges to the same thing.
+    expect(PRACTICE_PULL_OVERLAP_MS).toBe(60_000);
+    expect(lib.state.filters).toEqual([["practice_days", "synced_at", "2023-11-14T22:12:21.000Z"]]);
     expect(since.practiceDays).toHaveLength(2); // the mock does not filter; the database does
+    expect(since.practiceCursor).toBe(1_700_000_010_000); // the cursor is the newest row seen, not the window's start
+    lib.state.filters.length = 0;
+    await data.pullAll({ practiceSince: 5_000 }); // a cursor inside the first minute never asks for a time before the epoch
+    expect(lib.state.filters).toEqual([["practice_days", "synced_at", "1970-01-01T00:00:00.000Z"]]);
     lib.state.rows.practice_days = [];
     expect((await data.pullAll({ practiceSince: null })).practiceCursor).toBeNull();
+  });
+
+  it("reads Postgres timestamps as PostgREST sends them: six fractional digits and an explicit offset", async () => {
+    lib.state.session = { user: { id: "u1" } };
+    const pg = "2026-09-06T05:00:21.123456+00:00";
+    const ms = Date.UTC(2026, 8, 6, 5, 0, 21, 123);
+    lib.state.rows = {
+      preferences: [{ user_id: "u1", guide_level: 60, updated_at: pg }],
+      practice_days: [{ ...dayRow, last_at: pg, updated_at: pg, synced_at: "2026-09-06T05:00:22.987654+00:00" }],
+    };
+    const { data } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
+    const all = await data.pullAll();
+    expect(all.preferences).toEqual({ guideLevel: 60, updatedAt: ms });
+    expect(all.practiceDays).toEqual([{ ...dayRecord, lastAt: ms, updatedAt: ms }]);
+    expect(all.practiceCursor).toBe(Date.UTC(2026, 8, 6, 5, 0, 22, 987));
+    expect(chartFromRow({ user_id: "u1", chart_id: "c1", bpm: 90, loop: null, count_mode: "off", count_in: true, counts: false, bar_numbers: true, updated_at: "2026-09-06T07:00:21.5+02:00" })?.updatedAt).toBe(Date.UTC(2026, 8, 6, 5, 0, 21, 500));
   });
 });
 
@@ -208,6 +231,8 @@ describe("rows from the database are validated like localStorage", () => {
     expect(practiceDayFromRow({ ...dayRow, passes: -1 })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, day: "01/09/2026" })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, chart_id: "" })).toBeNull();
+    expect(practiceDayFromRow({ ...dayRow, device_id: "" })).toBeNull();
+    expect(practiceDayFromRow({ ...dayRow, device_id: null as never })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, last_at: "not a date" })).toBeNull();
   });
 });

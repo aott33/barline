@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { chartHref } from "../route";
-import { localDay, readPracticeDays, safeStorage, subscribeSettings, type PracticeDayRecord } from "../settings";
+import { localDay, readPracticeDays, safeStorage, subscribeSettings, type PracticeDaySummary } from "../settings";
 import { ChevronLeftIcon } from "../icons";
 import { practiceLine, practiceTotal } from "./practiceFormat";
 
-/** One chart's practice days, newest first, re-read whenever the store changes from this device or the account. */
-function usePracticeDays(chartId: string): PracticeDayRecord[] {
+/** One chart's practice days, every device added up per day, newest first, re-read whenever the store changes from this device or the account. */
+function usePracticeDays(chartId: string): PracticeDaySummary[] {
   const [rows, setRows] = useState(() => readPracticeDays(safeStorage(), chartId));
   useEffect(() => {
     setRows(readPracticeDays(safeStorage(), chartId));
@@ -43,7 +43,7 @@ export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart:
         ) : (
           <div className="practice__empty">
             <p>Nothing recorded yet. Set a loop and press Play.</p>
-            <p className="muted">A pass counts when the loop plays through to the end.</p>
+            <p className="muted">Press Play. A pass counts each time the chart or the loop plays through to the end.</p>
           </div>
         )}
       </section>

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { LAST_CHART_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, isFavourite, loadGlobalSettings, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
+import { DEVICE_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, loadGlobalSettings, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
 import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
 import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
 
@@ -57,11 +57,11 @@ function fakeEvents(): EventsLike & { fire(type: string): void } {
 const defaults = defaultSettings(84, false);
 const EMAIL = "drummer@example.com";
 
-function harness(overrides: Partial<ControllerDeps> & { initial?: Record<string, string> } = {}) {
+function harness(overrides: Partial<ControllerDeps> & { initial?: Record<string, string>; start?: number } = {}) {
   const data = new FakeSyncBackend();
   const auth = new FakeAuthBackend(data);
   const storage = fakeStorage(overrides.initial);
-  const time = fakeTime();
+  const time = fakeTime(overrides.start);
   const windowEvents = fakeEvents();
   const documentEvents = fakeEvents();
   let isOnline = true, isVisible = true;
@@ -864,11 +864,14 @@ describe("last chart", () => {
 describe("practice days", () => {
   const T0 = 1_700_000_000_000;
   const day = localDay(T0);
+  /** This device, as the harness storage is seeded, and another device of the same account. */
+  const ME = "device-me", OTHER = "device-other";
+  const seeded = { [DEVICE_KEY]: JSON.stringify({ id: ME }) };
   const row = (over: Partial<PracticeDayRecord>): PracticeDayRecord =>
-    ({ chartId: "c1", day, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, lastAt: T0, updatedAt: T0, ...over });
+    ({ chartId: "c1", day, deviceId: OTHER, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, lastAt: T0, updatedAt: T0, ...over });
 
-  it("queues today's row per chart and day on each pass, holds it until the pull has merged the account's copy, then pushes the merged row", async () => {
-    const h = harness();
+  it("queues this device's row per chart and day on each pass, holds it until the pull has run, then pushes it beside the other device's row; the screen sees the sum", async () => {
+    const h = harness({ initial: seeded });
     h.controller.start();
     const user = await h.signIn();
     h.data.calls.length = 0;
@@ -881,31 +884,39 @@ describe("practice days", () => {
     recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: t }, h.time.clock);
     recordPass(h.storage, "c1", { seconds: 6, bpm: 88, at: t + 6_000 }, h.time.clock);
     recordPass(h.storage, "c2", { seconds: 4, bpm: 100, at: t }, h.time.clock);
-    expect(h.controller.outbox().map((e) => [e.type, e.userId, e.type === "practice" ? [e.record.chartId, e.record.passes] : null]))
-      .toEqual([["practice", user.id, ["c1", 2]], ["practice", user.id, ["c2", 1]]]);
+    expect(h.controller.outbox().map((e) => [e.type, e.userId, e.type === "practice" ? [e.record.chartId, e.record.deviceId, e.record.passes] : null]))
+      .toEqual([["practice", user.id, ["c1", ME, 2]], ["practice", user.id, ["c2", ME, 1]]]);
     expect(h.data.calls).toEqual([]);
     await h.time.advance(2_500);
-    // Pull first, never a blind upsert over the other device's row; then the merged rows go up.
+    // Pull first, then this device's rows go up; the other device's row is untouched.
     expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
     const today = localDay(t);
-    const merged = { chartId: "c1", day: today, passes: 5, seconds: 150, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 };
-    expect(readPracticeDay(h.storage, "c1", today)).toMatchObject(merged);
-    expect(h.data.rowsFor(user.id).practiceDays.find((r) => r.chartId === "c1")).toMatchObject(merged);
-    expect(h.data.rowsFor(user.id).practiceDays.find((r) => r.chartId === "c2")).toMatchObject({ passes: 1, seconds: 4, bpmLow: 100, bpmHigh: 100 });
+    const mine = { chartId: "c1", day: today, deviceId: ME, passes: 2, seconds: 12, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: t + 6_000 };
+    const theirs = { chartId: "c1", day: today, deviceId: OTHER, passes: 5, seconds: 150, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 };
+    expect(readPracticeDay(h.storage, "c1", today, ME)).toMatchObject(mine);
+    expect(readPracticeDay(h.storage, "c1", today, OTHER)).toMatchObject(theirs);
+    const server = h.data.rowsFor(user.id).practiceDays;
+    expect(server.find((r) => r.chartId === "c1" && r.deviceId === ME)).toMatchObject(mine);
+    expect(server.find((r) => r.chartId === "c1" && r.deviceId === OTHER)).toMatchObject(theirs);
+    expect(server.find((r) => r.chartId === "c2")).toMatchObject({ deviceId: ME, passes: 1, seconds: 4, bpmLow: 100, bpmHigh: 100 });
+    expect(server).toHaveLength(3);
+    // What the practice screen shows: 5 and 2 make 7, the widest range, the last tempo of the later pass.
+    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day: today, passes: 7, seconds: 162, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 }]);
     expect(h.controller.outbox()).toEqual([]);
   });
 
-  it("two devices recording the same day offline end up with the same merged row, whichever syncs first", async () => {
-    const mine = row({ passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0 + 1_000, updatedAt: T0 + 1_000 });
-    const theirs = row({ passes: 5, seconds: 60, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 5_000 });
-    const expected = { chartId: "c1", day, passes: 5, seconds: 90, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000 };
+  it("two devices recording the same day sum to 8 from 5 and 3, whichever syncs first, and the same device's row pushed again does not inflate", async () => {
+    const mine = row({ deviceId: ME, passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0 + 1_000, updatedAt: T0 + 1_000 });
+    const theirs = row({ deviceId: OTHER, passes: 5, seconds: 60, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 5_000 });
+    const summed = { chartId: "c1", day, passes: 8, seconds: 150, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000 };
     for (const [local, remote] of [[mine, theirs], [theirs, mine]] as const) {
-      const h = harness();
+      const h = harness({ initial: { [DEVICE_KEY]: JSON.stringify({ id: local.deviceId }) } });
       const changes: SettingsChange[] = [];
       const unsub = subscribeSettings((c) => { changes.push(c); });
       try {
         // Recorded on this device while signed out, as the pass recorder would write it.
-        h.storage.setItem("barline.practice.v1", JSON.stringify({ c1: { [day]: { passes: local.passes, seconds: local.seconds, bpmLow: local.bpmLow, bpmHigh: local.bpmHigh, bpmLast: local.bpmLast, lastAt: local.lastAt, updatedAt: local.updatedAt } } }));
+        const { chartId: _c, day: _d, deviceId: _v, ...fields } = local;
+        h.storage.setItem(PRACTICE_KEY, JSON.stringify({ c1: { [day]: { [local.deviceId]: fields } } }));
         h.data.signIn({ id: "u1", email: EMAIL });
         await h.data.pushPracticeDays([remote], "u1");
         h.data.signOut();
@@ -913,15 +924,26 @@ describe("practice days", () => {
         h.controller.start();
         h.auth.setUser({ id: "u1", email: EMAIL });
         await settle();
-        expect(readPracticeDay(h.storage, "c1", day)).toMatchObject(expected);
-        expect(h.data.rowsFor("u1").practiceDays).toHaveLength(1);
-        expect(h.data.rowsFor("u1").practiceDays[0]).toMatchObject(expected);
+        expect(readPracticeDays(h.storage, "c1")).toEqual([summed]);
+        expect(readPracticeDay(h.storage, "c1", day, local.deviceId)).toEqual(local);
+        expect(readPracticeDay(h.storage, "c1", day, remote.deviceId)).toEqual(remote);
+        expect(h.data.rowsFor("u1").practiceDays).toHaveLength(2);
+        expect(h.data.rowsFor("u1").practiceDays.find((r) => r.deviceId === local.deviceId)).toEqual(local);
+        expect(h.data.rowsFor("u1").practiceDays.find((r) => r.deviceId === remote.deviceId)).toEqual(remote);
         expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
-        expect(changes).toEqual([{ kind: "practice", chartId: "c1", source: "remote" }]);
+        expect(changes).toEqual([{ kind: "practice", chartId: "c1", day, deviceId: remote.deviceId, source: "remote" }]);
         expect(h.controller.outbox()).toEqual([]);
         // Nothing left to say: the next flush only pulls.
         h.data.calls.length = 0;
         await h.controller.actions.syncNow();
+        expect(h.data.calls).toEqual(["pullAll"]);
+        // This device's row lands on the account a second time (a retry after a lost reply, say): still 8, not 11.
+        h.data.signIn({ id: "u1", email: EMAIL });
+        await h.data.pushPracticeDays([local], "u1");
+        h.data.calls.length = 0;
+        await h.controller.actions.syncNow();
+        expect(readPracticeDays(h.storage, "c1")).toEqual([summed]);
+        expect(h.data.rowsFor("u1").practiceDays).toHaveLength(2);
         expect(h.data.calls).toEqual(["pullAll"]);
       } finally {
         unsub();
@@ -929,8 +951,23 @@ describe("practice days", () => {
     }
   });
 
+  it("queues the row the pass was recorded under, not today's: a pass at 23:59:59 handled at 00:00:00 keeps its day", async () => {
+    const midnight = new Date(2026, 8, 2, 0, 0, 0).getTime();
+    const h = harness({ initial: seeded, start: midnight });
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+    // The pass completed a second before midnight; the store writes it under 2026-09-01 and notifies at once, when the controller's clock reads 00:00:00.
+    expect(localDay(h.time.clock())).toBe("2026-09-02");
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: midnight - 1_000 }, h.time.clock);
+    expect(h.controller.outbox().map((e) => (e.type === "practice" ? [e.record.day, e.record.deviceId, e.record.passes] : null))).toEqual([["2026-09-01", ME, 1]]);
+    await h.time.advance(2_500);
+    expect(h.data.rowsFor(user.id).practiceDays.map((r) => [r.day, r.passes])).toEqual([["2026-09-01", 1]]);
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
   it("pulls practice days from a cursor after the first pull, keeps the cursor across a reload, and starts over after a sign-out", async () => {
-    const h = harness();
+    const h = harness({ initial: seeded });
     h.controller.start();
     const user = await h.signIn();
     expect(h.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null]); // the first pull is full
@@ -964,8 +1001,90 @@ describe("practice days", () => {
     expect(again.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null]);
   });
 
-  it("quarantines one user's queued practice row while another is signed in, and drops it when the account already covers it", async () => {
-    const h = harness();
+  it("forgets the first user's cursor when another user signs in over them, so the first user's return pulls everything", async () => {
+    const h = harness({ initial: seeded });
+    h.controller.start();
+    const a = await h.signIn("a@example.com");
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
+    await h.time.advance(2_500);
+    await h.controller.actions.syncNow();
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).cursors).toEqual({ [a.id]: 1 });
+    // Another tab signs in as someone else: no sign-out passes through this controller.
+    const b = { id: "user-b", email: "b@example.com" };
+    h.auth.setUser(b);
+    await settle();
+    expect(h.state()).toMatchObject({ status: "signed_in", user: { id: b.id } });
+    expect(OUTBOX_KEY in h.storage.data).toBe(false); // A's cursor is gone, and B's first pull found nothing to take a cursor from
+    // A pass recorded under B is B's; when A returns the pull has to be full so this device's rows meet A's account again.
+    recordPass(h.storage, "c2", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
+    await h.time.advance(2_500);
+    h.data.pulls.length = 0;
+    h.auth.setUser(a);
+    await settle();
+    expect(h.data.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null]);
+    expect(h.data.rowsFor(a.id).practiceDays.map((r) => r.chartId).sort()).toEqual(["c1", "c2"]);
+  });
+
+  it("still sees a row whose server time is earlier than the cursor, thanks to the adapter's overlap window, and the push after it leaves that row alone", async () => {
+    const h = harness({ initial: seeded });
+    h.controller.start();
+    const user = await h.signIn();
+    recordPass(h.storage, "c1", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
+    await h.time.advance(2_500);
+    await h.controller.actions.syncNow();
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).cursors).toEqual({ [user.id]: 1 });
+    // Another device's write began at server time 1 but commits only now, after this device's cursor moved to 1; a third write lands at tick 3.
+    h.data.signIn(user);
+    await h.data.pushPracticeDays([row({ chartId: "c3", passes: 2 })], user.id);
+    await h.controller.actions.syncNow();
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).cursors).toEqual({ [user.id]: 2 });
+    const late = row({ chartId: "c2", passes: 4, seconds: 120, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 9_000, updatedAt: T0 + 9_000 });
+    await h.data.pushPracticeDaysAt([late], user.id, 1);
+    // Without the window the row is missed for good: the cursor is already past it.
+    await h.controller.actions.syncNow();
+    expect(readPracticeDays(h.storage, "c2")).toEqual([]);
+    // With the window (the fake's stand-in for the adapter's minute) the next pull brings it, before this device pushes anything.
+    h.data.setPullOverlap(2);
+    h.data.calls.length = 0;
+    recordPass(h.storage, "c2", { seconds: 6, bpm: 80, at: h.time.clock() }, h.time.clock);
+    await h.time.advance(2_500);
+    expect(h.data.calls).toEqual(["pullAll", "pushPracticeDays"]);
+    expect(readPracticeDay(h.storage, "c2", day, OTHER)).toEqual(late);
+    expect(readPracticeDays(h.storage, "c2")[0]).toMatchObject({ passes: 5 });
+    // The push wrote this device's row only; the late row is on the account as it was.
+    const server = h.data.rowsFor(user.id).practiceDays;
+    expect(server.find((r) => r.chartId === "c2" && r.deviceId === OTHER)).toEqual(late);
+    expect(server.find((r) => r.chartId === "c2" && r.deviceId === ME)).toMatchObject({ passes: 1 });
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
+  it("moves the cursor only when every pulled row was stored, so a row that could not be written is pulled again", async () => {
+    const h = harness({ initial: seeded });
+    // Storage that refuses the practice key (full, say) while everything else still writes.
+    let practiceBroken = false;
+    const setItem = h.storage.setItem;
+    h.storage.setItem = (k, v) => {
+      if (practiceBroken && k === PRACTICE_KEY) throw new Error("quota");
+      setItem(k, v);
+    };
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.signIn(user);
+    await h.data.pushPracticeDays([row({ passes: 2 })], user.id);
+    practiceBroken = true;
+    await h.controller.actions.syncNow();
+    expect(readPracticeDays(h.storage, "c1")).toEqual([]);
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY] ?? "{}").cursors ?? {}).toEqual({}); // not advanced past a row this device does not hold
+    expect(h.state().sync).toBe("idle");
+    practiceBroken = false;
+    await h.controller.actions.syncNow();
+    expect(h.data.pulls.at(-1)?.practiceSince ?? null).toBeNull(); // pulled in full again
+    expect(readPracticeDays(h.storage, "c1")).toHaveLength(1);
+    expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).cursors).toEqual({ [user.id]: 1 });
+  });
+
+  it("quarantines one user's queued practice row while another is signed in, and drops it when the account's copy of this device's row already covers it", async () => {
+    const h = harness({ initial: seeded });
     h.controller.start();
     const a = await h.signIn("a@example.com");
     h.setOnline(false);
@@ -977,19 +1096,20 @@ describe("practice days", () => {
     h.setOnline(true);
     const b = await h.signIn("b@example.com");
     // B's first sync uploaded this device's practice, as it uploads its settings; A's queued row stayed put.
-    expect(h.data.rowsFor(b.id).practiceDays.map((r) => r.passes)).toEqual([1]);
+    expect(h.data.rowsFor(b.id).practiceDays.map((r) => [r.deviceId, r.passes])).toEqual([[ME, 1]]);
     expect(h.data.rowsFor(a.id).practiceDays).toEqual([]);
     expect(h.controller.outbox().map((e) => e.userId)).toEqual([a.id]);
     await h.controller.actions.signOut();
 
-    // Meanwhile A's other device recorded more on that day: the queued row adds nothing and is dropped.
+    // Meanwhile A's account came to hold this device's row with more in it (an earlier push whose reply was lost), and A's other device recorded that day too.
     h.data.signIn(a);
-    await h.data.pushPracticeDays([row({ passes: 4, seconds: 120, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 })], a.id);
+    await h.data.pushPracticeDays([row({ deviceId: ME, passes: 4, seconds: 120, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 }), row({ passes: 2 })], a.id);
     h.data.signOut();
     h.data.calls.length = 0;
     await h.signIn("a@example.com");
     expect(h.controller.outbox()).toEqual([]);
-    expect(h.data.calls).toEqual(["pullAll"]);
-    expect(readPracticeDay(h.storage, "c1", day)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
+    expect(h.data.calls).toEqual(["pullAll"]); // the queued row added nothing to this device's account copy: dropped, not pushed
+    expect(readPracticeDay(h.storage, "c1", day, ME)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
+    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day, passes: 6, seconds: 150, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 }]);
   });
 });

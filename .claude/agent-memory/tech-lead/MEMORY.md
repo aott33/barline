@@ -28,3 +28,10 @@
 - Controller UI state (email, code_sent) is memory only; iOS kills the PWA while the user reads mail. Persist the code step.
 - Library `continueFrom` is memoised on [charts] only; remote prefs never refresh the Continue card.
 - Test harness pattern worth reusing: fakeTime with advance() firing timers in order and settling microtasks; fake backends with call logs so "zero network calls" is a real assertion.
+
+## Practice history review (slice 4, 2026-09-06)
+- Practice days are merge-not-LWW and the table is a plain upsert target, so the client's view of the account row must be complete before any push. Anything that lets the client miss a remote row (cursor race, midnight day mismatch, quota failure on apply) becomes a destructive overwrite on the server, not a stale view. Review every pull path with that lens.
+- Timestamp cursors on `synced_at = now()` (transaction start, visible at commit) miss rows committed after a concurrent pull that already advanced past their stamp. Want an overlap window on the client (`since - 60s`), cheap because the merge is idempotent. The FakeSyncBackend assigns syncedAt at commit (monotonic tick), so it cannot show this race; give it a way to backdate.
+- max() per counter undercounts when two devices practised the same chart on the same day from a common base; correct answer is per-device sub-rows (device_id in the PK, sum on read). Decide before the migration is applied, since the PK changes.
+- SettingsChange for practice should carry the day; the controller reading "today" from its own clock breaks at midnight.
+- Migration files are pasted into the hosted SQL editor by hand: check `if exists` guards and a `migration repair` note in docs/accounts-setup.md. pgTAP cannot run here (no Docker); count plan() by grepping `^select (is|lives_ok|throws_ok|ok|bag_eq)\(`.

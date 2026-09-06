@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const TODAY = "2026-09-04"; // a Friday
 const row = (day: string, over: Partial<PracticeDayRecord> = {}): PracticeDayRecord =>
-  ({ chartId: "c1", day, passes: 14, seconds: 360, bpmLow: 88, bpmHigh: 96, bpmLast: 96, lastAt: 1, updatedAt: 1, ...over });
+  ({ chartId: "c1", day, deviceId: "other-device", passes: 14, seconds: 360, bpmLow: 88, bpmHigh: 96, bpmLast: 96, lastAt: 1, updatedAt: 1, ...over });
 
 describe("practice wording", () => {
   it("names the day as Today, Yesterday, then weekday and date, with the year only when it is another year", () => {
@@ -54,7 +54,7 @@ describe("PracticeScreen", () => {
     render(<PracticeScreen chart={chart} today={TODAY} />);
     expect(screen.getByRole("heading", { name: chart.title })).toBeTruthy();
     expect(screen.getByText("Nothing recorded yet. Set a loop and press Play.")).toBeTruthy();
-    expect(screen.getByText("A pass counts when the loop plays through to the end.")).toBeTruthy();
+    expect(screen.getByText("Press Play. A pass counts each time the chart or the loop plays through to the end.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
     expect(document.title).toBe(`Practice · ${chart.title} · Barline`);
@@ -81,5 +81,23 @@ describe("PracticeScreen", () => {
     expect(lines()[2]).toBe("Wednesday 2 Sep, 3 passes, 90 bpm, 2 min");
     // Nothing decorative: no ticks, marks or colours in the words.
     expect(document.body.textContent).not.toMatch(/best|streak|missed|✓/i);
+  });
+
+  it("adds two devices up for one day: 5 and 3 passes read as one line of 8, whichever arrives first", () => {
+    for (const order of [["a", "b"], ["b", "a"]]) {
+      localStorage.clear();
+      const rows: Record<string, PracticeDayRecord> = {
+        a: row("2026-09-03", { chartId: chart.id, deviceId: "device-a", passes: 5, seconds: 150, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: 2 }),
+        b: row("2026-09-03", { chartId: chart.id, deviceId: "device-b", passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: 1 }),
+      };
+      for (const k of order) applyRemotePracticeDay(localStorage, rows[k]!);
+      const { unmount } = render(<PracticeScreen chart={chart} today={TODAY} />);
+      expect(screen.getByText("8 passes over 1 day, 80 to 96 bpm.")).toBeTruthy();
+      expect(within(screen.getByRole("list", { name: "Practice days" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Yesterday, 8 passes, 80 to 96 bpm, 4 min, finished at 92"]);
+      // The same device's row arriving again (a re-pushed copy) changes nothing.
+      act(() => { applyRemotePracticeDay(localStorage, rows.a!); });
+      expect(screen.getByText("8 passes over 1 day, 80 to 96 bpm.")).toBeTruthy();
+      unmount();
+    }
   });
 });

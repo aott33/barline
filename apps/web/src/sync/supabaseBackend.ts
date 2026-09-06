@@ -29,9 +29,20 @@ interface ChartSettingsRow {
 interface FavouriteRow { user_id: string; chart_id: string; favourite: boolean; updated_at: string }
 /** `day` is a Postgres date, which PostgREST returns as YYYY-MM-DD; `synced_at` is read for the cursor and never written. */
 interface PracticeDayRow {
-  user_id: string; chart_id: string; day: string; passes: number; seconds: number;
+  user_id: string; chart_id: string; day: string; device_id: string; passes: number; seconds: number;
   bpm_low: number; bpm_high: number; bpm_last: number; last_at: string; updated_at: string; synced_at?: string;
 }
+
+/**
+ * How far behind the cursor a pull looks. `synced_at` is `now()` in the
+ * writing transaction, which is its start time, and the row becomes visible
+ * only when it commits; a pull that runs between the two advances the cursor
+ * past a row it never saw. Asking for rows a minute before the cursor as well
+ * closes that gap for any write that commits within a minute of starting, and
+ * costs nothing but bytes: the practice merge is idempotent, so a row seen
+ * twice changes nothing.
+ */
+export const PRACTICE_PULL_OVERLAP_MS = 60_000;
 
 /** The parts of a PostgREST response the error mapping needs. */
 interface Reply<T> { data: T | null; error: { message: string; code?: string } | null; status?: number }
@@ -211,7 +222,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     return user.id;
   };
 
-  /** Practice days from the cursor on: rows whose server write time is later than the last one this device saw. */
+  /** Practice days from the cursor on: rows whose server write time is later than the last one this device saw, less the overlap (see `PRACTICE_PULL_OVERLAP_MS`). */
   async function pullAll(options: PullOptions = {}): Promise<SyncSnapshot> {
     const c = await client();
     const since = options.practiceSince ?? null;
@@ -221,7 +232,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
       c.from("last_chart").select("*").maybeSingle(),
       c.from("chart_settings").select("*"),
       c.from("favourites").select("*"),
-      since === null ? daysQuery : daysQuery.gt("synced_at", toIso(since)),
+      since === null ? daysQuery : daysQuery.gt("synced_at", toIso(Math.max(0, since - PRACTICE_PULL_OVERLAP_MS))),
     ]);
     if (prefs.error) throw new SyncError(kindOf(prefs.status), `pull preferences: ${prefs.error.message}`, prefs.status);
     if (last.error) throw new SyncError(kindOf(last.status), `pull last_chart: ${last.error.message}`, last.status);
@@ -270,15 +281,15 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null): Supabase
     if (reply.error) throw new SyncError(kindOf(reply.status), `push favourites: ${reply.error.message}`, reply.status);
   }
 
-  /** A plain upsert: the rows were merged with the account's copies on the device before the push. */
+  /** A plain upsert, one row per chart, day and device: the rows were merged with the account's copies on the device before the push. */
   async function pushPracticeDays(records: readonly PracticeDayRecord[], expectedUserId: string): Promise<void> {
     if (records.length === 0) return;
     const uid = await userId(expectedUserId);
     const rows: PracticeDayRow[] = records.map((r) => ({
-      user_id: uid, chart_id: r.chartId, day: r.day, passes: r.passes, seconds: r.seconds,
+      user_id: uid, chart_id: r.chartId, day: r.day, device_id: r.deviceId, passes: r.passes, seconds: r.seconds,
       bpm_low: r.bpmLow, bpm_high: r.bpmHigh, bpm_last: r.bpmLast, last_at: toIso(r.lastAt), updated_at: toIso(r.updatedAt),
     }));
-    const reply = await (await client()).from("practice_days").upsert(rows, { onConflict: "user_id,chart_id,day" });
+    const reply = await (await client()).from("practice_days").upsert(rows, { onConflict: "user_id,chart_id,day,device_id" });
     if (reply.error) throw new SyncError(kindOf(reply.status), `push practice_days: ${reply.error.message}`, reply.status);
   }
 
@@ -349,7 +360,7 @@ export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {
 
 export function practiceDayFromRow(row: PracticeDayRow): PracticeDayRecord | null {
   return validatePracticeDayRecord({
-    chartId: row.chart_id, day: row.day, passes: row.passes, seconds: row.seconds,
+    chartId: row.chart_id, day: row.day, deviceId: row.device_id, passes: row.passes, seconds: row.seconds,
     bpmLow: row.bpm_low, bpmHigh: row.bpm_high, bpmLast: row.bpm_last, lastAt: fromIso(row.last_at), updatedAt: fromIso(row.updated_at),
   });
 }

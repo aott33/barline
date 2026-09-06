@@ -13,11 +13,13 @@ import { normalizeLoop, type BarMeter } from "./chart/loop";
  * - `barline.favourites.v1`: per chart, whether it is a favourite, with an
  *   `updatedAt`. A removed favourite is stored as `false`, not deleted, so
  *   removal syncs like any other write.
- * - `barline.practice.v1`: per chart, per local calendar day, the passes and
- *   seconds played and the tempo range. Merged across devices, not replaced.
- * - `barline.device.v1`: device-only fields (keep awake, play side, and the
- *   per-chart drum label toggle, whose default depends on the viewport).
- *   Never synced, so no timestamp.
+ * - `barline.practice.v1`: per chart, per local calendar day, per device, the
+ *   passes and seconds played and the tempo range. Each device's row is its
+ *   own record; the screens add the devices up for a day.
+ * - `barline.device.v1`: device-only fields (the device id, keep awake, play
+ *   side, and the per-chart drum label toggle, whose default depends on the
+ *   viewport). Never synced, so no timestamp. The id names this device's
+ *   practice rows and goes up inside them, nowhere else.
  *
  * `updatedAt` is milliseconds since the epoch, as `Date.now()` returns, and is
  * the latest-write-wins key for sync. It changes only when the record's
@@ -72,7 +74,8 @@ export type SettingsChange =
   | { kind: "global"; source: "local" | "remote" }
   | { kind: "lastChart"; source: "local" | "remote" }
   | { kind: "favourite"; chartId: string; source: "local" | "remote" }
-  | { kind: "practice"; chartId: string; source: "local" | "remote" };
+  /** Names the exact row that changed, so a pass recorded at 23:59:59 and handled at 00:00:00 still finds its day. */
+  | { kind: "practice"; chartId: string; day: string; deviceId: string; source: "local" | "remote" };
 
 const listeners = new Set<(change: SettingsChange) => void>();
 
@@ -138,15 +141,19 @@ export interface LastChartRecord {
 }
 
 /**
- * One row of `practice_days`: what was played on one chart on one local
- * calendar day. `day` is YYYY-MM-DD on the device's calendar. `bpmLast` is
- * the tempo of the last completed pass and `lastAt` when it completed, so two
- * devices agree on which last tempo is later. Rows from two devices merge by
- * larger totals, wider range and later last tempo; see `mergePracticeDays`.
+ * One row of `practice_days`: what one device recorded on one chart on one
+ * local calendar day. `day` is YYYY-MM-DD on the device's calendar and
+ * `deviceId` names the device, so two devices practising the same chart on
+ * the same day are two rows, never one; the screens add them up
+ * (`sumPracticeDays`). `bpmLast` is the tempo of the last completed pass and
+ * `lastAt` when it completed. Two copies of the same device's row merge by
+ * larger totals, wider range and later last tempo (`mergePracticeDays`), which
+ * makes re-pushing a row harmless.
  */
 export interface PracticeDayRecord {
   chartId: string;
   day: string;
+  deviceId: string;
   passes: number;
   seconds: number;
   bpmLow: number;
@@ -154,6 +161,21 @@ export interface PracticeDayRecord {
   bpmLast: number;
   lastAt: number;
   updatedAt: number;
+}
+
+/** One chart's practice on one day as the screens show it: every device's row for that day added up. */
+export interface PracticeDaySummary {
+  chartId: string;
+  day: string;
+  /** Passes and seconds summed across devices. */
+  passes: number;
+  seconds: number;
+  /** The lowest low and the highest high of any device. */
+  bpmLow: number;
+  bpmHigh: number;
+  /** The last tempo of whichever device's last pass completed latest. */
+  bpmLast: number;
+  lastAt: number;
 }
 
 /** One completed pass, as the chart screen reports it: how long it took, the tempo it was played at, and when it ended. */
@@ -170,8 +192,10 @@ export interface FavouriteRecord {
   updatedAt: number;
 }
 
-/** Device-only preferences. Never leave the device. */
+/** Device-only preferences. Never leave the device (the id travels only inside this device's practice rows). */
 export interface DeviceRecord {
+  /** A stable random id for this device, made on the first pass recorded here. Absent until then. */
+  id?: string;
   keepAwake: boolean;
   playSide: PlaySide;
   /** Drum label toggle per chart id. Absent means the viewport default. */
@@ -295,11 +319,43 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   const entry = readJson(storage, DEVICE_KEY);
   const labels: Record<string, boolean> = {};
   if (isRecord(entry.labels)) for (const [id, v] of Object.entries(entry.labels)) if (isBool(v)) labels[id] = v;
-  return {
+  const device: DeviceRecord = {
     keepAwake: isBool(entry.keepAwake) ? entry.keepAwake : DEFAULT_GLOBAL.keepAwake,
     playSide: isPlaySide(entry.playSide) ? entry.playSide : DEFAULT_GLOBAL.playSide,
     labels,
   };
+  if (typeof entry.id === "string" && entry.id) device.id = entry.id;
+  return device;
+}
+
+/** A fresh device id: a UUID where the platform offers one, otherwise a long random string. */
+function newDeviceId(): string {
+  try {
+    const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  } catch {
+    /* no crypto: fall through */
+  }
+  return Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 10).padEnd(8, "0")).join("-");
+}
+
+/**
+ * This device's id, made and stored on first use. It names this device's
+ * practice rows, so two devices practising on the same day never share a row.
+ * Without storage every call is a new id; nothing can be recorded then anyway.
+ */
+export function deviceId(storage: StorageLike | null | undefined): string {
+  const device = readDevice(storage);
+  if (device.id) return device.id;
+  const id = newDeviceId();
+  if (storage) {
+    try {
+      writeJson(storage, DEVICE_KEY, { ...device, id } satisfies DeviceRecord);
+    } catch {
+      /* full or disabled storage: the id lives for this page only */
+    }
+  }
+  return id;
 }
 
 function readPrefs(storage: StorageLike | null | undefined): PreferencesRecord | null {
@@ -325,6 +381,9 @@ function readLastChart(storage: StorageLike | null | undefined): LastChartRecord
  * preferences entry still carries the field: the field is removed, and the
  * value moves into the new key only when nothing is there yet, so a last
  * chart already recorded under the new key is never overwritten by an old one.
+ * The moved record is stamped 0, not with the preferences stamp: that stamp
+ * was the guide level's as much as the chart's, so any last chart the account
+ * holds wins over it, while an account with none still receives it.
  */
 function migrateLastChart(storage: StorageLike): void {
   try {
@@ -334,7 +393,7 @@ function migrateLastChart(storage: StorageLike): void {
     if (!("lastChartId" in entry)) return;
     const { lastChartId, ...rest } = entry;
     if (storage.getItem(LAST_CHART_KEY) === null && typeof lastChartId === "string" && lastChartId) {
-      writeJson(storage, LAST_CHART_KEY, { chartId: lastChartId, updatedAt: isTimestamp(rest.updatedAt) ? rest.updatedAt : 0 } satisfies LastChartRecord);
+      writeJson(storage, LAST_CHART_KEY, { chartId: lastChartId, updatedAt: 0 } satisfies LastChartRecord);
     }
     writeJson(storage, PREFS_KEY, rest);
   } catch {
@@ -743,14 +802,20 @@ export function applyRemoteFavourite(storage: StorageLike | null | undefined, re
   }
 }
 
-// Practice history: one entry per chart id and local calendar day. Merged across devices, never replaced.
+// Practice history: one entry per chart id, local calendar day and device. Each device's row is its own record; the screens add them up.
 
-type StoredPracticeDay = Partial<Record<keyof Omit<PracticeDayRecord, "chartId" | "day">, unknown>>;
-type PracticeStore = Record<string, Record<string, StoredPracticeDay>>;
+type StoredPracticeDay = Partial<Record<keyof Omit<PracticeDayRecord, "chartId" | "day" | "deviceId">, unknown>>;
+/** chart id, then day, then device id. */
+type PracticeStore = Record<string, Record<string, Record<string, StoredPracticeDay>>>;
 
 const readPracticeStore = (storage: StorageLike | null | undefined): PracticeStore => {
   const out: PracticeStore = {};
-  for (const [chartId, days] of Object.entries(readJson(storage, PRACTICE_KEY))) if (chartId && isRecord(days)) out[chartId] = days as Record<string, StoredPracticeDay>;
+  for (const [chartId, days] of Object.entries(readJson(storage, PRACTICE_KEY))) {
+    if (!chartId || !isRecord(days)) continue;
+    const chart: PracticeStore[string] = {};
+    for (const [day, devices] of Object.entries(days)) if (isRecord(devices)) chart[day] = devices as Record<string, StoredPracticeDay>;
+    out[chartId] = chart;
+  }
   return out;
 };
 
@@ -774,35 +839,37 @@ const isCount = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && 
  */
 export function validateRemotePracticeDay(value: unknown): PracticeDayRecord | null {
   if (!isRecord(value)) return null;
-  const { chartId, day, passes, seconds, bpmLow, bpmHigh, bpmLast, lastAt, updatedAt } = value;
-  if (typeof chartId !== "string" || !chartId || !isDay(day)) return null;
+  const { chartId, day, deviceId, passes, seconds, bpmLow, bpmHigh, bpmLast, lastAt, updatedAt } = value;
+  if (typeof chartId !== "string" || !chartId || !isDay(day) || typeof deviceId !== "string" || !deviceId) return null;
   if (!isCount(passes) || !isCount(seconds) || !isNum(bpmLow) || !isNum(bpmHigh) || !isNum(bpmLast)) return null;
   if (!isTimestamp(lastAt) || !isTimestamp(updatedAt)) return null;
   const low = clampBpm(bpmLow), high = clampBpm(bpmHigh);
   if (low > high) return null;
-  return { chartId, day, passes, seconds, bpmLow: low, bpmHigh: high, bpmLast: clampBpm(bpmLast), lastAt, updatedAt };
+  return { chartId, day, deviceId, passes, seconds, bpmLow: low, bpmHigh: high, bpmLast: clampBpm(bpmLast), lastAt, updatedAt };
 }
 
-/** Whether two practice day records say the same thing, the write stamp aside. */
+/** Whether two practice day records say the same thing, the write stamp aside. Rows of different devices never do. */
 export function samePracticeContent(a: PracticeDayRecord, b: PracticeDayRecord): boolean {
-  return a.chartId === b.chartId && a.day === b.day && a.passes === b.passes && a.seconds === b.seconds
+  return a.chartId === b.chartId && a.day === b.day && a.deviceId === b.deviceId && a.passes === b.passes && a.seconds === b.seconds
     && a.bpmLow === b.bpmLow && a.bpmHigh === b.bpmHigh && a.bpmLast === b.bpmLast && a.lastAt === b.lastAt;
 }
 
 /**
- * The practice-day merge rule: two records of the same chart and day, from
- * two devices, become one with the larger totals (passes, seconds), the
- * wider tempo range, and the last tempo of whichever pass completed later
- * (by `lastAt`; on the same instant the higher tempo, so the result does not
+ * The merge rule for two copies of the same device's row (the device's own
+ * and the account's, say): the larger totals (passes, seconds), the wider
+ * tempo range, and the last tempo of whichever pass completed later (by
+ * `lastAt`; on the same instant the higher tempo, so the result does not
  * depend on the order of the arguments). The stamp is the later of the two.
- * Commutative and idempotent, so it can run in any order and any number of
- * times.
+ * Commutative and idempotent, so a row pushed twice or pulled back never
+ * inflates. Rows of different devices are never merged; `sumPracticeDays`
+ * adds them up for display.
  */
 export function mergePracticeDays(a: PracticeDayRecord, b: PracticeDayRecord): PracticeDayRecord {
   const later = a.lastAt > b.lastAt || (a.lastAt === b.lastAt && a.bpmLast >= b.bpmLast) ? a : b;
   return {
     chartId: a.chartId,
     day: a.day,
+    deviceId: a.deviceId,
     passes: Math.max(a.passes, b.passes),
     seconds: Math.max(a.seconds, b.seconds),
     bpmLow: Math.min(a.bpmLow, b.bpmLow),
@@ -814,38 +881,69 @@ export function mergePracticeDays(a: PracticeDayRecord, b: PracticeDayRecord): P
 }
 
 /** The stored entry as a record, or null when malformed. */
-const localPracticeDay = (chartId: string, day: string, entry: unknown): PracticeDayRecord | null =>
-  isRecord(entry) ? validateRemotePracticeDay({ ...entry, chartId, day }) : null;
+const localPracticeDay = (chartId: string, day: string, deviceId: string, entry: unknown): PracticeDayRecord | null =>
+  isRecord(entry) ? validateRemotePracticeDay({ ...entry, chartId, day, deviceId }) : null;
 
-/** Every practice day on this device, each entry validated, in storage order. */
-export function listPracticeDays(storage: StorageLike | null | undefined): PracticeDayRecord[] {
+/** Every device's rows for one chart, each entry validated, in storage order. */
+function chartPracticeRows(chartId: string, days: PracticeStore[string] | undefined): PracticeDayRecord[] {
   const out: PracticeDayRecord[] = [];
-  for (const [chartId, days] of Object.entries(readPracticeStore(storage))) {
-    for (const [day, entry] of Object.entries(days)) {
-      const record = localPracticeDay(chartId, day, entry);
+  for (const [day, devices] of Object.entries(days ?? {})) {
+    for (const [deviceId, entry] of Object.entries(devices)) {
+      const record = localPracticeDay(chartId, day, deviceId, entry);
       if (record) out.push(record);
     }
   }
   return out;
 }
 
-/** One chart's practice days, newest first. */
-export function readPracticeDays(storage: StorageLike | null | undefined, chartId: string): PracticeDayRecord[] {
-  const days = readPracticeStore(storage)[chartId] ?? {};
+/** Every practice row on this device (every chart, day and device it knows), each entry validated, in storage order. */
+export function listPracticeDays(storage: StorageLike | null | undefined): PracticeDayRecord[] {
   const out: PracticeDayRecord[] = [];
-  for (const [day, entry] of Object.entries(days)) {
-    const record = localPracticeDay(chartId, day, entry);
-    if (record) out.push(record);
+  for (const [chartId, days] of Object.entries(readPracticeStore(storage))) out.push(...chartPracticeRows(chartId, days));
+  return out;
+}
+
+const newestFirst = (x: { day: string }, y: { day: string }) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0);
+
+/**
+ * The rows added up per chart and day, newest day first: passes and seconds
+ * are summed across devices, the range is the lowest low to the highest high,
+ * and the last tempo is that of whichever device's last pass completed
+ * latest (on the same instant the higher tempo, so the order of the rows does
+ * not matter).
+ */
+export function sumPracticeDays(rows: readonly PracticeDayRecord[]): PracticeDaySummary[] {
+  const byDay = new Map<string, PracticeDaySummary>();
+  for (const r of rows) {
+    const key = `${r.chartId}\n${r.day}`;
+    const s = byDay.get(key);
+    if (!s) {
+      byDay.set(key, { chartId: r.chartId, day: r.day, passes: r.passes, seconds: r.seconds, bpmLow: r.bpmLow, bpmHigh: r.bpmHigh, bpmLast: r.bpmLast, lastAt: r.lastAt });
+      continue;
+    }
+    s.passes += r.passes;
+    s.seconds += r.seconds;
+    s.bpmLow = Math.min(s.bpmLow, r.bpmLow);
+    s.bpmHigh = Math.max(s.bpmHigh, r.bpmHigh);
+    if (r.lastAt > s.lastAt || (r.lastAt === s.lastAt && r.bpmLast > s.bpmLast)) {
+      s.bpmLast = r.bpmLast;
+      s.lastAt = r.lastAt;
+    }
   }
-  return out.sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
+  return [...byDay.values()].sort(newestFirst);
 }
 
-/** One chart's record for one day, or null. */
-export function readPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string): PracticeDayRecord | null {
-  return localPracticeDay(chartId, day, readPracticeStore(storage)[chartId]?.[day]);
+/** One chart's practice days as the screens show them: every device added up per day, newest first. */
+export function readPracticeDays(storage: StorageLike | null | undefined, chartId: string): PracticeDaySummary[] {
+  return sumPracticeDays(chartPracticeRows(chartId, readPracticeStore(storage)[chartId]));
 }
 
-/** The latest day each chart was practised on, with when its last pass completed, for the library's Recently practised order. */
+/** One device's row for one chart and day, or null. */
+export function readPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string, deviceId: string): PracticeDayRecord | null {
+  return localPracticeDay(chartId, day, deviceId, readPracticeStore(storage)[chartId]?.[day]?.[deviceId]);
+}
+
+/** The latest day each chart was practised on, on any device, with when that day's last pass completed, for the library's Recently practised order. */
 export function latestPracticeByChart(storage: StorageLike | null | undefined): Map<string, { day: string; lastAt: number }> {
   const out = new Map<string, { day: string; lastAt: number }>();
   for (const r of listPracticeDays(storage)) {
@@ -855,43 +953,49 @@ export function latestPracticeByChart(storage: StorageLike | null | undefined): 
   return out;
 }
 
-const stripKeys = ({ chartId: _c, day: _d, ...rest }: PracticeDayRecord): StoredPracticeDay => rest;
+const stripKeys = ({ chartId: _c, day: _d, deviceId: _v, ...rest }: PracticeDayRecord): StoredPracticeDay => rest;
 
 function writePracticeDay(storage: StorageLike, store: PracticeStore, record: PracticeDayRecord): void {
   const days = store[record.chartId] ?? (store[record.chartId] = {});
-  days[record.day] = stripKeys(record);
+  const devices = days[record.day] ?? (days[record.day] = {});
+  devices[record.deviceId] = stripKeys(record);
   writeJson(storage, PRACTICE_KEY, store);
 }
 
 /**
- * Adds one completed pass to the chart's row for the day it ended on,
- * creating the row. The tempo range widens to take the pass's tempo in, the
- * last tempo becomes this one, and the row is stamped with `now()`. Seconds
- * are kept whole. A pass that was cut short never reaches here: the chart
- * screen only reports passes the loop played through to the end. Notifies
- * subscribers with kind "practice". Never throws.
+ * Adds one completed pass to this device's row for the chart and the day the
+ * pass ended on, creating the row. Only this device's row is ever written
+ * here; rows other devices contributed to the same day are left as they are.
+ * The tempo range widens to take the pass's tempo in, the last tempo becomes
+ * this one, and the row is stamped with `now()`. Seconds are kept whole. A
+ * pass that was cut short never reaches here: the chart screen only reports
+ * passes the loop played through to the end. Notifies subscribers with kind
+ * "practice", naming the row. Never throws.
  */
 export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): void {
   if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return;
   try {
     const day = localDay(pass.at);
+    const device = deviceId(storage);
     const bpm = clampBpm(pass.bpm);
     const seconds = Math.max(0, Math.round(pass.seconds));
     const store = readPracticeStore(storage);
-    const prev = localPracticeDay(chartId, day, store[chartId]?.[day]);
+    const prev = localPracticeDay(chartId, day, device, store[chartId]?.[day]?.[device]);
     const next: PracticeDayRecord = prev
       ? { ...prev, passes: prev.passes + 1, seconds: prev.seconds + seconds, bpmLow: Math.min(prev.bpmLow, bpm), bpmHigh: Math.max(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
-      : { chartId, day, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
+      : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
     writePracticeDay(storage, store, next);
-    notifySettings({ kind: "practice", chartId, source: "local" });
+    notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
   } catch {
     /* quota exceeded, disabled storage: the pass simply is not remembered */
   }
 }
 
 /**
- * Merges a practice day that arrived from the account into the stored one
- * by `mergePracticeDays`; a day this device never saw is stored as it came.
+ * Stores a practice row that arrived from the account. A row of a device this
+ * device never saw for that day is stored as it came, beside this device's
+ * own; a copy of a row already held (the same device id) is merged in by
+ * `mergePracticeDays`, so seeing the same row twice never inflates it.
  * Unlike the other records there is no latest-write-wins here: both sides
  * always end up holding the union. Notifies with source "remote" when the
  * stored content changed. Returns whether storage changed.
@@ -902,11 +1006,11 @@ export function applyRemotePracticeDay(storage: StorageLike | null | undefined, 
   if (!remote) return false;
   try {
     const store = readPracticeStore(storage);
-    const prev = localPracticeDay(remote.chartId, remote.day, store[remote.chartId]?.[remote.day]);
+    const prev = localPracticeDay(remote.chartId, remote.day, remote.deviceId, store[remote.chartId]?.[remote.day]?.[remote.deviceId]);
     const next = prev ? mergePracticeDays(prev, remote) : remote;
     if (prev && samePracticeContent(prev, next) && prev.updatedAt === next.updatedAt) return false;
     writePracticeDay(storage, store, next);
-    if (!prev || !samePracticeContent(prev, next)) notifySettings({ kind: "practice", chartId: remote.chartId, source: "remote" });
+    if (!prev || !samePracticeContent(prev, next)) notifySettings({ kind: "practice", chartId: remote.chartId, day: remote.day, deviceId: remote.deviceId, source: "remote" });
     return true;
   } catch {
     return false;

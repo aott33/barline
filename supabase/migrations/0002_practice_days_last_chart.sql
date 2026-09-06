@@ -1,12 +1,17 @@
 -- Accounts and sync, slice 4: practice history becomes one row per chart per
--- day, and the last chart moves out of preferences into its own record.
+-- day per device, and the last chart moves out of preferences into its own
+-- record.
 --
 -- Owner decision (backlog M2-26): a teacher wants the shape of the week, not
--- the tape of it. Each row holds the passes and seconds played on one chart on
--- one local calendar day, the lowest and highest tempo used and the tempo of
--- the last completed pass. Two devices that recorded the same day are merged
--- by the client before it writes: larger totals, wider range, later last
--- tempo (by last_at). The table itself is a plain upsert target.
+-- the tape of it. Each row holds the passes and seconds one device recorded on
+-- one chart on one local calendar day, the lowest and highest tempo used and
+-- the tempo of the last completed pass. Each device's row is its own record:
+-- two devices that practised the same chart on the same day are two rows,
+-- which the client adds up for display (passes and seconds summed, the widest
+-- range, the last tempo of the later pass). Only the device that owns a row
+-- writes it, so the table is a plain upsert target; when a device meets a copy
+-- of its own row it merges by larger totals, wider range and later last
+-- tempo, so a re-pushed row never inflates the count.
 --
 -- Owner decision (backlog M2-35): the last chart opened and the guide level
 -- used to share the preferences row, so under latest write wins a tempo
@@ -19,7 +24,7 @@
 
 -- Practice sessions out ------------------------------------------------------
 
-drop index if exists public.practice_sessions_user_started_idx;
+-- Dropping the table takes its index with it.
 drop table if exists public.practice_sessions;
 
 -- Practice days --------------------------------------------------------------
@@ -28,15 +33,18 @@ create table public.practice_days (
   user_id uuid not null references auth.users(id) on delete cascade,
   chart_id text not null,
   day date not null,
+  -- A random id the client makes once per device and keeps in its device-only
+  -- store; it travels only inside these rows.
+  device_id text not null,
   passes integer not null check (passes >= 0),
   seconds integer not null check (seconds >= 0),
-  bpm_low smallint not null,
-  bpm_high smallint not null check (bpm_high >= bpm_low),
-  bpm_last smallint not null,
+  bpm_low smallint not null check (bpm_low between 40 and 240),
+  bpm_high smallint not null check (bpm_high between 40 and 240) check (bpm_high >= bpm_low),
+  bpm_last smallint not null check (bpm_last between 40 and 240),
   last_at timestamptz not null,
   updated_at timestamptz not null,
   synced_at timestamptz not null default now(),
-  primary key (user_id, chart_id, day)
+  primary key (user_id, chart_id, day, device_id)
 );
 
 -- The pull cursor: a device asks for the rows synced after the last time it
@@ -61,7 +69,7 @@ create policy own_delete on public.practice_days for delete using (auth.uid() = 
 
 create table public.last_chart (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  chart_id text,
+  chart_id text not null,
   updated_at timestamptz not null,
   synced_at timestamptz not null default now()
 );
@@ -83,4 +91,4 @@ create policy own_delete on public.last_chart for delete using (auth.uid() = use
 -- Preferences lose the last chart --------------------------------------------
 
 -- No data to carry over: the column was never written by a released build.
-alter table public.preferences drop column last_chart_id;
+alter table public.preferences drop column if exists last_chart_id;

@@ -149,8 +149,8 @@ describe("Library sort", () => {
     // A pass played now on a, or a day that arrives from the account, moves that chart up while the library is open.
     act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * 24 * 3_600_000 }, () => T0); });
     expect(titles()[0]).toBe(a.title);
-    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * 24 * 3_600_000), passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
-    expect(titles().slice(0, 2)).toEqual([b.title, a.title]);
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * 24 * 3_600_000), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
+    expect(titles().slice(0, 2)).toEqual([b.title, a.title]); // the latest day on any device counts
     // The filters still apply on top of the order.
     fireEvent.click(within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name: "Favourites" }));
     expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();

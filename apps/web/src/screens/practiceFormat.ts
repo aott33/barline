@@ -1,4 +1,4 @@
-import { localDay, type PracticeDayRecord } from "../settings";
+import { localDay, type PracticeDaySummary } from "../settings";
 
 /**
  * The words on the practice view, as the drum-coach specified them: one line
@@ -40,15 +40,15 @@ export function minutesLabel(seconds: number): string {
   return `${Math.max(1, Math.round(seconds / 60))} min`;
 }
 
-/** One day's line: "Tuesday 2 Sep, 14 passes, 88 to 96 bpm, 6 min", with ", finished at 92" only when the last tempo is below the high. */
-export function practiceLine(row: PracticeDayRecord, today: string): string {
+/** One day's line, every device added up: "Tuesday 2 Sep, 14 passes, 88 to 96 bpm, 6 min", with ", finished at 92" only when the last tempo is below the high. */
+export function practiceLine(row: PracticeDaySummary, today: string): string {
   const parts = [dayLabel(row.day, today), passesLabel(row.passes), tempoRange(row.bpmLow, row.bpmHigh), minutesLabel(row.seconds)];
   if (row.bpmLast !== row.bpmHigh) parts.push(`finished at ${row.bpmLast}`);
   return parts.join(", ");
 }
 
 /** The total line above the list: "42 passes over 6 days, 80 to 100 bpm." */
-export function practiceTotal(rows: readonly PracticeDayRecord[]): string {
+export function practiceTotal(rows: readonly PracticeDaySummary[]): string {
   const passes = rows.reduce((n, r) => n + r.passes, 0);
   const low = Math.min(...rows.map((r) => r.bpmLow));
   const high = Math.max(...rows.map((r) => r.bpmHigh));

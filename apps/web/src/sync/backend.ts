@@ -15,7 +15,7 @@ export type { ChartSettingsRecord };
 /** One row of `favourites`. Removal is `favourite: false`, not row deletion, so it syncs like any write. Defined beside the local store, like chart settings. */
 export type { FavouriteRecord };
 
-/** One row of `practice_days`: one chart, one local calendar day. Merged by the practice-day rule, never replaced. Defined beside the local store. */
+/** One row of `practice_days`: one chart, one local calendar day, one device. Two copies of the same row merge by the practice-day rule; rows of different devices are summed for display. Defined beside the local store. */
 export type { PracticeDayRecord };
 
 /** The `last_chart` row: the chart opened last, with its own stamp. Defined beside the local store. */
@@ -42,7 +42,11 @@ export interface PullOptions {
   /**
    * Only practice days synced after this server time (milliseconds), so a
    * device that pulls often is not sent every day ever practised each time.
-   * Null or absent means all of them: the first pull after a sign-in.
+   * Null or absent means all of them: the first pull after a sign-in. The
+   * adapter widens the window a little (rows whose `synced_at` is up to a
+   * minute before the cursor come back too), because `synced_at` is the
+   * server's transaction start time and a row appears only at commit; the
+   * merge is idempotent, so re-seeing a row costs nothing.
    */
   practiceSince?: number | null;
 }

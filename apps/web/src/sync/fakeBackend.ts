@@ -13,7 +13,8 @@ interface UserData {
 }
 
 const emptyUser = (): UserData => ({ preferences: null, lastChart: null, chartSettings: new Map(), favourites: new Map(), practiceDays: new Map() });
-const dayKey = (r: { chartId: string; day: string }) => `${r.chartId}\n${r.day}`;
+/** The table's primary key beside the user: chart, day and device. */
+const dayKey = (r: { chartId: string; day: string; deviceId: string }) => `${r.chartId}\n${r.day}\n${r.deviceId}`;
 
 /**
  * An in-memory SyncBackend for tests. Rows are kept per user, as the real
@@ -37,6 +38,13 @@ export class FakeSyncBackend implements SyncBackend {
   readonly pulls: (PullOptions | undefined)[] = [];
   /** The fake's server clock for `synced_at`: one tick per write, so cursors are small and deterministic. */
   private syncTick = 0;
+  /**
+   * How many ticks before the cursor a pull from a cursor still returns: the
+   * fake's stand-in for the adapter's one-minute overlap window (see
+   * `PRACTICE_PULL_OVERLAP_MS` in supabaseBackend.ts). Zero by default so
+   * cursor tests read plainly; a test about the overlap sets it.
+   */
+  private pullOverlap = 0;
 
   signIn(user: SyncUser): void {
     this.user = user;
@@ -73,9 +81,19 @@ export class FakeSyncBackend implements SyncBackend {
     this.clampAheadMs = aheadMs;
   }
 
+  /** Pulls from a cursor also return rows up to this many ticks before it, as the adapter's overlap window does in seconds. */
+  setPullOverlap(ticks: number): void {
+    this.pullOverlap = ticks;
+  }
+
   /** What the store holds for a user, for assertions. Every practice day, whatever the cursor. */
   rowsFor(userId: string): SyncSnapshot {
-    return snapshot(this.users.get(userId) ?? emptyUser(), null);
+    return snapshot(this.users.get(userId) ?? emptyUser(), null, 0);
+  }
+
+  /** The current server tick, for tests that backdate a write relative to it. */
+  get serverTick(): number {
+    return this.syncTick;
   }
 
   /** Removes every row of a user, as the foreign keys cascade when the auth user is deleted. */
@@ -93,7 +111,7 @@ export class FakeSyncBackend implements SyncBackend {
   async pullAll(options?: PullOptions): Promise<SyncSnapshot> {
     this.pulls.push(options);
     const data = await this.begin("pullAll");
-    return snapshot(data, options?.practiceSince ?? null);
+    return snapshot(data, options?.practiceSince ?? null, this.pullOverlap);
   }
 
   async pushPreferences(record: PreferencesRecord, userId: string): Promise<void> {
@@ -116,10 +134,22 @@ export class FakeSyncBackend implements SyncBackend {
     for (const r of records) data.favourites.set(r.chartId, this.clamp(r));
   }
 
-  /** A plain upsert, as the real table is: the merge with the account's copy happened on the device before the push. */
+  /** A plain upsert on chart, day and device, as the real table is: the merge with the account's copy happened on the device before the push. */
   async pushPracticeDays(records: readonly PracticeDayRecord[], userId: string): Promise<void> {
+    await this.pushPracticeDaysAt(records, userId, null);
+  }
+
+  /**
+   * The same upsert, but the rows carry the given `syncedAt` instead of the
+   * next tick: a write whose transaction began at that earlier server time
+   * and only commits now, as Postgres stamps `synced_at` with the transaction
+   * start. The tick still advances, so later writes are later. Null means the
+   * next tick, as a plain push.
+   */
+  async pushPracticeDaysAt(records: readonly PracticeDayRecord[], userId: string, syncedAt: number | null): Promise<void> {
     const data = await this.begin("pushPracticeDays", userId);
-    for (const r of records) data.practiceDays.set(dayKey(r), { record: this.clamp(r), syncedAt: ++this.syncTick });
+    const tick = ++this.syncTick;
+    for (const r of records) data.practiceDays.set(dayKey(r), { record: this.clamp(r), syncedAt: syncedAt ?? tick });
   }
 
   /**
@@ -159,8 +189,8 @@ export class FakeSyncBackend implements SyncBackend {
   }
 }
 
-function snapshot(data: UserData, practiceSince: number | null): SyncSnapshot {
-  const days = [...data.practiceDays.values()].filter((d) => practiceSince === null || d.syncedAt > practiceSince);
+function snapshot(data: UserData, practiceSince: number | null, overlap: number): SyncSnapshot {
+  const days = [...data.practiceDays.values()].filter((d) => practiceSince === null || d.syncedAt > practiceSince - overlap);
   return {
     preferences: data.preferences ? { ...data.preferences } : null,
     lastChart: data.lastChart ? { ...data.lastChart } : null,

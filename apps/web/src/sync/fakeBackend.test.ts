@@ -6,8 +6,8 @@ const userA = { id: "a", email: "a@example.com" };
 const userB = { id: "b", email: null };
 const chart = (chartId: string, bpm: number, updatedAt: number): ChartSettingsRecord =>
   ({ chartId, bpm, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt });
-const day = (chartId: string, d: string, passes: number): PracticeDayRecord =>
-  ({ chartId, day: d, passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000 });
+const day = (chartId: string, d: string, passes: number, deviceId = "d1"): PracticeDayRecord =>
+  ({ chartId, day: d, deviceId, passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000 });
 const empty = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 async function kindOf(p: Promise<unknown>): Promise<string> {
@@ -55,24 +55,48 @@ describe("FakeSyncBackend", () => {
     expect(await b.currentUser()).toBeNull();
   });
 
-  it("upserts practice days per chart and day, and pulls from a cursor only the rows written since", async () => {
+  it("upserts practice days per chart, day and device, and pulls from a cursor only the rows written since", async () => {
     const b = new FakeSyncBackend();
     b.signIn(userA);
     await b.pushPracticeDays([day("c1", "2026-09-01", 3), day("c2", "2026-09-01", 1)], "a");
     const first = await b.pullAll();
     expect(first.practiceDays.map((r) => [r.chartId, r.passes])).toEqual([["c1", 3], ["c2", 1]]);
-    expect(first.practiceCursor).toBe(2); // the fake's server clock ticks once per row written
+    expect(first.practiceCursor).toBe(1); // the fake's server clock ticks once per write
     // A plain upsert: the later row replaces the earlier one, as the real table does; the merge is the client's job.
     await b.pushPracticeDays([day("c1", "2026-09-01", 1)], "a");
     const since = await b.pullAll({ practiceSince: first.practiceCursor });
     expect(since.practiceDays.map((r) => [r.chartId, r.passes])).toEqual([["c1", 1]]);
-    expect(since.practiceCursor).toBe(3);
+    expect(since.practiceCursor).toBe(2);
     const nothing = await b.pullAll({ practiceSince: since.practiceCursor });
     expect(nothing.practiceDays).toEqual([]);
     expect(nothing.practiceCursor).toBeNull();
-    expect(b.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null, 2, 3]);
+    expect(b.pulls.map((o) => o?.practiceSince ?? null)).toEqual([null, 1, 2]);
     expect((await b.pullAll({ practiceSince: null })).practiceDays).toHaveLength(2);
     expect(b.rowsFor("a").practiceDays).toHaveLength(2);
+    // Two devices on the same chart and day are two rows; the same device's row again is one.
+    await b.pushPracticeDays([day("c1", "2026-09-01", 5, "d2")], "a");
+    await b.pushPracticeDays([day("c1", "2026-09-01", 2)], "a");
+    expect(b.rowsFor("a").practiceDays.filter((r) => r.chartId === "c1").map((r) => [r.deviceId, r.passes]).sort()).toEqual([["d1", 2], ["d2", 5]]);
+    expect(b.serverTick).toBe(4);
+  });
+
+  it("can commit a write with an earlier server time, and can widen a pull from a cursor by an overlap, as the adapter does", async () => {
+    const b = new FakeSyncBackend();
+    b.signIn(userA);
+    await b.pushPracticeDays([day("c1", "2026-09-01", 1)], "a");           // tick 1
+    await b.pushPracticeDays([day("c2", "2026-09-01", 1)], "a");           // tick 2
+    await b.pushPracticeDaysAt([day("c3", "2026-09-01", 1)], "a", 1);      // began at 1, commits now (tick 3 passes)
+    await b.pushPracticeDays([day("c4", "2026-09-01", 1)], "a");           // tick 4
+    expect(b.serverTick).toBe(4);
+    expect((await b.pullAll({ practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c4"]); // c3 is behind the cursor
+    b.setPullOverlap(1);
+    expect((await b.pullAll({ practiceSince: 2 })).practiceDays.map((r) => r.chartId)).toEqual(["c2", "c4"]);
+    b.setPullOverlap(2);
+    const wide = await b.pullAll({ practiceSince: 2 });
+    expect(wide.practiceDays.map((r) => r.chartId)).toEqual(["c1", "c2", "c3", "c4"]);
+    expect(wide.practiceCursor).toBe(4); // the cursor is the newest row seen, not the window
+    expect(b.calls.filter((c) => c === "pushPracticeDays")).toHaveLength(4);
+    expect(b.rowsFor("a").practiceDays).toHaveLength(4);
   });
 
   it("hands back copies, so a caller cannot change the store by mutating a result", async () => {

@@ -22,8 +22,8 @@ Not needed for slices 1 to 4. Keep it building and tested; do not host it until 
 
 - Account, per chart: loop, bpm, count mode, count-in, counts, bar numbers.
 - Account, global: guide level (one `preferences` row) and the last chart opened (one `last_chart` row, with its own stamp so the two never overwrite each other).
-- Account, per chart per local calendar day: practice history, merged rather than replaced (see below).
-- Device only: drum labels (default depends on viewport), play side, keep awake.
+- Account, per chart per local calendar day per device: practice history. Each device's row is its own record; counts are summed across devices on read (see below).
+- Device only: drum labels (default depends on viewport), play side, keep awake, and the device id that names this device's practice rows.
 
 ## Tables
 
@@ -39,7 +39,7 @@ create table public.preferences (
 
 create table public.last_chart (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  chart_id text,
+  chart_id text not null,
   updated_at timestamptz not null,
   synced_at timestamptz not null default now()
 );
@@ -71,23 +71,24 @@ create table public.practice_days (
   user_id uuid not null references auth.users(id) on delete cascade,
   chart_id text not null,
   day date not null,
+  device_id text not null,
   passes integer not null check (passes >= 0),
   seconds integer not null check (seconds >= 0),
-  bpm_low smallint not null,
-  bpm_high smallint not null check (bpm_high >= bpm_low),
-  bpm_last smallint not null,
+  bpm_low smallint not null check (bpm_low between 40 and 240),
+  bpm_high smallint not null check (bpm_high between 40 and 240) check (bpm_high >= bpm_low),
+  bpm_last smallint not null check (bpm_last between 40 and 240),
   last_at timestamptz not null,
   updated_at timestamptz not null,
   synced_at timestamptz not null default now(),
-  primary key (user_id, chart_id, day)
+  primary key (user_id, chart_id, day, device_id)
 );
 ```
 
 Favourites are a boolean state, not row presence, so removal is a write and the same conflict rule covers them, the preferences, the last chart and the chart settings.
 
-Practice days are the one record type not settled by latest write wins. One row holds what was played on one chart on one local calendar day (the device's calendar): passes, seconds, the lowest and highest tempo used, and the tempo of the last completed pass with when it completed (`bpm_last`, `last_at`). A pass counts only when the loop plays through to the end; Stop mid-pass counts nothing. Two devices that recorded the same day merge by the practice-day rule: larger totals (`passes`, `seconds` each take the max), wider range (`bpm_low` min, `bpm_high` max), later last tempo (the `bpm_last` whose `last_at` is later). The merge is commutative and idempotent, so the order the devices sync in does not matter. The table is a plain upsert target: the client pulls, merges the account's row into its own, and pushes the merged row; a queued practice row is never pushed before that pull, so a blind upsert can never overwrite what another device added. `last_chart_id` was dropped from `preferences` and `practice_sessions` was dropped in migration 0002, before any production data existed.
+Practice days are the one record type not settled by latest write wins. The rule: each device's row is its own record, and counts are summed across devices. One row holds what one device recorded on one chart on one local calendar day (the device's calendar): passes, seconds, the lowest and highest tempo used, and the tempo of the last completed pass with when it completed (`bpm_last`, `last_at`). `device_id` is a random id the client makes once per device and keeps in its device-only store; it goes up only inside these rows. A pass counts only when the chart or the loop plays through to the end; Stop mid-pass counts nothing. Two devices that practised the same chart on the same day are two rows, and the client adds them up when it shows a day: `passes` and `seconds` summed, `bpm_low` min, `bpm_high` max, `bpm_last` from the row whose `last_at` is later. Taking the max of each counter across devices, the earlier design, undercounted whenever both devices practised the same day. Only the owning device writes a row, so the table is a plain upsert target keyed on user, chart, day and device; when the client meets a copy of its own row (a push whose reply was lost, say) it merges by larger totals, wider range and later last tempo, which is commutative and idempotent, so a re-pushed row never inflates the count. A queued practice row is never pushed before the pull, so the device always holds the account's copies before it writes. `last_chart_id` was dropped from `preferences` and `practice_sessions` was dropped in migration 0002, before any production data existed.
 
-The pull cursor: `practice_days` is read with `synced_at` greater than the newest value the device has seen for that account (kept per user beside the outbox in localStorage), so the pull does not grow with every day practised. The first pull after a sign-in has no cursor and reads every row; a sign-out clears the cursor, since days recorded while signed out have to meet the account's copies.
+The pull cursor: `practice_days` is read with `synced_at` greater than the newest value the device has seen for that account (kept per user beside the outbox in localStorage) less a one-minute overlap, so the pull does not grow with every day practised and a row whose transaction began before the cursor but committed after the last pull is still seen (`synced_at` is transaction start time; the merge is idempotent, so re-seeing rows is free). The cursor advances only when every pulled row was stored. The first pull after a sign-in has no cursor and reads every row; a sign-out, or another user signing in over the first, clears the cursor, since days recorded meanwhile have to meet the account's copies.
 
 ## Policies, per table
 
@@ -108,7 +109,7 @@ Account deletion is a security-definer function that deletes the auth user for `
 
 - Latest write wins per record on `updated_at`, tie broken by `synced_at`. A trigger clamps `updated_at` to at most five minutes ahead of server time so a wrong clock cannot win forever. Remote records are validated on arrival with the same code that validates localStorage.
 - Local store first: add `updatedAt` to every record, bump the storage keys to v2 with an in-place migration. No Supabase dependency; it unblocks everything.
-- Offline queue in localStorage behind the existing storage seam. Upserts coalesce per record, practice days per chart and day. Flush on sign-in, on the `online` event, on becoming visible, and two seconds after a local write. Push, then pull. Backoff with a cap; 401 refreshes and retries; 403 drops the item and reports, because it is a policy bug. Queue entries are tagged with the user id; another user signing in on the same device quarantines the old entries.
+- Offline queue in localStorage behind the existing storage seam. Upserts coalesce per record, practice rows per chart, day and device. Flush on sign-in, on the `online` event, on becoming visible, and two seconds after a local write. Push, then pull. Backoff with a cap; 401 refreshes and retries; 403 drops the item and reports, because it is a policy bug. Queue entries are tagged with the user id; another user signing in on the same device quarantines the old entries.
 - First sign-in: pull everything, then per record: both sides, latest wins; only local, push; only remote, apply. A new account uploads the local store.
 - Never block playback. Nothing under `apps/web/src/playback/` imports the sync module. No await between the user gesture and audio start. Remote hydration is a state update, never awaited before first render. While playing, remote changes to the open chart's loop, bpm and count mode wait until stop. Signed out or unreachable means zero network calls. The Supabase client loads lazily, never in the first paint. Practice passes are recorded from the transport's published state in a React effect, never in the scheduler.
 
