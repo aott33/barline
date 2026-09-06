@@ -1,0 +1,127 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Chart } from "@barline/chart-schema";
+import { barContexts, engrave } from "barline-engrave";
+import { CHARTS, findChart } from "../charts";
+import { MIN_WIDTH } from "../chart/ChartView";
+import { ShapeEl } from "../chart/ShapeEl";
+import { ChevronLeftIcon, PlayIcon, StopIcon } from "../icons";
+import { useTransport, type PlayheadFrame } from "../playback";
+import { ACCOUNT_HREF, LIBRARY_HREF } from "../route";
+import { safeStorage } from "../settings";
+import { HomeScreenHint } from "./HomeScreenHint";
+
+/** The teacher's lesson sheet (packages/chart-schema/fixtures/teacher-beats.chart.json): its first bar is the hero. */
+export const HERO_CHART_ID = "01J9YB2G7QZ4N8S5T1KX3M9VWE";
+export const HERO_CAPTION = "Beat 1 from the teacher's lesson sheet.";
+export const HERO_NAME = "Beat 1 from the teacher's lesson sheet, quarter note equals 80";
+
+export interface LandingProps {
+  /** Reached from the library (`#/about`): show the Library back link. */
+  back?: boolean;
+  /** Open Barline: the caller writes the device record and routes to the library. */
+  onOpen(): void;
+}
+
+/**
+ * What a first-time visitor sees: one bar of real notation, one sentence,
+ * one button. Copy and section order follow docs/landing-page-brief.md. No
+ * input element, no animation, nothing loaded from anywhere.
+ */
+export function Landing({ back = false, onOpen }: LandingProps) {
+  useEffect(() => { document.title = "Barline"; }, []);
+  const storage = useMemo(() => safeStorage(), []);
+  const chart = useMemo(() => findChart(CHARTS, HERO_CHART_ID) ?? CHARTS[0]!, []);
+
+  return (
+    <main className="screen landing">
+      <header className="landing__head">
+        {back && <a className="btn btn--quiet landing__back" href={LIBRARY_HREF}><ChevronLeftIcon /><span>Library</span></a>}
+        <h1 className="landing__title">Barline</h1>
+      </header>
+      <Hero chart={chart} />
+      <p className="landing__lead">Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.</p>
+      <div>
+        <button type="button" className="btn btn--primary landing__open" onClick={onOpen}>Open Barline</button>
+      </div>
+      <ul className="landing__points">
+        <li className="landing__point">
+          <h2>Charts a teacher would write</h2>
+          <p>Proper drum notation: hands up, feet down, counts above the staff.</p>
+        </li>
+        <li className="landing__point">
+          <h2>Loop any bar or beat, with a real counting voice</h2>
+          <p>Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.</p>
+        </li>
+        <li className="landing__point">
+          <h2>Practice follows you between devices</h2>
+          <p>Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.</p>
+        </li>
+      </ul>
+      <p className="landing__pricing muted">Free while Barline is in early access. Early users keep what they have.</p>
+      <HomeScreenHint storage={storage} />
+      <footer className="landing__foot muted">
+        <p>Nothing is stored about you unless you sign in. No analytics, no tracking.</p>
+        <a href={ACCOUNT_HREF}>Account and privacy</a>
+      </footer>
+    </main>
+  );
+}
+
+/**
+ * Bar 1, engraved by the same engraver at the column's width with counts and
+ * labels, drawn in the chart screen's ink. Play loops the bar with the click
+ * off through the app's own transport; the sound starts under the tap and
+ * never on its own.
+ */
+function Hero({ chart }: { chart: Chart }) {
+  const bar = useMemo<Chart>(() => ({ ...chart, bars: [chart.bars[0]!] }), [chart]);
+  const bpm = useMemo(() => barContexts(bar)[0]?.tempo.bpm ?? 80, [bar]);
+  const host = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const measure = () => setWidth(Math.max(MIN_WIDTH, Math.floor(el.clientWidth)));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const engraved = useMemo(() => (width === null ? null : engrave(bar, { width, counts: true, labels: true, barNumbers: false })), [bar, width]);
+
+  const playhead = useRef<SVGRectElement>(null);
+  const boxes = engraved?.boxes;
+  const onFrame = (f: PlayheadFrame | null) => {
+    const r = playhead.current;
+    const box = f && boxes ? boxes[f.bar] : undefined;
+    if (!r) return;
+    if (!f || !box) { r.setAttribute("visibility", "hidden"); return; }
+    r.setAttribute("x", String(box.xAtNumber(f.frac) - 1));
+    r.setAttribute("y", String(box.y));
+    r.setAttribute("height", String(box.h));
+    r.setAttribute("visibility", "visible");
+  };
+  const transport = useTransport(bar, { bpm, loop: null, countMode: "off", countIn: false, onFrame });
+  const playing = transport.state.playing;
+
+  return (
+    <figure className="landing__hero">
+      <div ref={host} className="landing__stage" style={engraved ? undefined : { minHeight: 136 }}>
+        {engraved && (
+          <svg className="chart-svg" width={engraved.width} height={engraved.height} viewBox={`0 0 ${engraved.width} ${engraved.height}`} role="img" aria-label={HERO_NAME}>
+            {engraved.shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
+            <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
+          </svg>
+        )}
+      </div>
+      <figcaption className="landing__caption muted" aria-hidden="true">{HERO_CAPTION}</figcaption>
+      <div className="landing__controls">
+        <button type="button" className="btn btn--primary" onClick={transport.play} disabled={playing}><PlayIcon />Play</button>
+        <button type="button" className="btn" onClick={transport.stop} disabled={!playing}><StopIcon />Stop</button>
+      </div>
+    </figure>
+  );
+}

@@ -17,8 +17,9 @@ import { normalizeLoop, type BarMeter } from "./chart/loop";
  *   passes and seconds played and the tempo range. Each device's row is its
  *   own record; the screens add the devices up for a day.
  * - `barline.device.v1`: device-only fields (the device id, keep awake, play
- *   side, and the per-chart drum label toggle, whose default depends on the
- *   viewport). Never synced, so no timestamp. The id names this device's
+ *   side, the per-chart drum label toggle, whose default depends on the
+ *   viewport, and whether the home screen hint was dismissed). Never synced,
+ *   so no timestamp. The id names this device's
  *   practice rows and goes up inside them, nowhere else.
  *
  * `updatedAt` is milliseconds since the epoch, as `Date.now()` returns, and is
@@ -212,6 +213,8 @@ export interface DeviceRecord {
   playSide: PlaySide;
   /** Drum label toggle per chart id. Absent means the viewport default. */
   labels: Record<string, boolean>;
+  /** True once Not now was tapped on the landing page's home screen hint; the hint never shows again on this device. */
+  homeScreenHintDismissed?: boolean;
 }
 
 export const GUIDE_LEVEL_DEFAULT = 100;
@@ -338,7 +341,41 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   };
   if (typeof entry.id === "string" && entry.id) device.id = entry.id;
   if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
+  if (entry.homeScreenHintDismissed === true) device.homeScreenHintDismissed = true;
   return device;
+}
+
+/**
+ * Writes the device record as it stands (the defaults, on a fresh device) so
+ * the key exists. The landing page calls this from Open Barline: any
+ * `barline.*` key means the device has used the app, and the next visit to
+ * `#/` lands in the library. Never throws.
+ */
+export function touchDevice(storage: StorageLike | null | undefined): void {
+  if (!storage) return;
+  try {
+    if (storage.getItem(DEVICE_KEY) !== null) return;
+    writeJson(storage, DEVICE_KEY, readDevice(storage));
+  } catch {
+    /* full or disabled storage: the landing page shows again next time */
+  }
+}
+
+/** Whether Not now was tapped on the home screen hint on this device. */
+export function isHomeScreenHintDismissed(storage: StorageLike | null | undefined): boolean {
+  return readDevice(storage).homeScreenHintDismissed === true;
+}
+
+/** Records Not now on the home screen hint. Device-only, like the rest of the record. Never throws. */
+export function dismissHomeScreenHint(storage: StorageLike | null | undefined): void {
+  if (!storage) return;
+  try {
+    const device = readDevice(storage);
+    if (device.homeScreenHintDismissed) return;
+    writeJson(storage, DEVICE_KEY, { ...device, homeScreenHintDismissed: true } satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the hint may show once more */
+  }
 }
 
 /** A fresh device id: a UUID where the platform offers one, otherwise a long random string. */
