@@ -4,12 +4,12 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 
 ## M1 engraver and viewer
 
-- [ ] M1-1 Rests in two-voice charts sit clear of the other voice's notes (fixture: example-ghost-groove) | doing | engraver dev
-- [ ] M1-2 Dynamics and sticking never overlap under the staff | doing
-- [ ] M1-3 Counts row handles a beat with both sixteenths and a triplet | todo
+- [x] M1-1 Rests in two-voice charts sit clear of the other voice's notes (fixture: example-ghost-groove) | done | engraver dev
+- [x] M1-2 Dynamics and sticking never overlap under the staff | done
+- [ ] M1-3 Counts row handles a beat with both sixteenths and a triplet | doing
 - [x] M1-4 Chart viewer: playhead, loop handles, tempo and click ported from docs/prototype onto the engraver timeline | done
-- [ ] M1-5 Conventions sheet: render every articulation and structure on one page for the teacher to mark up | todo | notation-expert
-- [ ] M1-6 Both test suites validate every file under packages/chart-schema/fixtures (including catalogue/), not only the two named fixtures | todo | tech-lead
+- [ ] M1-5 Conventions sheet: render every articulation and structure on one page for the teacher to mark up | doing | notation-expert
+- [x] M1-6 Both test suites validate every file under packages/chart-schema/fixtures (including catalogue/), not only the two named fixtures | done | tech-lead
 - [x] M1-7 Viewer shell: library screen, dark notation, labelled practice dock, notation help sheet (see M1-4 for playback) | done
 - [x] M1-8 Keep the screen on while playing (wake lock) | done
 - [x] M1-9 Count modes: click, spoken beats, spoken counts as written | done
@@ -19,12 +19,12 @@ Maintained by the product-owner agent. One line per story. Status: todo, doing, 
 - [ ] M2-1 Postgres schema from docs/barline-catalogue-schema.md, migrations, seed with fixtures | todo
 - [ ] M2-2 Accounts with email magic link | todo
 - [ ] M2-3 Chart CRUD with validation on write | todo
-- [ ] M2-4 Library screen: search, filter, sort by difficulty | todo
+- [x] M2-4 Library screen: search, filter, sort by difficulty | done
 - [ ] M2-5 Catalogue authoring editor good enough for 20 charts | todo
-- [ ] M2-6 First 20 original charts, reviewed | review | catalogue-author then drum-coach
+- [x] M2-6 First 20 original charts, reviewed | done | catalogue-author then drum-coach
 - [x] M2-7 Catalogue batch 2 from the coach review: a level 2 kick doubles groove, a level 4 snare displacement groove, a hands-only pad rudiment (double strokes or flams) so the finder's "my feet" and "practice pad" answers return charts | done | catalogue-author then drum-coach
 - [ ] M2-8 Tempo mark for compound meters: the format has no dotted tempo unit, so 12/8 charts show quarter = 96 instead of dotted quarter = 64; needs a schema decision (dots on tempo or a dotted unit) and the full contract update | todo | notation-expert then tech-lead
-- [ ] M2-9 Proportional note spacing: size each bar by the gaps between onsets rather than linearly by time, so sextuplet bars fit phone width with the label column, a simile bar can share a system with the bar it repeats, and ghost-note parentheses get room | todo | notation-expert then engraver dev
+- [ ] M2-9 Proportional note spacing: size each bar by the gaps between onsets rather than linearly by time, so sextuplet bars fit phone width with the label column, a simile bar can share a system with the bar it repeats, and ghost-note parentheses get room | doing | notation-expert then engraver dev
 - [x] M2-10 Remember where you were: reopen on the last chart with its loop and tempo intact (settings already persist per chart; this is one saved id) | done
 - [x] M2-11 Pass counter: a small count of loop passes in the dock, so "play it clean ten times" is measurable | done
 - [x] M2-12 Tap tempo: tap the tempo readout four times on the beat to set the bpm, for matching a song in your head | done
