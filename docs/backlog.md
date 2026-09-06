@@ -52,6 +52,7 @@ Brief: docs/m2-accounts-brief.md. Local-first, sign-in optional, Supabase beside
 - [ ] M2-29 Practice history sync and Recently practised sort: practice days merged by larger totals, wider range and later last tempo (two-device test), library sort by latest practice day, no 7 day cap until M4 | todo | frontend dev then tech-lead
 - [ ] M2-30 Private charts table, RLS and validated write: owner_id on charts, visible when published or owned, publishing constraint in place, FastAPI write runs the validator and eight rules, 422 on invalid, private charts never publishable (tested) | todo | backend dev then tech-lead
 - [ ] M2-31 My charts in the library: section for the signed-in user's private charts, absent signed out, opens with the full dock and per-chart settings, cached for offline, appears only in the owner's library (tested) | todo | frontend dev then tech-lead
+- [ ] M2-32 Sign in with Google: provider enabled in Supabase with the client secret only in the dashboard, Continue with Google button beside the code entry, redirect handled before the hash router, same email links to the existing account (tested), round trip checked from the home-screen app on a phone; Sign in with Apple only if a native store wrapper ever ships | todo | frontend dev then tech-lead, after M2-20
 
 ## Changelog
 
