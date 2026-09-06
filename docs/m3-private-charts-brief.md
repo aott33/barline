@@ -21,7 +21,7 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
   - `barline.charts.v1` local store, validated on read, works signed out; a My charts section with New chart; opens in ChartScreen with the full dock.
   - Syncs like favourites: one queue slot per chart, latest write wins, deletion as `deleted_at`; two-device test both orders. Download as JSON.
 
-- [ ] M3-4 Editor, first cut: a 4/4 beat on a phone | todo | frontend dev then drum-coach then notation-expert
+- [x] M3-4 Editor, first cut: a 4/4 beat on a phone | done | frontend dev then drum-coach then notation-expert
   As a teacher, I want to write a beginner beat on my phone in a minute, so that a student leaves with the chart in their pocket.
   - Title, tempo, a row per drum, a grid of eighths or sixteenths per bar (D1); tap toggles a hit; long-press sets accent, ghost, open hi-hat, flam or cross-stick; add and delete bar; undo and redo.
   - Grid to chart by the gap-to-next rule, single voice; live preview is ChartView, the same engraver; Play is the same transport; Save writes a private chart (`source: original`) locally.

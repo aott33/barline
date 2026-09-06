@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
-import { LIBRARY_HREF, practiceHref } from "../route";
+import { LIBRARY_HREF, editHref, practiceHref } from "../route";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
 import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
@@ -170,6 +170,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
+          {mine && <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>}
           <p className="title-block__hint" aria-live="polite">{status}</p>
         </div>
         <nav className="toolbar" data-toolbar aria-label="Chart tools">

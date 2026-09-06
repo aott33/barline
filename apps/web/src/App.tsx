@@ -8,6 +8,7 @@ import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
 import { Landing } from "./screens/Landing";
 import { ChartScreen } from "./screens/ChartScreen";
+import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { Account } from "./screens/Account";
 import { AppBar } from "./nav/AppBar";
@@ -23,10 +24,10 @@ export function App() {
     location.hash = LIBRARY_HREF;
   }, [storage]);
 
-  const key = route.screen === "chart" || route.screen === "practice" ? `${route.screen}:${route.id}` : route.screen;
+  const key = "id" in route ? `${route.screen}:${route.id}` : route.screen;
   useEffect(() => { window.scrollTo(0, 0); }, [key, opened]);
 
-  if (route.screen === "chart" || route.screen === "practice") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
+  if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
@@ -42,7 +43,7 @@ export function App() {
  * open, so a chart the account changed or deleted on another device is
  * followed here too.
  */
-function ChartRoute({ screen, id }: { screen: "chart" | "practice"; id: string }) {
+function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit"; id: string }) {
   const catalogue = findChart(CHARTS, id);
   const [own, setOwn] = useState(() => (catalogue ? null : readMyChart(safeStorage(), id)));
   useEffect(() => {
@@ -54,6 +55,7 @@ function ChartRoute({ screen, id }: { screen: "chart" | "practice"; id: string }
   }, [catalogue, id]);
   const chart: Chart | undefined = catalogue ?? own?.chart;
   if (!chart) return <NotFound />;
+  if (screen === "edit") return <EditorScreen chart={chart} mine={!catalogue} />;
   return screen === "chart" ? <ChartScreen chart={chart} mine={!catalogue} /> : <PracticeScreen chart={chart} />;
 }
 

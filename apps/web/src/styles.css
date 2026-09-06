@@ -57,6 +57,8 @@
   --content-w: 960px;
   /* Fixed chrome on phone: the dock (grab bar 28 + control row 72) and the floating toolbar pill. */
   --dock-h: 100px;
+  /* The editor's own control row: Undo, Redo, Play and Save. */
+  --editor-dock-h: 64px;
   --toolbar-h: 62px;
   --toolbar-gap: 16px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -588,6 +590,8 @@ input { font: inherit; color: inherit; }
 .playhead { fill: var(--accent); }
 
 /* Floating pill toolbar: bottom-left over the chart on phone, top row on desktop. */
+.title-block__edit { margin-top: 4px; }
+
 .toolbar {
   position: fixed;
   left: 12px;
@@ -1044,6 +1048,239 @@ input { font: inherit; color: inherit; }
   .sheet { max-height: calc(100vh - 16px); bottom: 8px; }
 }
 
+/* ---- Editor -----------------------------------------------------------------
+   The chart editor (M3-4). Portrait, one hand: the preview and the grid take
+   the upper two thirds and scroll, Undo, Redo, Play and Save are pinned in the
+   bottom third under the thumb. Cells are never under 36px and a bar of
+   sixteenths scrolls sideways rather than shrinking. */
+
+.editor { padding-bottom: calc(var(--editor-dock-h) + var(--safe-b) + 16px); }
+.editor__head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.editor__title {
+  width: 100%;
+  min-height: var(--target);
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: 400 22px/1.2 var(--font-title);
+  letter-spacing: -0.01em;
+}
+.editor__title:hover { border-bottom-color: var(--hairline); }
+.editor__title:focus { outline: none; border-bottom-color: var(--accent); }
+.editor__title::placeholder { color: var(--text-faint); }
+.editor__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.editor__tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--toggle-off);
+}
+.editor__step {
+  width: var(--target);
+  min-height: var(--target);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 20px;
+  font-weight: 600;
+}
+.editor__step:hover { background: var(--toggle-hover); color: var(--text); }
+.editor__step:active { background: var(--toggle-press); }
+.editor__bpm { min-width: 64px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.editor__counts { font-size: 13px; }
+.editor__counts.is-on { background: var(--accent-soft); color: var(--accent); }
+
+.editor__preview {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0 -16px 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  background: var(--bar-current);
+}
+
+/* The pad: one block per bar. */
+.pad { display: flex; flex-direction: column; gap: 12px; }
+/* Full bleed on a phone, so eight cells at 36px and the row names fit the width without scrolling. */
+.pad__bar { margin: 0 -16px; border: 1px solid var(--hairline); border-left-width: 0; border-right-width: 0; background: var(--surface); }
+.pad__barhead { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
+.pad__barno { flex: 0 0 auto; font-size: 12px; color: var(--text-muted); }
+.pad__label {
+  flex: 1 1 60px;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+.pad__label::placeholder { color: var(--text-faint); }
+.pad__res { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--toggle-off); }
+.pad__res-btn { min-height: 40px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
+.pad__res-btn.is-on { background: var(--surface-raised); color: var(--text); }
+.pad__barbtn { min-height: var(--target); padding: 0 8px; font-size: 12px; color: var(--text-muted); }
+.pad__barbtn:hover:not(:disabled) { color: var(--danger-text); }
+
+.pad__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.pad__rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; width: max-content; min-width: 100%; }
+.pad__row { display: flex; align-items: stretch; gap: 2px; }
+.pad__rowname {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 56px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.1;
+}
+.pad__rowname--swap { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 36px; text-align: left; color: var(--text); }
+.pad__swap {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.pad__rowname--swap:hover .pad__swap { background: var(--accent-soft); color: var(--accent); }
+.pad__row--counts .pad__rowname { min-height: 20px; }
+.pad__count {
+  flex: 1 0 36px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pad__count.is-beat { color: var(--text-muted); }
+.pad__cell {
+  position: relative;
+  flex: 1 0 36px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--toggle-off);
+  transition: background-color 100ms ease;
+}
+.pad__cell.is-beat { background: rgba(255, 255, 255, 0.10); }
+.pad__cell:active { background: var(--toggle-press); }
+.pad__cell.is-on { background: var(--accent); }
+.pad__cell.is-open { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pad__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.pad__cell.is-on .pad__dot { background: var(--on-accent); width: 12px; height: 12px; }
+.pad__mark {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.pad__cell.is-on .pad__mark { color: var(--on-accent); }
+.pad__add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 8px; }
+.pad__hint { color: var(--text-muted); font-size: 12px; }
+
+/* The marks menu: a small card above the controls, for the cell that was held. */
+.marks {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--editor-dock-h) + var(--safe-b) + 12px);
+  z-index: 30;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+.marks__where { margin-bottom: 8px; color: var(--text-muted); font-size: 12px; }
+.marks__row { display: flex; gap: 8px; flex-wrap: wrap; }
+.marks__btn { flex: 1 1 auto; font-size: 13px; }
+.marks__btn.is-on { background: var(--accent-soft); color: var(--accent); }
+.marks__kept { margin-top: 8px; color: var(--text-muted); font-size: 12px; }
+.marks__done { margin-top: 8px; width: 100%; }
+
+/* Undo, Redo, Play and Save, pinned in the bottom third. */
+.editor__dock {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-b));
+  background: var(--surface);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -1px 0 var(--hairline), 0 -12px 32px rgba(0, 0, 0, 0.35);
+}
+.editor__tool {
+  flex: 0 0 auto;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.editor__tool:hover:not(:disabled) { background: var(--toggle-hover); color: var(--text); }
+.editor__play {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--target);
+  border-radius: 12px;
+  background: var(--toggle-off);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.editor__play:hover { background: var(--toggle-hover); }
+.editor__play svg { width: 20px; height: 20px; }
+.editor__save { flex: 1 1 auto; }
+.editor__note {
+  position: fixed;
+  left: 0; right: 0;
+  bottom: calc(var(--editor-dock-h) + var(--safe-b) + 8px);
+  z-index: 24;
+  text-align: center;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.editor__note:empty { display: none; }
+
+.editor--refused { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.editor__title-static { font: 400 22px/1.2 var(--font-title); }
+.editor__refusal { color: var(--text-muted); max-width: 44ch; }
+
+@media (min-width: 768px) {
+  .editor__dock { left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--content-w); border-radius: 18px 18px 0 0; }
+  .pad__bar { margin: 0; border-left-width: 1px; border-right-width: 1px; border-radius: var(--radius); }
+  .pad__cell, .pad__count { flex-basis: 44px; }
+  .pad__rowname { flex-basis: 88px; font-size: 13px; }
+  .pad__rowname--swap { flex-direction: row; align-items: center; }
+}
+
 /* ---- Motion and print ------------------------------------------------------ */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1063,7 +1300,7 @@ input { font: inherit; color: inherit; }
     --ink-header: #1A1A1A;
   }
   body { background: #FFFFFF; color: #1A1A1A; }
-  .dock, .toolbar, .sheet, .scrim, .appbar, .menu { display: none !important; }
+  .dock, .toolbar, .sheet, .scrim, .appbar, .menu, .editor__dock, .marks, .editor__note { display: none !important; }
   .title-block__hint { display: none !important; }
   .chart-screen { padding-bottom: 0; }
   .chart-surface { overflow: visible; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, MY_CHARTS_HREF, chartHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, MY_CHARTS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
 
 describe("parseRoute", () => {
   it("treats the empty, root and unknown hashes as the library", () => {
@@ -30,6 +30,14 @@ describe("parseRoute", () => {
 
   it("falls back to the library on a malformed escape", () => {
     expect(parseRoute("#/chart/%E0%A4%A")).toEqual({ screen: "library" });
+  });
+
+  it("parses a chart's edit route", () => {
+    expect(editHref("abc")).toBe("#/chart/abc/edit");
+    expect(parseRoute(editHref("abc"))).toEqual({ screen: "edit", id: "abc" });
+    expect(parseRoute("#/chart/abc/edit/")).toEqual({ screen: "edit", id: "abc" });
+    expect(parseRoute(editHref("beats (lesson 1)"))).toEqual({ screen: "edit", id: "beats (lesson 1)" });
+    expect(parseRoute("#/chart/abc/editor")).toEqual({ screen: "library" });
   });
 
   it("parses a chart's practice route, and nothing else under a chart", () => {

@@ -41,20 +41,23 @@ describe("My charts in the library", () => {
     expect(rows.map((r) => r.querySelector(".list__title")!.textContent)).toEqual(["Second beat", "Lesson beat"]);
     expect(rows[0]!.querySelector(".list__meta")!.textContent).toContain("1 bar");
     expect(rows[0]!.querySelector(".list__meta")!.textContent).toContain("4/4");
-    expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe(`#/chart/${OTHER}`);
+    expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${OTHER}`);
+    // Every row of your own has a way into the editor.
+    expect(within(rows[0]!).getByRole("link", { name: "Edit Second beat" }).getAttribute("href")).toBe(`#/chart/${OTHER}/edit`);
     // The section comes before the catalogue's own list on the page.
     const lists = screen.getAllByRole("list");
     expect(lists[0]!.getAttribute("aria-label")).toBe("Charts you wrote");
   });
 
-  it("New chart saves a valid one-bar chart and opens it", () => {
+  it("New chart saves a valid one-bar chart and opens it in the editor", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.click(within(section()).getByRole("button", { name: "New chart" }));
     const made = listMyCharts(localStorage);
     expect(made).toHaveLength(1);
     expect(made[0]!.title).toBe("New chart");
     expect(made[0]!.chart.bars).toHaveLength(1);
-    expect(location.hash).toBe(`#/chart/${made[0]!.id}`);
+    // Straight into the editor, so the fastest beat is six taps: New chart, kick on 1 and 3, snare on 2 and 4, Save.
+    expect(location.hash).toBe(`#/chart/${made[0]!.id}/edit`);
   });
 
   it("says what is wrong when the device already holds as many charts as an account can", () => {
