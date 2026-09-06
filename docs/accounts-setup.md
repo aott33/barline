@@ -15,8 +15,8 @@ Nothing else. The secret key, the database password and the SMTP credentials nev
 
 Under Authentication, URL configuration:
 
-- Site URL: the production origin, for example `https://<your-app>.vercel.app`.
-- Redirect URLs: the production origin and `http://localhost:5173` (the Vite dev server), each with a trailing `/**` so the hash route is allowed. Add the Vercel preview pattern only if previews need sign-in.
+- Site URL: the production origin, `https://barline.io`. The Vercel address keeps working as a fallback but is not the Site URL.
+- Redirect URLs: `https://barline.io/**`, `https://www.barline.io/**` and `http://localhost:5173/**` (the Vite dev server); the trailing `/**` allows the hash route. Add the Vercel preview pattern only if previews need sign-in.
 
 Under Authentication, Providers, Email:
 
@@ -35,7 +35,7 @@ Under Authentication, Email templates, Magic Link:
 
 The built-in mailer is for development only. Under Project settings, Authentication, SMTP settings, turn on custom SMTP and fill in:
 
-- Sender email: an address on a domain you have verified in Resend, for example `sign-in@<your-domain>`.
+- Sender email: `sign-in@mail.barline.io`. The sending subdomain `mail.barline.io` is verified in Resend on its own, so the root domain's reputation stays separate; add the DKIM, SPF and MX records Resend shows, plus a `_dmarc.barline.io` TXT record starting at `p=none`.
 - Sender name: Barline.
 - Host: `smtp.resend.com`
 - Port: `465` (or `587`)
