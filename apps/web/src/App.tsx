@@ -8,6 +8,7 @@ import { Landing } from "./screens/Landing";
 import { ChartScreen } from "./screens/ChartScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { Account } from "./screens/Account";
+import { AppBar } from "./nav/AppBar";
 
 export function App() {
   const route = useRoute();
@@ -39,13 +40,9 @@ function NotFound() {
   useEffect(() => { document.title = "Not found · Barline"; }, []);
   return (
     <main className="screen library">
-      <header className="library__head">
-        <div className="library__head-text">
-          <h1 className="library__title">Barline</h1>
-          <p className="muted">That chart is not in the library.</p>
-        </div>
-      </header>
-      <a className="btn" href={LIBRARY_HREF}>Back to library</a>
+      <AppBar here="library" />
+      <p className="muted">That chart is not in the library.</p>
+      <a className="btn not-found__back" href={LIBRARY_HREF}>Back to library</a>
     </main>
   );
 }

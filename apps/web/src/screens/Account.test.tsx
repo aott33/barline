@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AccountActions, AccountState } from "../sync/useAccount";
 
 // The screen is tested against a fake controller: the state it shows and the actions it calls are the contract.
@@ -89,8 +89,20 @@ describe("Account screen, unavailable", () => {
     expect(screen.getByText(/Sign-in is not set up on this build/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toBe("#/");
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
+    // The app bar's Menu button is the only one; the screen itself offers nothing to press.
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Menu"]);
     expect(screen.queryByText("Account and privacy")).toBeNull();
+  });
+});
+
+describe("Account screen app bar", () => {
+  it("leads with the way back to the library, in the bar every screen has", () => {
+    setState({ status: "signed_out" });
+    render(<Account />);
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
+    expect(within(bar).queryByRole("heading")).toBeNull();
   });
 });
 

@@ -4,7 +4,8 @@ import { barContexts, engrave } from "barline-engrave";
 import { CHARTS, findChart } from "../charts";
 import { MIN_WIDTH } from "../chart/ChartView";
 import { ShapeEl } from "../chart/ShapeEl";
-import { ChevronLeftIcon, PlayIcon, StopIcon } from "../icons";
+import { PlayIcon, StopIcon } from "../icons";
+import { AppBar } from "../nav/AppBar";
 import { useTransport, type PlayheadFrame } from "../playback";
 import { ACCOUNT_HREF, LIBRARY_HREF } from "../route";
 import { safeStorage } from "../settings";
@@ -53,8 +54,9 @@ export function Landing({ back = false, onOpen }: LandingProps) {
   return (
     <main className="screen landing">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredDataJson() }} />
+      {/* Reached from the library, the page joins the app and takes the bar; at the root it is the first thing anyone sees and keeps its own head. */}
+      {back && <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="about" />}
       <header className="landing__head">
-        {back && <a className="btn btn--quiet landing__back" href={LIBRARY_HREF}><ChevronLeftIcon /><span>Library</span></a>}
         <h1 className="landing__title">Barline</h1>
       </header>
       <Hero chart={chart} />

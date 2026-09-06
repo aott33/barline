@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, sortByRecentPractice, type LastPractice } from "../charts";
-import { ABOUT_HREF, ACCOUNT_HREF, chartHref } from "../route";
+import { chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { defaultSettings, latestPracticeByChart, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
-import { ChevronRightIcon, PersonIcon } from "../icons";
+import { ChevronRightIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
-import { useAccount, type AccountState } from "../sync/useAccount";
+import { AppBar } from "../nav/AppBar";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -71,19 +71,11 @@ export function Library({ charts }: { charts: Chart[] }) {
     return sort === "recent" ? sortByRecentPractice(filtered, latest) : filtered;
   }, [charts, query, kind, favourites, sort, latest]);
   const resume = useContinueFrom(charts);
-  const [account] = useAccount();
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
 
   return (
     <main className="screen library">
-      <header className="library__head">
-        <div className="library__head-text">
-          <h1 className="library__title">Barline</h1>
-          <p className="muted">Drum charts to read, loop and practise.</p>
-          <a className="library__about" href={ABOUT_HREF}>About</a>
-        </div>
-        <AccountLink account={account} />
-      </header>
+      <AppBar here="library" />
       {resume && (
         <a className="continue" href={chartHref(resume.chart.id)} aria-label={`Continue ${resume.chart.title}, ${resume.summary}`}>
           <span className="continue__body">
@@ -129,20 +121,6 @@ export function Library({ charts }: { charts: Chart[] }) {
         </div>
       )}
     </main>
-  );
-}
-
-/** The way to the account screen. Absent on a build without sign-in; signed in, it carries a small sync mark. */
-function AccountLink({ account }: { account: AccountState }) {
-  if (account.status === "unavailable") return null;
-  const signedIn = account.status === "signed_in";
-  const synced = signedIn && account.sync === "idle";
-  const mark = signedIn ? (synced ? "Synced" : "Not synced") : null;
-  return (
-    <a className="account-link" href={ACCOUNT_HREF} aria-label={mark ? `Account, ${mark.toLowerCase()}` : "Account"}>
-      <PersonIcon />
-      {mark && <span className={"account-link__mark" + (synced ? " is-synced" : "")} aria-hidden="true">{mark}</span>}
-    </a>
   );
 }
 

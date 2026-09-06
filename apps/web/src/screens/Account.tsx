@@ -6,31 +6,12 @@ import { LIBRARY_HREF } from "../route";
 import { safeStorage } from "../settings";
 import { SIGNIN_NOTICE_KEY } from "../sync/auth";
 import { NOT_A_DATA_FILE, importDataFile, importSummary } from "../sync/dataFile";
-import { useAccount, type AccountState, type SyncStatus } from "../sync/useAccount";
-import { ChevronLeftIcon } from "../icons";
+import { useAccount, type AccountState } from "../sync/useAccount";
+import { AppBar } from "../nav/AppBar";
+import { syncLine } from "./syncLine";
 
-/** How long ago something happened, in plain words. */
-export function relativeTime(then: number, now: number): string {
-  const s = Math.max(0, Math.round((now - then) / 1000));
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return m === 1 ? "a minute ago" : `${m} minutes ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return h === 1 ? "an hour ago" : `${h} hours ago`;
-  const d = Math.round(h / 24);
-  return d === 1 ? "yesterday" : `${d} days ago`;
-}
-
-/** The one-line sync status shown under the email. */
-export function syncLine(sync: SyncStatus, lastSyncedAt: number | null, now: number): string {
-  switch (sync) {
-    case "syncing": return "Syncing";
-    case "offline": return "Offline, will sync later";
-    case "error": return "Sync failed, retrying";
-    case "idle": return lastSyncedAt === null ? "Not synced yet" : `Synced ${relativeTime(lastSyncedAt, now)}`;
-    case "off": return "Not synced";
-  }
-}
+// The sync wording lives beside the screens so the menu's account card can say the same thing.
+export { relativeTime, syncLine } from "./syncLine";
 
 // Supabase sends six digits by default and allows up to ten; accept the whole
 // range so a project setting can never lock a drummer out of the code field.
@@ -94,9 +75,7 @@ export function Account({ charts = CHARTS }: { charts?: Chart[] }) {
 
   return (
     <main className="screen account">
-      <header className="account__head">
-        <a className="btn btn--quiet account__back" href={LIBRARY_HREF}><ChevronLeftIcon /><span>Library</span></a>
-      </header>
+      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} />
       {state.status === "unavailable" ? (
         <section className="account__card" aria-labelledby="account-title">
           <h1 id="account-title" className="account__title">Account</h1>

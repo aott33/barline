@@ -56,7 +56,9 @@ describe("PracticeScreen", () => {
     expect(screen.getByText("Nothing recorded yet. Set a loop and press Play.")).toBeTruthy();
     expect(screen.getByText("Press Play. A pass counts each time the chart or the loop plays through to the end.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
-    expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     expect(document.title).toBe(`Practice · ${chart.title} · Barline`);
   });
 

@@ -43,3 +43,23 @@ export const PersonIcon = () => (
 export const HeartIcon = ({ filled = false }: { filled?: boolean }) => (
   <svg {...base} fill={filled ? "currentColor" : "none"}><path d="M12 20.4 4.9 13.6A4.6 4.6 0 0 1 4.6 7a4.6 4.6 0 0 1 6.5 0l.9.9.9-.9a4.6 4.6 0 0 1 6.5 0 4.6 4.6 0 0 1-.3 6.6Z" /></svg>
 );
+
+/** Three lines: the way into the menu. */
+export const MenuIcon = () => (
+  <svg {...base}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+);
+
+/** Books on a shelf: the library. */
+export const LibraryIcon = () => (
+  <svg {...base}><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.2 12.5-3.5-1z" /></svg>
+);
+
+/** An i in a circle: about Barline. */
+export const InfoIcon = () => (
+  <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.7" fill="currentColor" /></svg>
+);
+
+/** A house: add to home screen. */
+export const HomeIcon = () => (
+  <svg {...base}><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" /></svg>
+);

@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ABOUT_HREF, ACCOUNT_HREF, LIBRARY_HREF } from "../route";
+import { type AccountState } from "../sync/useAccount";
+import { useHomeScreenOffer } from "../screens/HomeScreenHint";
+import { syncLine } from "../screens/syncLine";
+import { ChevronRightIcon, HomeIcon, InfoIcon, LibraryIcon, PersonIcon } from "../icons";
+
+/** The screen the menu was opened from, so its row can say it is the page you are on. */
+export type MenuHere = "library" | "about";
+
+/** The iOS wording, for a phone with no install event of its own. */
+export const SHARE_LINE = "Tap Share, then Add to Home Screen.";
+
+const FOCUSABLE = 'a[href], button:not([disabled])';
+
+/**
+ * The slide-in menu: the account card, the places to go, and the early access
+ * line. A dialog above every other layer, including the dock. Focus moves in
+ * on open, stays inside while it is open and goes back to the Menu button on
+ * close; Escape, the scrim and Close all close it.
+ */
+export function Menu({ account, here, onClose }: { account: AccountState; here?: MenuHere; onClose(): void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => { first.current?.focus(); }, []);
+
+  // The page behind the menu does not scroll while it is open.
+  useEffect(() => {
+    const body = document.body;
+    const before = body.style.overflow;
+    body.style.overflow = "hidden";
+    return () => { body.style.overflow = before; };
+  }, []);
+
+  // Following a row leaves the menu open when the screen behind it stays mounted, for example Library from the library.
+  useEffect(() => {
+    window.addEventListener("hashchange", onClose);
+    return () => window.removeEventListener("hashchange", onClose);
+  }, [onClose]);
+
+  /**
+   * Escape closes and Tab cycles inside. Every key stops here: the chart
+   * screen listens on the window for Space, C, T and the brackets, and none
+   * of those belong to a menu that is open over it.
+   */
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+    if (e.key !== "Tab") return;
+    const items = Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    if (items.length === 0) return;
+    const edge = e.shiftKey ? items[0]! : items[items.length - 1]!;
+    if (document.activeElement === edge) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1]! : items[0]!).focus();
+    }
+  };
+
+  return (
+    <>
+      <div className="scrim" onClick={onClose} aria-hidden="true" />
+      <div id="app-menu" className="menu" role="dialog" aria-modal="true" aria-labelledby="app-menu-title" ref={panel} onKeyDown={onKeyDown}>
+        <div className="menu__head">
+          <h2 id="app-menu-title" className="menu__title">Menu</h2>
+          <button ref={first} type="button" className="btn btn--quiet" onClick={onClose}>Close</button>
+        </div>
+        <div className="menu__body">
+          <AccountCard account={account} />
+          <ul className="menu__list">
+            <Row href={LIBRARY_HREF} icon={<LibraryIcon />} label="Library" current={here === "library"} />
+            <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Barline" current={here === "about"} />
+            <HomeScreenRow />
+          </ul>
+        </div>
+        <p className="menu__foot">Free while Barline is in early access. Nothing is stored about you unless you sign in.</p>
+      </div>
+    </>
+  );
+}
+
+/** One place to go. The chevron says the row leaves the menu. */
+function Row({ href, icon, label, current }: { href: string; icon: ReactNode; label: string; current: boolean }) {
+  return (
+    <li>
+      <a className="menu__item" href={href} aria-current={current ? "page" : undefined}>
+        {icon}
+        <span className="menu__item-label">{label}</span>
+        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+      </a>
+    </li>
+  );
+}
+
+/**
+ * The account card: the way in when signed out, the address and how the sync
+ * is doing when signed in. Absent on a build without sign-in, as the library
+ * icon it replaces was.
+ */
+function AccountCard({ account }: { account: AccountState }) {
+  const [now, setNow] = useState(() => Date.now());
+  const signedIn = account.status === "signed_in";
+  // The "Synced 3 minutes ago" line keeps up while the menu stays open.
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, [signedIn]);
+
+  if (account.status === "unavailable") return null;
+  const email = account.user?.email ?? account.email;
+  const line = signedIn ? syncLine(account.sync, account.lastSyncedAt, now) : "Your loops, tempos and favourites on your other devices.";
+
+  return (
+    <a className="menu__account" href={ACCOUNT_HREF} aria-label={signedIn ? `Account, ${email}, ${line.toLowerCase()}` : undefined}>
+      <PersonIcon />
+      <span className="menu__account-body">
+        <span className="menu__account-title">{signedIn ? email : "Sign in"}</span>
+        <span className="menu__account-line">
+          {signedIn && <span className={"menu__dot" + (account.sync === "idle" ? " is-synced" : "")} aria-hidden="true" />}
+          {line}
+        </span>
+      </span>
+      <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+    </a>
+  );
+}
+
+/**
+ * Add to home screen, on the phones the landing page's hint is for. Where the
+ * browser offers its install event the row opens that prompt; on iOS, where
+ * there is no such event, it shows the one line that says where the option
+ * is. The row does not follow the hint's Not now flag: dismissing a banner
+ * should not take the way to install it out of the menu as well.
+ */
+function HomeScreenRow() {
+  const { eligible, canPrompt, install } = useHomeScreenOffer();
+  const [showing, setShowing] = useState(false);
+  if (!eligible) return null;
+  return (
+    <li>
+      <button type="button" className="menu__item" aria-expanded={canPrompt ? undefined : showing}
+        onClick={() => (canPrompt ? install() : setShowing((s) => !s))}>
+        <HomeIcon />
+        <span className="menu__item-label">Add to home screen</span>
+        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+      </button>
+      {!canPrompt && showing && <p className="menu__note">{SHARE_LINE}</p>}
+    </li>
+  );
+}

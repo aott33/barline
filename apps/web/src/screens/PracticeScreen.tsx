@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { chartHref } from "../route";
 import { localDay, readPracticeDays, safeStorage, subscribeSettings, type PracticeDaySummary } from "../settings";
-import { ChevronLeftIcon } from "../icons";
+import { AppBar } from "../nav/AppBar";
 import { practiceLine, practiceTotal } from "./practiceFormat";
 
 /** One chart's practice days, every device added up per day, newest first, re-read whenever the store changes from this device or the account. */
@@ -27,9 +27,7 @@ export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart:
   useEffect(() => { document.title = `Practice · ${chart.title} · Barline`; }, [chart.title]);
   return (
     <main className="screen practice">
-      <header className="practice__head">
-        <a className="btn btn--quiet practice__back" href={chartHref(chart.id)}><ChevronLeftIcon /><span>Chart</span></a>
-      </header>
+      <AppBar back={{ href: chartHref(chart.id), label: "Chart" }} />
       <section className="practice__card" aria-labelledby="practice-title">
         <p className="practice__kicker">Practice</p>
         <h1 id="practice-title" className="practice__title">{chart.title}</h1>
