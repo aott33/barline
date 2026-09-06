@@ -54,6 +54,10 @@ From the repo root, with the Supabase CLI installed and logged in:
 
 The dashboard stays read-only for schema changes; anything new is a checked-in migration.
 
+If a migration was pasted into the SQL editor by hand instead (the first one was, before the CLI was set up), tell the CLI once so `db push` does not try to run it again:
+
+    supabase migration repair --status applied 0001
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.
