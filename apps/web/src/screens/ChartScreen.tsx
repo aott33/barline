@@ -164,7 +164,7 @@ export function ChartScreen({ chart }: { chart: Chart }) {
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.ts}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
-            <span>♩ {meta.bpm}</span>
+            <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
           <p className="title-block__hint" aria-live="polite">{status}</p>
         </div>
@@ -203,6 +203,8 @@ export function ChartScreen({ chart }: { chart: Chart }) {
         onTogglePlay={transport.toggle}
         bpm={settings.bpm}
         chartBpm={meta.bpm}
+        tempoGlyph={meta.tempoGlyph}
+        tempoUnit={meta.tempoUnit}
         onBpm={setBpm}
         tapBpm={tapBpm}
         onTap={tap}

@@ -7,7 +7,7 @@ import { createTransport } from "./transport";
 import type { CountMode, LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
 
 export interface UseTransportOptions {
-  /** Target tempo in quarter-note bpm; the chart plays at bpm / chartBpm. */
+  /** Target tempo in the chart's own unit (as written, so dotted quarters for 12/8); the chart plays at bpm / chartBpm. */
   bpm: number;
   loop: LoopRange | null;
   countMode: CountMode;
@@ -24,7 +24,7 @@ export interface UseTransport {
   play(): void;
   stop(): void;
   toggle(): void;
-  /** The chart's opening tempo, normalised to quarter notes. */
+  /** The chart's opening tempo as written, in its own unit. The rate is the ratio, so the unit cancels; the timeline converts to quarters itself. */
   chartBpm: number;
 }
 
@@ -51,7 +51,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
-  const chartBpm = useMemo(() => barContexts(chart)[0]?.bpm ?? chart.tempo?.bpm ?? 100, [chart]);
+  const chartBpm = useMemo(() => barContexts(chart)[0]?.tempo.bpm ?? chart.tempo?.bpm ?? 100, [chart]);
   const rate = opts.bpm > 0 && chartBpm > 0 ? opts.bpm / chartBpm : 1;
 
   // Dispose the transport when the chart changes or the component unmounts.

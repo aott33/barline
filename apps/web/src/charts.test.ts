@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CHARTS, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine } from "./charts";
+import { CHARTS, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, tempoGlyph, tempoUnitWords } from "./charts";
 
 describe("library data", () => {
   it("lists the kinds present, in order, with labels", () => {
@@ -28,9 +28,17 @@ describe("library data", () => {
     // Look the two reference fixtures up by id: the library is sorted by difficulty, so positions shift as charts are added.
     const teacherChart = findChart(CHARTS, "01J9YB2G7QZ4N8S5T1KX3M9VWE")!;
     const ghostChart = findChart(CHARTS, "01J9Y5W0P4X8K3M2R7Q6V1T0ZC")!;
-    expect(chartMeta(teacherChart)).toEqual({ bpm: 80, ts: "4/4", bars: 6, author: "Teacher" });
+    expect(chartMeta(teacherChart)).toEqual({ bpm: 80, tempoGlyph: "♩", tempoUnit: "quarter", ts: "4/4", bars: 6, author: "Teacher" });
     expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Barline" });
     expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84"]);
+  });
+  it("shows a compound-meter chart's tempo in its written unit: dotted quarter 64, not quarter 96", () => {
+    const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
+    expect(chartMeta(shuffle)).toMatchObject({ bpm: 64, tempoGlyph: "♩.", tempoUnit: "dotted quarter", ts: "12/8" });
+    expect(libraryLine(shuffle)).toContain("♩. 64");
+    expect(tempoGlyph({ unit: "1/8", dots: 0 })).toBe("♪");
+    expect(tempoUnitWords({ unit: "1/2", dots: 1 })).toBe("dotted half");
+    expect(tempoUnitWords({ unit: "1/4", dots: 0 })).toBe("quarter");
   });
   it("sorts the library by difficulty then title", () => {
     const levels = CHARTS.map((c) => c.tags?.difficulty ?? 9);

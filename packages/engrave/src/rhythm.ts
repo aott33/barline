@@ -1,4 +1,4 @@
-import type { Bar, Chart, Duration, Event, Note, Notehead, TimeSignature, Voice } from "@barline/chart-schema";
+import type { Bar, Chart, Duration, Event, Note, Notehead, Tempo, TimeSignature, Voice } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
 import { Frac, F } from "./rational";
 
@@ -217,18 +217,32 @@ export function countLabels(bar: Bar, ts: TimeSignature): CountLabel[] {
   return out;
 }
 
-/** Time signature and tempo in effect for each bar. */
-export function barContexts(chart: Chart): { ts: TimeSignature; bpm: number; tsChanged: boolean; tempoChanged: boolean }[] {
+/** The written metronome mark: `bpm` counts one `unit` with its `dots`. */
+export interface TempoMark { bpm: number; unit: Duration; dots: number }
+
+/** The tempo in effect at the start of the chart, with the defaults filled in (quarter = 100). */
+export const tempoMarkOf = (t: Tempo | undefined): TempoMark => ({ bpm: t?.bpm ?? 100, unit: t?.unit ?? "1/4", dots: t?.dots ?? 0 });
+
+/**
+ * The mark as quarter notes per minute: bpm times the unit's written length
+ * over a quarter. The ratio is an exact rational (dotted quarter 64 is 3/2
+ * times 64, so 96); only the final multiply touches a float.
+ */
+export function quarterBpm(t: TempoMark): number {
+  const ratio = dotted(Frac.parse(t.unit), t.dots).div(F(1, 4));
+  return (t.bpm * ratio.n) / ratio.d;
+}
+
+/** Time signature and tempo in effect for each bar; `bpm` is normalised to quarter notes, `tempo` is the mark as written. */
+export function barContexts(chart: Chart): { ts: TimeSignature; bpm: number; tempo: TempoMark; tsChanged: boolean; tempoChanged: boolean }[] {
   let ts = chart.timeSignature ?? DEFAULT_TS;
-  let bpm = chart.tempo?.bpm ?? 100;
-  let unit = chart.tempo?.unit ?? "1/4";
+  let tempo = tempoMarkOf(chart.tempo);
   return chart.bars.map((bar: Bar, i) => {
     const tsChanged = !!bar.timeSignature || i === 0;
     const tempoChanged = !!bar.tempo || i === 0;
     if (bar.timeSignature) ts = bar.timeSignature;
-    if (bar.tempo) { bpm = bar.tempo.bpm; unit = bar.tempo.unit ?? unit; }
-    // normalise bpm to quarter-note beats for the return value
-    const q = Frac.parse(unit).div(F(1, 4)).toNumber();
-    return { ts, bpm: bpm * q, tsChanged, tempoChanged };
+    // A bar's tempo change keeps the unit in force unless it names one.
+    if (bar.tempo) tempo = { bpm: bar.tempo.bpm, unit: bar.tempo.unit ?? tempo.unit, dots: bar.tempo.dots ?? (bar.tempo.unit ? 0 : tempo.dots) };
+    return { ts, bpm: quarterBpm(tempo), tempo, tsChanged, tempoChanged };
   });
 }

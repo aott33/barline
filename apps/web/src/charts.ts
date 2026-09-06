@@ -1,5 +1,5 @@
 import type { Chart } from "@barline/chart-schema";
-import { barContexts } from "barline-engrave";
+import { barContexts, type TempoMark } from "barline-engrave";
 /**
  * The library: every chart file under packages/chart-schema/fixtures, including
  * the catalogue folder, picked up at build time. Drop a validated *.chart.json
@@ -80,13 +80,33 @@ export function filterCharts(charts: Chart[], query: string, kind: string, favou
   });
 }
 
-export interface ChartMeta { bpm: number; ts: string; bars: number; author: string }
+/** The note glyph for each tempo unit; the quarter is the one the app has always shown. */
+const UNIT_GLYPH: Record<string, string> = { "1/1": "\u{1D15D}", "1/2": "\u{1D15E}", "1/4": "\u2669", "1/8": "\u266A", "1/16": "\u{1D161}", "1/32": "\u{1D162}", "1/64": "\u{1D163}" };
+const UNIT_WORD: Record<string, string> = { "1/1": "whole", "1/2": "half", "1/4": "quarter", "1/8": "eighth", "1/16": "sixteenth", "1/32": "thirty-second", "1/64": "sixty-fourth" };
+
+/** The written tempo unit as a glyph with a dot per dot: "♩" for a quarter, "♩." for the dotted quarter of 6/8 and 12/8. */
+export const tempoGlyph = (mark: Pick<TempoMark, "unit" | "dots">): string => (UNIT_GLYPH[mark.unit] ?? "\u2669") + ".".repeat(mark.dots);
+
+/** The written tempo unit in words, for labels a screen reader speaks: "quarter", "dotted quarter", "eighth". */
+export const tempoUnitWords = (mark: Pick<TempoMark, "unit" | "dots">): string =>
+  (mark.dots >= 2 ? "double dotted " : mark.dots === 1 ? "dotted " : "") + (UNIT_WORD[mark.unit] ?? mark.unit);
+
+/**
+ * The written tempo and its unit. `bpm` counts the chart's own unit (dotted
+ * quarter 64 for a 12/8 shuffle, not quarter 96), which is what the dock
+ * shows, the slider moves and the per-chart settings store; playback
+ * normalises to quarters itself.
+ */
+export interface ChartMeta { bpm: number; tempoGlyph: string; tempoUnit: string; ts: string; bars: number; author: string }
 
 export function chartMeta(chart: Chart): ChartMeta {
   const first = barContexts(chart)[0];
   const ts = first?.ts ?? chart.timeSignature ?? { num: 4, den: 4 };
+  const mark = first?.tempo ?? { bpm: chart.tempo?.bpm ?? 100, unit: chart.tempo?.unit ?? "1/4", dots: chart.tempo?.dots ?? 0 };
   return {
-    bpm: Math.round(first?.bpm ?? chart.tempo?.bpm ?? 100),
+    bpm: Math.round(mark.bpm),
+    tempoGlyph: tempoGlyph(mark),
+    tempoUnit: tempoUnitWords(mark),
     ts: `${ts.num}/${ts.den}`,
     bars: chart.bars.length,
     author: chart.author?.trim() || "Barline",
@@ -99,6 +119,7 @@ export function libraryLine(chart: Chart): string[] {
   const parts: string[] = [];
   if (t.feel) parts.push(FEEL_LABEL[t.feel] ?? capitalize(t.feel));
   if (t.subdivision) parts.push(SUBDIVISION_LABEL[t.subdivision] ?? capitalize(t.subdivision));
-  parts.push(`♩ ${chartMeta(chart).bpm}`);
+  const meta = chartMeta(chart);
+  parts.push(`${meta.tempoGlyph} ${meta.bpm}`);
   return parts;
 }

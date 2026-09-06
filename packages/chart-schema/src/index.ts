@@ -22,7 +22,8 @@ export type Articulation =
 
 export type Notehead = "normal" | "x" | "circleX" | "diamond" | "triangle" | "slash";
 
-export interface Tempo { bpm: number; unit?: Duration }
+/** A metronome mark: `bpm` counts the `unit` (with its `dots`). Default unit 1/4, no dots, so a plain `{ bpm }` is quarter notes per minute. */
+export interface Tempo { bpm: number; unit?: Duration; dots?: number }
 export interface TimeSignature { num: number; den: 1 | 2 | 4 | 8 | 16 | 32; beaming?: number[] }
 export interface Swing { unit: "1/8" | "1/16"; ratio: number }
 

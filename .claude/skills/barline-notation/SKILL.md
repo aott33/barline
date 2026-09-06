@@ -34,7 +34,7 @@ accent > and marcato ^ above the stem end (below for down stems); ghost in paren
 
 ## Structure
 
-Section labels italic above the bar. Tempo mark (quarter = bpm) at the first bar and at changes. Time signature at bar 1 and at changes. Repeat barlines with dots; "xN" above the closing repeat when N is more than 2; first and second endings with brackets; one-bar repeat sign for `simile` bars, which still carry their full content; the sign sits beside the bar it repeats whenever the width allows, never opening a system on its own if it can be avoided. Counts above the staff are optional and derived: "1 + 2 +" for eighths, "1 e + a" for sixteenths; a beat that mixes sixteenths with a triplet or sextuplet gets its number, and a plus only where a voice plays.
+Section labels italic above the bar. Tempo mark at the first bar and at changes, in the unit the chart names: quarter = bpm for simple meters, dotted quarter = bpm for 6/8 and 12/8 (the format stores `tempo.unit` and `tempo.dots`; never write a compound meter as quarter = 96 when the teacher would write dotted quarter = 64). Time signature at bar 1 and at changes. Repeat barlines with dots; "xN" above the closing repeat when N is more than 2; first and second endings with brackets; one-bar repeat sign for `simile` bars, which still carry their full content; the sign sits beside the bar it repeats whenever the width allows, never opening a system on its own if it can be avoided. Counts above the staff are optional and derived: "1 + 2 +" for eighths, "1 e + a" for sixteenths; a beat that mixes sixteenths with a triplet or sextuplet gets its number, and a plus only where a voice plays.
 
 ## Time
 

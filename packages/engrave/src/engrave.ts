@@ -308,7 +308,7 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
 
   for (let bi = a; bi < b; bi++) {
     const bar = chart.bars[bi]!;
-    const { ts, bpm, tsChanged, tempoChanged } = ctx[bi]!;
+    const { ts, tempo, tsChanged, tempoChanged } = ctx[bi]!;
     const plan = plans[bi]!;
     const showTs = tsChanged && (bi === 0 || !!bar.timeSignature);
     const { padL, padR } = plan;
@@ -354,7 +354,7 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
         hx = ex + 4 + s.length * 5.5 + 6;
       }
       if (bar.section) { text(S, hx, y, bar.section, 12, { serif: true, italic: true, k: "header" }); hx += bar.section.length * 6.5 + 10; }
-      if (tempoChanged) hx = tempoMark(S, hx, y, bpm);
+      if (tempoChanged) hx = tempoMark(S, hx, y, tempo);
       // right-anchored items keep clear of the next bar's number and section
       let rx = bx + barW - (bi === b - 1 ? 4 : 14);
       // "xN" only when the bar repeats more than twice; a first ending already

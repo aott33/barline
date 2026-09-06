@@ -1,4 +1,5 @@
 import type { Notehead } from "@barline/chart-schema";
+import type { TempoMark } from "./rhythm";
 
 export const SP = 9; // px per staff space
 
@@ -99,11 +100,26 @@ export function simileSign(S: Shapes, cx: number, top: number) {
   S.push({ t: "circle", cx: cx + 6, cy: cy + 3.5, r: 2 });
 }
 
-/** Metronome mark: a quarter note drawn with primitives (fonts rarely carry U+2669 legibly) followed by "= bpm". Returns the x after the mark. */
-export function tempoMark(S: Shapes, x: number, y: number, bpm: number): number {
-  S.push({ t: "ellipse", cx: x + 3.6, cy: y - 2.6, rx: 3.4, ry: 2.4, rot: -20, k: "header" });
-  line(S, x + 6.7, y - 3.4, x + 6.7, y - 15.5, 1.2, undefined, "header");
-  const label = `= ${Math.round(bpm)}`;
-  text(S, x + 11, y, label, 11, { serif: true, k: "header" });
-  return x + 11 + label.length * 6.2 + 12;
+/**
+ * Metronome mark: the unit's note drawn with primitives (fonts rarely carry
+ * U+2669 legibly), its dots, then "= bpm". A quarter is a filled head on a
+ * stem; a half or whole is hollow; an eighth or shorter carries flags; each
+ * dot sits right of the head, so 6/8 reads "dotted quarter = 64". Returns the
+ * x after the mark.
+ */
+export function tempoMark(S: Shapes, x: number, y: number, mark: TempoMark): number {
+  const den = Number(mark.unit.split("/")[1]);
+  const hollow = den <= 2;
+  const flags = Math.max(0, Math.log2(den) - 2);
+  S.push({ t: "ellipse", cx: x + 3.6, cy: y - 2.6, rx: 3.4, ry: 2.4, rot: -20, ...(hollow ? { hollow } : {}), k: "header" });
+  if (den > 1) line(S, x + 6.7, y - 3.4, x + 6.7, y - 15.5, 1.2, undefined, "header");
+  for (let k = 0; k < flags; k++) {
+    const fy = y - 15.5 + k * 4.5;
+    S.push({ t: "path", fill: true, k: "header", d: `M${x + 6.7},${fy} C${x + 7.4},${fy + 5} ${x + 11.6},${fy + 5.5} ${x + 11.2},${fy + 11.5} C${x + 11.2},${fy + 7.5} ${x + 9},${fy + 6} ${x + 6.7},${fy + 4.5} Z` });
+  }
+  for (let k = 0; k < mark.dots; k++) dot(S, x + 10.6 + k * 3.6, y - 3.4, 1.25, "header");
+  const lx = x + 11 + mark.dots * 3.6 + (flags ? 4 : 0);
+  const label = `= ${Math.round(mark.bpm)}`;
+  text(S, lx, y, label, 11, { serif: true, k: "header" });
+  return lx + label.length * 6.2 + 12;
 }

@@ -1,6 +1,6 @@
 export { Frac, F } from "./rational";
-export { KEY, drumDef, barLength, beatGroups, beamGroups, beamLevel, countLabels, countUnit, placeVoice, voiceLength, barContexts, DEFAULT_TS, isCompound } from "./rhythm";
-export type { Placed, DrumDef, TupletInfo, CountLabel } from "./rhythm";
+export { KEY, drumDef, barLength, beatGroups, beamGroups, beamLevel, countLabels, countUnit, placeVoice, voiceLength, barContexts, tempoMarkOf, quarterBpm, DEFAULT_TS, isCompound } from "./rhythm";
+export type { Placed, DrumDef, TupletInfo, CountLabel, TempoMark } from "./rhythm";
 export { engrave, bounds } from "./engrave";
 export type { EngraveOptions, BarBox, Engraved, Bounds } from "./engrave";
 export { toSvg, shapeToSvg } from "./svg";

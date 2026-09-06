@@ -13,8 +13,12 @@ export interface PracticeDockProps {
   /** Which time through the loop (or chart) is sounding; 0 while idle or counting in. */
   pass: number;
   onTogglePlay(): void;
+  /** The dial's tempo, counted in the chart's own unit (the same unit `chartBpm` uses). */
   bpm: number;
   chartBpm: number;
+  /** The chart's tempo unit as a note glyph ("♩", or "♩." for a dotted quarter) and in words ("quarter", "dotted quarter"). */
+  tempoGlyph: string;
+  tempoUnit: string;
   onBpm(bpm: number): void;
   /** The tempo the running tap series has settled on, or null when no series is running. */
   tapBpm: number | null;
@@ -70,6 +74,8 @@ export const nextCountMode = (mode: CountMode): CountMode => COUNT_MODES[(COUNT_
  */
 export function PracticeDock(p: PracticeDockProps) {
   const pct = p.chartBpm > 0 ? Math.round((p.bpm / p.chartBpm) * 100) : 100;
+  // Spoken labels name the unit only when it is not the plain quarter: "64 dotted quarter beats per minute".
+  const beats = p.tempoUnit === "quarter" ? "beats" : `${p.tempoUnit} beats`;
   const counting = p.countIn > 0;
   // During the count-in the big number carries the message; the label says what a tap does.
   const playLabel = counting || p.playing ? "Stop" : "Play";
@@ -110,18 +116,18 @@ export function PracticeDock(p: PracticeDockProps) {
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-tempo-title">
             <div className="sheet-section__head">
               <h2 id="dock-tempo-title" className="sheet-section__title">Tempo</h2>
-              <span className="sheet-section__value">♩ {p.bpm} · {pct}% of written</span>
+              <span className="sheet-section__value">{p.tempoGlyph} {p.bpm} · {pct}% of written</span>
             </div>
             <input className="slider" type="range" min={BPM_MIN} max={BPM_MAX} step={1} value={p.bpm}
               onChange={(e) => p.onBpm(Number(e.currentTarget.value))}
-              aria-label="Tempo in beats per minute" aria-valuetext={`${p.bpm} beats per minute, ${pct} percent of the written tempo`}
+              aria-label={`Tempo in ${beats} per minute`} aria-valuetext={`${p.bpm} ${beats} per minute, ${pct} percent of the written tempo`}
               tabIndex={p.expanded ? 0 : -1} />
             <div className="sheet-row">
-              <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written ♩ {p.chartBpm}</button>
+              <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written {p.tempoGlyph} {p.chartBpm}</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.5))} tabIndex={p.expanded ? 0 : -1}>50%</button>
               <button type="button" className={"btn btn--tap" + (p.tapBpm !== null ? " is-live" : "")} onClick={p.onTap} tabIndex={p.expanded ? 0 : -1}
-                aria-label={p.tapBpm !== null ? `Tap tempo, ${p.tapBpm} beats per minute so far. Tap again on the beat` : "Tap tempo. Tap three or more times on the beat"}>
+                aria-label={p.tapBpm !== null ? `Tap tempo, ${p.tapBpm} ${beats} per minute so far. Tap again on the beat` : "Tap tempo. Tap three or more times on the beat"}>
                 {p.tapBpm !== null ? <>Tap <span className="btn__sep" aria-hidden="true">·</span> <span className="btn__num">{p.tapBpm}</span></> : "Tap tempo"}
               </button>
             </div>
@@ -200,8 +206,8 @@ export function PracticeDock(p: PracticeDockProps) {
         <div className="tempo" role="group" aria-label="Tempo">
           <button type="button" className="tempo__step" aria-label="Slower by 5 bpm" onClick={() => p.onBpm(p.bpm - 5)} disabled={p.bpm <= BPM_MIN}>−</button>
           <button type="button" className="tempo__readout" onClick={toggleSheet} aria-expanded={p.expanded} aria-controls="dock-sheet"
-            aria-label={`Tempo ${p.bpm} beats per minute, ${pct} percent of written. ${p.expanded ? "Hide" : "Show"} tempo slider`}>
-            <span className="tempo__bpm">♩ {p.bpm}</span>
+            aria-label={`Tempo ${p.bpm} ${beats} per minute, ${pct} percent of written. ${p.expanded ? "Hide" : "Show"} tempo slider`}>
+            <span className="tempo__bpm">{p.tempoGlyph} {p.bpm}</span>
             <span className="tempo__count" ref={p.countRef} aria-hidden="true" />
             <span className="tempo__label">{pct === 100 ? "tempo" : `${pct}%`}</span>
           </button>
