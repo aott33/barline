@@ -80,7 +80,7 @@ describe("Account screen, signed out", () => {
     setState({ status: "signed_out", email: "drummer@example.com" });
     render(<Account />);
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
-    expect(screen.getByText("We email you a six-digit code. No password.")).toBeTruthy();
+    expect(screen.getByText("We email you a code to type in. No password.")).toBeTruthy();
     const email = screen.getByLabelText("Email") as HTMLInputElement;
     expect(email.type).toBe("email");
     expect(email.getAttribute("autocomplete")).toBe("email");
@@ -107,16 +107,16 @@ describe("Account screen, signed out", () => {
 });
 
 describe("Account screen, code sent", () => {
-  it("shows the address, takes six digits and signs in", () => {
+  it("shows the address, takes six to ten digits and signs in", () => {
     setState({ status: "code_sent", email: "drummer@example.com" });
     render(<Account />);
     expect(screen.getByRole("heading", { name: "Check your email" })).toBeTruthy();
     expect(screen.getByText("drummer@example.com")).toBeTruthy();
     expect(screen.getByText(/The link in the email works too/)).toBeTruthy();
-    const code = screen.getByLabelText("Six-digit code") as HTMLInputElement;
+    const code = screen.getByLabelText("Code from the email") as HTMLInputElement;
     expect(code.getAttribute("inputmode")).toBe("numeric");
     expect(code.getAttribute("autocomplete")).toBe("one-time-code");
-    expect(code.maxLength).toBe(6);
+    expect(code.maxLength).toBe(10);
     const signIn = screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement;
     expect(signIn.disabled).toBe(true);
     fireEvent.change(code, { target: { value: "12345" } });
@@ -124,6 +124,11 @@ describe("Account screen, code sent", () => {
     fireEvent.change(code, { target: { value: "12a3456" } });
     expect(code.value).toBe("123456");
     expect(signIn.disabled).toBe(false);
+    fireEvent.change(code, { target: { value: "69059494" } });
+    expect(signIn.disabled).toBe(false);
+    fireEvent.change(code, { target: { value: "123456789012" } });
+    expect(code.value).toBe("1234567890");
+    fireEvent.change(code, { target: { value: "123456" } });
     fireEvent.click(signIn);
     expect(fake.actions.verifyCode).toHaveBeenCalledWith("123456");
   });
@@ -140,7 +145,7 @@ describe("Account screen, code sent", () => {
   it("locks the form while the code is checked", () => {
     setState({ status: "verifying", email: "drummer@example.com" });
     render(<Account />);
-    expect((screen.getByLabelText("Six-digit code") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Code from the email") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Checking" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
