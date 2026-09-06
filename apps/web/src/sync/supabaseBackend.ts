@@ -1,17 +1,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SupabaseEnv } from "../env";
-import type { LoopRange } from "../playback";
-import { validateRemoteChartSettings, validateRemotePreferences } from "../settings";
+import { supabaseEnv, type SupabaseEnv } from "../env";
+import { safeStorage, validateRemoteChartSettings, validateRemotePreferences, type StorageLike } from "../settings";
+import { hasLinkSignIn, type AuthBackend, type AuthUser } from "./auth";
 import { SyncError, type ChartSettingsRecord, type FavouriteRecord, type PracticeSessionRecord, type PreferencesRecord, type SyncBackend, type SyncErrorKind, type SyncSnapshot, type SyncUser } from "./backend";
+import { validateFavouriteRecord, validatePracticeSessionRecord } from "./records";
 
 /**
  * The one file that touches the Supabase client. Everything else depends on
- * `SyncBackend`. The client library is imported lazily, inside a function, so
- * first paint never loads it and a signed-out session never downloads it.
+ * `SyncBackend` and `AuthBackend`. The client library is imported lazily,
+ * inside a function, so first paint never loads it; and because the session
+ * is kept under a key this file chooses, a device nobody ever signed in on
+ * can answer "signed out" without loading the library at all.
  *
  * Rows arriving from the database are validated with the same functions that
  * validate localStorage; rows that fail are dropped, never applied.
  */
+
+/** Where the Supabase client keeps the session. Ours, not the library default, so `getUser` can check for one without the library. */
+export const AUTH_STORAGE_KEY = "barline.auth.v1";
 
 // Row shapes as PostgREST returns them: snake_case, times as ISO strings.
 interface PreferencesRow { user_id: string; guide_level: number; last_chart_id: string | null; updated_at: string }
@@ -50,27 +56,129 @@ function unwrap<T>(reply: Reply<T>, what: string): T {
   return reply.data;
 }
 
-export function createSupabaseBackend(env: SupabaseEnv): SyncBackend {
-  let clientPromise: Promise<SupabaseClient> | null = null;
-  /** The client, created on first use. The dynamic import keeps the library out of the main chunk. */
-  const client = (): Promise<SupabaseClient> =>
-    (clientPromise ??= import("@supabase/supabase-js").then((m) => m.createClient(env.url, env.anonKey)));
+/** Auth calls fail with the library's error object: a status when the server answered, none when the network did not. */
+interface AuthFailure { message: string; status?: number; code?: string }
 
-  const userId = async (): Promise<string> => {
-    const user = await currentUser();
-    if (!user) throw new SyncError("signed_out", "no user is signed in");
-    return user.id;
+function authError(error: AuthFailure, what: string, unauthorizedStatuses: readonly number[] = [401]): SyncError {
+  const status = error.status || undefined;
+  const kind: SyncErrorKind = !status ? "offline" : unauthorizedStatuses.includes(status) ? "unauthorized" : status === 403 ? "forbidden" : "unknown";
+  return new SyncError(kind, `${what}: ${error.message}`, status);
+}
+
+const userOf = (u: { id: string; email?: string } | null | undefined): AuthUser | null => (u ? { id: u.id, email: u.email ?? null } : null);
+
+/** Where the sign-in link should land: this app, without whatever route or tokens the page currently has. */
+function redirectTarget(): string | undefined {
+  if (typeof location === "undefined") return undefined;
+  return `${location.origin}${location.pathname}`;
+}
+
+export interface SupabaseServices {
+  auth: AuthBackend;
+  data: SyncBackend;
+}
+
+interface Services extends SupabaseServices {
+  /** The client, created on first use. */
+  client(): Promise<SupabaseClient>;
+}
+
+/**
+ * The auth and data halves over one lazily created client. The client is
+ * created by the first call that needs it; `getUser` and `currentUser` first
+ * look for a stored session and answer null without the library when there
+ * is none, so a signed-out device never downloads it.
+ */
+function createServices(env: SupabaseEnv, storage: StorageLike | null): Services {
+  let clientPromise: Promise<SupabaseClient> | null = null;
+  const listeners = new Set<(user: AuthUser | null) => void>();
+  let lastUserId: string | null | undefined;
+
+  const emit = (user: AuthUser | null) => {
+    const id = user?.id ?? null;
+    if (lastUserId === id) return;
+    lastUserId = id;
+    for (const l of listeners) {
+      try {
+        l(user);
+      } catch {
+        /* a listener must never break the auth stream */
+      }
+    }
   };
 
-  async function currentUser(): Promise<SyncUser | null> {
+  /** The client, created on first use. The dynamic import keeps the library out of the main chunk. */
+  const client = (): Promise<SupabaseClient> =>
+    (clientPromise ??= import("@supabase/supabase-js").then((m) => {
+      const c = m.createClient(env.url, env.anonKey, {
+        auth: { storageKey: AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
+      });
+      c.auth.onAuthStateChange((_event, session) => emit(userOf(session?.user)));
+      return c;
+    }));
+
+  const hasStoredSession = (): boolean => {
+    try {
+      return storage !== null && storage.getItem(AUTH_STORAGE_KEY) !== null;
+    } catch {
+      return false;
+    }
+  };
+
+  async function getUser(): Promise<AuthUser | null> {
+    if (!clientPromise && !hasStoredSession()) return null;
     try {
       const { data } = await (await client()).auth.getSession();
-      const u = data.session?.user;
-      return u ? { id: u.id, email: u.email ?? null } : null;
+      return userOf(data.session?.user);
     } catch {
       return null;
     }
   }
+
+  async function requestCode(email: string): Promise<void> {
+    const { error } = await (await client()).auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: redirectTarget() } });
+    if (error) throw authError(error, "request code", []);
+  }
+
+  async function verifyCode(email: string, code: string): Promise<AuthUser> {
+    const { data, error } = await (await client()).auth.verifyOtp({ email, token: code, type: "email" });
+    // A wrong or expired code comes back as 400 or 403 depending on the server version; both mean "try again".
+    if (error) throw authError(error, "verify code", [400, 401, 403]);
+    const user = userOf(data.user ?? data.session?.user);
+    if (!user) throw new SyncError("unknown", "verify code: no session in the reply");
+    emit(user);
+    return user;
+  }
+
+  /** Ends the session on this device only; other devices stay signed in. */
+  async function signOut(): Promise<void> {
+    if (!clientPromise && !hasStoredSession()) return;
+    const { error } = await (await client()).auth.signOut({ scope: "local" });
+    if (error) throw authError(error, "sign out");
+    emit(null);
+  }
+
+  function onChange(listener: (user: AuthUser | null) => void): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  /** The security-definer function deletes the auth user; the foreign keys cascade. Then the local session goes. */
+  async function deleteAccount(): Promise<void> {
+    const c = await client();
+    const reply = await c.rpc("delete_my_account");
+    if (reply.error) throw new SyncError(kindOf(reply.status), `delete account: ${reply.error.message}`, reply.status);
+    await c.auth.signOut({ scope: "local" });
+    emit(null);
+  }
+
+  const userId = async (): Promise<string> => {
+    const user = await getUser();
+    if (!user) throw new SyncError("signed_out", "no user is signed in");
+    return user.id;
+  };
 
   async function pullAll(): Promise<SyncSnapshot> {
     const c = await client();
@@ -127,7 +235,48 @@ export function createSupabaseBackend(env: SupabaseEnv): SyncBackend {
     if (reply.error) throw new SyncError(kindOf(reply.status), `append practice_sessions: ${reply.error.message}`, reply.status);
   }
 
-  return { currentUser, pullAll, pushPreferences, pushChartSettings, pushFavourites, appendPracticeSessions };
+  return {
+    client,
+    auth: { getUser, requestCode, verifyCode, signOut, onChange, deleteAccount },
+    data: { currentUser: getUser, pullAll, pushPreferences, pushChartSettings, pushFavourites, appendPracticeSessions },
+  };
+}
+
+const shared = new Map<string, Services>();
+
+/** The auth and data backends for this environment, one pair per project URL, so the sign-in link handler and the account controller share the client. */
+export function supabaseServices(env: SupabaseEnv, storage: StorageLike | null = safeStorage()): SupabaseServices {
+  const key = `${env.url}\n${env.anonKey}`;
+  let services = shared.get(key);
+  if (!services) {
+    services = createServices(env, storage);
+    shared.set(key, services);
+  }
+  return services;
+}
+
+/** The data half alone, as slice 1 exposed it. */
+export function createSupabaseBackend(env: SupabaseEnv): SyncBackend {
+  return supabaseServices(env).data;
+}
+
+/**
+ * Finishes a sign-in that arrived by link. main.tsx calls it before the hash
+ * router reads the URL, then replaces the hash itself. When the URL carries
+ * tokens and the account layer is configured, it loads the client, which
+ * exchanges them for a session, and waits for that to finish. A URL without
+ * tokens, or no configuration, costs nothing: no client, no network. Never
+ * throws; an expired or used link leaves the device signed out.
+ */
+export async function completeLinkSignIn(url: string): Promise<void> {
+  const env = supabaseEnv();
+  if (!env || !hasLinkSignIn(url)) return;
+  try {
+    const services = supabaseServices(env) as Services;
+    await (await services.client()).auth.getSession();
+  } catch {
+    /* the link was used, expired or the network failed: the account screen shows signed out */
+  }
 }
 
 // Row to record. Each returns null for a row that fails validation, so it is dropped.
@@ -145,19 +294,12 @@ export function chartFromRow(row: ChartSettingsRow): ChartSettingsRecord | null 
 }
 
 export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {
-  const updatedAt = fromIso(row.updated_at);
-  if (typeof row.chart_id !== "string" || !row.chart_id || typeof row.favourite !== "boolean" || updatedAt === null) return null;
-  return { chartId: row.chart_id, favourite: row.favourite, updatedAt };
+  return validateFavouriteRecord({ chartId: row.chart_id, favourite: row.favourite, updatedAt: fromIso(row.updated_at) });
 }
 
 export function sessionFromRow(row: PracticeSessionRow): PracticeSessionRecord | null {
-  const startedAt = fromIso(row.started_at), endedAt = fromIso(row.ended_at);
-  if (typeof row.id !== "string" || !row.id || typeof row.chart_id !== "string" || !row.chart_id) return null;
-  if (startedAt === null || endedAt === null || endedAt < startedAt) return null;
-  if (!isNum(row.passes) || row.passes < 0 || !isNum(row.bpm_start) || !isNum(row.bpm_end)) return null;
-  const loop = row.loop && typeof row.loop === "object" && !Array.isArray(row.loop) ? (row.loop as LoopRange) : null;
-  return {
-    id: row.id, chartId: row.chart_id, startedAt, endedAt, passes: row.passes, bpmStart: row.bpm_start, bpmEnd: row.bpm_end,
-    loop, deviceId: typeof row.device_id === "string" ? row.device_id : null,
-  };
+  return validatePracticeSessionRecord({
+    id: row.id, chartId: row.chart_id, startedAt: fromIso(row.started_at), endedAt: fromIso(row.ended_at),
+    passes: row.passes, bpmStart: row.bpm_start, bpmEnd: row.bpm_end, loop: row.loop, deviceId: row.device_id,
+  });
 }

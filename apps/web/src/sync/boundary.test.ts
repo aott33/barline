@@ -22,6 +22,15 @@ describe("module boundaries", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("sync/ takes nothing from playback/ but types", () => {
+    const offenders = walk(join(src, "sync")).filter((f) => {
+      if (!/\.(ts|tsx)$/.test(f)) return false;
+      const lines = readFileSync(f, "utf8").split("\n").filter((l) => /from\s+["']\.\.\/playback/.test(l));
+      return lines.some((l) => !/^\s*import\s+type\s/.test(l));
+    });
+    expect(offenders).toEqual([]);
+  });
+
   it("only sync/supabaseBackend.ts imports @supabase/supabase-js", () => {
     const offenders = walk(src)
       .filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith("boundary.test.ts") && readFileSync(f, "utf8").includes("@supabase/supabase-js"))

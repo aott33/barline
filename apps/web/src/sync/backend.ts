@@ -1,5 +1,5 @@
 import type { LoopRange } from "../playback";
-import type { ChartRecord, PreferencesRecord } from "../settings";
+import type { ChartRecord, ChartSettingsRecord, PreferencesRecord } from "../settings";
 
 /**
  * The seam between the app and whatever stores account data. Everything
@@ -10,11 +10,8 @@ import type { ChartRecord, PreferencesRecord } from "../settings";
  */
 
 export type { ChartRecord, PreferencesRecord };
-
-/** One row of `chart_settings`: the account record for a chart, plus which chart. */
-export interface ChartSettingsRecord extends ChartRecord {
-  chartId: string;
-}
+/** One row of `chart_settings`: the account record for a chart, plus which chart. Defined beside the local store so the bridge can build it. */
+export type { ChartSettingsRecord };
 
 /** One row of `favourites`. Removal is `favourite: false`, not row deletion, so it syncs like any write. */
 export interface FavouriteRecord {

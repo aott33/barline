@@ -29,3 +29,7 @@ export const SlidersIcon = () => (
 export const SkipStartIcon = () => (
   <svg {...base} fill="currentColor" stroke="none"><rect x="4" y="5" width="2.4" height="14" rx="1" /><path d="M19 5.9v12.2a1 1 0 0 1-1.55.84l-8.6-6.1a1 1 0 0 1 0-1.68l8.6-6.1A1 1 0 0 1 19 5.9Z" /></svg>
 );
+
+export const PersonIcon = () => (
+  <svg {...base}><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>
+);

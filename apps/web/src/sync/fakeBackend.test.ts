@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FakeSyncBackend } from "./fakeBackend";
+import { FakeAuthBackend, FakeSyncBackend } from "./fakeBackend";
 import { SyncError, type ChartSettingsRecord, type PracticeSessionRecord } from "./backend";
 
 const userA = { id: "a", email: "a@example.com" };
@@ -112,5 +112,70 @@ describe("FakeSyncBackend", () => {
     b.setOffline(true);
     await b.pullAll().catch(() => undefined);
     expect(b.calls).toEqual(["pullAll", "pushPreferences", "pullAll"]);
+  });
+});
+
+describe("FakeAuthBackend", () => {
+  it("signs in with the fixed code, refuses a wrong one, and keeps the same id for the same address", async () => {
+    const a = new FakeAuthBackend();
+    expect(await a.getUser()).toBeNull();
+    await a.requestCode("a@example.com");
+    expect(a.pending).toBe("a@example.com");
+    expect(await kindOf(a.verifyCode("a@example.com", "000000"))).toBe("unauthorized");
+    expect(await kindOf(a.verifyCode("b@example.com", a.code))).toBe("unauthorized"); // a code is for the address it was sent to
+    const user = await a.verifyCode("a@example.com", "123456");
+    expect(user).toEqual({ id: "user-1", email: "a@example.com" });
+    expect(await a.getUser()).toEqual(user);
+    await a.signOut();
+    expect(await a.getUser()).toBeNull();
+    await a.requestCode("a@example.com");
+    expect((await a.verifyCode("a@example.com", a.code)).id).toBe("user-1");
+    a.code = "999999";
+    await a.requestCode("b@example.com");
+    expect((await a.verifyCode("b@example.com", "999999")).id).toBe("user-2");
+    expect(a.calls).toEqual(["getUser", "requestCode", "verifyCode", "verifyCode", "verifyCode", "getUser", "signOut", "getUser", "requestCode", "verifyCode", "requestCode", "verifyCode"]);
+  });
+
+  it("fires onChange on sign-in, sign-out and deletion, once per change", async () => {
+    const a = new FakeAuthBackend();
+    const seen: (string | null)[] = [];
+    const off = a.onChange((u) => { seen.push(u?.id ?? null); });
+    await a.requestCode("a@example.com");
+    await a.verifyCode("a@example.com", a.code);
+    a.setUser({ id: "user-1", email: "a@example.com" }); // same user: no event
+    await a.signOut();
+    await a.signOut();
+    a.setUser({ id: "x", email: null });
+    await a.deleteAccount();
+    off();
+    a.setUser({ id: "y", email: null });
+    expect(seen).toEqual(["user-1", null, "x", null]);
+  });
+
+  it("linked to a FakeSyncBackend, signs it in and out alongside and wipes the user's rows on deleteAccount", async () => {
+    const data = new FakeSyncBackend();
+    const a = new FakeAuthBackend(data);
+    expect(await kindOf(a.deleteAccount())).toBe("signed_out");
+    await a.requestCode("a@example.com");
+    const user = await a.verifyCode("a@example.com", a.code);
+    expect(await data.currentUser()).toEqual(user);
+    await data.pushChartSettings([chart("c1", 90, 1)]);
+    await a.deleteAccount();
+    expect(await data.currentUser()).toBeNull();
+    expect(data.rowsFor(user.id).chartSettings).toEqual([]);
+    expect(await a.getUser()).toBeNull();
+  });
+
+  it("can be offline: codes cannot be sent or checked and the user reads as null", async () => {
+    const a = new FakeAuthBackend();
+    a.setUser({ id: "u", email: "a@example.com" });
+    a.setOffline(true);
+    expect(await a.getUser()).toBeNull();
+    expect(await kindOf(a.requestCode("a@example.com"))).toBe("offline");
+    expect(await kindOf(a.verifyCode("a@example.com", a.code))).toBe("offline");
+    expect(await kindOf(a.deleteAccount())).toBe("offline");
+    a.setOffline(false);
+    expect((await a.getUser())?.id).toBe("u");
+    expect(await kindOf(a.requestCode("not an address"))).toBe("unknown");
   });
 });

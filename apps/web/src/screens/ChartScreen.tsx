@@ -9,7 +9,7 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 
 type Sheet = "none" | "settings" | "help";
@@ -71,6 +71,25 @@ export function ChartScreen({ chart }: { chart: Chart }) {
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
   useWakeLock(prefs.keepAwake && transport.state.playing);
+
+  // Settings that arrive from the account never touch a running loop: a remote change to this chart is
+  // remembered while playing and read back from storage when playback stops. Global preferences (guide
+  // level, last chart) apply at once through the prefs path, as a local change would.
+  const playing = transport.state.playing;
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const remotePending = useRef(false);
+  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx)), [storage, chart.id, meta.bpm, ctx]);
+  useEffect(() => subscribeSettings((change) => {
+    if (change.source !== "remote") return;
+    if (change.kind === "global") { setPrefs(loadGlobalSettings(storage)); return; }
+    if (change.chartId !== chart.id) return;
+    if (playingRef.current) remotePending.current = true;
+    else rereadChart();
+  }), [storage, chart.id, rereadChart]);
+  useEffect(() => {
+    if (!playing && remotePending.current) { remotePending.current = false; rereadChart(); }
+  }, [playing, rereadChart]);
 
   const onTapBar = (bar: number) => {
     const next = loopFromTap({ loop: settings.loop, selected }, bar);

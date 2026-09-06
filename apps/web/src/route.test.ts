@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chartHref, parseRoute } from "./route";
+import { ACCOUNT_HREF, chartHref, parseRoute } from "./route";
 
 describe("parseRoute", () => {
   it("treats the empty, root and unknown hashes as the library", () => {
@@ -23,5 +23,17 @@ describe("parseRoute", () => {
 
   it("falls back to the library on a malformed escape", () => {
     expect(parseRoute("#/chart/%E0%A4%A")).toEqual({ screen: "library" });
+  });
+
+  it("parses the account route, with or without a trailing slash", () => {
+    expect(ACCOUNT_HREF).toBe("#/account");
+    expect(parseRoute(ACCOUNT_HREF)).toEqual({ screen: "account" });
+    expect(parseRoute("#/account/")).toEqual({ screen: "account" });
+  });
+
+  it("does not mistake near misses or sign-in link tokens for the account route", () => {
+    expect(parseRoute("#/accounts")).toEqual({ screen: "library" });
+    expect(parseRoute("#/account/settings")).toEqual({ screen: "library" });
+    expect(parseRoute("#access_token=abc&refresh_token=def")).toEqual({ screen: "library" });
   });
 });

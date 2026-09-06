@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, clampLevel, defaultSettings, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, validateRemoteChartSettings, validateRemotePreferences, type StorageLike } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemotePreferences, clampLevel, defaultSettings, listChartRecords, loadGlobalSettings, loadSettings, readChartRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, validateRemoteChartSettings, validateRemotePreferences, type SettingsChange, type StorageLike } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -270,5 +270,110 @@ describe("remote validation", () => {
     expect(validateRemotePreferences({ guideLevel: 40, lastChartId: 7, updatedAt: 5 })).toBeNull();
     expect(validateRemotePreferences({ guideLevel: 40, lastChartId: null })).toBeNull();
     expect(validateRemotePreferences(undefined)).toBeNull();
+  });
+});
+
+describe("sync bridge", () => {
+  const at = (ms: number) => () => ms;
+  const record = (chartId: string, bpm: number, updatedAt: number) =>
+    ({ chartId, bpm, loop: null, countMode: "off" as const, countIn: true, counts: false, barNumbers: true, updatedAt });
+
+  it("lists the chart records complete enough to sync, filling old gaps with the defaults and skipping entries without a tempo or stamp", () => {
+    const s = fakeStorage();
+    saveSettings(s, "a", { ...defaults, bpm: 100, loop: { a: 1, b: 2, aBeat: 1 } }, at(5_000));
+    s.data[STORAGE_KEY] = JSON.stringify({
+      ...JSON.parse(s.data[STORAGE_KEY]!),
+      old: { bpm: 90, click: true, updatedAt: 1_000 },           // a migrated v1 entry: booleans missing, click mapped
+      noStamp: { bpm: 90 },                                        // never saved by this build: nothing to compare against
+      noTempo: { countMode: "beats", updatedAt: 2_000 },           // no tempo: the row could not be written
+      far: { bpm: 90, loop: { a: 40, b: 90 }, updatedAt: 3_000 }, // the loop is checked for shape only here
+      "": { bpm: 90, updatedAt: 3_000 },
+    });
+    expect(listChartRecords(s)).toEqual([
+      { chartId: "a", loop: { a: 1, b: 2, aBeat: 1 }, bpm: 100, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 5_000 },
+      { chartId: "old", loop: null, bpm: 90, countMode: "click", countIn: true, counts: false, barNumbers: true, updatedAt: 1_000 },
+      { chartId: "far", loop: { a: 40, b: 90 }, bpm: 90, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 3_000 },
+    ]);
+    expect(readChartRecord(s, "old")?.countMode).toBe("click");
+    expect(readChartRecord(s, "noStamp")).toBeNull();
+    expect(readChartRecord(s, "missing")).toBeNull();
+    expect(listChartRecords(null)).toEqual([]);
+    expect(listChartRecords(fakeStorage({ [STORAGE_KEY]: "{broken" }))).toEqual([]);
+  });
+
+  it("reads the preferences record, null before anything was saved", () => {
+    const s = fakeStorage();
+    expect(readPreferencesRecord(s)).toBeNull();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40, lastChartId: "a" }, at(7_000));
+    expect(readPreferencesRecord(s)).toEqual({ guideLevel: 40, lastChartId: "a", updatedAt: 7_000 });
+    expect(readPreferencesRecord(fakeStorage({ [PREFS_KEY]: JSON.stringify({ guideLevel: 40 }) }))).toEqual({ guideLevel: 40, lastChartId: null, updatedAt: 0 });
+  });
+
+  it("applies a remote chart record only when it is newer, notifies with source remote, and keeps other charts and device fields", () => {
+    const s = fakeStorage();
+    saveSettings(s, "a", { ...defaults, bpm: 100, labels: true }, at(5_000));
+    saveSettings(s, "b", { ...defaults, bpm: 90 }, at(5_000));
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(applyRemoteChartSettings(s, record("a", 60, 4_000))).toBe(false); // older: ignored
+      expect(applyRemoteChartSettings(s, record("a", 100, 5_000))).toBe(false); // same stamp, same content: nothing to do
+      expect(applyRemoteChartSettings(s, { ...record("a", 60, 6_000), loop: { a: 1, b: 2 } })).toBe(true);
+      expect(changes).toEqual([{ kind: "chart", chartId: "a", source: "remote" }]);
+      expect(loadSettings(s, "a", defaults, bars)).toEqual({ ...defaults, bpm: 60, loop: { a: 1, b: 2 }, labels: true });
+      expect(JSON.parse(s.data[STORAGE_KEY]!).a.updatedAt).toBe(6_000);
+      expect(loadSettings(s, "b", defaults, bars).bpm).toBe(90);
+      // A tie with different content: the remote copy wins, as the server stamped it.
+      expect(applyRemoteChartSettings(s, record("a", 64, 6_000))).toBe(true);
+      expect(loadSettings(s, "a", defaults, bars).bpm).toBe(64);
+      // A chart this device never saw is simply added.
+      expect(applyRemoteChartSettings(s, record("c", 120, 1))).toBe(true);
+      expect(loadSettings(s, "c", defaults, bars).bpm).toBe(120);
+      // Anything malformed is refused, never written.
+      expect(applyRemoteChartSettings(s, { ...record("a", 70, 9_000), countMode: "loud" as never })).toBe(false);
+      expect(applyRemoteChartSettings(s, { ...record("", 70, 9_000) })).toBe(false);
+      expect(applyRemoteChartSettings(null, record("a", 70, 9_000))).toBe(false);
+      expect(loadSettings(s, "a", defaults, bars).bpm).toBe(64);
+      expect(changes).toHaveLength(3);
+    } finally {
+      off();
+    }
+  });
+
+  it("applies remote preferences the same way and leaves the device record alone", () => {
+    const s = fakeStorage();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 40, keepAwake: false }, at(5_000));
+    const changes: SettingsChange[] = [];
+    const off = subscribeSettings((c) => { changes.push(c); });
+    try {
+      expect(applyRemotePreferences(s, { guideLevel: 70, lastChartId: "x", updatedAt: 4_000 })).toBe(false);
+      expect(applyRemotePreferences(s, { guideLevel: 40, lastChartId: null, updatedAt: 5_000 })).toBe(false);
+      expect(applyRemotePreferences(s, { guideLevel: 70, lastChartId: "x", updatedAt: 6_000 })).toBe(true);
+      expect(applyRemotePreferences(s, { guideLevel: "loud" as never, lastChartId: "x", updatedAt: 7_000 })).toBe(false);
+      expect(changes).toEqual([{ kind: "global", source: "remote" }]);
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: "x", guideLevel: 70 });
+      expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, lastChartId: "x", updatedAt: 6_000 });
+      // A device that never saved preferences takes the account's.
+      const fresh = fakeStorage();
+      expect(applyRemotePreferences(fresh, { guideLevel: 30, lastChartId: null, updatedAt: 1 })).toBe(true);
+      expect(loadGlobalSettings(fresh).guideLevel).toBe(30);
+    } finally {
+      off();
+    }
+  });
+
+  it("runs the v1 migration before writing, so an old device is not left with its v1 data shadowed", () => {
+    const s = fakeStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify({ a: { bpm: 100, labels: true } }), [LEGACY_PREFS_KEY]: JSON.stringify({ guideLevel: 40 }) });
+    expect(applyRemoteChartSettings(s, record("b", 60, 1), at(9_000))).toBe(true);
+    expect(loadSettings(s, "a", defaults, bars)).toMatchObject({ bpm: 100, labels: true });
+    expect(loadSettings(s, "b", defaults, bars).bpm).toBe(60);
+    expect(loadGlobalSettings(s).guideLevel).toBe(40);
+  });
+
+  it("never throws on broken storage", () => {
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
+    expect(applyRemoteChartSettings(broken, record("a", 60, 1))).toBe(false);
+    expect(applyRemotePreferences(broken, { guideLevel: 1, lastChartId: null, updatedAt: 1 })).toBe(false);
+    expect(listChartRecords(broken)).toEqual([]);
   });
 });

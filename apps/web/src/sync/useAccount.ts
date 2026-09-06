@@ -1,5 +1,10 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { supabaseEnv } from "../env";
+import { safeStorage } from "../settings";
 import type { AuthUser } from "./auth";
 import type { SyncSnapshot } from "./backend";
+import { createAccountController, type AccountController } from "./controller";
+import { supabaseServices } from "./supabaseBackend";
 
 /**
  * The account as screens see it. One hook, one controller behind it. The
@@ -59,10 +64,32 @@ const NO_ACTIONS: AccountActions = {
   syncNow: noop,
 };
 
+/** The one controller for the page, made on first use; null when the environment has no Supabase values. */
+let singleton: AccountController | null | undefined;
+
+function controller(): AccountController | null {
+  if (singleton === undefined) {
+    const env = supabaseEnv();
+    singleton = env ? createAccountController({ ...supabaseServices(env), storage: safeStorage() }) : null;
+  }
+  return singleton;
+}
+
+const subscribeNothing = () => () => {};
+const readUnavailable = () => UNAVAILABLE;
+
 /**
- * Placeholder until the account controller lands: reports "unavailable" so
- * the screens hide sign-in. The real implementation keeps this signature.
+ * The account as one state and a set of actions. Cheap on every render: the
+ * controller is a plain object made once, and nothing touches the Supabase
+ * client until the first effect asks for the stored session, which loads the
+ * client only when a session was stored. Without configuration the state is
+ * "unavailable" and nothing at all is created.
  */
 export function useAccount(): [AccountState, AccountActions] {
-  return [UNAVAILABLE, NO_ACTIONS];
+  const c = controller();
+  const state = useSyncExternalStore(c ? c.subscribe : subscribeNothing, c ? c.getState : readUnavailable, c ? c.getState : readUnavailable);
+  useEffect(() => {
+    c?.start();
+  }, [c]);
+  return [state, c ? c.actions : NO_ACTIONS];
 }
