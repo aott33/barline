@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from barline_api.auth import CurrentUser
 from barline_api.chart.validate import Issue, validate
+from barline_api.limits import cap_issues
 from barline_api.settings import settings
 from barline_api.storage import ChartStorage, StorageError
 
@@ -131,7 +132,9 @@ def put_chart(chart_id: uuid.UUID, body: ChartWrite, user_id: CurrentUser, stora
     check_body(chart_id, body)
     issues = validate(body.chart)
     if issues:
-        raise _unprocessable("The chart did not pass validation.", issues)
+        # Same cap as the public validate endpoint: a reply is bounded whoever asked for it.
+        shown, _ = cap_issues(issues)
+        raise _unprocessable("The chart did not pass validation.", shown)
     fields = {
         "title": body.title,
         "chart": body.chart,
