@@ -61,6 +61,7 @@ export const BUCKETS: Bucket[] = [
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practice.",
       "Write your own beat on your phone.",
+      "Ghost notes, flams, cross-stick, which hand plays, and the feet on their own stems.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
       "Sign in and your practice follows you to your other devices.",
       "Signed out, everything still works.",
@@ -75,7 +76,6 @@ export const BUCKETS: Bucket[] = [
       "Send a chart with one link, at the right tempo and with the right bars looped.",
       "Name a chart when you save it.",
       "A line from your teacher on the chart.",
-      "Triplets, ghost notes, flams and cross-stick in the editor.",
       "Other time signatures, repeats, and editing a chart you already have.",
       "Beginner charts open with the counts and the drum names showing.",
       "Once you have opened it, it works in a garage with no signal.",
@@ -111,6 +111,7 @@ export const BUCKETS: Bucket[] = [
       "A chart you can print.",
       "A second kit to play the charts through.",
       "Charts grouped by student or by lesson.",
+      "Triplets, so you can write a shuffle.",
     ],
   },
 ];
@@ -125,7 +126,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "2e1cc326";
+export const COPY_FINGERPRINT = "6bca03ac";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
