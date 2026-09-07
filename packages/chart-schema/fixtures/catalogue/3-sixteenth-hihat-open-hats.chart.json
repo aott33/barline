@@ -43,8 +43,8 @@
   "notes": "Rated 3 for the continuous sixteenth hi-hat with open notes placed on the last sixteenth of a beat and a kick on the a of 3. Bar 2 is the harder bar: the hat barks open on the and of 2 and closes on the a, then opens again on the a of 4 with a kick under it that pushes into beat 1. Play the hi-hat sixteenths alone with a metronome until they are even, then add the snare, then the kick.",
   "bars": [
     {
-      "section": "Groove",
       "repeatStart": true,
+      "section": "Groove",
       "voices": [
         {
           "stem": "up",
@@ -222,15 +222,12 @@
             },
             {
               "dur": "1/8",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/16",
-              "rest": true
             },
             {
               "dur": "1/16",
