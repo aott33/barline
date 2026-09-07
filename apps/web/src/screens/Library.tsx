@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, MINE_FILTER, PRACTISED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
@@ -20,7 +20,7 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   const s = loadSettings(storage, chart.id, defaultSettings(meta.bpm, false), barContexts(chart));
   // The loop, and the tempo only when the drummer has moved it. The meta line above shows the
   // chart's written tempo, so at the default the two are the same number twice on one card; once
-  // the slider has moved they are two different facts, and the one you were practising at is the
+  // the slider has moved they are two different facts, and the one you were practicing at is the
   // one this card is for.
   const loop = s.loop ? loopLabel(s.loop) : "whole chart";
   const summary = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
@@ -39,7 +39,7 @@ function useContinueFrom(charts: Chart[]) {
   return resume;
 }
 
-/** When each chart was last practised, re-read on every practice change from this device or the account. */
+/** When each chart was last practiced, re-read on every practice change from this device or the account. */
 function useLatestPractice(): Map<string, LastPractice> {
   const [latest, setLatest] = useState(() => latestPracticeByChart(safeStorage()));
   useEffect(() => {
@@ -56,14 +56,14 @@ function useLatestPractice(): Map<string, LastPractice> {
  *
  * A drummer's own charts are a chip in that filter row rather than a second
  * list above it. Mine swaps the source of the list, as Favourites swaps it for
- * a set of ids and Practising swaps it for the charts with practice history;
+ * a set of ids and Practicing swaps it for the charts with practice history;
  * the kinds narrow whatever the source is. They are all the same single-select
  * row, which is what Mine needs: a chart the drummer wrote carries no tags, so
  * Mine with any kind would be empty by construction.
  *
  * There is no order control. A chip says which charts, the search field says
  * which of those, and each list carries the one order that is right for it:
- * the catalogue and the kinds by level, Practising by the latest practice day,
+ * the catalogue and the kinds by level, Practicing by the latest practice day,
  * Mine by the newest change. Order is not a state a person sets, so it is
  * spoken with the list rather than shown as a button.
  *
@@ -86,33 +86,33 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const mine = useMyCharts();
   const mineCharts = useMemo(() => mine.map((r) => r.chart), [mine]);
   const showingMine = kind === MINE_FILTER;
-  const showingPractised = kind === PRACTISED_FILTER;
+  const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
   const openable = useMemo(() => [...mineCharts, ...charts], [mineCharts, charts]);
   const shown = useMemo(() => {
-    // The catalogue and Mine are the two sources; Favourites and Practising are cuts across both of
+    // The catalogue and Mine are the two sources; Favourites and Practicing are cuts across both of
     // them. Each of the three swaps the array rather than narrowing it, so the kind they pass on is
     // "all"; the search field still works over whatever came back, on the title, which is all an
     // untagged chart carries. The order comes with the source, not from a control.
-    if (showingPractised) {
-      const practised = openable.filter((c) => latest.has(c.id));
-      return sortByRecentPractice(filterCharts(practised, query, "all", favourites), latest);
+    if (showingPracticed) {
+      const practiced = openable.filter((c) => latest.has(c.id));
+      return sortByRecentPractice(filterCharts(practiced, query, "all", favourites), latest);
     }
     // Mine arrives newest change first, from the store; the catalogue arrives by level, from CHARTS.
     const source = showingMine ? mineCharts : kind === FAVOURITES_FILTER ? openable : charts;
     return filterCharts(source, query, showingMine ? "all" : kind, favourites);
-  }, [charts, mineCharts, openable, showingMine, showingPractised, query, kind, favourites, latest]);
+  }, [charts, mineCharts, openable, showingMine, showingPracticed, query, kind, favourites, latest]);
   // The Continue card follows the last chart opened, whether it came from the catalogue or from Mine.
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
   const noMine = showingMine && mineCharts.length === 0;
   // Guarded on the history rather than on the list, so a search that matches nothing inside
-  // Practising falls through to the search empty state, the way Favourites does.
-  const noPractised = showingPractised && latest.size === 0;
+  // Practicing falls through to the search empty state, the way Favourites does.
+  const noPracticed = showingPracticed && latest.size === 0;
   // What this list is called and how it is ordered, for the announcement and for the list's own name.
   const listName = chipLabel(kind);
-  const order = showingPractised ? "most recent first" : showingMine ? "newest change first" : "by level";
-  // First run: nothing opened and nothing practised on this device yet, so the finder is offered before the filters.
+  const order = showingPracticed ? "most recent first" : showingMine ? "newest change first" : "by level";
+  // First run: nothing opened and nothing practiced on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
   /**
    * Moving off Mine replaces `#/my-charts` with the library's own hash. Without
@@ -212,7 +212,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>
           </div>
         </div>
-      ) : noPractised ? (
+      ) : noPracticed ? (
         <div className="empty">
           <p>Nothing practiced yet. Play a chart with the metronome and it turns up here.</p>
           <div className="empty__actions">
@@ -246,7 +246,7 @@ function chipLabel(kind: string): string {
   if (kind === "all") return "Catalogue";
   if (kind === MINE_FILTER) return "Mine";
   if (kind === FAVOURITES_FILTER) return "Favourites";
-  if (kind === PRACTISED_FILTER) return "Practicing";
+  if (kind === PRACTICED_FILTER) return "Practicing";
   return kindLabel(kind);
 }
 
@@ -278,7 +278,7 @@ function ListAnnouncement({ text }: { text: string }) {
 
 /**
  * The filter row, and the only axis of choice in the block: the catalogue and
- * Mine are the two sources, Favourites and Practising are cuts across both,
+ * Mine are the two sources, Favourites and Practicing are cuts across both,
  * and the kinds are the catalogue's own words. It is wider than a phone and
  * scrolls sideways, so the pressed chip is brought into view whenever it
  * changes. Arriving at `#/my-charts` otherwise shows a row reading Catalogue
@@ -298,7 +298,7 @@ function KindChips({ kind, kinds, onPick }: { kind: string; kinds: string[]; onP
       <Chip value={MINE_FILTER} label="Mine" kind={kind} onPick={onPick} />
       <Chip value={FAVOURITES_FILTER} label="Favourites" kind={kind} onPick={onPick} />
       {/* Fourth, beside the other cut across both sources, and before the kinds. */}
-      <Chip value={PRACTISED_FILTER} label="Practicing" kind={kind} onPick={onPick} />
+      <Chip value={PRACTICED_FILTER} label="Practicing" kind={kind} onPick={onPick} />
       {kinds.map((k) => <Chip key={k} value={k} label={kindLabel(k)} kind={kind} onPick={onPick} />)}
     </div>
   );

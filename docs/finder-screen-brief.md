@@ -75,7 +75,7 @@ a row in the menu (`apps/web/src/nav/Menu.tsx`) under Library; and the same
 button in the library's catalogue empty states, beside `Show all charts`. First
 run is the library with no Continue card and no practice day: a card above the
 filters reading `New here? Answer three questions and get a short list to
-practise.` with the same button, and while that card is up the filter block does
+practice.` with the same button, and while that card is up the filter block does
 not offer the button as well, since the two would sit 60px apart saying the same
 thing. `New chart` has the row to itself until the card goes. The landing page is
 not touched; its copy is snapshot tested and the finder is for someone already in
@@ -257,7 +257,7 @@ the line above it:
 `Nothing yet in funk at your level, so here is everything at your level. Easiest first.`
 The two ways the list can still be empty are not answers, so they read as what
 they are: with the pad toggle on, `Nothing in the library for a pad yet.` and
-`Show every chart`; with no catalogue at all, `No charts to practise yet.` and
+`Show every chart`; with no catalogue at all, `No charts to practice yet.` and
 `Go to the library`. `Start over` sits at the bottom.
 
 ## Answers are remembered, on the device only
@@ -438,7 +438,7 @@ Acceptance:
   a hands only chart is, and a hands only chart that sounds a tom is not; it
   survives a remount, and `Start over` clears it.
 - An empty list says which empty it is: the pad toggle's copy only when the
-  toggle is on, and `No charts to practise yet.` otherwise.
+  toggle is on, and `No charts to practice yet.` otherwise.
 - Answers survive a remount, `Start over` clears them, and nothing reaches the
   outbox (assert the queue is empty after a full pass).
 - Entry points: the library button, which is absent while the first run card is

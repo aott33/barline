@@ -100,7 +100,7 @@ Tap a bar to loop it, press Play, change the tempo, cycle the Count button throu
 pnpm --filter @barline/web exec vitest run src/sync/controller.test.ts
 ```
 
-Find the test for a user switch during a flush and the one for two devices practising the same day, and trace each through `controller.ts`.
+Find the test for a user switch during a flush and the one for two devices practicing the same day, and trace each through `controller.ts`.
 
 ## Day 5: the database
 

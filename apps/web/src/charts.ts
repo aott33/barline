@@ -25,12 +25,12 @@ export function sortCharts(charts: Chart[]): Chart[] {
 
 export const CHARTS: Chart[] = sortCharts(Object.values(files).filter(inLibrary));
 
-/** When a chart was last practised: its latest practice day and when that day's last pass completed. */
+/** When a chart was last practiced: its latest practice day and when that day's last pass completed. */
 export interface LastPractice { day: string; lastAt: number }
 
 /**
- * The Practising list's order: charts practised most recently first (by day,
- * then by the last pass within the day), and charts never practised after them
+ * The Practicing list's order: charts practiced most recently first (by day,
+ * then by the last pass within the day), and charts never practiced after them
  * in the order they came. The sort is stable, so the default order holds among
  * charts with no history.
  */
@@ -87,7 +87,7 @@ export const MINE_FILTER = "mine";
  * it. Its order is `sortByRecentPractice`, which is the list's own order
  * rather than anything the drummer sets.
  */
-export const PRACTISED_FILTER = "practised";
+export const PRACTICED_FILTER = "practiced";
 
 /**
  * Case-insensitive filter over title, subtitle, author, genre and techniques;

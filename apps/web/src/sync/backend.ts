@@ -58,7 +58,7 @@ export const PULL_LIMIT = 1000;
 export interface PullOptions {
   /**
    * Only practice days synced after this server time (milliseconds), so a
-   * device that pulls often is not sent every day ever practised each time.
+   * device that pulls often is not sent every day ever practiced each time.
    * Null or absent means all of them: the first pull after a sign-in. The
    * adapter widens the window a little (rows whose `synced_at` is up to a
    * minute before the cursor come back too), because `synced_at` is the

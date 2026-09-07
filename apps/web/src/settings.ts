@@ -158,7 +158,7 @@ export interface LastChartRecord {
 /**
  * One row of `practice_days`: what one device recorded on one chart on one
  * local calendar day. `day` is YYYY-MM-DD on the device's calendar and
- * `deviceId` names the device, so two devices practising the same chart on
+ * `deviceId` names the device, so two devices practicing the same chart on
  * the same day are two rows, never one; the screens add them up
  * (`sumPracticeDays`). `bpmLast` is the tempo of the last completed pass and
  * `lastAt` when it completed. Two copies of the same device's row merge by
@@ -486,7 +486,7 @@ function newDeviceId(): string {
 
 /**
  * This device's id, made and stored on first use. It names this device's
- * practice rows, so two devices practising on the same day never share a row.
+ * practice rows, so two devices practicing on the same day never share a row.
  * Without storage every call is a new id; nothing can be recorded then anyway.
  */
 /** This device's id as stored, or null when no pass was ever recorded here. Makes none. */

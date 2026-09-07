@@ -687,7 +687,7 @@ describe("practice days", () => {
     const s = mine();
     const tomorrow = T0 + 24 * 3_600_000;
     recordPass(s, "c1", { seconds: 6, bpm: 80, at: T0 }, at(T0));
-    applyRemotePracticeDay(s, row({ day: localDay(tomorrow), lastAt: tomorrow }));         // the other device practised c1 a day later
+    applyRemotePracticeDay(s, row({ day: localDay(tomorrow), lastAt: tomorrow }));         // the other device practiced c1 a day later
     applyRemotePracticeDay(s, row({ chartId: "c2", lastAt: T0 + 5 }));
     recordPass(s, "c2", { seconds: 6, bpm: 80, at: T0 + 9 }, at(T0 + 9));                  // same day, this device's pass completed later
     expect(latestPracticeByChart(s)).toEqual(new Map([["c1", { day: localDay(tomorrow), lastAt: tomorrow }], ["c2", { day, lastAt: T0 + 9 }]]));

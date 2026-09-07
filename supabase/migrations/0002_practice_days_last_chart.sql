@@ -6,7 +6,7 @@
 -- the tape of it. Each row holds the passes and seconds one device recorded on
 -- one chart on one local calendar day, the lowest and highest tempo used and
 -- the tempo of the last completed pass. Each device's row is its own record:
--- two devices that practised the same chart on the same day are two rows,
+-- two devices that practiced the same chart on the same day are two rows,
 -- which the client adds up for display (passes and seconds summed, the widest
 -- range, the last tempo of the later pass). Only the device that owns a row
 -- writes it, so the table is a plain upsert target; when a device meets a copy
@@ -48,7 +48,7 @@ create table public.practice_days (
 );
 
 -- The pull cursor: a device asks for the rows synced after the last time it
--- looked, so the pull does not grow with every day practised.
+-- looked, so the pull does not grow with every day practiced.
 create index practice_days_user_synced_idx on public.practice_days (user_id, synced_at);
 
 create trigger practice_days_set_user_id before insert on public.practice_days

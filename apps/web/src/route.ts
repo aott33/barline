@@ -19,7 +19,7 @@ import { useEffect, useState } from "react";
  *
  * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
- * to practise and a phone has room for one library. The route says where to look
+ * to practice and a phone has room for one library. The route says where to look
  * first (`focus`), which the library reads as the filter it starts on, so the
  * pressed chip says which list is on screen. Tapping a chip other than Mine
  * replaces this hash with `#/`, because a route that names a list has to stop

@@ -39,7 +39,7 @@ get quietly deleted.
 A teacher writes charts at a lesson and sends them. That is the paid job, and it
 is the one that needs doing every week.
 
-A student opens the link, reads, loops, practises and keeps the chart. That is
+A student opens the link, reads, loops, practices and keeps the chart. That is
 free, and it needs no account. Sharing is a link, not a relationship: the link
 carries the chart, so possession of the link is the grant. There is no class
 list, no roster and no view of another person's practice, and there does not need

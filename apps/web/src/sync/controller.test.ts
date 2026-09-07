@@ -896,7 +896,7 @@ describe("practice days", () => {
     h.controller.start();
     const user = await h.signIn();
     h.data.calls.length = 0;
-    // Another device already practised this chart today.
+    // Another device already practiced this chart today.
     h.data.signIn(user);
     await h.data.pushPracticeDays([row({ passes: 5, seconds: 150, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000, updatedAt: T0 + 60_000 })], user.id);
     h.data.calls.length = 0;

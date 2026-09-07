@@ -75,12 +75,12 @@ plain: each device's row is its own record, and counts are summed across
 devices. A row is one chart, one local calendar day, one device (the
 `device_id` is a random id the device makes once and keeps in
 `barline.device.v1`). Only the device that owns a row ever adds passes to it,
-so two devices practising the same chart on the same day are two rows, and
+so two devices practicing the same chart on the same day are two rows, and
 neither can lose the other's passes. The practice view and the library add
 the rows up per day on the device (`sumPracticeDays`): passes and seconds are
 summed, the range is the lowest low to the highest high, the last tempo is
 that of whichever device's last pass completed latest, and the library's
-Practising list takes the latest day on any device. Five passes on the phone and three on the
+Practicing list takes the latest day on any device. Five passes on the phone and three on the
 laptop read as eight, whichever synced first (tested in both orders).
 
 Two copies of the same device's row can still meet: the device's own and the

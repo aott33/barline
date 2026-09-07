@@ -17,7 +17,7 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
   - Server secrets in Vercel server env, never `VITE_` (CLAUDE.md amended in the PR); `pushCharts` calls the API, pulls read Supabase, the client validates first.
 
 - [x] M3-3 My charts in the library | done | frontend dev then tech-lead
-  As a learner, I want my own charts beside the catalogue, so that I practise them with the same tools.
+  As a learner, I want my own charts beside the catalogue, so that I practice them with the same tools.
   - `barline.charts.v1` local store, validated on read, works signed out; a My charts section with New chart; opens in ChartScreen with the full dock.
   - Syncs like favourites: one queue slot per chart, latest write wins, deletion as `deleted_at`; two-device test both orders. Download as JSON.
 
