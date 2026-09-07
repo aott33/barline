@@ -1555,6 +1555,33 @@ describe("my charts", () => {
     expect(listMyCharts(h.storage).map((r) => r.id)).toEqual([C2]);
   });
 
+  it("the API being down stops the charts and nothing else: settings and favourites still reach the account", async () => {
+    // Charts go through the Barline API, everything else goes straight to the database, so one
+    // being down says nothing about the other. A chart write used to throw out of the push before
+    // the rest was sent, so a teacher's practice history stopped moving whenever the API did.
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    h.data.calls.length = 0;
+    h.data.failWith(500, { methods: ["pushChart"] });
+    write(h, C1, "Lesson beat", h.time.clock());
+    saveSettings(h.storage, "c1", { ...defaults, bpm: 104 }, h.time.clock);
+    setFavourite(h.storage, "c1", true, h.time.clock);
+    await h.time.advance(2_500);
+
+    expect(h.data.calls).toContain("pushChart");
+    expect(h.data.rowsFor(user.id).chartSettings[0]).toMatchObject({ chartId: "c1", bpm: 104 });
+    expect(h.data.rowsFor(user.id).favourites.map((r) => r.chartId)).toEqual(["c1"]);
+    // The chart is still queued and the sync says so, so it goes up when the API returns.
+    expect(h.controller.outbox().map((e) => e.type)).toEqual(["chartDoc"]);
+    expect(h.state().sync).toBe("error");
+
+    h.data.failWith(null);
+    await h.controller.actions.syncNow();
+    expect(h.data.chartsFor(user.id).map((r) => r.title)).toEqual(["Lesson beat"]);
+    expect(h.controller.outbox()).toEqual([]);
+  });
+
   it("two devices that both wrote the same chart, either order: the later write wins on both sides", async () => {
     // The phone wrote while it was offline and the laptop wrote to the account; whichever stamp is later is what both hold.
     for (const phoneLater of [true, false]) {
