@@ -78,7 +78,7 @@ export const BUCKETS: Bucket[] = [
       "Triplets, ghost notes, flams and cross-stick in the editor.",
       "Other time signatures, repeats, and editing a chart you already have.",
       "Beginner charts open with the counts and the drum names showing.",
-      "The app opens and plays with no signal.",
+      "Once you have opened it, it works in a garage with no signal.",
       "The first beat everyone learns, as its own chart.",
       "An eight bar phrase with a fill in bars 4 and 8.",
       "More charts at the first level, especially fills.",
@@ -125,7 +125,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "997a2ff8";
+export const COPY_FINGERPRINT = "fca546d3";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
