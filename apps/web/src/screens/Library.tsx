@@ -85,6 +85,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const latest = useLatestPractice();
   const mine = useMyCharts();
   const mineCharts = useMemo(() => mine.map((r) => r.chart), [mine]);
+  // When each of the drummer's own charts last saved, for the row's meta line. A catalogue
+  // chart is absent from this map and simply says nothing, which is the truth about it.
+  const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
   const showingMine = kind === MINE_FILTER;
   const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
@@ -202,7 +205,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
-          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
+          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} />)}
         </ul>
       ) : noMine ? (
         <div className="empty">

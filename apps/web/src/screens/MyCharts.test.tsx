@@ -233,3 +233,16 @@ describe("the filter row on arrival at #/my-charts", () => {
     expect(scrolled).toContain(chip("Rudiments"));
   });
 });
+
+describe("the library row says when your chart last saved", () => {
+  it("adds the saved time to your own chart, and never to a catalogue chart", () => {
+    // M3-57: the fact the editor now carries, in the place a teacher looks a week later.
+    write(ID, "Lesson beat", Date.now() - 60_000);
+    render(<Library charts={CHARTS} focus="mine" />);
+    expect(rows()[0]!.querySelector(".list__meta")!.textContent).toMatch(/saved /);
+    cleanup();
+    // A catalogue chart has no saved time to speak of, so it says nothing rather than guessing.
+    render(<Library charts={CHARTS} />);
+    expect(rows()[0]!.querySelector(".list__meta")!.textContent).not.toMatch(/saved /);
+  });
+});

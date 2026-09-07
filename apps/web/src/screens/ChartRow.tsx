@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { chartMeta, libraryLine } from "../charts";
 import { chartHref } from "../route";
+import { relativeTime } from "./syncLine";
 import { loadFavourites, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon } from "../icons";
 import { FavouriteButton } from "./FavouriteButton";
@@ -26,13 +27,13 @@ export function useFavourites(): Set<string> {
  * link and only toggles the favourite. It is a sibling of the link, never
  * inside it, so a tap on it cannot navigate.
  */
-export function ChartRow({ chart, favourite }: { chart: Chart; favourite: boolean }) {
+export function ChartRow({ chart, favourite, savedAt }: { chart: Chart; favourite: boolean; savedAt?: number }) {
   return (
     <li className="list__item">
       <a className="list__link" href={chartHref(chart.id)}>
         <span className="list__body">
           <span className="list__title">{chart.title}</span>
-          <ChartMetaLine chart={chart} />
+          <ChartMetaLine chart={chart} savedAt={savedAt} />
         </span>
       </a>
       <FavouriteButton chartId={chart.id} favourite={favourite} className="list__fav" />
@@ -47,8 +48,8 @@ export function ChartRow({ chart, favourite }: { chart: Chart; favourite: boolea
  * leave that line reading only the tempo, so it reads how many bars, the
  * meter and the tempo instead. One list, one row, two kinds of chart.
  */
-export function ChartMetaLine({ chart }: { chart: Chart }) {
-  const parts = chart.tags ? libraryLine(chart) : ownLine(chart);
+export function ChartMetaLine({ chart, savedAt }: { chart: Chart; savedAt?: number }) {
+  const parts = chart.tags ? libraryLine(chart) : ownLine(chart, savedAt);
   const difficulty = chart.tags?.difficulty;
   return (
     <span className="list__meta">
@@ -62,10 +63,19 @@ export function ChartMetaLine({ chart }: { chart: Chart }) {
   );
 }
 
-/** The line for a chart with no tags: how many bars, the time signature and the written tempo. */
-function ownLine(chart: Chart): string[] {
+/**
+ * The line for a chart with no tags: how many bars, the time signature, the
+ * written tempo, and when it last saved. The saved time comes last because it
+ * is the one part that changes on its own, and it is only ever on a drummer's
+ * own chart: a catalogue chart has no saved time to speak of. It puts the fact
+ * the editor now carries in the place a teacher goes looking for a chart a week
+ * later (M3-57).
+ */
+function ownLine(chart: Chart, savedAt?: number): string[] {
   const meta = chartMeta(chart);
-  return [`${meta.bars} ${meta.bars === 1 ? "bar" : "bars"}`, meta.ts, `${meta.tempoGlyph} ${meta.bpm}`];
+  const parts = [`${meta.bars} ${meta.bars === 1 ? "bar" : "bars"}`, meta.ts, `${meta.tempoGlyph} ${meta.bpm}`];
+  if (savedAt !== undefined) parts.push(`saved ${relativeTime(savedAt, Date.now())}`);
+  return parts;
 }
 
 function Dots({ n }: { n: number }) {
