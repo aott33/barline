@@ -104,7 +104,9 @@ describe("a device nobody signed in on", () => {
     expect(lib.createClient).toHaveBeenCalledTimes(1);
     expect(lib.createClient.mock.calls[0]![1]).toBe("public");
     const options = lib.createClient.mock.calls[0]![2] as unknown as { auth: Record<string, unknown> };
-    expect(options.auth).toMatchObject({ storageKey: AUTH_STORAGE_KEY, flowType: "implicit", persistSession: true });
+    // PKCE, not implicit: the code comes back in the query and is exchanged with a verifier
+    // this device stored, rather than tokens arriving in the fragment from anywhere.
+    expect(options.auth).toMatchObject({ storageKey: AUTH_STORAGE_KEY, flowType: "pkce", persistSession: true });
     expect(await auth.getUser()).toEqual({ id: "u1", email: "drummer@example.com" });
     expect(lib.createClient).toHaveBeenCalledTimes(1); // one client per pair
   });

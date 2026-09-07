@@ -1,5 +1,5 @@
 import type { AuthBackend, AuthUser } from "./auth";
-import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
 import { validatePrivateChartRecord } from "./records";
 
 /** A stored practice day with the fake's server time of the write, for the pull cursor. */
@@ -74,7 +74,8 @@ export class FakeSyncBackend implements SyncBackend {
   /**
    * Make calls fail with an HTTP status. On the database calls 401 and 403
    * map to their kinds and anything else to "unknown"; on the API calls (the
-   * chart writes) any 4xx but 401 is "forbidden", as the adapter maps them.
+   * chart writes) the statuses map through `httpErrorKind`, the same rule the
+   * adapter uses, so the fake cannot drift away from what the app really does.
    * Null clears it. `methods` limits it to those method names and `times` to
    * that many failures before calls succeed again.
    */
@@ -234,7 +235,7 @@ export class FakeSyncBackend implements SyncBackend {
     if (this.failStatus !== null && this.failTimes > 0 && (!this.failMethods || this.failMethods.includes(name))) {
       this.failTimes -= 1;
       const status = this.failStatus;
-      const kind = status === 401 ? "unauthorized" : status >= 400 && status < 500 ? "forbidden" : "unknown";
+      const kind = httpErrorKind(status);
       throw new SyncError(kind, `request failed with ${status}`, status);
     }
     const id = userOfToken(token);
@@ -260,7 +261,7 @@ export class FakeSyncBackend implements SyncBackend {
     if (this.offline) throw new SyncError("offline", "network unreachable");
     if (this.failStatus !== null && this.failTimes > 0 && (!this.failMethods || this.failMethods.includes(name))) {
       this.failTimes -= 1;
-      const kind = this.failStatus === 401 ? "unauthorized" : this.failStatus === 403 ? "forbidden" : "unknown";
+      const kind = httpErrorKind(this.failStatus);
       throw new SyncError(kind, `request failed with ${this.failStatus}`, this.failStatus);
     }
     if (!this.user) throw new SyncError("signed_out", "no user is signed in");

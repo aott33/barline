@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { App } from "./App";
-import { LINK_EXPIRED_MESSAGE, LINK_NOT_REQUESTED_MESSAGE, hasLinkSignIn, leaveSigninNotice, linkError } from "./sync/auth";
+import { LINK_EXPIRED_MESSAGE, LINK_NOT_REQUESTED_MESSAGE, hasLinkSignIn, leaveSigninNotice, linkError, withoutSignInParams } from "./sync/auth";
 import { completeLinkSignIn } from "./sync/supabaseBackend";
 import { ACCOUNT_HREF, LIBRARY_HREF } from "./route";
 
@@ -32,8 +32,9 @@ async function start(): Promise<void> {
         /* an expired or used link: the account screen shows signed out */
       }
     }
-    // The tokens must not stay in the address bar or reach the router.
-    history.replaceState(null, "", `${location.pathname}${location.search}${toAccount ? ACCOUNT_HREF : LIBRARY_HREF}`);
+    // Neither the tokens nor the PKCE code may stay in the address bar or reach the router.
+    // Under PKCE the code sits in the query string, so the search has to be cleaned too.
+    history.replaceState(null, "", `${location.pathname}${withoutSignInParams(location.search)}${toAccount ? ACCOUNT_HREF : LIBRARY_HREF}`);
   }
   createRoot(document.getElementById("root")!).render(<App />);
 }

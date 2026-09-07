@@ -100,20 +100,59 @@ export type LinkSignInResult =
   | "not_requested";
 
 /**
- * True when the page URL carries a sign-in link's tokens, or the error a
- * failed link redirects back with; both must be handled before the hash
- * router reads the URL. The flow is implicit, so there is no `code` to
- * exchange; the fragment holds either tokens or an error.
+ * Every parameter a sign-in redirect can carry, from the query string and the
+ * fragment alike. PKCE answers in the query (`?code=`), the implicit flow
+ * answered in the fragment, and Supabase puts a failed link's error in
+ * whichever half the flow uses. Reading both means the flow can change without
+ * this having to.
  */
-export function hasLinkSignIn(url: string): boolean {
-  return /[#&?](access_token|refresh_token|token_hash)=/.test(url) || linkError(url) !== null;
+function redirectParams(url: string): URLSearchParams {
+  const params = new URLSearchParams();
+  const hashAt = url.indexOf("#");
+  const queryAt = url.indexOf("?");
+  if (queryAt !== -1 && (hashAt === -1 || queryAt < hashAt)) {
+    const end = hashAt === -1 ? url.length : hashAt;
+    for (const [k, v] of new URLSearchParams(url.slice(queryAt + 1, end))) params.set(k, v);
+  }
+  if (hashAt !== -1) {
+    // A hash route may sit in front ("#/account&error=..."); it is skipped, the rest reads as a query string.
+    for (const [k, v] of new URLSearchParams(url.slice(hashAt + 1).replace(/^\/[^&]*&?/, ""))) params.set(k, v);
+  }
+  return params;
 }
 
-/** The error code a failed sign-in link put in the fragment (`otp_expired`, `access_denied`), or null when there is none. */
+/**
+ * True when the page URL carries a sign-in link's answer, tokens, an
+ * authorization code or the error a failed link redirects back with. All of
+ * them must be handled before the hash router reads the URL. `[#&?]` in front
+ * of `code` is what keeps `error_code=` from reading as one.
+ */
+export function hasLinkSignIn(url: string): boolean {
+  return /[#&?](access_token|refresh_token|token_hash|code)=/.test(url) || linkError(url) !== null;
+}
+
+/** The error code a failed sign-in link came back with (`otp_expired`, `access_denied`), or null when there is none. */
 export function linkError(url: string): string | null {
-  const at = url.indexOf("#");
-  if (at === -1) return null;
-  // A hash route may sit in front ("#/account&error=..."); it is skipped, the rest reads as a query string.
-  const params = new URLSearchParams(url.slice(at + 1).replace(/^\/[^&]*&?/, ""));
+  const params = redirectParams(url);
   return params.get("error_code") ?? params.get("error");
+}
+
+/** Everything a sign-in redirect adds to a URL. Removed together, so none of it lingers in the address bar, the history or a referrer. */
+const SIGNIN_PARAMS = [
+  "code", "error", "error_code", "error_description",
+  "access_token", "refresh_token", "token_hash", "token_type",
+  "expires_in", "expires_at", "provider_token", "provider_refresh_token", "type",
+];
+
+/**
+ * The query string with every sign-in parameter taken out, keeping anything
+ * else that was there. Under PKCE the code arrives in the query rather than the
+ * fragment, so stripping the hash is no longer enough to clean the address bar.
+ */
+export function withoutSignInParams(search: string): string {
+  if (!search) return "";
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  for (const key of SIGNIN_PARAMS) params.delete(key);
+  const rest = params.toString();
+  return rest ? `?${rest}` : "";
 }
