@@ -113,6 +113,7 @@ Six, in a drummer's words. Every item carries exactly one.
 
 **Charts to play**
 - M3-27 An ordered first month, not a curated list
+- M3-48 Tap a word you do not know and read what it means
 
 **Under the hood**
 - M3-30 CI fails when the schema, the TypeScript types and the Pydantic models drift apart
@@ -317,7 +318,7 @@ table being dropped on purpose. Decider on both: the owner.
 **Belongs on the page as it stands, in a drummer's words already**
 
 M3-6, M3-13, M3-14, M3-16, M3-17, M3-5, M3-23, M3-24, M3-26, M3-27, M3-19, M3-20,
-M3-45, M2-32. These are already written as things a person can do and need no
+M3-45, M3-48, M2-32. These are already written as things a person can do and need no
 translation.
 
 **Belongs on the page, reworded**

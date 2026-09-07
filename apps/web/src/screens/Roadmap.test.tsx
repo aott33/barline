@@ -7,9 +7,6 @@ import {
   GLANCE_LINE,
   HONESTY,
   LAST_UPDATED,
-  NO_DATES_LINE,
-  ORDER_LINE,
-  PLUMBING_LINE,
   Roadmap,
   SHIPPED_GAP,
   TRUST,
@@ -26,21 +23,18 @@ const text = () => document.querySelector<HTMLElement>(".roadmap")!.textContent 
 const bucket = (id: string) => document.querySelector<HTMLElement>(`.roadmap__bucket--${id}`)!;
 
 describe("Roadmap page", () => {
-  it("says who makes Barline, that the list is not a promise, and when the page changes", () => {
+  it("says who makes Barline, that the order moves, and how to read the marks, in two short lines", () => {
     render(<Roadmap />);
     expect(screen.getByRole("heading", { level: 1, name: "What we are building" })).toBeTruthy();
     expect(screen.getByText(HONESTY)).toBeTruthy();
-    expect(HONESTY).toContain("small team");
-    expect(HONESTY).toContain("not a promise");
-    expect(HONESTY).toContain("This page changes when something ships, not on a schedule.");
-    expect(document.title).toBe("What we are building · Barline");
-  });
-
-  it("states the order, and says what stands in for dates", () => {
-    render(<Roadmap />);
-    expect(screen.getByText(ORDER_LINE)).toBeTruthy();
-    expect(screen.getByText(NO_DATES_LINE)).toBeTruthy();
     expect(screen.getByText(GLANCE_LINE)).toBeTruthy();
+    expect(HONESTY).toContain("small team");
+    expect(HONESTY).toContain("no dates");
+    expect(HONESTY).toContain("changes");
+    // Every sentence above the first bucket is read before any of the work, so the page explains
+    // itself once and briefly. This guard is the thing that stops the framing growing back.
+    expect(HONESTY.length + GLANCE_LINE.length).toBeLessThan(200);
+    expect(document.title).toBe("What we are building · Barline");
   });
 
   it("carries the way back into the app", () => {
@@ -66,7 +60,6 @@ describe("Roadmap buckets", () => {
       const section = bucket(b.id);
       expect(within(section).getByRole("heading", { level: 2, name: b.heading })).toBeTruthy();
       expect(within(section).getByText(b.release)).toBeTruthy();
-      expect(within(section).getByText(b.lead)).toBeTruthy();
       const items = within(section).getAllByRole("listitem").map((li) => li.textContent);
       expect(items).toEqual(b.items.map((line) => fillCount(line, CHARTS.length)));
     }
@@ -82,16 +75,18 @@ describe("Roadmap buckets", () => {
     expect(within(bucket("shipped")).getByText("4 charts to play, at five levels, all written for this app.")).toBeTruthy();
   });
 
-  it("gives each release one done condition a visitor can check, and gives Later none", () => {
+  it("gives the release being written one done condition a visitor can check, and nothing else has one", () => {
     render(<Roadmap />);
     for (const b of BUCKETS) {
       const done = bucket(b.id).querySelector(".roadmap__done");
       if (b.done === null) { expect(done).toBeNull(); continue; }
-      expect(done!.textContent).toBe(`Done when ${b.done}`);
+      expect(done!.textContent).toBe(b.done);
     }
-    expect(document.querySelectorAll(".roadmap__done").length).toBe(3);
+    // Exactly one, on the release being written. A done condition on a release nobody has started
+    // is a promise, and on one already shipped it is padding.
+    expect(document.querySelectorAll(".roadmap__done").length).toBe(1);
     expect(BUCKETS.find((b) => b.id === "building")!.done).toBe(
-      "a teacher can write a chart, name it, and send a link a student can open with the tempo and the loop already set.",
+      "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     );
   });
 
@@ -126,11 +121,10 @@ describe("Roadmap buckets", () => {
 describe("Roadmap trust line", () => {
   it("says a review happens and never says what it reviews", () => {
     render(<Roadmap />);
-    const trust = document.querySelector<HTMLElement>(".roadmap__trust")!;
+    const trust = document.querySelector<HTMLElement>(".roadmap__trust-line")!;
     // Trust sits in the release it gates, which is the one being written now.
     expect(bucket("building").contains(trust)).toBe(true);
-    for (const line of TRUST) expect(within(trust).getByText(line)).toBeTruthy();
-    expect(TRUST[1]).toBe("Before we invite more students, an independent security pass and paid hosting for your practice history.");
+    expect(trust.textContent).toBe(TRUST);
     const named = /\bendpoint|validate|unauthenticated|unbounded|token|service role|\bkey\b|origin|import path|engraver|attack|vulnerab|injection|upload/i;
     expect(trust.textContent).not.toMatch(named);
   });
@@ -160,10 +154,11 @@ describe("Roadmap and the work that stays off it", () => {
     for (const pattern of OFF_THE_PAGE) expect(body, `internal wording on the page: ${pattern}`).not.toMatch(pattern);
   });
 
-  it("covers the whole category in one line instead", () => {
-    render(<Roadmap />);
-    expect(screen.getByText(PLUMBING_LINE)).toBeTruthy();
-    expect(PLUMBING_LINE).toContain("It does not get cards on this page.");
+  it("says nothing at all about the internal work, rather than explaining its absence", () => {
+    const { container } = render(<Roadmap />);
+    const body = container.textContent ?? "";
+    expect(body).not.toMatch(/plumbing/i);
+    expect(body).not.toMatch(/tidying/i);
   });
 
   it("makes no promise about what anything costs, and links to no note that would", () => {

@@ -31,33 +31,18 @@ export interface Bucket {
   heading: string;
   /** The release this bucket is, in the app's own words. Early access carries no version number, by decision. */
   release: string;
-  /** What the bucket means, for someone who has never read a roadmap. */
-  lead: string;
-  /** The one condition that says the release is finished, testable by a visitor, and rendered after the words "Done when". Later has none, because nothing there is promised. */
+  /** The one sentence that says this release is finished, on the release being written. Everything else carries none. */
   done: string | null;
   items: string[];
 }
 
 export const HONESTY =
-  "Barline is made by a small team. We will do our best to ship what is on this page, but it is not a promise: we change the order, and the list itself, when we think that is the right call. This page changes when something ships, not on a schedule.";
+  "Made by a small team. Roughly this order, no dates, and it changes when we learn something.";
 
-export const ORDER_LINE =
-  "In order: what the app does today, what we are writing now, what comes after that, and what is only an idea.";
-
-export const NO_DATES_LINE =
-  "There are no dates here. Each release says what has to be true before it is done, and you can check that yourself by opening the app.";
-
-export const GLANCE_LINE = "Anything with a tick is in the app now. Nothing else is.";
-
-/** The plumbing line: one line covers the whole category, so no internal work needs a card. */
-export const PLUMBING_LINE =
-  "Some of what we build is plumbing: tests, tidying, and keeping the app fast and safe. It does not get cards on this page.";
+export const GLANCE_LINE = "A tick means it is in the app now.";
 
 /** Trust sits inside the release it gates. It says a review happens and never says what it reviews. */
-export const TRUST = [
-  "Your charts do not disappear, and the app opens even when something we depend on is slow.",
-  "Before we invite more students, an independent security pass and paid hosting for your practice history.",
-];
+export const TRUST = "An independent security pass and paid hosting before we invite more students.";
 
 /**
  * How many charts the library holds is a fact the page can read rather than a
@@ -76,8 +61,7 @@ export const BUCKETS: Bucket[] = [
     id: "shipped",
     heading: "Shipped",
     release: "Early access",
-    lead: "In the app today. Open Barline and try any line of it.",
-    done: "you can open a chart, loop the bar you cannot play and slow it down, with no account. That is true today, and the library is one tap away.",
+    done: null,
     items: [
       "Read proper drum notation on a phone: hands up, feet down, counts above the staff.",
       "Loop the bar you cannot play, slow it down, and hear the counts spoken while it plays.",
@@ -92,8 +76,7 @@ export const BUCKETS: Bucket[] = [
     id: "building",
     heading: "Building now",
     release: "1.0 Hand it over",
-    lead: "One release, being written now. It closes the gap between the lesson and the kit at home.",
-    done: "a teacher can write a chart, name it, and send a link a student can open with the tempo and the loop already set.",
+    done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     items: [
       "Send a chart to someone with one link.",
       "The link carries the tempo and the loop, so it opens ready to play.",
@@ -112,8 +95,7 @@ export const BUCKETS: Bucket[] = [
     id: "next",
     heading: "Next",
     release: "1.1 Practice that counts",
-    lead: "After that one. It counts the practice that actually happens and pushes the tempo up.",
-    done: "you can see your week on one screen, count a session you played with the app quiet on the music stand, and let the app raise the tempo a few beats each time you get through a loop clean.",
+    done: null,
     items: [
       "The tempo goes up a few beats each time you get through a loop clean.",
       "Your practice across every chart, on one screen.",
@@ -121,13 +103,13 @@ export const BUCKETS: Bucket[] = [
       `An order to work through at the start, not ${COUNT_TOKEN} charts and a guess about which one comes first.`,
       "Sign in with Google.",
       "Every chart says where it is saved, and the app offers to keep it for you before you can lose it.",
+      "Tap a word like ghost note and read what it means, without leaving the chart.",
     ],
   },
   {
     id: "later",
     heading: "Later, not promised",
     release: "No order yet",
-    lead: "Ideas we like and have not started. Written down so they are not forgotten, and nothing here is promised.",
     done: null,
     items: [
       "Take a photo of a paper sheet and get a chart you can play.",
@@ -150,19 +132,16 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "1a82698e";
+export const COPY_FINGERPRINT = "db2ec913";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
   return [
     HONESTY,
-    ORDER_LINE,
-    NO_DATES_LINE,
     GLANCE_LINE,
     SHIPPED_GAP,
-    ...TRUST,
-    PLUMBING_LINE,
-    ...BUCKETS.flatMap((b) => [b.heading, b.release, b.lead, b.done ?? "", ...b.items]),
+    TRUST,
+    ...BUCKETS.flatMap((b) => [b.heading, b.release, b.done ?? "", ...b.items]),
   ];
 }
 
@@ -196,8 +175,6 @@ export function Roadmap({ chartCount = CHARTS.length }: { chartCount?: number } 
       <header className="roadmap__head">
         <h1 className="roadmap__title">What we are building</h1>
         <p className="roadmap__honesty">{HONESTY}</p>
-        <p className="roadmap__lead">{ORDER_LINE}</p>
-        <p className="roadmap__note muted">{NO_DATES_LINE}</p>
         <p className="roadmap__note muted">{GLANCE_LINE}</p>
       </header>
 
@@ -206,7 +183,6 @@ export function Roadmap({ chartCount = CHARTS.length }: { chartCount?: number } 
       </div>
 
       <footer className="roadmap__foot muted">
-        <p>{PLUMBING_LINE}</p>
         <p className="roadmap__stamp">Last updated {formatStamp(LAST_UPDATED)}</p>
       </footer>
     </main>
@@ -219,17 +195,13 @@ function BucketSection({ bucket, chartCount }: { bucket: Bucket; chartCount: num
     <section className={`roadmap__bucket roadmap__bucket--${bucket.id}`} aria-labelledby={titleId}>
       <h2 id={titleId} className="roadmap__bucket-title">{bucket.heading}</h2>
       <p className="roadmap__release">{bucket.release}</p>
-      <p className="roadmap__bucket-lead">{bucket.lead}</p>
-      {bucket.done && <p className="roadmap__done"><span className="roadmap__done-label">Done when</span> {bucket.done}</p>}
+      {bucket.done && <p className="roadmap__done">{bucket.done}</p>}
       <ul className="roadmap__items">
         {bucket.items.map((item) => <Item key={item} state={bucket.id} text={fillCount(item, chartCount)} />)}
       </ul>
       {bucket.id === "shipped" && <p className="roadmap__gap">{SHIPPED_GAP}</p>}
       {bucket.id === "building" && (
-        <div className="roadmap__trust">
-          <h3 className="roadmap__trust-title">Trust</h3>
-          {TRUST.map((line) => <p key={line} className="roadmap__trust-line">{line}</p>)}
-        </div>
+        <p className="roadmap__trust-line">{TRUST}</p>
       )}
     </section>
   );
