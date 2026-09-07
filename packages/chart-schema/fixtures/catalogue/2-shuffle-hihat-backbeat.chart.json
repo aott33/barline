@@ -1,0 +1,286 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01K9PNSHFFHHT2AND4BKB7TZ5M",
+  "title": "Shuffle groove, shuffled hi-hat with the backbeat on 2 and 4",
+  "subtitle": "Every beat splits into three, the hi-hat plays the first and the last, kick on 1 and 3",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 88
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "blues"
+    ],
+    "feel": "shuffle",
+    "subdivision": "triplet",
+    "techniques": [],
+    "difficulty": 2,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 2: the kick and snare sit exactly where they do in the basic beat, kick on 1 and 3 and snare on 2 and 4, so the only new thing is the shuffled hi-hat. Count each beat in three, 1 trip let 2 trip let, and play the hi-hat on the number and on the let, leaving the middle of the beat empty. The chart writes that pair as a quarter note and an eighth under a triplet bracket, which is exactly what it sounds like. Everything is on one stem. If the second hi-hat note starts creeping earlier, slow down and say the middle of the triplet out loud until the space is even again.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "kick"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "snare"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "kick"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "snare"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "kick"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "snare"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "kick"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    },
+                    {
+                      "drum": "snare"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "hihat"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

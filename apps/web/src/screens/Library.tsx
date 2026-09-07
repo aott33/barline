@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
-import { FINDER_HREF, chartHref } from "../route";
+import { FAVOURITES_FILTER, MINE_FILTER, PRACTISED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FINDER_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
+import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
-import { ChevronRightIcon } from "../icons";
+import { ChevronRightIcon, PlusIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
-import { MyCharts, useMyCharts } from "./MyCharts";
+import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -17,7 +18,13 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   if (!chart) return null;
   const meta = chartMeta(chart);
   const s = loadSettings(storage, chart.id, defaultSettings(meta.bpm, false), barContexts(chart));
-  return { chart, summary: `${s.loop ? loopLabel(s.loop) : "whole chart"} · ${meta.tempoGlyph} ${s.bpm}` };
+  // The loop, and the tempo only when the drummer has moved it. The meta line above shows the
+  // chart's written tempo, so at the default the two are the same number twice on one card; once
+  // the slider has moved they are two different facts, and the one you were practising at is the
+  // one this card is for.
+  const loop = s.loop ? loopLabel(s.loop) : "whole chart";
+  const summary = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
+  return { chart, summary };
 }
 
 /** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */
@@ -44,37 +51,98 @@ function useLatestPractice(): Map<string, LastPractice> {
   return latest;
 }
 
-/** The library order: by level (the default) or by the latest practice day. */
-export type LibrarySort = "level" | "recent";
-
 /**
- * The library: the drummer's own charts first, then the catalogue with its
- * filters. `focus` is set by `#/my-charts` from the menu, which is the same
- * screen opened on My charts.
+ * The library: the Continue card, the filter block, and one list.
+ *
+ * A drummer's own charts are a chip in that filter row rather than a second
+ * list above it. Mine swaps the source of the list, as Favourites swaps it for
+ * a set of ids and Practising swaps it for the charts with practice history;
+ * the kinds narrow whatever the source is. They are all the same single-select
+ * row, which is what Mine needs: a chart the drummer wrote carries no tags, so
+ * Mine with any kind would be empty by construction.
+ *
+ * There is no order control. A chip says which charts, the search field says
+ * which of those, and each list carries the one order that is right for it:
+ * the catalogue and the kinds by level, Practising by the latest practice day,
+ * Mine by the newest change. Order is not a state a person sets, so it is
+ * spoken with the list rather than shown as a button.
+ *
+ * `focus` is set by `#/my-charts` from the menu, which is this screen opened on
+ * Mine. It only says where to look first, so the chip is what the drummer sees
+ * and the hash is left alone when they tap another one.
  */
 export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("all");
-  const [sort, setSort] = useState<LibrarySort>("level");
+  const [kind, setKind] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
+  const [note, setNote] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
   useEffect(() => { document.title = "Library · Barline"; }, []);
+  // The library stays mounted across a hash change, so arriving on #/my-charts from the library
+  // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
+  useEffect(() => { if (focus === "mine") setKind(MINE_FILTER); }, [focus]);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
   const mine = useMyCharts();
+  const mineCharts = useMemo(() => mine.map((r) => r.chart), [mine]);
+  const showingMine = kind === MINE_FILTER;
+  const showingPractised = kind === PRACTISED_FILTER;
+  // Everything that can be opened from here, in the order Mine then the catalogue.
+  const openable = useMemo(() => [...mineCharts, ...charts], [mineCharts, charts]);
   const shown = useMemo(() => {
-    const filtered = filterCharts(charts, query, kind, favourites);
-    return sort === "recent" ? sortByRecentPractice(filtered, latest) : filtered;
-  }, [charts, query, kind, favourites, sort, latest]);
-  // The Continue card follows the last chart opened, whether it came from the catalogue or from My charts.
-  const openable = useMemo(() => [...mine.map((r) => r.chart), ...charts], [mine, charts]);
+    // The catalogue and Mine are the two sources; Favourites and Practising are cuts across both of
+    // them. Each of the three swaps the array rather than narrowing it, so the kind they pass on is
+    // "all"; the search field still works over whatever came back, on the title, which is all an
+    // untagged chart carries. The order comes with the source, not from a control.
+    if (showingPractised) {
+      const practised = openable.filter((c) => latest.has(c.id));
+      return sortByRecentPractice(filterCharts(practised, query, "all", favourites), latest);
+    }
+    // Mine arrives newest change first, from the store; the catalogue arrives by level, from CHARTS.
+    const source = showingMine ? mineCharts : kind === FAVOURITES_FILTER ? openable : charts;
+    return filterCharts(source, query, showingMine ? "all" : kind, favourites);
+  }, [charts, mineCharts, openable, showingMine, showingPractised, query, kind, favourites, latest]);
+  // The Continue card follows the last chart opened, whether it came from the catalogue or from Mine.
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
+  const noMine = showingMine && mineCharts.length === 0;
+  // Guarded on the history rather than on the list, so a search that matches nothing inside
+  // Practising falls through to the search empty state, the way Favourites does.
+  const noPractised = showingPractised && latest.size === 0;
+  // What this list is called and how it is ordered, for the announcement and for the list's own name.
+  const listName = chipLabel(kind);
+  const order = showingPractised ? "most recent first" : showingMine ? "newest change first" : "by level";
   // First run: nothing opened and nothing practised on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
+  const showAll = () => { setQuery(""); setKind("all"); };
+  // Clear leaves the query and nothing else: the chip a drummer chose survives it, and so does the
+  // scroll. showAll above is the empty state's button and drops the chip as well, which would throw
+  // someone out of Fills or out of Mine. Focus goes back to the field in the same handler, while the
+  // button is still mounted, so the caret is already where the next search starts.
+  const clearSearch = () => {
+    setQuery("");
+    search.current?.focus();
+  };
+  // Escape is the same press from the keyboard, and only while there is something to clear; on an
+  // empty field it is left to bubble.
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && query) { e.preventDefault(); clearSearch(); }
+  };
+
+  /** New chart: a starting point saved and opened in the editor, or the line saying why it could not be. */
+  const newChart = () => {
+    const record = createMyChart(safeStorage());
+    if (!record) {
+      setNote(countMyCharts(safeStorage()) >= MY_CHARTS_CAP ? MY_CHARTS_FULL : MY_CHARTS_NO_STORAGE);
+      return;
+    }
+    setNote(null);
+    location.hash = editHref(record.id).slice(1);
+  };
 
   return (
     <main className="screen library">
-      <AppBar here={focus === "mine" ? "myCharts" : "library"} />
+      <AppBar here={showingMine ? "myCharts" : "library"} />
       {resume && (
         <a className="continue" href={chartHref(resume.chart.id)} aria-label={`Continue ${resume.chart.title}, ${resume.summary}`}>
           <span className="continue__body">
@@ -86,7 +154,6 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </a>
       )}
-      <MyCharts charts={mine} focus={focus === "mine"} />
       {firstRun && (
         <div className="library__first-run">
           <p>New here? Answer three questions and get a short list to practise.</p>
@@ -94,33 +161,52 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </div>
       )}
       <div className="library__filters">
-        <FindLink className="library__find" />
-        <input className="field" type="search" placeholder="Filter charts" aria-label="Filter charts"
-          value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />
-        <div className="segmented" role="group" aria-label="Kind of chart">
-          <button type="button" className="segmented__item" aria-pressed={kind === "all"} onClick={() => setKind("all")}>All</button>
-          <button type="button" className="segmented__item" aria-pressed={kind === FAVOURITES_FILTER} onClick={() => setKind(FAVOURITES_FILTER)}>Favourites</button>
-          {kinds.map((k) => (
-            <button key={k} type="button" className="segmented__item" aria-pressed={kind === k} onClick={() => setKind(k)}>{kindLabel(k)}</button>
-          ))}
+        <div className="library__actions">
+          {/* The first run card is offering the same button 60px up, so this row keeps New chart alone under it. */}
+          {!firstRun && <FindLink />}
+          <button type="button" className="btn library__new" onClick={newChart}>
+            <PlusIcon />
+            <span>New chart</span>
+          </button>
         </div>
-        <div className="library__sort">
-          <span className="library__sort-label" id="library-sort-label">Sort</span>
-          <div className="segmented" role="group" aria-labelledby="library-sort-label">
-            <button type="button" className="segmented__item" aria-pressed={sort === "level"} onClick={() => setSort("level")}>By level</button>
-            <button type="button" className="segmented__item" aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recently practised</button>
-          </div>
+        {note && <p className="library__note" role="alert">{note}</p>}
+        {/* The Clear button lives inside the field's own 44px, so a typed search is one press to
+            undo and the block is no taller for it. It exists on the raw value rather than the
+            trimmed one: a query of only spaces filters nothing and still needs a way out. */}
+        <div className={query ? "library__search is-clearable" : "library__search"}>
+          <input ref={search} className="field" type="search" placeholder="Search by name or feel" aria-label="Search charts"
+            value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
+          {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
         </div>
+        <KindChips kind={kind} kinds={kinds} onPick={setKind} />
       </div>
+      <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
       {shown.length ? (
-        <ul className="list" aria-label="Charts">
+        // Named as the chip is, so a screen reader landing in the list is told which list it is.
+        <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
           {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
         </ul>
+      ) : noMine ? (
+        <div className="empty">
+          <p>Nothing here yet. Write your own beat and it lives in the library with the rest.</p>
+          <div className="empty__actions">
+            <button type="button" className="btn btn--primary" onClick={newChart}>New chart</button>
+            <button type="button" className="btn" onClick={showAll}>Show all charts</button>
+          </div>
+        </div>
+      ) : noPractised ? (
+        <div className="empty">
+          <p>Nothing practised yet. Play a chart with the metronome and it turns up here.</p>
+          <div className="empty__actions">
+            <button type="button" className="btn" onClick={showAll}>Show all charts</button>
+            <FindLink />
+          </div>
+        </div>
       ) : noFavourites ? (
         <div className="empty">
           <p>No favourites yet. Tap the heart on a chart to keep it here.</p>
           <div className="empty__actions">
-            <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+            <button type="button" className="btn" onClick={showAll}>Show all charts</button>
             <FindLink />
           </div>
         </div>
@@ -128,7 +214,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         <div className="empty">
           <p>No charts match{query.trim() ? ` "${query.trim()}"` : ""}.</p>
           <div className="empty__actions">
-            <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+            <button type="button" className="btn" onClick={showAll}>Show all charts</button>
             <FindLink />
           </div>
         </div>
@@ -137,7 +223,74 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   );
 }
 
+/** What a filter value is called, in the chip's own words. */
+function chipLabel(kind: string): string {
+  if (kind === "all") return "Catalogue";
+  if (kind === MINE_FILTER) return "Mine";
+  if (kind === FAVOURITES_FILTER) return "Favourites";
+  if (kind === PRACTISED_FILTER) return "Practising";
+  return kindLabel(kind);
+}
+
+/**
+ * The line a screen reader hears when the list changes: which charts, how many
+ * of them, and the order they are in. The order is a fact about the list rather
+ * than a control, so this is where it is said.
+ */
+function listLine(name: string, query: string, count: number, order: string): string {
+  const q = query.trim();
+  const subject = q ? `${name} matching ${q}` : name;
+  if (count === 0) return `${subject}. No charts.`;
+  return `${subject}. ${count === 1 ? "1 chart" : `${count} charts`}, ${order}.`;
+}
+
+/**
+ * The list changed under the filters, said once, politely. Held back by a
+ * moment so two quick chip taps are one announcement and typing in the search
+ * field does not chatter, the way the finder announces its results.
+ */
+function ListAnnouncement({ text }: { text: string }) {
+  const [said, setSaid] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSaid(text), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{said}</p>;
+}
+
+/**
+ * The filter row, and the only axis of choice in the block: the catalogue and
+ * Mine are the two sources, Favourites and Practising are cuts across both,
+ * and the kinds are the catalogue's own words. It is wider than a phone and
+ * scrolls sideways, so the pressed chip is brought into view whenever it
+ * changes. Arriving at `#/my-charts` otherwise shows a row reading Catalogue
+ * beside a list of the drummer's own charts, which is the state the whole
+ * design is meant to make visible.
+ */
+function KindChips({ kind, kinds, onPick }: { kind: string; kinds: string[]; onPick(next: string): void }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const pressed = strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    // The guard is for jsdom, which has no scrolling of its own.
+    if (pressed && typeof pressed.scrollIntoView === "function") pressed.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [kind, kinds]);
+  return (
+    <div className="segmented" role="group" aria-label="Which charts" ref={strip}>
+      <Chip value="all" label="Catalogue" kind={kind} onPick={onPick} />
+      <Chip value={MINE_FILTER} label="Mine" kind={kind} onPick={onPick} />
+      <Chip value={FAVOURITES_FILTER} label="Favourites" kind={kind} onPick={onPick} />
+      {/* Fourth, beside the other cut across both sources, and before the kinds. */}
+      <Chip value={PRACTISED_FILTER} label="Practising" kind={kind} onPick={onPick} />
+      {kinds.map((k) => <Chip key={k} value={k} label={kindLabel(k)} kind={kind} onPick={onPick} />)}
+    </div>
+  );
+}
+
+function Chip({ value, label, kind, onPick }: { value: string; label: string; kind: string; onPick(next: string): void }) {
+  return <button type="button" className="segmented__item" aria-pressed={kind === value} onClick={() => onPick(value)}>{label}</button>;
+}
+
 /** The way into the practice finder: the filter block, the first run card and both empty states. */
-function FindLink({ className }: { className?: string }) {
-  return <a className={className ? `btn ${className}` : "btn"} href={FINDER_HREF}>Help me choose</a>;
+function FindLink() {
+  return <a className="btn" href={FINDER_HREF}>Help me choose</a>;
 }

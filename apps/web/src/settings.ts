@@ -19,9 +19,9 @@ import { normalizeLoop, type BarMeter } from "./chart/loop";
  * - `barline.device.v1`: device-only fields (the device id, keep awake, play
  *   side, the per-chart drum label toggle, whose default depends on the
  *   viewport, whether the home screen hint was dismissed, and the practice
- *   finder's answers with the time of their last change). Never synced,
- *   so no timestamp on the record itself. The id names this device's
- *   practice rows and goes up inside them, nowhere else.
+ *   finder's answers and pad toggle with the time of their last change).
+ *   Never synced, so no timestamp on the record itself. The id names this
+ *   device's practice rows and goes up inside them, nowhere else.
  *
  * `updatedAt` is milliseconds since the epoch, as `Date.now()` returns, and is
  * the latest-write-wins key for sync. It changes only when the record's
@@ -219,19 +219,26 @@ export interface DeviceRecord {
   labels: Record<string, boolean>;
   /** True once Not now was tapped on the landing page's home screen hint; the hint never shows again on this device. */
   homeScreenHintDismissed?: boolean;
-  /** The practice finder's answers. Absent until a question is answered here. */
+  /** The practice finder's answers and pad toggle. Absent until either is set here. */
   finder?: FinderRecord;
 }
 
 /**
  * The practice finder's answers: the question id to the labels chosen on it,
- * and `at`, the time of the last change. Device only, like the rest of the
- * record: a finder pass is a starting point rather than a preference, so it
- * never syncs and carries no `updatedAt`. If it is ever synced it becomes its
- * own record with its own `updatedAt`, never a field on the preferences.
+ * the pad toggle beside them, and `at`, the time of the last change. Device
+ * only, like the rest of the record: a finder pass is a starting point rather
+ * than a preference, so it never syncs and carries no `updatedAt`. If it is
+ * ever synced it becomes its own record with its own `updatedAt`, never a
+ * field on the preferences.
+ *
+ * `pad` says what is under the sticks today, which is not changed by opening
+ * a chart and coming back, so it is remembered here rather than held by the
+ * screen. Absent means off, so a device that has never touched the toggle
+ * stores the record it always did.
  */
 export interface FinderRecord {
   answers: Record<string, string[]>;
+  pad?: boolean;
   at: number;
 }
 
@@ -374,12 +381,19 @@ function readFinder(value: unknown): FinderRecord | null {
     const kept = labels.filter((l): l is string => typeof l === "string" && !!l);
     if (kept.length) answers[questionId] = kept;
   }
-  return { answers, at: isNum(value.at) ? value.at : 0 };
+  const finder: FinderRecord = { answers, at: isNum(value.at) ? value.at : 0 };
+  if (value.pad === true) finder.pad = true;
+  return finder;
 }
 
 /** The finder answers stored on this device: question id to the labels chosen on it. Empty when the finder has not been used here. */
 export function readFinderAnswers(storage: StorageLike | null | undefined): Record<string, string[]> {
   return readDevice(storage).finder?.answers ?? {};
+}
+
+/** Whether the finder's pad toggle is on for this device. Off until it is turned on here. */
+export function readFinderPad(storage: StorageLike | null | undefined): boolean {
+  return readDevice(storage).finder?.pad === true;
 }
 
 /**
@@ -393,13 +407,29 @@ export function saveFinderAnswers(storage: StorageLike | null | undefined, answe
     const device = readDevice(storage);
     const kept: Record<string, string[]> = {};
     for (const [questionId, labels] of Object.entries(answers)) if (labels.length) kept[questionId] = [...labels];
-    writeJson(storage, DEVICE_KEY, { ...device, finder: { answers: kept, at: now() } } satisfies DeviceRecord);
+    const finder: FinderRecord = { answers: kept, at: now() };
+    // The pad toggle is set on the same screen and outlives an answer change, so answering never turns it off.
+    if (device.finder?.pad) finder.pad = true;
+    writeJson(storage, DEVICE_KEY, { ...device, finder } satisfies DeviceRecord);
   } catch {
     /* full or disabled storage: the answers live for this visit only */
   }
 }
 
-/** Forgets the finder's answers: Start over. Never throws. */
+/** Records the finder's pad toggle beside the answers, stamped with the time of the change. Never throws. */
+export function saveFinderPad(storage: StorageLike | null | undefined, pad: boolean, now: Clock = Date.now): void {
+  if (!storage) return;
+  try {
+    const device = readDevice(storage);
+    const finder: FinderRecord = { answers: device.finder?.answers ?? {}, at: now() };
+    if (pad) finder.pad = true;
+    writeJson(storage, DEVICE_KEY, { ...device, finder } satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the toggle lives for this visit only */
+  }
+}
+
+/** Forgets the finder's answers and its pad toggle: Start over. Never throws. */
 export function clearFinderAnswers(storage: StorageLike | null | undefined): void {
   if (!storage) return;
   try {

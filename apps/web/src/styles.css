@@ -61,6 +61,8 @@
   --editor-dock-h: 64px;
   --toolbar-h: 62px;
   --toolbar-gap: 16px;
+  /* The practice finder's bar at the bottom of the viewport, without the safe area. */
+  --finder-bar-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   /* The app bar's row height, without the top safe area. */
@@ -373,32 +375,72 @@ input { font: inherit; color: inherit; }
   font-size: 14px;
   line-height: 1.45;
 }
-.library__find { justify-self: start; }
+/* Row A of the filter block: the two ways to start something, side by side, on screen whichever chip is pressed. */
+.library__actions { display: flex; align-items: center; gap: 8px; }
+.library__actions > .btn { flex: 1 1 0; min-width: 0; }
+/* Alone on the row, on a first run, New chart keeps its own width rather than spreading across the screen. */
+.library__actions > .btn:only-child { flex: 0 0 auto; }
+/* Why New chart did nothing: the device is full, or this browser saves nothing. */
+.library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+/* Row B of the filter block: the search field, with Clear inside its own 44px so leaving a search
+   costs no height and no second row. The button is only there while something is typed, so the
+   placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
+   still reads as one box. The focus ring is the global :focus-visible rule. */
+.library__search { position: relative; }
+.library__search.is-clearable .field { padding-right: 72px; }
+.library__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  min-width: var(--target);
+  padding: 0 12px;
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  color: var(--text-muted);
+  /* 14px, like every other word you press in this app. 12px is for the uppercase kickers, which are not controls. */
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.library__clear:hover { background: var(--toggle-off); color: var(--text); }
+.library__clear:active { background: var(--toggle-hover); }
 .empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* ---- Practice finder ------------------------------------------------------
-   One question per screen: the question, the step line, the live count, the
-   answers as full width rows and the two ways on, all inside 390x844 with no
-   scrolling. The results are the library's rows under one plain line. */
+   One screen: three questions in an accordion above the results, one question
+   open at a time, and the list always under them. An answered question is one
+   row, so at 390 wide an open question, two rows and the count all fit without
+   scrolling, and the scrolling that is left is scrolling into the results. The
+   bar at the bottom of the viewport carries the live count and the one tap
+   between the list and the form.
 
-.finder { padding-top: 16px; padding-bottom: 48px; display: grid; gap: 12px; align-content: start; }
-.finder .appbar { margin-bottom: 4px; }
-.finder__question, .finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
-.finder__step { color: var(--text-muted); font-size: 13px; letter-spacing: 0.02em; }
-.finder__count {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-height: var(--target);
-  padding: 0 12px;
-  margin: 0 -12px;
-  border-radius: 10px;
-  color: var(--text-muted);
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+   Choosing an answer must not move anything, so the open block keeps the same
+   height whatever is chosen: the footer row is always there at one target
+   high, and Clear appearing inside it changes nothing below. A folded row is
+   a raised surface with no border and a question heading is 20px, so the
+   answers you have given, the choices in front of you and the name of the
+   screen are three different things to look at rather than one stack of
+   cards. */
+
+.finder {
+  padding-top: 16px;
+  /* The bar floats over the end of the list, so the last row is never under it. */
+  padding-bottom: calc(var(--finder-bar-h) + 16px + var(--safe-b));
+  display: grid;
+  gap: 12px;
+  align-content: start;
 }
-.finder__count:hover { color: var(--text); }
+.finder .appbar { margin-bottom: 4px; }
+.finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
+/* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
+.finder__q-title { font: italic 400 20px/1.25 var(--font-title); letter-spacing: -0.01em; scroll-margin-top: var(--scroll-margin); }
+.finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.finder__questions { display: grid; gap: 8px; scroll-margin-top: var(--scroll-margin); }
+.finder__q { display: grid; gap: 10px; }
 .finder__options { display: grid; gap: 8px; }
 .finder__option {
   display: grid;
@@ -415,15 +457,60 @@ input { font: inherit; color: inherit; }
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .finder__option:hover { background: var(--surface-raised); }
-.finder__option[aria-checked="true"], .finder__option[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
+.finder__option[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
 .finder__option-label { font-size: 16px; font-weight: 500; }
 .finder__option-hint { color: var(--text-muted); font-size: 13px; line-height: 1.4; }
-.finder__actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.finder__next { flex: 1 1 auto; }
-.finder__actions--results { margin-top: 20px; }
-.finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+/* The footer of an open question: Clear on the left once there is something to clear, and on the
+   right the one button that folds this question and opens the next. Always rendered and always one
+   target high, so choosing an answer never moves the list underneath. */
+.finder__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: var(--target); }
+.finder__clear { justify-self: start; }
+.finder__next { grid-column: 2; }
+/* A folded question: its short name, the answer, and the word that says what a tap does. */
+.finder__answered {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--target);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+.finder__answered:hover { background: var(--toggle-hover); }
+.finder__answered-name { flex: 0 0 auto; min-width: 52px; color: var(--text-muted); font-size: 13px; }
+/* One line, whatever the answer is: the whole string is in the button's name for a screen reader. */
+.finder__answered-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.finder__answered-value.is-any { color: var(--text-muted); }
+.finder__answered-action { flex: 0 0 auto; color: var(--text-muted); font-size: 14px; }
 .finder__pad { flex-direction: row; justify-self: start; padding: 0 14px; font-size: 13px; }
+.finder__count { font-size: 18px; font-weight: 600; scroll-margin-top: var(--scroll-margin); }
+.finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .finder__more { margin-top: 12px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.finder__actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+/* The one shortcut between the list and the form, always under the thumb. */
+.finder__bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--finder-bar-h);
+  padding: 8px 16px calc(8px + var(--safe-b));
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+}
+.finder__bar-count { font-size: 15px; font-weight: 600; }
+/* Landscape on a phone: 56px of a 390px tall viewport is too much rent, and the count is a heading too. */
+@media (max-height: 480px) {
+  .finder__bar { display: none; }
+  .finder { padding-bottom: 48px; }
+}
 
 /* ---- Landing page --------------------------------------------------------
    One column at 720px, hero first. Nothing moves; the notation is the same ink
@@ -447,21 +534,12 @@ input { font: inherit; color: inherit; }
 .landing__hint .btn { justify-self: start; }
 .landing__foot { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
 .landing__foot a { justify-self: start; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-/* My charts: the charts the drummer wrote, above the catalogue, with New chart beside the heading.
-   The rows are library rows; Delete asks in the row itself, so nothing covers the screen on a phone. */
-.mycharts { display: grid; gap: 8px; margin-bottom: 20px; }
-.mycharts__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mycharts__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-.mycharts__note { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.mycharts__confirm { flex-wrap: wrap; padding: 10px 4px; gap: 8px; }
-.mycharts__confirm .list__body { flex: 1 1 100%; }
-.mycharts__confirm .list__title { white-space: normal; }
-
+/* The filter block: the two buttons, the search field and the chip strip, above one list. */
 .library__filters { display: grid; gap: 12px; margin-bottom: 8px; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the
    whole row with ::after so the chevron and the gaps open the chart too; the heart is raised above it. */
-.list__item { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 10px; border-bottom: 1px solid var(--hairline); transition: background-color 120ms ease; }
+.list__item { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-radius: 10px; border-bottom: 1px solid var(--hairline); transition: background-color 120ms ease; }
 .list__item:last-child { border-bottom: 0; }
 .list__item:hover { background: var(--toggle-off); }
 .list__item:active { background: var(--toggle-hover); }
@@ -493,19 +571,29 @@ input { font: inherit; color: inherit; }
 }
 .list__fav:hover { background: var(--toggle-hover); color: var(--text); }
 .list__fav[aria-pressed="true"] { color: var(--accent); }
-.list__title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Titles say what the chart is, so a single line loses the part that tells them apart. Two lines, then the ellipsis. */
+.list__title, .continue__title {
+  font-size: 17px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .list__meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
   color: var(--text-muted); font-size: 13px;
 }
 .list__sep { color: var(--text-faint); }
-.list__chevron { flex: 0 0 auto; color: var(--text-faint); }
+/* 8px of row gap and 4px here: the heart's tappable edge is 12px from the chevron, two targets that do different things. */
+.list__chevron { flex: 0 0 auto; margin-inline-start: 4px; color: var(--text-faint); }
 .dots { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; }
 .dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); opacity: 0.45; }
 .dots i.on { background: var(--text-muted); opacity: 1; }
 .empty { display: grid; justify-items: center; gap: 16px; padding: 40px 4px; color: var(--text-muted); text-align: center; }
 
-/* Continue card: the chart opened last, with its saved loop and tempo, above the filters. */
+/* Continue card: the chart opened last, with its saved loop, above the filters. */
 .continue {
   display: flex;
   align-items: center;
@@ -522,7 +610,7 @@ input { font: inherit; color: inherit; }
 .continue:active { background: var(--toggle-hover); }
 .continue__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
 .continue__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
-.continue__title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* .continue__title is two lines then an ellipsis, with .list__title above: one title, one rule. */
 .continue__summary { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
@@ -590,10 +678,6 @@ input { font: inherit; color: inherit; }
 .practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .practice__empty .muted { font-size: 14px; }
-
-/* Library sort row: a label and a two-way segmented control. */
-.library__sort { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.library__sort-label { color: var(--text-muted); font-size: 13px; flex: 0 0 auto; }
 
 /* Chart screen */
 
@@ -941,8 +1025,7 @@ input { font: inherit; color: inherit; }
   .landing { padding-top: 40px; gap: 24px; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
-  .library__sort { grid-column: 1 / -1; }
-  .library__find { grid-column: 1 / -1; }
+  .library__actions, .library__note { grid-column: 1 / -1; }
   .finder { padding-top: 48px; max-width: 620px; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
@@ -1321,6 +1404,10 @@ input { font: inherit; color: inherit; }
 .editor__play:hover { background: var(--toggle-hover); }
 .editor__play svg { width: 20px; height: 20px; }
 .editor__save { flex: 1 1 auto; }
+/* Delete asks in the dock itself, so nothing covers the screen on a phone and Keep is as easy to hit as Delete. */
+.editor__dock--confirm { flex-wrap: wrap; }
+.editor__confirm { flex: 1 1 100%; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.editor__dock--confirm .btn { flex: 1 1 auto; }
 .editor__note {
   position: fixed;
   left: 0; right: 0;

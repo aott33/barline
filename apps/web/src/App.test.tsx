@@ -16,7 +16,7 @@ import { CHARTS } from "./charts";
 import { AUTH_STORAGE_KEY } from "./sync/supabaseBackend";
 
 const landing = () => screen.queryByRole("button", { name: "Open Barline" });
-const library = () => screen.queryByRole("searchbox", { name: "Filter charts" });
+const library = () => screen.queryByRole("searchbox", { name: "Search charts" });
 
 beforeEach(() => {
   localStorage.clear();
@@ -124,46 +124,65 @@ describe("App routing for the charts a drummer writes", () => {
     expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
   });
 
-  it("#/my-charts is the library, opened on My charts", async () => {
+  it("#/my-charts is the library with Mine pressed, and the menu says so", async () => {
     write("Lesson beat");
     location.hash = "#/my-charts";
     render(<App />);
     expect(library()).toBeTruthy();
-    const mine = screen.getByRole("region", { name: "My charts" });
-    expect(within(mine).getByText("Lesson beat")).toBeTruthy();
+    const chips = within(screen.getByRole("group", { name: "Which charts" }));
+    expect(chips.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed")).toBe("true");
+    expect(chips.getByRole("button", { name: "Catalogue" }).getAttribute("aria-pressed")).toBe("false");
+    const list = within(screen.getByRole("list", { name: "Mine" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByText("Lesson beat")).toBeTruthy();
     // The menu row for it says it is the page you are on.
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const row = screen.getByRole("link", { name: "My charts" });
     expect(row.getAttribute("href")).toBe("#/my-charts");
     expect(row.getAttribute("aria-current")).toBe("page");
   });
+
+  it("moves the filter to Mine when My charts is followed from the library, which stays mounted across the hash change", () => {
+    write("Lesson beat");
+    render(<App />);
+    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    // The menu row is a link, so the screen behind it is never remounted: only a hashchange arrives.
+    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
+    // Tapping another chip changes the list without rewriting the hash: this route is a way in, not a mirror.
+    fireEvent.click(chip("Catalogue"));
+    expect(location.hash).toBe("#/my-charts");
+    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(CHARTS.length);
+  });
 });
 
 describe("App routing to the practice finder", () => {
   const ID = "11111111-0000-0000-0000-000000000009";
 
-  it("opens question 1 at #/find, and the results once this device has answers", async () => {
+  it("opens the finder at #/find, with the questions and the results on one screen", async () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
     location.hash = "#/find";
     const { unmount } = render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "What can you already play?" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "What can you already play?" })).toBeTruthy();
     expect(library()).toBeNull();
-    // A step is its own route, so phone Back walks the questions.
-    location.hash = "#/find/focus";
-    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "What do you want to work on?" })).toBeTruthy());
     unmount();
 
+    // The wizard's routes are aliases: a bookmark lands on the finder and the hash is replaced.
     saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    location.hash = "#/find";
+    location.hash = "#/find/focus";
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Your short list" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
+    await waitFor(() => expect(location.hash).toBe("#/find"));
   });
 
   it("lists the catalogue only: a chart of your own is not in the results", () => {
     saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
-    location.hash = "#/find/results";
+    location.hash = "#/find";
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Your short list" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
     expect(screen.queryByText("My own beat")).toBeNull();
     expect(screen.getAllByRole("listitem").length).toBe(CHARTS.length);
   });

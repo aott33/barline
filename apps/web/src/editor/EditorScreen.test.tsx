@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
-import { createMyChart, newChartDocument, readMyChart } from "../myCharts";
+import { createMyChart, newChartDocument, readMyChart, readMyChartRecord } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
 import { EditorScreen } from "./EditorScreen";
 
@@ -36,7 +36,7 @@ describe("the six-tap path", () => {
   it("goes from New chart to Saved in six taps, and the chart is in My charts", () => {
     // Tap one: New chart, in the library, which opens the editor.
     render(<Library charts={CHARTS} />);
-    fireEvent.click(within(screen.getByRole("region", { name: "My charts" })).getByRole("button", { name: "New chart" }));
+    fireEvent.click(screen.getByRole("button", { name: "New chart" }));
     const id = Object.keys(JSON.parse(localStorage.getItem("barline.charts.v1")!))[0]!;
     expect(location.hash).toBe(`#/chart/${id}/edit`);
     cleanup();
@@ -76,9 +76,43 @@ describe("the six-tap path", () => {
     expect(cell("Kick", "beat 1").getAttribute("aria-pressed")).toBe("true");
     cleanup();
     render(<Library charts={CHARTS} />);
-    const rows = within(screen.getByRole("list", { name: "Charts you wrote" })).getAllByRole("listitem");
+    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
+    const rows = within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem");
     expect(rows[0]!.querySelector(".list__title")!.textContent).toBe("New chart");
-    expect(within(rows[0]!).getByRole("link", { name: "Edit New chart" }).getAttribute("href")).toBe(`#/chart/${ID}/edit`);
+    expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${ID}`);
+  });
+});
+
+describe("deleting a chart", () => {
+  /**
+   * The library's rows are the catalogue's rows now, a heart and a chevron, so
+   * deleting lives here beside Save. It asks in the dock itself, so nothing
+   * covers the screen on a phone and a mis-tap costs one tap.
+   */
+  it("asks first, and Keep leaves the chart alone", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
+    expect(screen.getByText(/^Delete New chart\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(stored()).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("deletes the soft way and goes back to the library", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(stored()).toBeNull();
+    // The row is kept with deletedAt set, so the deletion reaches the account like any other write.
+    expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
+    expect(location.hash).toBe("#/");
+    cleanup();
+    // Nothing of the drummer's own is left, so Mine says so.
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
+    expect(document.querySelector(".empty")!.textContent).toContain("Nothing here yet");
   });
 });
 

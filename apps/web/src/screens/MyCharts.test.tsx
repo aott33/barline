@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
-import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart } from "../myCharts";
 import { isFavourite } from "../settings";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
@@ -14,44 +14,164 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 
 import { Library } from "./Library";
 
+/**
+ * The charts a drummer writes are a filter on the library's one list, not a
+ * second list above it: Mine is a chip beside Catalogue and Favourites, New chart
+ * lives in the filter block whichever chip is pressed, and a row of your own
+ * is the same row a catalogue chart gets.
+ */
+
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 const ID = "11111111-0000-0000-0000-000000000001";
 const OTHER = "22222222-0000-0000-0000-000000000002";
 const write = (id: string, title: string, at: number) => saveMyChart(localStorage, { id, title, chart: newChartDocument(id, title) }, () => at);
-const section = () => screen.getByRole("region", { name: "My charts" });
+
+const chips = () => within(screen.getByRole("group", { name: "Which charts" }));
+const chip = (name: string) => chips().getByRole("button", { name });
+/** One list on the screen, and it carries the pressed chip's name, so it is found by role alone. */
+const list = () => screen.getByRole("list");
+const rows = () => within(list()).getAllByRole("listitem");
+const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
+/** New chart in the filter block, which is the one that is there whatever the filter says. */
+const newChart = () => within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" });
 
 beforeEach(() => { fake.state = base; localStorage.clear(); location.hash = "#/"; });
 afterEach(cleanup);
 
-describe("My charts in the library", () => {
-  it("offers New chart with nothing there yet, and says so in one line", () => {
+describe("the Mine filter", () => {
+  it("sits second in the filter row, before Favourites and the kinds, whether or not there is anything in it", () => {
     render(<Library charts={CHARTS} />);
-    const mine = section();
-    expect(within(mine).getByRole("heading", { name: "My charts" })).toBeTruthy();
-    expect(within(mine).getByRole("button", { name: "New chart" })).toBeTruthy();
-    expect(within(mine).getByText("No charts of your own yet. New chart starts one.")).toBeTruthy();
-    expect(within(mine).queryByRole("list")).toBeNull();
+    const labels = chips().getAllByRole("button").map((b) => b.textContent);
+    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practising"]);
+    expect(labels.length).toBeGreaterThan(4); // then the catalogue's own kinds
+    // A chip that came and went would make the row jump and hide the feature from the people who have not found it.
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("lists the charts on this device above the catalogue, newest first, with title and meta", () => {
+  it("says what Mine is for when there is nothing in it, and offers both ways on", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    expect(screen.queryByRole("list")).toBeNull();
+    const empty = document.querySelector<HTMLElement>(".empty")!;
+    expect(empty.textContent).toContain("Nothing here yet. Write your own beat and it lives in the library with the rest.");
+    expect(within(empty).getByRole("button", { name: "New chart" })).toBeTruthy();
+    fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
+    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(rows()).toHaveLength(CHARTS.length);
+  });
+
+  it("lists the charts on this device, newest first, in the same row a catalogue chart gets", () => {
     write(ID, "Lesson beat", 1_000);
     write(OTHER, "Second beat", 2_000);
     render(<Library charts={CHARTS} />);
-    const rows = within(section()).getAllByRole("listitem");
-    expect(rows.map((r) => r.querySelector(".list__title")!.textContent)).toEqual(["Second beat", "Lesson beat"]);
-    expect(rows[0]!.querySelector(".list__meta")!.textContent).toContain("1 bar");
-    expect(rows[0]!.querySelector(".list__meta")!.textContent).toContain("4/4");
-    expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${OTHER}`);
-    // Every row of your own has a way into the editor.
-    expect(within(rows[0]!).getByRole("link", { name: "Edit Second beat" }).getAttribute("href")).toBe(`#/chart/${OTHER}/edit`);
-    // The section comes before the catalogue's own list on the page.
-    const lists = screen.getAllByRole("list");
-    expect(lists[0]!.getAttribute("aria-label")).toBe("Charts you wrote");
+    // They are not in the catalogue list; Mine swaps the source rather than stacking a second list on top of it.
+    expect(titles()).toHaveLength(CHARTS.length);
+    expect(titles()).not.toContain("Lesson beat");
+
+    fireEvent.click(chip("Mine"));
+    expect(titles()).toEqual(["Second beat", "Lesson beat"]);
+    expect(list().getAttribute("aria-label")).toBe("Mine");
+    const row = rows()[0]!;
+    expect(row.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${OTHER}`);
+    // An untagged chart reads bars, meter and tempo where a catalogue chart reads feel and subdivision.
+    expect(row.querySelector(".list__meta")!.textContent).toContain("1 bar");
+    expect(row.querySelector(".list__meta")!.textContent).toContain("4/4");
+    // One row shape, one list: the heart and the chevron, no pencil and no bin. Editing and deleting are the editor's.
+    expect(within(row).getAllByRole("button")).toHaveLength(1);
+    expect(within(row).getByRole("button", { name: "Favourite" })).toBeTruthy();
+    expect(within(row).queryByRole("link", { name: /^Edit / })).toBeNull();
+    expect(within(row).queryByRole("button", { name: /^Delete / })).toBeNull();
   });
 
-  it("New chart saves a valid one-bar chart and opens it in the editor", () => {
+  it("searches the charts of your own that are on screen, by title", () => {
+    write(ID, "Lesson beat", 1_000);
+    write(OTHER, "Something else", 2_000);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(within(section()).getByRole("button", { name: "New chart" }));
+    fireEvent.click(chip("Mine"));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "lesson" } });
+    expect(titles()).toEqual(["Lesson beat"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
+    expect(document.querySelector(".empty")!.textContent).toContain('No charts match "nothing like this"');
+  });
+
+  it("stays mutually exclusive with the kinds, since a chart of your own carries no tags", () => {
+    write(ID, "Lesson beat", 1_000);
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    expect(titles()).toEqual(["Lesson beat"]);
+    fireEvent.click(chip("Grooves"));
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
+    expect(chip("Grooves").getAttribute("aria-pressed")).toBe("true");
+    expect(titles()).not.toContain("Lesson beat");
+    expect(titles().length).toBeGreaterThan(0);
+  });
+
+  it("takes the store's own order, newest change first, with no control to say so", () => {
+    write(ID, "Lesson beat", 1_000);
+    write(OTHER, "Second beat", 2_000);
+    render(<Library charts={CHARTS} />);
+    // There is one row of controls in the block, and nothing to relabel under Mine.
+    expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
+    fireEvent.click(chip("Mine"));
+    expect(titles()).toEqual(["Second beat", "Lesson beat"]);
+    // Editing the older chart makes it the newest change, and the list follows while the screen is open.
+    act(() => { write(ID, "Lesson beat, edited", 3_000); });
+    expect(titles()).toEqual(["Lesson beat, edited", "Second beat"]);
+  });
+
+  it("hearts one of your own charts like a catalogue card", () => {
+    write(ID, "Lesson beat", 1_000);
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    fireEvent.click(within(list()).getByRole("button", { name: "Favourite" }));
+    expect(isFavourite(localStorage, ID)).toBe(true);
+    expect(within(list()).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
+    // Favourites is a cut across both sources, so it holds the chart too.
+    fireEvent.click(chip("Favourites"));
+    expect(titles()).toEqual(["Lesson beat"]);
+  });
+
+  it("follows the account: a chart applied from a pull appears, and one deleted there leaves", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    const record = { id: ID, title: "From the laptop", chart: newChartDocument(ID, "From the laptop"), rightsSource: "original" as const, updatedAt: 5_000, deletedAt: null };
+    act(() => { applyRemoteChart(localStorage, record); });
+    expect(titles()).toEqual(["From the laptop"]);
+    act(() => { applyRemoteChart(localStorage, { ...record, updatedAt: 6_000, deletedAt: 6_000 }); });
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(document.querySelector(".empty")!.textContent).toContain("Nothing here yet");
+  });
+
+  it("offers the last chart opened again, whether it came from the catalogue or from Mine", () => {
+    write(ID, "Lesson beat", 1_000);
+    localStorage.setItem("barline.lastchart.v1", JSON.stringify({ chartId: ID, updatedAt: 2_000 }));
+    render(<Library charts={CHARTS} />);
+    const card = screen.getByRole("link", { name: /^Continue / });
+    expect(card.getAttribute("href")).toBe(`#/chart/${ID}`);
+    expect(card.getAttribute("aria-label")).toContain("Lesson beat");
+    // The shortcut past the list is not part of the list: the filter leaves it alone.
+    fireEvent.click(chip("Grooves"));
+    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`#/chart/${ID}`);
+  });
+});
+
+describe("New chart", () => {
+  it("sits in the filter block beside Help me choose, so it is there whichever chip is pressed", () => {
+    write(ID, "Lesson beat", 1_000);
+    localStorage.setItem("barline.lastchart.v1", JSON.stringify({ chartId: ID, updatedAt: 2_000 }));
+    render(<Library charts={CHARTS} />);
+    const row = document.querySelector<HTMLElement>(".library__actions")!;
+    expect(within(row).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+    expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
+    // Help me choose is first: it is the more useful button for a beginner.
+    expect(row.firstElementChild!.textContent).toBe("Help me choose");
+    fireEvent.click(chip("Grooves"));
+    expect(within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" })).toBeTruthy();
+  });
+
+  it("saves a valid one-bar chart and opens it in the editor", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(newChart());
     const made = listMyCharts(localStorage);
     expect(made).toHaveLength(1);
     expect(made[0]!.title).toBe("New chart");
@@ -60,56 +180,56 @@ describe("My charts in the library", () => {
     expect(location.hash).toBe(`#/chart/${made[0]!.id}/edit`);
   });
 
+  it("does the same from the Mine empty state", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    fireEvent.click(within(document.querySelector<HTMLElement>(".empty")!).getByRole("button", { name: "New chart" }));
+    expect(listMyCharts(localStorage)).toHaveLength(1);
+    expect(location.hash).toBe(`#/chart/${listMyCharts(localStorage)[0]!.id}/edit`);
+  });
+
   it("says what is wrong when the device already holds as many charts as an account can", () => {
     for (let i = 0; i < MY_CHARTS_CAP; i++) {
       const id = `1111111-0000-0000-0000-${String(i).padStart(12, "0")}`;
       write(id, `Chart ${i}`, 1_000 + i);
     }
     render(<Library charts={CHARTS} />);
-    fireEvent.click(within(section()).getByRole("button", { name: "New chart" }));
+    fireEvent.click(newChart());
     expect(screen.getByRole("alert").textContent).toContain(`You have ${MY_CHARTS_CAP} charts`);
     expect(location.hash).toBe("#/");
   });
+});
 
-  it("deletes only after the row asks, and Keep leaves the chart alone", () => {
-    write(ID, "Lesson beat", 1_000);
-    render(<Library charts={CHARTS} />);
-    fireEvent.click(within(section()).getByRole("button", { name: "Delete Lesson beat" }));
-    expect(within(section()).getByText("Delete Lesson beat?")).toBeTruthy();
-    fireEvent.click(within(section()).getByRole("button", { name: "Keep" }));
-    expect(listMyCharts(localStorage)).toHaveLength(1);
-
-    fireEvent.click(within(section()).getByRole("button", { name: "Delete Lesson beat" }));
-    fireEvent.click(within(section()).getByRole("button", { name: "Delete" }));
-    expect(listMyCharts(localStorage)).toEqual([]);
-    expect(within(section()).getByText("No charts of your own yet. New chart starts one.")).toBeTruthy();
-    // The row is kept with deletedAt set, so the deletion reaches the account like any other write.
-    expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
+describe("the filter row on arrival at #/my-charts", () => {
+  /** jsdom has no scrolling of its own, so the call is stood in for and the element it was called on is kept. */
+  const scrolled: Element[] = [];
+  beforeEach(() => {
+    scrolled.length = 0;
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value: function (this: Element) { scrolled.push(this); },
+    });
   });
 
-  it("hearts one of your own charts like a catalogue card", () => {
+  it("starts on Mine and scrolls that chip into view, since the row is twice the width of a phone", () => {
     write(ID, "Lesson beat", 1_000);
-    render(<Library charts={CHARTS} />);
-    fireEvent.click(within(section()).getByRole("button", { name: "Favourite" }));
-    expect(isFavourite(localStorage, ID)).toBe(true);
-    expect(within(section()).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
+    render(<Library charts={CHARTS} focus="mine" />);
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(titles()).toEqual(["Lesson beat"]);
+    // Without this the row reads All beside a list of the drummer's own charts, which is the state to avoid.
+    expect(scrolled).toContain(chip("Mine"));
   });
 
-  it("follows the account: a chart applied from a pull appears, and one deleted there leaves", () => {
-    render(<Library charts={CHARTS} />);
-    const record = { id: ID, title: "From the laptop", chart: newChartDocument(ID, "From the laptop"), rightsSource: "original" as const, updatedAt: 5_000, deletedAt: null };
-    act(() => { applyRemoteChart(localStorage, record); });
-    expect(within(section()).getByText("From the laptop")).toBeTruthy();
-    act(() => { applyRemoteChart(localStorage, { ...record, updatedAt: 6_000, deletedAt: 6_000 }); });
-    expect(within(section()).queryByText("From the laptop")).toBeNull();
-  });
-
-  it("offers the last chart opened again, whether it came from the catalogue or from My charts", () => {
+  it("moves the filter when the route says Mine while the screen is already open, and keeps the pressed chip in view", () => {
     write(ID, "Lesson beat", 1_000);
-    localStorage.setItem("barline.lastchart.v1", JSON.stringify({ chartId: ID, updatedAt: 2_000 }));
-    render(<Library charts={CHARTS} />);
-    const card = screen.getByRole("link", { name: /^Continue / });
-    expect(card.getAttribute("href")).toBe(`#/chart/${ID}`);
-    expect(card.getAttribute("aria-label")).toContain("Lesson beat");
+    const { rerender } = render(<Library charts={CHARTS} />);
+    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    // The library stays mounted across the hash change, so the initial state is never read again.
+    rerender(<Library charts={CHARTS} focus="mine" />);
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(scrolled).toContain(chip("Mine"));
+    fireEvent.click(chip("Rudiments"));
+    expect(scrolled).toContain(chip("Rudiments"));
   });
 });

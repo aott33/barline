@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
-import { FINDER_QUESTIONS } from "./finder";
 
 /**
  * Tiny hash router: `#/` is the library (or, on a first visit, the landing page), `#/about` the landing page,
  * `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history,
  * `#/chart/<id>/edit` the editor for one of your own charts, `#/account` the account screen.
  *
- * `#/find` is the practice finder: `#/find/<question id>` is one question, one
- * per screen, and `#/find/results` the short list it leads to. The step is a
- * question id from the taxonomy, so a new question needs no route change, and
- * an unknown step falls back to the first question. Bare `#/find` carries no
- * step: the screen opens the results when answers are stored on this device
- * and the first question when they are not.
+ * `#/find` is the practice finder, one screen: the three questions and the
+ * results together, so changing an answer is one tap from the list. It was
+ * four screens once (`#/find/level`, `#/find/focus`, `#/find/genre` and
+ * `#/find/results`), so anything under `/find/` still lands on the finder and
+ * the screen replaces the hash with `#/find` on arrival. Someone's bookmark
+ * keeps working and Back does not bounce between the two hashes.
  *
- * `#/my-charts` is the library again, opened on My charts: one screen, not two,
+ * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
  * to practise and a phone has room for one library. The route only says where
- * to look first (`focus`), so the section scrolls into view and shows its empty
- * state when there is nothing there yet.
+ * to look first (`focus`), which the library reads as the filter it starts on,
+ * so the pressed chip says which list is on screen. Tapping another chip does
+ * not rewrite the hash: this is a way in, not a mirror of the filter, and Back
+ * means back to the screen before, not back through five filter taps.
  */
 export type Route =
   | { screen: "library"; focus?: "mine" }
@@ -25,8 +26,7 @@ export type Route =
   | { screen: "chart"; id: string }
   | { screen: "practice"; id: string }
   | { screen: "edit"; id: string }
-  /** `step` is a question id, "results", or "" for bare `#/find`. */
-  | { screen: "finder"; step: string }
+  | { screen: "finder" }
   | { screen: "account" };
 
 export const LIBRARY_HREF = "#/";
@@ -34,9 +34,6 @@ export const MY_CHARTS_HREF = "#/my-charts";
 export const ABOUT_HREF = "#/about";
 export const ACCOUNT_HREF = "#/account";
 export const FINDER_HREF = "#/find";
-export const FINDER_RESULTS_STEP = "results";
-export const finderStepHref = (id: string) => `${FINDER_HREF}/${id}`;
-export const FINDER_RESULTS_HREF = finderStepHref(FINDER_RESULTS_STEP);
 export const chartHref = (id: string) => `#/chart/${encodeURIComponent(id)}`;
 export const practiceHref = (id: string) => `${chartHref(id)}/practice`;
 export const editHref = (id: string) => `${chartHref(id)}/edit`;
@@ -45,21 +42,15 @@ const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit)?\/?$/;
 const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
-const FIND = /^\/find$/;
-const FIND_STEP = /^\/find\/([^/?#]*)\/?$/;
-
-/** A step the finder knows: a question id or the results. Anything else is the first question. */
-const finderStep = (step: string): string =>
-  step === FINDER_RESULTS_STEP || FINDER_QUESTIONS.some((q) => q.id === step) ? step : FINDER_QUESTIONS[0]?.id ?? "";
+/** `#/find`, and the four routes the wizard used, which are aliases for it now. */
+const FIND = /^\/find(\/[^/?#]*)?\/?$/;
 
 export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, "");
   if (ACCOUNT.test(path)) return { screen: "account" };
   if (ABOUT.test(path)) return { screen: "about" };
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
-  if (FIND.test(path)) return { screen: "finder", step: "" };
-  const step = FIND_STEP.exec(path);
-  if (step) return { screen: "finder", step: finderStep(step[1]!) };
+  if (FIND.test(path)) return { screen: "finder" };
   const m = CHART.exec(path);
   if (!m) return { screen: "library" };
   try {

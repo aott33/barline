@@ -32,7 +32,12 @@ export interface FinderAnswer {
   notationStyle?: string;
 }
 
-export interface FinderQuestion { id: string; text: string; multi?: boolean; options: FinderAnswer[] }
+/**
+ * One question. `short` is the one word a collapsed question is labelled with
+ * on the finder ("Level", "Focus", "Music"); it is content, so it belongs in
+ * `taxonomy.json` beside `text`, and the screen falls back without it.
+ */
+export interface FinderQuestion { id: string; text: string; short?: string; multi?: boolean; options: FinderAnswer[] }
 
 /** The three question ids, in the order they are asked. Genre is last, and ranks rather than excludes. */
 export const LEVEL_QUESTION = "level";

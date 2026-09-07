@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01K9PNRGGA0NEDR0PXSTK3M7V2",
+  "title": "Reggae one drop, cross-stick and kick together on beat 3",
+  "subtitle": "Nothing on beat 1, hi-hat on every and, the whole weight of the bar lands on 3",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 76
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "reggae"
+    ],
+    "feel": "straight",
+    "subdivision": "eighth",
+    "techniques": [
+      "cross-stick",
+      "syncopation"
+    ],
+    "difficulty": 2,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 2: only three sounds in a bar, but they are all in unfamiliar places. Beat 1 is silent, which is what gives the one drop its name, so keep counting through the rest at the start of the bar rather than filling it. The hi-hat plays only the ands, written as an eighth rest then an eighth note on each beat. On 3 the left hand plays cross-stick, the stick laid across the drum with the tip on the head and the shoulder on the rim, and the kick lands with it as one sound. It is all on one stem because the kick never moves away from a hand note. Play it quietly and let the space do the work.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "dynamic": "mp",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "crossStick"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

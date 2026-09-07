@@ -18,10 +18,10 @@ export const CHARTS: Chart[] = sortCharts(Object.values(files));
 export interface LastPractice { day: string; lastAt: number }
 
 /**
- * The "Recently practised" order: charts practised most recently first (by
- * day, then by the last pass within the day), and charts never practised after
- * them in the order they came. The sort is stable, so the default order holds
- * among charts with no history.
+ * The Practising list's order: charts practised most recently first (by day,
+ * then by the last pass within the day), and charts never practised after them
+ * in the order they came. The sort is stable, so the default order holds among
+ * charts with no history.
  */
 export function sortByRecentPractice(charts: Chart[], latest: ReadonlyMap<string, LastPractice>): Chart[] {
   return [...charts].sort((a, b) => {
@@ -59,6 +59,24 @@ export function kindsOf(charts: Chart[]): string[] {
 
 /** The library filter value that shows only favourites; not a tag kind, so no chart can carry it. */
 export const FAVOURITES_FILTER = "favourites";
+
+/**
+ * The library filter value that shows the charts the drummer wrote. Like
+ * FAVOURITES_FILTER it is not a tag kind, so no chart can carry it; unlike a
+ * kind it swaps the list's source rather than narrowing it, which the library
+ * does by handing `filterCharts` a different array.
+ */
+export const MINE_FILTER = "mine";
+
+/**
+ * The library filter value that shows the charts with practice history, from
+ * the catalogue and from the drummer's own charts alike. The third member of
+ * the family FAVOURITES_FILTER and MINE_FILTER belong to: not a tag kind, so
+ * no chart can carry it, and it swaps the list's source rather than narrowing
+ * it. Its order is `sortByRecentPractice`, which is the list's own order
+ * rather than anything the drummer sets.
+ */
+export const PRACTISED_FILTER = "practised";
 
 /**
  * Case-insensitive filter over title, subtitle, author, genre and techniques;
