@@ -547,7 +547,6 @@ input { font: inherit; color: inherit; }
 .roadmap__head { display: grid; gap: 10px; }
 .roadmap__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
 .roadmap__honesty { font-size: 16px; line-height: 1.5; }
-.roadmap__lead { font-size: 15px; line-height: 1.5; }
 .roadmap__note { font-size: 14px; line-height: 1.45; }
 
 .roadmap__buckets { display: grid; gap: 16px; align-items: start; }
@@ -565,9 +564,7 @@ input { font: inherit; color: inherit; }
 .roadmap__bucket-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
 .roadmap__release { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
 .roadmap__bucket--building .roadmap__release { color: var(--accent); }
-.roadmap__bucket-lead { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .roadmap__done { margin-top: 4px; padding: 12px; border-radius: 10px; background: var(--accent-tint); font-size: 14px; line-height: 1.5; }
-.roadmap__done-label { font-weight: 600; color: var(--accent); }
 
 .roadmap__items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .roadmap__item { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.5; }
@@ -587,10 +584,6 @@ input { font: inherit; color: inherit; }
 .roadmap__mark--next { border: 2px solid var(--text-faint); }
 .roadmap__mark--later::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
 
-.roadmap__gap { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); color: var(--text-muted); font-size: 14px; line-height: 1.5; }
-.roadmap__trust { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); display: grid; gap: 6px; }
-.roadmap__trust-title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-.roadmap__trust-line { color: var(--text-muted); font-size: 14px; line-height: 1.5; }
 
 .roadmap__foot { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
 /* The filter block: the two buttons, the search field and the chip strip, above one list. */

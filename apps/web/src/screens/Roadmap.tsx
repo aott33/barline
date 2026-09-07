@@ -41,9 +41,6 @@ export const HONESTY =
 
 export const GLANCE_LINE = "A tick means it is in the app now.";
 
-/** Trust sits inside the release it gates. It says a review happens and never says what it reviews. */
-export const TRUST = "An independent security pass and paid hosting before we invite more students.";
-
 /**
  * How many charts the library holds is a fact the page can read rather than a
  * number to keep in step by hand: the catalogue grows in this very release, and
@@ -53,9 +50,6 @@ export const TRUST = "An independent security pass and paid hosting before we in
 export const COUNT_TOKEN = "{charts}";
 export const fillCount = (line: string, count: number): string => line.replace(COUNT_TOKEN, String(count));
 
-/** The one thing Early access cannot do, which is the whole reason the next release exists. */
-export const SHIPPED_GAP = "There is still no way to hand a chart to another person. That is what we are building now.";
-
 export const BUCKETS: Bucket[] = [
   {
     id: "shipped",
@@ -63,13 +57,13 @@ export const BUCKETS: Bucket[] = [
     release: "Early access",
     done: null,
     items: [
-      "Read proper drum notation on a phone: hands up, feet down, counts above the staff.",
-      "Loop the bar you cannot play, slow it down, and hear the counts spoken while it plays.",
+      "Read proper drum notation on a phone.",
+      "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practise.",
-      "Write your own beat on your phone in six taps.",
-      `${COUNT_TOKEN} charts to play, at five levels, all written for this app.`,
-      "Sign in and your loops, tempos, favourites and practice days follow you to your other devices.",
-      "Signed out, everything still works on the phone in your hands.",
+      "Write your own beat on your phone.",
+      `${COUNT_TOKEN} charts to play, at five levels.`,
+      "Sign in and your practice follows you to your other devices.",
+      "Signed out, everything still works.",
     ],
   },
   {
@@ -78,17 +72,16 @@ export const BUCKETS: Bucket[] = [
     release: "1.0 Hand it over",
     done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     items: [
-      "Send a chart to someone with one link.",
-      "The link carries the tempo and the loop, so it opens ready to play.",
-      "Name a chart once, when you first save it, instead of three rows all reading New chart.",
-      "A line from your teacher on the chart, saying what to do with it.",
-      "Triplets and the beginner marks in the editor, so the shuffle and the first ghost note can be written too.",
-      "More of the editor: other time signatures, repeats, opening a chart you already wrote, and starting from a chart in the library.",
+      "Send a chart with one link, at the right tempo and with the right bars looped.",
+      "Name a chart when you save it.",
+      "A line from your teacher on the chart.",
+      "Triplets, ghost notes, flams and cross-stick in the editor.",
+      "Other time signatures, repeats, and editing a chart you already have.",
       "Beginner charts open with the counts and the drum names showing.",
       "The app opens and plays with no signal.",
-      "The money beat at the first level, on its own.",
+      "The first beat everyone learns, as its own chart.",
       "An eight bar phrase with a fill in bars 4 and 8.",
-      "More charts at the first level, especially fills, and the teacher's lesson sheet reading as a groove rather than an exercise.",
+      "More charts at the first level, especially fills.",
     ],
   },
   {
@@ -99,11 +92,11 @@ export const BUCKETS: Bucket[] = [
     items: [
       "The tempo goes up a few beats each time you get through a loop clean.",
       "Your practice across every chart, on one screen.",
-      "I practised this today, in one tap, for the practice you did away from the app.",
-      `An order to work through at the start, not ${COUNT_TOKEN} charts and a guess about which one comes first.`,
+      "Log a session in one tap, for the practice you did away from the app.",
+      "An order to work through when you are starting out.",
       "Sign in with Google.",
-      "Every chart says where it is saved, and the app offers to keep it for you before you can lose it.",
-      "Tap a word like ghost note and read what it means, without leaving the chart.",
+      "Every chart says where it is saved.",
+      "Tap a word like ghost note and read what it means.",
     ],
   },
   {
@@ -132,15 +125,13 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "db2ec913";
+export const COPY_FINGERPRINT = "997a2ff8";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
   return [
     HONESTY,
     GLANCE_LINE,
-    SHIPPED_GAP,
-    TRUST,
     ...BUCKETS.flatMap((b) => [b.heading, b.release, b.done ?? "", ...b.items]),
   ];
 }
@@ -199,10 +190,6 @@ function BucketSection({ bucket, chartCount }: { bucket: Bucket; chartCount: num
       <ul className="roadmap__items">
         {bucket.items.map((item) => <Item key={item} state={bucket.id} text={fillCount(item, chartCount)} />)}
       </ul>
-      {bucket.id === "shipped" && <p className="roadmap__gap">{SHIPPED_GAP}</p>}
-      {bucket.id === "building" && (
-        <p className="roadmap__trust-line">{TRUST}</p>
-      )}
     </section>
   );
 }

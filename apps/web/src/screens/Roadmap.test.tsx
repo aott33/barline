@@ -8,8 +8,6 @@ import {
   HONESTY,
   LAST_UPDATED,
   Roadmap,
-  SHIPPED_GAP,
-  TRUST,
   copyFingerprint,
   fillCount,
   formatStamp,
@@ -67,12 +65,12 @@ describe("Roadmap buckets", () => {
 
   it("counts the charts in the library rather than keeping a number in step by hand", () => {
     render(<Roadmap />);
-    expect(within(bucket("shipped")).getByText(`${CHARTS.length} charts to play, at five levels, all written for this app.`)).toBeTruthy();
+    expect(within(bucket("shipped")).getByText(`${CHARTS.length} charts to play, at five levels.`)).toBeTruthy();
     expect(text()).not.toContain("{charts}");
     // A different catalogue changes the page without a word of copy being edited.
     cleanup();
     render(<Roadmap chartCount={4} />);
-    expect(within(bucket("shipped")).getByText("4 charts to play, at five levels, all written for this app.")).toBeTruthy();
+    expect(within(bucket("shipped")).getByText("4 charts to play, at five levels.")).toBeTruthy();
   });
 
   it("gives the release being written one done condition a visitor can check, and nothing else has one", () => {
@@ -105,28 +103,11 @@ describe("Roadmap buckets", () => {
     expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
   });
 
-  it("says plainly what Early access still cannot do", () => {
-    render(<Roadmap />);
-    expect(within(bucket("shipped")).getByText(SHIPPED_GAP)).toBeTruthy();
-  });
-
   it("carries no version number in the shipped bucket", () => {
     render(<Roadmap />);
     // Early access was never numbered and is not being retrofitted with one.
     expect(bucket("shipped").textContent).toMatch(/Early access/);
     expect(bucket("shipped").textContent).not.toMatch(/\b\d+\.\d+\b/);
-  });
-});
-
-describe("Roadmap trust line", () => {
-  it("says a review happens and never says what it reviews", () => {
-    render(<Roadmap />);
-    const trust = document.querySelector<HTMLElement>(".roadmap__trust-line")!;
-    // Trust sits in the release it gates, which is the one being written now.
-    expect(bucket("building").contains(trust)).toBe(true);
-    expect(trust.textContent).toBe(TRUST);
-    const named = /\bendpoint|validate|unauthenticated|unbounded|token|service role|\bkey\b|origin|import path|engraver|attack|vulnerab|injection|upload/i;
-    expect(trust.textContent).not.toMatch(named);
   });
 });
 
@@ -212,7 +193,7 @@ describe("Roadmap house style", () => {
     const body = text();
     expect(body).not.toContain("\u2014");
     expect(body).toMatch(/\bwe\b/i);
-    // The one first person singular on the page is the app's own button wording, quoted.
-    expect(body.match(/\bI\b/g) ?? []).toEqual(["I"]);
+    // No first person singular: the page speaks for the team or it says nothing about who is speaking.
+    expect(body.match(/\bI\b/g) ?? []).toEqual([]);
   });
 });
