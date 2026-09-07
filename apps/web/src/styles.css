@@ -1545,3 +1545,21 @@ input { font: inherit; color: inherit; }
   .chart-surface { overflow: visible; }
   .loop-tint, .bar-current, .bar-selected, .playhead, .loop-handle { display: none; }
 }
+
+/* A chart somebody sent (M3-6). A doorway, not a second chart screen: read it, then keep it. */
+.shared { padding: 0 12px 32px; }
+.shared__head { margin: 8px 0 12px; }
+.shared__from { margin: 0; font-size: 13px; color: var(--text-muted); }
+.shared__title { margin: 2px 0 0; font-size: 22px; }
+.shared__meta { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+/* The practice advice the sender wrote, read once before playing rather than while playing. */
+.shared__notes { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+.shared__actions { margin: 16px 0 0; }
+.shared__actions .btn { width: 100%; }
+.shared__note { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
+.shared__problem { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--danger-text); }
+
+/* Edit and Send sit together under the title, since both act on the chart a drummer owns. */
+.title-block__own { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
+.title-block__sent { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }

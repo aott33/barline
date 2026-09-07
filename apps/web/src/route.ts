@@ -12,6 +12,11 @@ import { useEffect, useState } from "react";
  * the screen replaces the hash with `#/find` on arrival. Someone's bookmark
  * keeps working and Back does not bounce between the two hashes.
  *
+ * `#/s/<payload>` is a chart somebody sent. The chart travels in the fragment
+ * rather than behind an id, so nothing is fetched and nothing is stored: a
+ * fragment never reaches a server, so a chart handed to a student does not pass
+ * through ours. There is no share id to expire and nothing to take down.
+ *
  * `#/roadmap` is the public roadmap: what is in the app, what is being
  * written now, what comes after it, and what is only an idea. It is a page
  * about the app rather than a screen of it, so it sits beside `#/about` and is
@@ -29,6 +34,7 @@ import { useEffect, useState } from "react";
  */
 export type Route =
   | { screen: "library"; focus?: "mine" }
+  | { screen: "shared"; payload: string }
   | { screen: "about" }
   | { screen: "roadmap" }
   | { screen: "chart"; id: string }
@@ -39,6 +45,8 @@ export type Route =
 
 export const LIBRARY_HREF = "#/";
 export const MY_CHARTS_HREF = "#/my-charts";
+/** A chart in a link. The payload is the chart itself, so this hash is long and is never typed by hand. */
+export const sharedHref = (payload: string) => `#/s/${payload}`;
 export const ABOUT_HREF = "#/about";
 export const ROADMAP_HREF = "#/roadmap";
 export const ACCOUNT_HREF = "#/account";
@@ -52,6 +60,8 @@ const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
 const ROADMAP = /^\/roadmap\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
+/** `#/s/<payload>`: base64url, so letters, digits, dash and underscore, and never a slash. */
+const SHARED = /^\/s\/([A-Za-z0-9_-]+)\/?$/;
 /** `#/find`, and the four routes the wizard used, which are aliases for it now. */
 const FIND = /^\/find(\/[^/?#]*)?\/?$/;
 
@@ -61,6 +71,8 @@ export function parseRoute(hash: string): Route {
   if (ABOUT.test(path)) return { screen: "about" };
   if (ROADMAP.test(path)) return { screen: "roadmap" };
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
+  const shared = SHARED.exec(path);
+  if (shared) return { screen: "shared", payload: shared[1]! };
   if (FIND.test(path)) return { screen: "finder" };
   const m = CHART.exec(path);
   if (!m) return { screen: "library" };
