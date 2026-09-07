@@ -174,7 +174,7 @@ describe("New chart", () => {
     fireEvent.click(newChart());
     const made = listMyCharts(localStorage);
     expect(made).toHaveLength(1);
-    expect(made[0]!.title).toBe("New chart");
+    expect(made[0]!.title).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
     expect(made[0]!.chart.bars).toHaveLength(1);
     // Straight into the editor, so the fastest beat is six taps: New chart, kick on 1 and 3, snare on 2 and 4, Save.
     expect(location.hash).toBe(`#/chart/${made[0]!.id}/edit`);

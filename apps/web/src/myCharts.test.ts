@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, countMyCharts, createMyChart, deleteMyChart,
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, countMyCharts, createMyChart, deleteMyChart, isAutoTitle, untitledName,
   listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
@@ -180,7 +180,9 @@ describe("createMyChart and clearMyCharts", () => {
   it("makes a chart that is ready to open and to push", () => {
     const storage = fakeStorage();
     const record = createMyChart(storage, at(1_000), () => ID)!;
-    expect(record).toMatchObject({ id: ID, title: NEW_CHART_TITLE, rightsSource: "original", updatedAt: 1_000, deletedAt: null });
+    // The name is given at creation now, so a chart is distinct in the library from the first tap.
+    expect(record).toMatchObject({ id: ID, rightsSource: "original", updatedAt: 1_000, deletedAt: null });
+    expect(record!.title).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
     expect(readMyChart(storage, ID)!.chart.id).toBe(ID);
     expect(validateChart(record.chart)).toEqual([]);
   });
@@ -193,5 +195,49 @@ describe("createMyChart and clearMyCharts", () => {
     expect(seen.map((c) => c.kind === "chart_doc" && `${c.id}:${c.source}`).sort()).toEqual([`${ID}:remote`, `${OTHER}:remote`]);
     expect(MY_CHARTS_KEY in storage.data).toBe(false);
     expect(listMyCharts(storage)).toEqual([]);
+  });
+});
+
+describe("the name a chart is given when nobody names it", () => {
+  // A fixed local date, read by a local getter, so "7 Sep" is exact in every time zone.
+  const SEP7 = () => new Date(2026, 8, 7).getTime();
+
+  it("dates the name, so three charts from one lesson are three different rows", () => {
+    expect(untitledName(fakeStorage(), SEP7)).toBe("New chart, 7 Sep");
+  });
+
+  it("numbers the name once that day is taken, counting deleted rows too", () => {
+    const storage = fakeStorage();
+    createMyChart(storage, SEP7, () => "11111111-0000-0000-0000-00000000000a");
+    expect(untitledName(storage, SEP7)).toBe("New chart, 7 Sep (2)");
+    createMyChart(storage, SEP7, () => "11111111-0000-0000-0000-00000000000b");
+    expect(untitledName(storage, SEP7)).toBe("New chart, 7 Sep (3)");
+    // A deletion still travelling to the account must not free its name for a new chart.
+    deleteMyChart(storage, "11111111-0000-0000-0000-00000000000a");
+    expect(untitledName(storage, SEP7)).toBe("New chart, 7 Sep (3)");
+  });
+
+  it("leaves a chart its own name, so re-saving it a week later does not rename it", () => {
+    const storage = fakeStorage();
+    const id = "11111111-0000-0000-0000-00000000000c";
+    createMyChart(storage, SEP7, () => id);
+    expect(untitledName(storage, SEP7, id)).toBe("New chart, 7 Sep");
+  });
+
+  it("knows a name the app chose from a name a person typed", () => {
+    expect(isAutoTitle(NEW_CHART_TITLE)).toBe(true);
+    expect(isAutoTitle("New chart, 7 Sep")).toBe(true);
+    expect(isAutoTitle("New chart, 7 Sep (2)")).toBe(true);
+    expect(isAutoTitle("Lesson beat")).toBe(false);
+    expect(isAutoTitle("New chart idea")).toBe(false);
+  });
+
+  it("tells being out of room apart from having no storage at all", () => {
+    const id = "11111111-0000-0000-0000-00000000000d";
+    const chart = chartFor(id);
+    const full = fakeStorage();
+    full.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); };
+    expect(saveMyChart(full, { id, title: "Full", chart })).toBe("no_room");
+    expect(saveMyChart(null, { id, title: "Full", chart })).toBe("no_storage");
   });
 });
