@@ -8,11 +8,22 @@ import { barContexts, type TempoMark } from "barline-engrave";
  */
 const files = import.meta.glob<Chart>("../../../packages/chart-schema/fixtures/**/*.chart.json", { eager: true, import: "default" });
 
+/**
+ * A fixture is a chart in the library only if it carries tags. Some fixtures
+ * are reference documents rather than practice material: the conventions
+ * sheet is 39 bars of every notation case in one file, written for the
+ * notation review and saying so in its own rights notes. Tags are what the
+ * catalogue schema asks of a chart and what every filter and the practice
+ * finder read, so a fixture with none is not something a drummer can find,
+ * sort or be shown a level for, and it does not belong in front of a student.
+ */
+const inLibrary = (chart: Chart): boolean => chart.tags !== undefined && Object.keys(chart.tags).length > 0;
+
 export function sortCharts(charts: Chart[]): Chart[] {
   return [...charts].sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || a.title.localeCompare(b.title));
 }
 
-export const CHARTS: Chart[] = sortCharts(Object.values(files));
+export const CHARTS: Chart[] = sortCharts(Object.values(files).filter(inLibrary));
 
 /** When a chart was last practised: its latest practice day and when that day's last pass completed. */
 export interface LastPractice { day: string; lastAt: number }

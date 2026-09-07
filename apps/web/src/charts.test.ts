@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { CHARTS, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, tempoGlyph, tempoUnitWords } from "./charts";
 
+describe("what reaches the library", () => {
+  it("leaves out a fixture with no tags, which is a reference document and not practice material", () => {
+    expect(CHARTS.every((c) => c.tags && Object.keys(c.tags).length > 0)).toBe(true);
+    expect(CHARTS.some((c) => c.title === "Conventions sheet")).toBe(false);
+    // The teacher's own lesson sheet is tagged and stays: it is the reference for beginner notation.
+    expect(CHARTS.some((c) => c.title.startsWith("Beats ("))).toBe(true);
+  });
+});
+
 describe("library data", () => {
   it("lists the kinds present, in order, with labels", () => {
     expect(kindsOf(CHARTS)).toEqual(expect.arrayContaining(["exercise", "groove"]));
