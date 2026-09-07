@@ -109,7 +109,8 @@ transport wrapping round, not the drummer playing.
 - M3-20 Your practice across every chart, one screen
 - M3-19 I practiced this today, one tap
 - M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all)
-- M3-50 A year of practice on one page, a square a day (the coach rules first: it contradicts the no streaks, no graphs position already stated)
+- M3-55 What your tempo did, per chart. The coach's answer to seeing progress, and to be built before M3-50 or instead of it if only one is ever built
+- M3-50 Your last eight weeks as squares, off by default (the coach ruled on 7 September: build with conditions, the year view refused as a landing view, no streak counters, and the window is the biggest single lever)
 
 **Hand it to someone**
 - M3-22 One offer to sign in, once there is something worth keeping
