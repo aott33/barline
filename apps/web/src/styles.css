@@ -1563,3 +1563,6 @@ input { font: inherit; color: inherit; }
 .title-block__own { display: flex; gap: 8px; flex-wrap: wrap; }
 /* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
 .title-block__sent { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* Hands up, feet down. One choice for a chart, offered when the single voice would start to lie. */
+.editor__offer { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--accent); }

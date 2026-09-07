@@ -10,6 +10,9 @@ import {
   gridFromChart,
   newGrid,
   roundTrip,
+  setVoicing,
+  wantsTwoVoices,
+  editorRows,
   setBarLabel,
   setBarResolution,
   setCellArt,
@@ -144,14 +147,31 @@ describe("refusing what the editor cannot edit", () => {
   };
   const oneBar = (events: Event[]): Chart => ({ ...(META as Chart), bars: [{ voices: [{ stem: "up", events }] }] });
 
-  it("refuses two voices, and says so", () => {
+  it("refuses a down voice that is not the feet, rather than moving the drum", () => {
+    // `stem` belongs to the voice, not the drum, and the chart model lets an author
+    // put a floor tom ostinato on down stems. Coercing it into the up voice on save
+    // would move a drum somebody put there on purpose.
     const chart: Chart = {
       ...(META as Chart),
-      bars: [{ voices: [{ stem: "up", events: [{ dur: "1/1", rest: true }] }, { stem: "down", events: [{ dur: "1/1", rest: true }] }] }],
+      bars: [{ voices: [
+        { stem: "up", events: [{ dur: "1/1", rest: true }] },
+        { stem: "down", events: [{ dur: "1/4", notes: [{ drum: "floor" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }] },
+      ] }],
     };
     const out = refusal(chart);
-    expect(out?.reason).toBe("voices");
-    expect(out?.message).toBe(`${EDITOR_REFUSAL}: it has two voices.`);
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("floor");
+  });
+
+  it("refuses a chart that writes some bars in one voice and some in two", () => {
+    const one = { voices: [{ stem: "up" as const, events: [{ dur: "1/1", rest: true }] }] };
+    const two = { voices: [
+      { stem: "up" as const, events: [{ dur: "1/1", rest: true }] },
+      { stem: "down" as const, events: [{ dur: "1/1", rest: true }] },
+    ] };
+    const out = refusal({ ...(META as Chart), bars: [one, two] } as Chart);
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("some bars are written in one voice and some in two");
   });
 
   it("refuses a stem-down voice", () => {
@@ -258,7 +278,10 @@ describe("the note value rule", () => {
 
   it("writes only a sixteenth from the a, never across the barline of the beat", () => {
     const grid = bar("1/16", { kick: [3, 4] });
-    expect(shorthand(chartFromGrid(grid, META))).toEqual(["1/8. rest", "1/16 kick", "1/4 kick", "1/4 rest", "1/4 rest"]);
+    // Beats 3 and 4 are a wholly empty half bar, so they are one half rest rather
+    // than two quarter rests, which is what a drummer writes and what the
+    // conventions sheet prints. It never straddles the middle of the bar.
+    expect(shorthand(chartFromGrid(grid, META))).toEqual(["1/8. rest", "1/16 kick", "1/4 kick", "1/2 rest"]);
   });
 
   it("writes a sixteenth or an eighth from the +, and never past the beat", () => {
@@ -414,5 +437,89 @@ describe("the rudiment sheets the editor used to turn away", () => {
     expect(hands.every((h) => h === "R" || h === "L")).toBe(true);
     // A double stroke sheet is RRLL, so both hands are written and they are not alternating singles.
     expect(new Set(hands).size).toBe(2);
+  });
+});
+
+describe("hands on up stems, feet on down stems", () => {
+  /**
+   * The largest unlock in the catalogue. Ruled by the notation expert: one choice
+   * per chart rather than per bar, set by the teacher rather than inferred from
+   * the notes, and off by default so the beginner style and the teacher-beats
+   * reference are untouched.
+   */
+  const TWO_VOICE = ["3-bossa-cross-stick", "3-paradiddle-kick-1-3", "4-linear-funk", "3-sixteenth-hihat-open-hats", "4-snare-displacement-groove"];
+
+  for (const name of TWO_VOICE) {
+    it(`opens ${name} and hands it back unchanged`, () => {
+      const trip = roundTrip(CATALOGUE[name]!);
+      expect(trip.ok, trip.ok ? "" : trip.refusal.message).toBe(true);
+      expect(trip.ok && trip.same).toBe(true);
+    });
+  }
+
+  it("reads the voicing off the chart, and a one-voice chart stays one voice", () => {
+    const two = gridFromChart(CATALOGUE["3-paradiddle-kick-1-3"]!);
+    if ("reason" in two) throw new Error(two.message);
+    expect(two.grid.voicing).toBe("hands-feet");
+    const one = gridFromChart(teacherBeats as Chart);
+    if ("reason" in one) throw new Error(one.message);
+    expect(one.grid.voicing).toBe("one");
+  });
+
+  it("writes the feet as their own voice, with their own rests", () => {
+    // The expert's worked answer: a kick on 1 and 3, in 4/4, as a down voice.
+    const grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    const chart = chartFromGrid(grid, META);
+    const [up, down] = chart.bars[0]!.voices;
+    expect(up!.stem).toBe("up");
+    expect(down!.stem).toBe("down");
+    expect(shorthand(chart, 0)).toEqual(["1/1 rest"]);
+    const feet = (down!.events as Event[]).map((e) => e.dur + (e.rest ? " rest" : " kick"));
+    expect(feet).toEqual(["1/4 kick", "1/4 rest", "1/4 kick", "1/4 rest"]);
+  });
+
+  it("a voice with nothing in it is a whole rest, not a missing voice", () => {
+    // A voice that is present must be complete for the bar. A whole rest under a
+    // full groove is what a publisher prints for a bar where the feet are out.
+    const grid = setVoicing(bar("1/8", { snare: [2, 6] }), "hands-feet");
+    const down = chartFromGrid(grid, META).bars[0]!.voices.find((v) => v.stem === "down")!;
+    expect(down.events).toEqual([{ dur: "1/1", rest: true }]);
+  });
+
+  it("turning it on and off again moves no cells", () => {
+    const start = bar("1/16", { kick: [0, 6], snare: [4, 12], hihat: [0, 2, 4, 6, 8, 10, 12, 14] });
+    const back = setVoicing(setVoicing(start, "hands-feet"), "one");
+    expect(chartFromGrid(back, META)).toEqual(chartFromGrid(start, META));
+  });
+
+  it("offers two voices exactly when the single voice would start lying", () => {
+    // A slot where a foot plays and no hand does: the single voice beams that kick
+    // in with the hands, so the beam says a hand played it.
+    expect(wantsTwoVoices(bar("1/8", { kick: [0], hihat: [0, 2, 4, 6] }))).toBe(false);
+    expect(wantsTwoVoices(bar("1/8", { kick: [1], hihat: [0, 2, 4, 6] }))).toBe(true);
+    // Never once it is already on: the switch is the teacher's, not the notes'.
+    expect(wantsTwoVoices(setVoicing(bar("1/8", { kick: [1] }), "hands-feet"))).toBe(false);
+  });
+
+  it("gives the hi-hat foot a row only once the feet have their own stems", () => {
+    expect(editorRows("one")).not.toContain("hhfoot");
+    expect(editorRows("hands-feet")).toContain("hhfoot");
+  });
+
+  it("gives a new row an empty lane in every bar, so there is something to tap", () => {
+    const grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    expect(grid.rows).toContain("hhfoot");
+    // A row without a lane is a row the pad cannot draw.
+    for (const b of grid.bars) expect(b.cells["hhfoot"]).toHaveLength(b.cells.kick!.length);
+    expect(grid.bars[0]!.cells["hhfoot"]!.every((c) => !c.on)).toBe(true);
+  });
+
+  it("keeps a written foot part when the feet go back onto one stem", () => {
+    let grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    grid = toggleCell(grid, 0, "hhfoot", 2);
+    const back = setVoicing(grid, "one");
+    // Dropping the row here would throw away notes the teacher wrote.
+    expect(back.rows).toContain("hhfoot");
+    expect(back.bars[0]!.cells["hhfoot"]![2]!.on).toBe(true);
   });
 });

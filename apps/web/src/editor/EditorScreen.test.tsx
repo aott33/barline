@@ -481,3 +481,77 @@ describe("the marks a teacher can now write", () => {
     expect(sticking()).toBeUndefined();
   });
 });
+
+describe("feet on their own stems", () => {
+  const voicing = () => screen.getByRole("button", { name: "Feet on their own stems" });
+  const offer = () => screen.queryByText(/There is a kick with no hand on it/);
+
+  beforeEach(() => { createMyChart(localStorage, () => 1_000, () => ID); });
+
+  it("starts off, since one voice is how a beginner's chart is written", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(voicing().getAttribute("aria-pressed")).toBe("false");
+    // The hi-hat foot is the other half of what two voices are for, so it is not a row yet.
+    expect(screen.queryByRole("button", { name: /^Hi-hat foot, bar 1/ })).toBeNull();
+  });
+
+  it("adds the hi-hat foot row when it is switched on, and takes it away again", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(voicing());
+    expect(voicing().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: /^Hi-hat foot, bar 1/ })).toHaveLength(8);
+    fireEvent.click(voicing());
+    expect(screen.queryByRole("button", { name: /^Hi-hat foot, bar 1/ })).toBeNull();
+  });
+
+  it("writes the feet as a second voice, and the hands stay in the first", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(voicing());
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(cell("Snare", "beat 2"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const bar = readMyChart(localStorage, ID)!.chart.bars[0]!;
+    expect(bar.voices).toHaveLength(2);
+    const drums = (v: number) => bar.voices[v]!.events.flatMap((e) => ("notes" in e ? e.notes ?? [] : [])).map((n) => n.drum);
+    expect(bar.voices[0]!.stem).toBe("up");
+    expect(drums(0)).toContain("snare");
+    expect(drums(0)).not.toContain("kick");
+    expect(bar.voices[1]!.stem).toBe("down");
+    expect(drums(1)).toEqual(["kick"]);
+  });
+
+  it("keeps everything on up stems while it is off", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const bar = readMyChart(localStorage, ID)!.chart.bars[0]!;
+    expect(bar.voices).toHaveLength(1);
+    expect(bar.voices[0]!.stem).toBe("up");
+  });
+
+  it("reopens a two-voice chart with the switch already on", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(voicing());
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    cleanup();
+
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(voicing().getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("button", { name: /^Hi-hat foot, bar 1/ })).toHaveLength(8);
+  });
+
+  it("offers the switch once a foot plays where no hand does, and stops once it is thrown", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(offer()).toBeNull();
+    // A kick under a hi-hat is honest in one voice: a hand really is on that beam.
+    fireEvent.click(cell("Kick", "beat 1"));
+    expect(offer()).toBeNull();
+    // Take the hand away and the single voice starts saying a hand played the kick.
+    fireEvent.click(cell("Hi-hat", "beat 1"));
+    expect(offer()).toBeTruthy();
+    fireEvent.click(voicing());
+    expect(offer()).toBeNull();
+  });
+});

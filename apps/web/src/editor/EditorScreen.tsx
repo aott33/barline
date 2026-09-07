@@ -25,6 +25,8 @@ import {
   setBarResolution,
   STICKING,
   setCellArt,
+  setVoicing,
+  wantsTwoVoices,
   setCellSticking,
   swapHatRow,
   toggleCell,
@@ -191,6 +193,15 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     );
   };
 
+  const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
+  /**
+   * Offered, never thrown. The single voice starts telling a lie the moment a
+   * foot plays where no hand does, because the beam says a hand played it. What
+   * is stored has to be what the teacher chose rather than what the notes imply,
+   * so this is a line beside the control and not an automatic switch.
+   */
+  const offerTwoVoices = useMemo(() => wantsTwoVoices(doc.grid), [doc.grid]);
+
   /** What the header says about this device: a state that stays, rather than a word that fades. */
   const savedLine = asking ? "Saved. Now give it a name." : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
@@ -236,7 +247,16 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>
             Counts {counts ? "on" : "off"}
           </button>
+          <button type="button" className={"btn editor__voicing" + (twoVoices ? " is-on" : "")} aria-pressed={twoVoices}
+            onClick={() => onGrid(setVoicing(doc.grid, twoVoices ? "one" : "hands-feet"))}>
+            Feet on their own stems
+          </button>
         </div>
+        {offerTwoVoices && (
+          <p className="editor__offer" role="status">
+            There is a kick with no hand on it. Feet on their own stems writes that the way a teacher would.
+          </p>
+        )}
       </header>
 
       <section className="editor__preview" aria-label="Preview">
