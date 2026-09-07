@@ -49,6 +49,23 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
    the layout; one button, in a footer row that is always there, folds the
    question and opens the next. The one screen, the accordion, the folding and
    the sticky bar are all kept. What changed is what a single tap does.
+7. **Asking for the list folds the whole form.** From the owner, after a pass
+   on the two tap version: "clicking see the charts should probably collapse
+   all selection?" `See the charts` and `See them` used to take you to the
+   results and leave the open question standing above them, so the form still
+   held 62 percent of the screen at the moment the person had said they were
+   done with it. Now both fold every question to its row. Once the list has
+   been asked for, the open question is history, and the form above the results
+   is three rows you tap to reopen.
+   Folding three questions at once is a large layout change by definition, and
+   ruling 6 exists because a large layout change on a tap is what lost people.
+   Two things make it safe here and neither of them was true there. The person
+   asked for it, on a button whose words name what will appear, so the movement
+   is the one they are expecting and their attention has already left the form.
+   And nothing in flight is lost: the question that was open keeps its answer,
+   folds to the same row it would have folded to on `Next`, and one tap on that
+   row opens it again with the answer still on it and the page still. The
+   measurements are below, including the one thing this does not fix.
 
 ## Entry
 
@@ -93,9 +110,9 @@ question` with nothing chosen, `Next: what to work on` and `Next: what music`
 once there is an answer, and `See the charts` on the last question. It folds
 this question to its row and opens the next one, answered or not, and it is the
 only tap on the form that moves the page, on a button whose words say what will
-appear. On the last question there is nothing left to open, so it takes you
-down to the list and nothing folds: the styles stay open with the results under
-them, which is the right end state.
+appear. On the last question there is nothing left to open, so `See the charts`
+asks for the list instead, which is the one move on this screen that folds more
+than one question at a time.
 
 Genre takes more than one answer, so its cards toggle and stay amber. The count
 cannot move there, because genre ranks rather than excludes, so the amber card
@@ -103,14 +120,21 @@ and the `Clear` appearing are the registration signal, and the reordered list
 with `Other styles` under it is the change. With the footer row always present,
 choosing a style no longer pushes the count and the whole list 54px down.
 
-Tapping a folded row opens that question and folds the others. The app scrolls
-only where the words on the control promised it: to the results on `See the
-charts` and on the bar, and to a question that opens when that question is not
-already in view, parked under the app bar. Focus is moved by hand wherever the
-tapped control is destroyed, and every move is `preventScroll`. Without it the
-browser scrolls the target into view, and a tap taken with the page scrolled
-throws the screen back to the top: measured, a scroll of 360 to 0 and the
-results heading 391px down the screen from one tap on an answer.
+Tapping a folded row opens that question and folds the others. The app moves
+the page only when what the control named is not already on the screen, and
+then only far enough to park it under the app bar. That is one rule and it
+covers both landings, because folding is usually enough on its own: a question
+that opens takes the space the one above it left, and the count heading comes
+up by the height of the questions that folded. So the page stays where it is on
+almost every tap. It moves in three cases: a question that opens off the bottom
+of the screen, a count heading still below the fold on a short phone, and a
+fold that shortens the page so far under a scrolled screen that the browser has
+to move it, which can leave the folded rows half behind the app bar with the
+top one out of reach. Focus is moved by hand wherever the tapped control is
+destroyed, and every move is `preventScroll`. Without it the browser scrolls
+the target into view, and a tap taken with the page scrolled throws the screen
+back to the top: measured, a scroll of 360 to 0 and the results heading 391px
+down the screen from one tap on an answer.
 
 Measured in a browser at 390x844, tapping an answer with the page at the top
 now moves the results heading 0px at all three questions, where it moved 26px,
@@ -119,6 +143,20 @@ wearing its amber state. With the page scrolled to 360 while answering, the
 scroll stays at 360, where it went to 0 before. `Clear` with the page scrolled
 moves nothing either, and leaves the finger over the empty half of the footer
 row.
+
+Measured the same way, `See the charts` at the end of a pass with the page at
+the top: the questions go from 523px to 148px, which is 62 percent of the
+screen down to 18; the count heading from y=719 to y=343 and the first chart
+from y=808 to y=433, so four charts are on the screen where a sliver of one
+was; the page height from 1334 to 959; and the scroll stays at 0, where it used
+to go to 490, the bottom of the document, taking the questions with it to
+y=-363 where none of them could be tapped at all. Now the three rows sit at
+y=127 to y=275, clear of the app bar, and tapping one reopens that question in
+place with the page still: scroll 0 before and 0 after, and the finger left on
+the question's own heading, which is not a control. On the sticky bar, `See
+them` does exactly the same. This end state is the state the screen already
+arrives in when you come back with answers stored, so a pass now ends where a
+return visit begins.
 
 One thing the two taps do not buy back completely. When the footer button folds
 a question and the next one opens, the finger can still end up over a live
@@ -131,19 +169,76 @@ deliberate press on a button that says what it will do, and never a tap on an
 answer. Tapping an answer twice is a normal gesture, since it is how an answer
 is taken back off; pressing `Next` twice is not.
 
+The fold has the same shape of residual, and it is worth naming exactly. After
+it, a chart row is under the finger. That cannot be otherwise: filling the
+screen with the list is what the tap is for, so once the form is three rows
+everything below y=413 is the list, and both buttons sit well below that. Which
+part of the row is what matters. A row is a link everywhere except its heart,
+which is a 44px target from x=298 to x=342, and `See the charts` runs from
+x=240 to x=374, so the heart's column is the middle third of the button.
+Measured across all 105 answer sets at 390x844, pressing it lands on a chart
+row every time, and on 39 of the 105 the heart is under part of the button's
+width. The same measurement on the build without the fold is 40 of 105, so the
+fold neither causes this nor makes it worse: it comes with the list arriving
+under the finger, and the list arrived under the finger before. Taking the two
+columns off each other is the row component's business, and the library has the
+same rows, so it is not a finder change.
+
+A second press is what would do the damage, and what it would do is bounded. A
+press on the heart marks that chart as a favourite, which fills the heart where
+you can see it and comes off with a press in the same place. A press on the
+rest of the row opens the chart, which is where the button was taking you and
+which Back undoes. What it is never, with the page at the top, is a control
+that changes an answer: the folded rows are the top 148px under the app bar and
+no question is open. The exception is a press taken with the page already
+scrolled far enough that the button itself is up in that band. Measured at
+390x844 with the page at 400 of a possible 490, `See the charts` sits at y=229
+and the fold leaves a folded row under it, so a second press would reopen that
+question. It is visible, it is one tap to undo, and getting there means
+scrolling the form nearly off the top and then reaching back up to a button
+that is tucked under the app bar.
+
 On arrival with nothing answered, question 1 is open and the intro line reads
 `Three questions, tap what fits. Skip any of them.`, which is what the step
 counter said. It goes on the first tap that folds a question rather than on the
 first answer, because an answer is not allowed to move anything and losing the
 line would shift the whole form up by its height at the first tap of the pass.
 With answers stored, all three are folded and the results are near the top:
-coming back is a glance, not a re-run.
+coming back is a glance, not a re-run. A question that was never answered folds
+to `Any` and `Choose`, whether it was skipped, left alone or open when the list
+was asked for, because an unanswered question filters nothing and `Any` is the
+honest word for that. Asking for the list with nothing answered at all is
+allowed and leaves three `Any` rows over the whole catalogue.
+
+With everything folded there is no `Clear` on the screen, which is right:
+`Clear` belongs to the question it clears and is one tap away on that
+question's row. `Start over` is the only thing that opens a question without
+being told which, and that is what it says it does. It clears the answers and
+the pad toggle and opens question 1, so the form goes back to 518px and the
+intro line comes back, which is the first visit again. Folding does make it
+easier to reach, because it brings the bottom of a short page on to the screen:
+measured at 390x667 with four charts, `Start over` sits at y=573 after the
+fold, where before it was off the bottom, and the question it opens then puts
+the `Music` row under the finger. Pressing `Start over` twice is not a gesture
+anyone makes by accident, and the second press only opens a question.
 
 One bar is pinned to the bottom of the viewport, 56px plus the safe area,
 carrying the live count and one tap between the list and the form: `See them`
 until the results heading is reached, `Change answers` after it. That is the
 answer to the owner's complaint. The bar goes away when the page does not
-scroll and in landscape, where the count is a heading anyway.
+scroll and in landscape, where the count is a heading anyway, and it stands
+down while the count heading is on the screen, so the same number is never
+shown twice.
+
+`See them` and `See the charts` are one intention said twice, so they do one
+thing: fold every question and go to the count heading. `Change answers` is not
+the same intention and does not fold anything; it is a scroll back to a form
+that is already three rows. Where the two go apart is only in how often they
+are reachable. Measured at 390x844, the count heading never sits lower than
+y=745, and the bar stands down while the heading is between the app bar and the
+bar itself, so `See them` never appears at that height and `See the charts` is
+the only way to ask. At 390x667 the heading is below the fold and `See them` is
+there from the first paint, which is why both have to fold.
 
 ## No answers, partial answers, empty results
 
@@ -295,6 +390,7 @@ With the pad toggle on: `Hands only, playable on a pad. Easiest first.`
 
 - [x] M3-8 Practice finder screen: three questions on the built matching engine | done | frontend dev then drum-coach on the copy
 - [ ] M3-12 Practice finder on one screen: the questions in an accordion above the results, where selecting an answer and moving on are two separate taps | todo | frontend dev
+- [ ] M3-13 Practice finder: asking for the list folds every question, so the results get the screen and the form above them is three rows | todo | frontend dev
 
 Acceptance:
 - `#/find` parses to `{ screen: "finder" }`; the four routes the wizard used
@@ -314,9 +410,21 @@ Acceptance:
 - One question is open at a time, and only the footer button moves the flow on:
   it reads `Skip this question`, `Next: what to work on`, `Next: what music` and
   `See the charts` in those four cases, it folds this question to its row and
-  opens the next one whether or not it was answered, and on the last question it
-  folds nothing and scrolls to the results heading instead. Opening a folded row
-  folds the others, and `Clear` leaves the question open with no answer.
+  opens the next one whether or not it was answered. Opening a folded row folds
+  the others, and `Clear` leaves the question open with no answer.
+- Asking for the list folds every question: `See the charts` on the last
+  question and `See them` on the bar both leave no question open, three summary
+  rows in taxonomy order carrying the answers given, focus on the count heading,
+  and the answers untouched on the device. A question that was open and
+  unanswered folds to `Any` and `Choose` like any other. Tapping a row after
+  that reopens it with its answer still chosen.
+- The page moves only when what the control named is not on the screen: opening
+  a question that is already in view does not scroll, and neither does asking
+  for the list once the fold has brought the count heading up. It does scroll
+  when the count heading is below the fold, and it puts the folded rows back
+  under the app bar when the fold has left them clipped behind it.
+- `Clear` is not on the screen while everything is folded, and `Start over`
+  still clears the answers and the pad toggle and opens question 1.
 - No answers: the results list every catalogue chart in the finder's order under
   `Every chart, easiest first.`
 - Empty set: with a fixed fake chart set that no answer combination matches, the
@@ -348,7 +456,8 @@ Acceptance:
   tabindex or arrow key handling to make them.
 - Focus is moved by hand where the tapped control is destroyed: to the heading
   of the question that opens, to the footer button beside a `Clear` that has
-  gone, and to the results heading on `See the charts`. Every move passes
+  gone, and to the results heading on `See the charts` and on `See them`, which
+  is where a keyboard user lands once the questions are rows. Every move passes
   `preventScroll`, which is asserted, so a tap never scrolls the page out from
   under the finger.
 - One visually hidden `role="status"` region carries the count and the results
@@ -356,7 +465,8 @@ Acceptance:
   is never a live region.
 - The bar carries the count and reads `See them` until the results heading is
   reached and `Change answers` after it; it is not rendered when the page does
-  not scroll.
+  not scroll. `See them` folds exactly as `See the charts` does; `Change
+  answers` folds nothing and only scrolls back to the rows.
 - Signed out throughout; no horizontal scroll at 390px, screenshot in the pull
   request.
 

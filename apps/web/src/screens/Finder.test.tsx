@@ -38,21 +38,40 @@ const onwards = () => within(foot()).getByRole("button", { name: /^(Skip this qu
 const shape = () => Array.from(document.querySelector(".finder__q")!.children).map((e) => e.tagName + "." + e.className);
 const status = () => screen.getByRole("status");
 
-/** jsdom lays nothing out, so the bar is told the page scrolls and where the results heading sits. */
-let resultsTop = 500;
+/**
+ * jsdom lays nothing out, so the screen is told the page scrolls, where the results heading sits
+ * and where the block of questions sits. The defaults are the measurements from a browser at
+ * 390x844 with three answers folded: the questions block 148px tall just under the app bar, and
+ * the count heading below the fold until something folds.
+ */
+let resultsTop = 900;
+let questionsTop = 127;
+let headingTop = 127;
 const scrolledTo = (top: number) => {
   resultsTop = top;
   fireEvent.scroll(window);
 };
+/** The one case where folding shortens the page enough that the browser leaves the rows clipped. */
+const foldedUnderTheAppBar = () => { questionsTop = 12; };
+/** A question that opens off the bottom of the screen, which is the only time opening one scrolls. */
+const opensOffScreen = () => { headingTop = 900; };
+/** Which elements the screen scrolled to, in order, so a test can say the page did not move. */
+const scrolledInto = () => (Element.prototype.scrollIntoView as unknown as { mock: { instances: Element[] } }).mock.instances.map((e) => e.className);
 
 beforeEach(() => {
   fake.state = base;
   localStorage.clear();
   location.hash = "#/find";
   resultsTop = 900;
+  questionsTop = 127;
+  headingTop = 127;
   Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 2000 });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    return { top: this.classList.contains("finder__count") ? resultsTop : 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    const top = this.classList.contains("finder__count") ? resultsTop
+      : this.classList.contains("finder__questions") ? questionsTop
+      : this.classList.contains("finder__q-title") ? headingTop : 0;
+    const bottom = this.classList.contains("finder__questions") ? questionsTop + 148 : 0;
+    return { top, bottom, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -168,7 +187,7 @@ describe("Finder questions", () => {
     expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
   });
 
-  it("ends the last question at the list rather than folding it", () => {
+  it("ends the last question by folding every question, so the list gets the screen", () => {
     saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
     render(<Finder charts={CHARTS} />);
     fireEvent.click(row("Music, Any, Choose"));
@@ -177,10 +196,95 @@ describe("Finder questions", () => {
     // Still See the charts, because there is no question after this one to name.
     expect(onwards().textContent).toBe("See the charts");
     fireEvent.click(onwards());
-    // Nothing folds: the styles stay open with the list under them, which is the right end state.
-    expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
+    // The pass is over, so the form above the list is three rows: the one that was open included,
+    // wearing the answer that was just given.
+    expect(document.querySelectorAll(".finder__q").length).toBe(0);
+    expect(Array.from(document.querySelectorAll(".finder__answered")).map((e) => e.getAttribute("aria-label")))
+      .toEqual(["Level, A basic beat, Change", "Focus, My feet, Change", "Music, Latin and reggae, Change"]);
     expect(document.activeElement).toBe(document.querySelector(".finder__count"));
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    // The heading was below the fold, so the page is taken to it; in a browser at 390x844 the fold
+    // alone is enough and the page does not move at all, which the screen brief measures.
+    expect(scrolledInto()).toEqual(["finder__count"]);
+    // The list is still the list for those answers: folding is a change to the form, not the filter.
+    expect(readFinderAnswers(localStorage)).toEqual({ level: ["A basic beat"], focus: ["My feet"], genre: ["Latin and reggae"] });
+    expect(titles().length).toBe(rankCharts(CHARTS, readFinderAnswers(localStorage)).charts.length);
+  });
+
+  it("asks for the list the same way from the bar, because See them and See the charts are one intention", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Focus, Any, Choose"));
+    expect(screen.getByRole("heading", { level: 2, name: FOCUS!.text })).toBeTruthy();
+    expect(within(bar()).getByRole("button").textContent).toBe("See them");
+    fireEvent.click(within(bar()).getByRole("button"));
+    expect(document.querySelectorAll(".finder__q").length).toBe(0);
+    expect(Array.from(document.querySelectorAll(".finder__answered")).map((e) => e.getAttribute("aria-label")))
+      .toEqual(["Level, A basic beat, Change", "Focus, Any, Choose", "Music, Any, Choose"]);
+    expect(document.activeElement).toBe(document.querySelector(".finder__count"));
+    // Coming back the other way is only a scroll: the form is already three rows and nothing folds.
+    scrolledTo(0);
+    expect(within(bar()).getByRole("button").textContent).toBe("Change answers");
+    fireEvent.click(within(bar()).getByRole("button"));
+    expect(document.querySelectorAll(".finder__q").length).toBe(0);
+    expect(scrolledInto()).toEqual(["finder__count", "finder__questions"]);
+  });
+
+  it("folds a question that was never answered to Any, which is what it filters", () => {
+    render(<Finder charts={CHARTS} />);
+    // Straight to the list from the first question, with nothing chosen anywhere.
+    fireEvent.click(within(bar()).getByRole("button", { name: "See them" }));
+    expect(Array.from(document.querySelectorAll(".finder__answered")).map((e) => e.getAttribute("aria-label")))
+      .toEqual(["Level, Any, Choose", "Focus, Any, Choose", "Music, Any, Choose"]);
+    // Any is honest: nothing was filtered, so the list is still the whole catalogue.
+    expect(heading()).toBe(`${CHARTS.length} charts`);
+    expect(titles().length).toBe(CHARTS.length);
+    // The intro line goes, because the tap moved the page; the rows say what it said.
+    expect(screen.queryByText("Three questions, tap what fits. Skip any of them.")).toBeNull();
+  });
+
+  it("reopens a folded question in place after the list has been asked for, page still", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Music, Any, Choose"));
+    fireEvent.click(onwards());
+    (Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mockClear();
+    // The count heading is on screen now that the form is three rows, so nothing has to move.
+    resultsTop = 343;
+    fireEvent.click(row("Level, A basic beat, Change"));
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: LEVEL!.text }));
+    // The answer is still on it, so changing it is one more tap.
+    expect(screen.getByRole("button", { name: "A basic beat" }).getAttribute("aria-pressed")).toBe("true");
+    expect(scrolledInto()).toEqual([]);
+    // The other two are rows, so only one question is open again.
+    expect(row("Focus, My feet, Change")).toBeTruthy();
+    expect(row("Music, Any, Choose")).toBeTruthy();
+  });
+
+  it("puts the folded rows back below the app bar when the fold shortens the page under a scrolled screen", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Music, Any, Choose"));
+    // Scrolled far enough down that folding leaves the browser holding the page above the rows.
+    foldedUnderTheAppBar();
+    resultsTop = 228;
+    fireEvent.click(onwards());
+    // The rows are the way back into a question, so the app bar is not allowed to sit on them.
+    expect(scrolledInto()).toEqual(["finder__questions"]);
+  });
+
+  it("leaves Start over as the way back to an open question once everything is folded", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"], genre: ["Latin and reggae"] });
+    render(<Finder charts={CHARTS} />);
+    // Everything folded, so there is no Clear on the screen: it belongs to the question it clears,
+    // which is one tap away on the row.
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    fireEvent.click(row("Level, A basic beat, Change"));
+    expect(within(foot()).getByRole("button", { name: "Clear" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(readFinderAnswers(localStorage)).toEqual({});
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    expect(row("Focus, Any, Choose")).toBeTruthy();
   });
 
   it("never scrolls the page out from under the finger: every focus move is preventScroll", () => {
@@ -202,12 +306,20 @@ describe("Finder questions", () => {
     for (const move of moved) expect(move, move.on).toMatchObject({ preventScroll: true });
   });
 
-  it("moves focus to the heading of the question that opens, so it is announced", () => {
+  it("moves focus to the heading of the question that opens, and moves the page only if it is not in view", () => {
     saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    render(<Finder charts={CHARTS} />);
+    const { unmount } = render(<Finder charts={CHARTS} />);
     fireEvent.click(row("Focus, Any, Choose"));
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: FOCUS!.text }));
     expect((document.activeElement as HTMLElement).tabIndex).toBe(-1);
+    // The question that opens takes the space the one above it left, so the page stays where it is.
+    expect(scrolledInto()).toEqual([]);
+    unmount();
+
+    opensOffScreen();
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Focus, Any, Choose"));
+    expect(scrolledInto()).toEqual(["finder__q-title"]);
   });
 
   it("clears one answer without folding the question, and the row it folds to reads Any", () => {

@@ -42,6 +42,11 @@ import { ChartRow, useFavourites } from "./ChartRow";
  * questions and update on every tap; the bar at the bottom of the viewport
  * carries the same count and the shortest way between the list and the form.
  *
+ * Asking for the list ends the pass: every question folds to its row, so the
+ * form above the results is a stack of three rows rather than an open
+ * question, and the list gets the screen. Both controls that ask for it do
+ * exactly this, because they are one intention said twice.
+ *
  * The answers and the pad toggle live on the device (`barline.device.v1`,
  * never synced) and are written on every tap, so the screen holds nothing
  * that a chart and a Back can lose.
@@ -106,17 +111,43 @@ export function Finder({ charts }: { charts: Chart[] }) {
   };
 
   /**
+   * The list, asked for: `See the charts` at the end of the last question and `See them` on the
+   * bar are one intention said twice, so they do one thing. Every question folds to its row and
+   * focus goes to the count heading.
+   *
+   * This is the one large layout change the screen makes, and two things make it safe where a tap
+   * on an answer would not be. The person asked to leave the form, so the movement is the one they
+   * asked for and they are looking at the list rather than the questions. And nothing in flight is
+   * lost: an open question keeps its answer, folds to the row it would have folded to on `Next`,
+   * and one tap on that row opens it again with the answer still on it and the page still.
+   *
+   * The fold is what gives the list the screen, so the page itself usually does not move at all,
+   * which is why the scroll below is written as an exception rather than a step. Measured at
+   * 390x844 with the page at the top, the form goes from 523px to 148px, the count heading from
+   * y=719 to y=343 and the first chart from y=808 to y=433, on a scroll that stays at 0.
+   *
+   * A chart row lands under the finger, and it cannot be otherwise: filling the screen with the
+   * list is what the tap is for. The screen brief measures which part of a row, for every set of
+   * answers and for a page that was already scrolled.
+   */
+  const showList = () => {
+    setIntro(false);
+    setOpen(null);
+    setWanted({ kind: "results" });
+  };
+
+  /**
    * The footer's right hand button, and the only tap that moves the page: this question folds to
    * its row and the one after it opens, answered or not. On the last question there is nothing to
-   * open, so it takes you down to the list instead and nothing folds.
+   * open, so it asks for the list instead.
    */
   const advance = (question: FinderQuestion) => {
-    setIntro(false);
     const next = nextQuestion(question.id);
     if (!next) {
-      setWanted({ kind: "results" });
+      showList();
       return;
     }
+    setIntro(false);
     setOpen(next.id);
     setWanted({ kind: "heading", id: next.id });
   };
@@ -166,7 +197,18 @@ export function Finder({ charts }: { charts: Chart[] }) {
     }
     if (wanted.kind === "results") {
       results.current?.focus({ preventScroll: true });
-      scrollUnderAppBar(results.current);
+      // Folding is usually the whole move. Three rows is 148px whatever is in them, so the count
+      // heading comes up on to the screen on its own and the page can stay exactly where it is,
+      // which is the quietest thing it can do. It moves in two cases. On a short viewport the
+      // heading can still be below the fold, and then it comes up under the app bar, which is what
+      // the words on the button promised. And folding can shorten the page under a screen that was
+      // scrolled far enough that the browser has to move it; that can leave the folded rows half
+      // behind the app bar with the top one out of reach, so when any of them is on screen they
+      // are all put back below it.
+      const form = questions.current?.getBoundingClientRect();
+      const count = results.current?.getBoundingClientRect();
+      if (form && form.top < UNDER_APP_BAR && form.bottom > 0) scrollUnderAppBar(questions.current);
+      else if (count && count.top > window.innerHeight - UNDER_APP_BAR) scrollUnderAppBar(results.current);
       return;
     }
     const heading = headings.current[wanted.id ?? ""];
@@ -272,7 +314,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
       <div className="finder__actions">
         <button type="button" className="btn btn--quiet" onClick={startOver}>Start over</button>
       </div>
-      <ResultsBar countLabel={countLabel} layout={`${open ?? ""}:${pad}:${count}`} questions={questions} results={results} />
+      <ResultsBar countLabel={countLabel} layout={`${open ?? ""}:${pad}:${count}`} questions={questions} results={results} showList={showList} />
     </main>
   );
 }
@@ -365,12 +407,14 @@ function ResultsAnnouncement({ text }: { text: string }) {
  * nor while the results heading is on screen, because in both of those the bar
  * would show the same count a few pixels under the heading that already says it.
  */
-function ResultsBar({ countLabel, layout, questions, results }: {
+function ResultsBar({ countLabel, layout, questions, results, showList }: {
   countLabel: string;
   /** Whatever changes the height of the page: the open question, the pad toggle and the count. */
   layout: string;
   questions: RefObject<HTMLDivElement>;
   results: RefObject<HTMLHeadingElement>;
+  /** The way to the list, which is the same one the last question's footer button uses. */
+  showList: () => void;
 }) {
   const [scrolls, setScrolls] = useState(false);
   const [arrived, setArrived] = useState(false);
@@ -397,7 +441,9 @@ function ResultsBar({ countLabel, layout, questions, results }: {
   }, [results, layout]);
 
   if (!scrolls || !showing) return null;
-  const jump = () => scrollUnderAppBar(arrived ? questions.current : results.current);
+  // Going to the list is asking for the list, so it is the screen's one way of doing that, fold and
+  // all. Coming back is only a scroll: the form is already three rows and nothing about it changes.
+  const jump = () => { if (arrived) scrollUnderAppBar(questions.current); else showList(); };
   return (
     <div className="finder__bar">
       <span className="finder__bar-count">{countLabel}</span>
