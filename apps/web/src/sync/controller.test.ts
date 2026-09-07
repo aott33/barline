@@ -179,6 +179,18 @@ describe("sign-in flow", () => {
     expect(h.state()).toMatchObject({ status: "signed_out", error: "You seem to be offline. Try again when you are back on the network." });
   });
 
+  it("says a code was just sent when the address is rate limited, rather than blaming the address", async () => {
+    // Supabase allows one code email per address about a minute apart and answers 429. That used
+    // to read as an unknown failure, so the screen said "Check the address", which was the one
+    // thing that was not wrong.
+    const h = harness();
+    h.controller.start();
+    h.controller.actions.setEmail(EMAIL);
+    h.auth.rateLimited = true;
+    await h.controller.actions.requestCode();
+    expect(h.state()).toMatchObject({ status: "signed_out", error: "A code was just sent. Wait a moment, then ask for another." });
+  });
+
   it("reconciles on first sign-in: newer remote records are applied and notified as remote, newer local ones pushed", async () => {
     const h = harness();
     const changes: SettingsChange[] = [];

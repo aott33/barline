@@ -369,9 +369,13 @@ export class FakeAuthBackend implements AuthBackend {
     return this.user;
   }
 
+  /** Set to make the next code request answer 429, the way Supabase does when one was just sent. */
+  rateLimited = false;
+
   async requestCode(email: string): Promise<void> {
     this.calls.push("requestCode");
     if (this.offline) throw new SyncError("offline", "network unreachable");
+    if (this.rateLimited) throw new SyncError("busy", "rate limited", 429);
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new SyncError("unknown", "not an email address", 422);
     this.pendingEmail = email;
   }

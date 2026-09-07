@@ -285,15 +285,17 @@ describe("pulls name their user too", () => {
 });
 
 describe("a refresh the server could not serve", () => {
-  it("keeps the session and throws unknown on a 429 or a 500; only 400, 401 and 403 end the session", async () => {
-    for (const status of [429, 500, 502]) {
+  it("keeps the session on a 429 or a 500, busy for the rate limit; only 400, 401 and 403 end the session", async () => {
+    // What matters here is that the session survives and both kinds wait rather than dropping.
+    // 429 is busy rather than unknown because the server named its reason: ask again shortly.
+    for (const [status, kind] of [[429, "busy"], [500, "unknown"], [502, "unknown"]] as const) {
       lib.state.session = { user: { id: "u1", email: "a@example.com" } };
       lib.auth.signOut.mockClear();
       const { auth } = services(fakeStorage({ [AUTH_STORAGE_KEY]: "{}" }));
       lib.state.refreshError = { message: "try later", status };
       const err = await auth.refresh().catch((e: unknown) => e);
       expect(err).toBeInstanceOf(SyncError);
-      expect((err as SyncError).kind).toBe("unknown");
+      expect((err as SyncError).kind).toBe(kind);
       expect((err as SyncError).status).toBe(status);
       expect(lib.auth.signOut).not.toHaveBeenCalled();
       lib.state.refreshError = null;

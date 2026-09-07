@@ -91,7 +91,18 @@ interface AuthFailure { message: string; status?: number; code?: string }
 
 function authError(error: AuthFailure, what: string, unauthorizedStatuses: readonly number[] = [401]): SyncError {
   const status = error.status || undefined;
-  const kind: SyncErrorKind = !status ? "offline" : unauthorizedStatuses.includes(status) ? "unauthorized" : status === 403 ? "forbidden" : "unknown";
+  // Supabase rate-limits code emails per address, roughly a minute apart, and answers 429.
+  // Without the busy kind that arrived as "unknown" and the screen told the drummer to check
+  // their email address, which was the one thing that was not wrong.
+  const kind: SyncErrorKind = !status
+    ? "offline"
+    : unauthorizedStatuses.includes(status)
+      ? "unauthorized"
+      : status === 403
+        ? "forbidden"
+        : httpErrorKind(status) === "busy"
+          ? "busy"
+          : "unknown";
   return new SyncError(kind, `${what}: ${error.message}`, status);
 }
 

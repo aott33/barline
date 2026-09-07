@@ -109,6 +109,7 @@ const MESSAGES = {
   noEmail: "Enter your email address.",
   offline: "You seem to be offline. Try again when you are back on the network.",
   sendFailed: "The code could not be sent. Check the address and try again in a moment.",
+  tooSoon: "A code was just sent. Wait a moment, then ask for another.",
   wrongCode: "That code did not work. Check it, or ask for a new one.",
   verifyFailed: "The code could not be checked. Try again in a moment.",
   deleteFailed: "The account could not be deleted. Check your connection and try again.",
@@ -573,7 +574,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
         writePendingSignIn({ email, codeSentAt });
         set({ status: "code_sent", codeSentAt });
       } catch (e) {
-        set({ status: "signed_out", error: kindOf(e) === "offline" ? MESSAGES.offline : MESSAGES.sendFailed });
+        const kind = kindOf(e);
+        set({ status: "signed_out", error: kind === "offline" ? MESSAGES.offline : kind === "busy" ? MESSAGES.tooSoon : MESSAGES.sendFailed });
       }
     },
     async verifyCode(code) {
@@ -583,7 +585,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
         becomeSignedIn(user);
       } catch (e) {
         const kind = kindOf(e);
-        set({ status: "code_sent", error: kind === "unauthorized" ? MESSAGES.wrongCode : kind === "offline" ? MESSAGES.offline : MESSAGES.verifyFailed });
+        set({ status: "code_sent", error: kind === "unauthorized" ? MESSAGES.wrongCode : kind === "offline" ? MESSAGES.offline : kind === "busy" ? MESSAGES.tooSoon : MESSAGES.verifyFailed });
       }
     },
     cancelCode() {
