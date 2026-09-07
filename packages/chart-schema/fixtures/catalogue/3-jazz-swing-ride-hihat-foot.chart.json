@@ -5,7 +5,7 @@
   "subtitle": "The ride plays the skip note on 2 and 4 while the left foot closes and the kick feathers every beat",
   "author": "Barline",
   "tempo": {
-    "bpm": 132
+    "bpm": 120
   },
   "timeSignature": {
     "num": 4,
@@ -37,7 +37,7 @@
   "playback": {
     "countInBars": 1
   },
-  "notes": "Rated 3 for three limbs doing three different jobs at once. The right hand plays the swing ride, a quarter note and then the last third of the beat on 2 and 4, written as a quarter plus an eighth inside a triplet bracket. The left foot closes the hi-hat on 2 and 4. The right foot feathers the kick on all four beats: it is written in parentheses because you should feel it more than hear it, just enough weight to sit under the ride. Learn the ride alone, add the left foot, and put the kick in last. The left hand is free here on purpose, so rest the stick and do not fill the gaps yet.",
+  "notes": "Rated 3 for three limbs doing three different jobs at once. The right hand plays the swing ride, a quarter note and then the last third of the beat on 2 and 4, written as a quarter plus an eighth inside a triplet bracket. The left foot closes the hi-hat on 2 and 4. The right foot feathers the kick on all four beats: it is written in parentheses because you should feel it more than hear it, just enough weight to sit under the ride. Learn the ride alone, add the left foot, and put the kick in last. The left hand is free here on purpose, so rest the stick and do not fill the gaps yet. It is written at 120, a comfortable medium swing; get all three parts even there before you take it up.",
   "bars": [
     {
       "section": "Groove",

@@ -366,7 +366,8 @@
               "dur": "1/8",
               "notes": [
                 {
-                  "drum": "snare"
+                  "drum": "snare",
+                  "sticking": "R"
                 }
               ]
             },
@@ -374,7 +375,8 @@
               "dur": "1/8",
               "notes": [
                 {
-                  "drum": "snare"
+                  "drum": "snare",
+                  "sticking": "L"
                 }
               ]
             }
