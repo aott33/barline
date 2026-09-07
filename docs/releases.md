@@ -72,7 +72,7 @@ transport wrapping round, not the drummer playing.
 - M3-13 Ask for a chart title once, on the first save
 - M3-10 What Save does in the editor
 - M3-14 A teacher's line of instruction on a chart
-- M3-5 Editor, second cut: meters, repeats, open an existing chart, copy a catalogue chart
+- M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (opening your own chart already works and left the title on 7 September)
 - M3-17 Triplets and the beginner marks in the editor
 
 **Hand it to someone**
