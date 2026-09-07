@@ -93,7 +93,7 @@ describe("Library favourites", () => {
   const other = CHARTS[1]!;
   const list = () => screen.getByRole("list", { name: "Charts" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
-  const filter = (name: string) => within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name });
+  const filter = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
 
   it("offers a Favourites filter with an empty state that leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
@@ -103,7 +103,7 @@ describe("Library favourites", () => {
     expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
     expect(screen.getByText("No favourites yet. Tap the heart on a chart to keep it here.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all charts" }));
-    expect(filter("All").getAttribute("aria-pressed")).toBe("true");
+    expect(filter("Catalogue").getAttribute("aria-pressed")).toBe("true");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -172,7 +172,7 @@ describe("Library sort", () => {
     act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * 24 * 3_600_000), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
     expect(titles().slice(0, 2)).toEqual([b.title, a.title]); // the latest day on any device counts
     // The filters still apply on top of the order.
-    fireEvent.click(within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name: "Favourites" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Favourites" }));
     expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
   });
 });
@@ -181,25 +181,26 @@ describe("Library ways into the practice finder", () => {
   const find = () => screen.getAllByRole("link", { name: "Help me choose" });
   const T0 = Date.UTC(2026, 8, 1, 12);
 
-  it("offers Help me choose in the filter block, above the search field", () => {
+  it("offers Help me choose in the filter block, above the search field and beside New chart", () => {
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
     render(<Library charts={CHARTS} />);
     const block = document.querySelector<HTMLElement>(".library__filters")!;
     const link = within(block).getByRole("link", { name: "Help me choose" });
     expect(link.getAttribute("href")).toBe("#/find");
-    // Above the search field, so it is the first thing in the block.
-    expect(block.firstElementChild).toBe(link);
+    // Above the search field, so the two buttons are the first thing in the block, in that order.
+    expect(block.firstElementChild).toBe(document.querySelector(".library__actions"));
+    expect(block.firstElementChild!.firstElementChild).toBe(link);
   });
 
   it("offers it in both empty states, beside Show all charts", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Filter charts" }), { target: { value: "nothing matches this" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing matches this" } });
     const noMatch = document.querySelector<HTMLElement>(".empty")!;
     expect(within(noMatch).getByRole("button", { name: "Show all charts" })).toBeTruthy();
     expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
     fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name: "Favourites" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Favourites" }));
     const noFavourites = document.querySelector<HTMLElement>(".empty")!;
     expect(noFavourites.textContent).toContain("No favourites yet");
     expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
@@ -209,8 +210,11 @@ describe("Library ways into the practice finder", () => {
     const card = () => screen.queryByText("New here? Answer three questions and get a short list to practise.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
-    // The card is one of the two ways in on a first run: the filter block keeps its own.
-    expect(find().length).toBe(2);
+    // One way in at a time: the card is offering the button 60px above the block, so the block does not
+    // offer it as well. New chart keeps that row on its own.
+    expect(find().length).toBe(1);
+    expect(within(document.querySelector<HTMLElement>(".library__actions")!).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" })).toBeTruthy();
     unmount();
 
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });

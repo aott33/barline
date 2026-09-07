@@ -375,7 +375,13 @@ input { font: inherit; color: inherit; }
   font-size: 14px;
   line-height: 1.45;
 }
-.library__find { justify-self: start; }
+/* Row A of the filter block: the two ways to start something, side by side, on screen whichever chip is pressed. */
+.library__actions { display: flex; align-items: center; gap: 8px; }
+.library__actions > .btn { flex: 1 1 0; min-width: 0; }
+/* Alone on the row, on a first run, New chart keeps its own width rather than spreading across the screen. */
+.library__actions > .btn:only-child { flex: 0 0 auto; }
+/* Why New chart did nothing: the device is full, or this browser saves nothing. */
+.library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
 .empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* ---- Practice finder ------------------------------------------------------
@@ -489,16 +495,7 @@ input { font: inherit; color: inherit; }
 .landing__hint .btn { justify-self: start; }
 .landing__foot { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
 .landing__foot a { justify-self: start; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-/* My charts: the charts the drummer wrote, above the catalogue, with New chart beside the heading.
-   The rows are library rows; Delete asks in the row itself, so nothing covers the screen on a phone. */
-.mycharts { display: grid; gap: 8px; margin-bottom: 20px; }
-.mycharts__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.mycharts__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-.mycharts__note { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.mycharts__confirm { flex-wrap: wrap; padding: 10px 4px; gap: 8px; }
-.mycharts__confirm .list__body { flex: 1 1 100%; }
-.mycharts__confirm .list__title { white-space: normal; }
-
+/* The filter block: the two buttons, the search field, the chip strip and the sort, above one list. */
 .library__filters { display: grid; gap: 12px; margin-bottom: 8px; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the
@@ -633,9 +630,8 @@ input { font: inherit; color: inherit; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .practice__empty .muted { font-size: 14px; }
 
-/* Library sort row: a label and a two-way segmented control. */
-.library__sort { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.library__sort-label { color: var(--text-muted); font-size: 13px; flex: 0 0 auto; }
+/* Library sort: a two-way segmented control. Its buttons say what they are, so the row carries no label of its own. */
+.library__sort { justify-self: start; }
 
 /* Chart screen */
 
@@ -984,7 +980,7 @@ input { font: inherit; color: inherit; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
   .library__sort { grid-column: 1 / -1; }
-  .library__find { grid-column: 1 / -1; }
+  .library__actions, .library__note { grid-column: 1 / -1; }
   .finder { padding-top: 48px; max-width: 620px; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
@@ -1363,6 +1359,10 @@ input { font: inherit; color: inherit; }
 .editor__play:hover { background: var(--toggle-hover); }
 .editor__play svg { width: 20px; height: 20px; }
 .editor__save { flex: 1 1 auto; }
+/* Delete asks in the dock itself, so nothing covers the screen on a phone and Keep is as easy to hit as Delete. */
+.editor__dock--confirm { flex-wrap: wrap; }
+.editor__confirm { flex: 1 1 100%; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.editor__dock--confirm .btn { flex: 1 1 auto; }
 .editor__note {
   position: fixed;
   left: 0; right: 0;

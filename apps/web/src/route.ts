@@ -12,11 +12,13 @@ import { useEffect, useState } from "react";
  * the screen replaces the hash with `#/find` on arrival. Someone's bookmark
  * keeps working and Back does not bounce between the two hashes.
  *
- * `#/my-charts` is the library again, opened on My charts: one screen, not two,
+ * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
  * to practise and a phone has room for one library. The route only says where
- * to look first (`focus`), so the section scrolls into view and shows its empty
- * state when there is nothing there yet.
+ * to look first (`focus`), which the library reads as the filter it starts on,
+ * so the pressed chip says which list is on screen. Tapping another chip does
+ * not rewrite the hash: this is a way in, not a mirror of the filter, and Back
+ * means back to the screen before, not back through five filter taps.
  */
 export type Route =
   | { screen: "library"; focus?: "mine" }

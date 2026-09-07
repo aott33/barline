@@ -61,6 +61,14 @@ export function kindsOf(charts: Chart[]): string[] {
 export const FAVOURITES_FILTER = "favourites";
 
 /**
+ * The library filter value that shows the charts the drummer wrote. Like
+ * FAVOURITES_FILTER it is not a tag kind, so no chart can carry it; unlike a
+ * kind it swaps the list's source rather than narrowing it, which the library
+ * does by handing `filterCharts` a different array.
+ */
+export const MINE_FILTER = "mine";
+
+/**
  * Case-insensitive filter over title, subtitle, author, genre and techniques;
  * `kind` is a tag kind, "all", or FAVOURITES_FILTER, which keeps the charts
  * whose ids are in `favourites`.

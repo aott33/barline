@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
-import { NEW_CHART_TITLE, saveMyChart } from "../myCharts";
+import { NEW_CHART_TITLE, deleteMyChart, saveMyChart } from "../myCharts";
 import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
 import { useTransport, useWakeLock } from "../playback";
 import { AppBar } from "../nav/AppBar";
-import { PlayIcon, StopIcon } from "../icons";
+import { PlayIcon, StopIcon, TrashIcon } from "../icons";
 import { GridPad } from "./GridPad";
 import { slotName } from "./GridPad";
 import {
@@ -41,6 +41,11 @@ import { canRedo, canUndo, push, redo, startHistory, undo, type History } from "
  *
  * The fastest path is six taps: New chart, kick on 1 and 3, snare on 2 and 4,
  * Save. Nothing on the way asks for a title, a tempo, a row or a sign-in.
+ *
+ * Deleting a chart lives here too, since the library's rows are the catalogue's
+ * rows now and carry a heart and a chevron and nothing else. It asks first, in
+ * the dock itself, so nothing covers the screen on a phone and a mis-tap costs
+ * one tap.
  */
 
 /** The document the editor holds: the grid, and everything about the chart that is not its bars. */
@@ -95,6 +100,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const [counts, setCounts] = useState(true);
   const [open, setOpen] = useState<OpenCell | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frameSink: FrameSink = useRef(null);
 
@@ -129,6 +135,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     const result = saveMyChart(safeStorage(), { id, title, chart: chartFromGrid(doc.grid, meta2), rightsSource: "original" });
     if (result === "saved" || result === "unchanged") { say("Saved"); if (title !== doc.meta.title) onMeta(meta2); return; }
     say(result === "full" ? "There is no room for another chart. Delete one first." : result === "invalid" ? "That chart could not be saved." : "This browser will not let Barline save anything.");
+  };
+
+  /** Soft delete, as the row did: the chart leaves every list and the deletion travels to the account. */
+  const remove = () => {
+    deleteMyChart(safeStorage(), id);
+    location.hash = LIBRARY_HREF.slice(1);
   };
 
   const onLongPress = (bar: number, row: RowId, slot: number) => {
@@ -203,14 +215,28 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
       )}
 
-      <nav className="editor__dock" data-dock aria-label="Editor controls">
-        <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(undo); }}>Undo</button>
-        <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(redo); }}>Redo</button>
-        <button type="button" className="editor__play" aria-label={transport.state.playing ? "Stop" : "Play"} onClick={transport.toggle}>
-          {transport.state.playing ? <StopIcon /> : <PlayIcon />}
-          <span>{transport.state.playing ? "Stop" : "Play"}</span>
-        </button>
-        <button type="button" className="editor__save btn btn--primary" onClick={save}>Save</button>
+      <nav className={"editor__dock" + (confirming ? " editor__dock--confirm" : "")} data-dock aria-label="Editor controls">
+        {confirming ? (
+          <>
+            <p className="editor__confirm">Delete {doc.meta.title.trim() || NEW_CHART_TITLE}? It goes from this device and from every device you are signed in on.</p>
+            <button type="button" className="btn btn--danger" onClick={remove}>Delete</button>
+            <button type="button" className="btn" onClick={() => setConfirming(false)}>Keep</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(undo); }}>Undo</button>
+            <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(redo); }}>Redo</button>
+            {/* Between Redo and Play: in the dock with Save, as a chart's own actions should be, but never under the thumb that is aiming for Save. */}
+            <button type="button" className="editor__tool" aria-label="Delete chart" title="Delete chart" onClick={() => { setOpen(null); setConfirming(true); }}>
+              <TrashIcon />
+            </button>
+            <button type="button" className="editor__play" aria-label={transport.state.playing ? "Stop" : "Play"} onClick={transport.toggle}>
+              {transport.state.playing ? <StopIcon /> : <PlayIcon />}
+              <span>{transport.state.playing ? "Stop" : "Play"}</span>
+            </button>
+            <button type="button" className="editor__save btn btn--primary" onClick={save}>Save</button>
+          </>
+        )}
       </nav>
       <p className="editor__note" role="status" aria-live="polite">{note}</p>
     </div>

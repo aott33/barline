@@ -41,13 +41,16 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
 ## Entry
 
 Three ways in, all to `#/find`, all labelled `Help me choose`: a button in the
-library filter block above the search field; a row in the menu
-(`apps/web/src/nav/Menu.tsx`) under Library; and the same button in the
-library's two empty states, beside `Show all charts`. First run is the library
-with no Continue card and no practice day: a card above the filters reading
-`New here? Answer three questions and get a short list to practise.` with the
-same button. The landing page is not touched; its copy is snapshot tested and
-the finder is for someone already in the library.
+library filter block above the search field, sharing that row with `New chart`;
+a row in the menu (`apps/web/src/nav/Menu.tsx`) under Library; and the same
+button in the library's catalogue empty states, beside `Show all charts`. First
+run is the library with no Continue card and no practice day: a card above the
+filters reading `New here? Answer three questions and get a short list to
+practise.` with the same button, and while that card is up the filter block does
+not offer the button as well, since the two would sit 60px apart saying the same
+thing. `New chart` has the row to itself until the card goes. The landing page is
+not touched; its copy is snapshot tested and the finder is for someone already in
+the library.
 
 ## Exit
 
@@ -265,9 +268,10 @@ Acceptance:
   toggle is on, and `No charts to practise yet.` otherwise.
 - Answers survive a remount, `Start over` clears them, and nothing reaches the
   outbox (assert the queue is empty after a full pass).
-- Entry points: the library button, the menu row with `aria-current` on the
-  finder, both empty states, and the first run card, which is absent once there
-  is a last chart or a practice day (tested both ways).
+- Entry points: the library button, which is absent while the first run card is
+  offering the same one; the menu row with `aria-current` on the finder; the
+  catalogue empty states; and the first run card, which is absent once there is
+  a last chart or a practice day (tested both ways).
 - A results row opens `#/chart/<id>`; with a private chart in
   `barline.charts.v1`, that chart is not in the results.
 - The screen is `Help me choose` as the `h1` and the `document.title`, each

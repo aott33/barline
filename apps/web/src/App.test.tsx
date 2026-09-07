@@ -16,7 +16,7 @@ import { CHARTS } from "./charts";
 import { AUTH_STORAGE_KEY } from "./sync/supabaseBackend";
 
 const landing = () => screen.queryByRole("button", { name: "Open Barline" });
-const library = () => screen.queryByRole("searchbox", { name: "Filter charts" });
+const library = () => screen.queryByRole("searchbox", { name: "Search charts" });
 
 beforeEach(() => {
   localStorage.clear();
@@ -124,18 +124,37 @@ describe("App routing for the charts a drummer writes", () => {
     expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
   });
 
-  it("#/my-charts is the library, opened on My charts", async () => {
+  it("#/my-charts is the library with Mine pressed, and the menu says so", async () => {
     write("Lesson beat");
     location.hash = "#/my-charts";
     render(<App />);
     expect(library()).toBeTruthy();
-    const mine = screen.getByRole("region", { name: "My charts" });
-    expect(within(mine).getByText("Lesson beat")).toBeTruthy();
+    const chips = within(screen.getByRole("group", { name: "Which charts" }));
+    expect(chips.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed")).toBe("true");
+    expect(chips.getByRole("button", { name: "Catalogue" }).getAttribute("aria-pressed")).toBe("false");
+    const list = within(screen.getByRole("list", { name: "Charts" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByText("Lesson beat")).toBeTruthy();
     // The menu row for it says it is the page you are on.
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const row = screen.getByRole("link", { name: "My charts" });
     expect(row.getAttribute("href")).toBe("#/my-charts");
     expect(row.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("moves the filter to Mine when My charts is followed from the library, which stays mounted across the hash change", () => {
+    write("Lesson beat");
+    render(<App />);
+    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    // The menu row is a link, so the screen behind it is never remounted: only a hashchange arrives.
+    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(1);
+    // Tapping another chip changes the list without rewriting the hash: this route is a way in, not a mirror.
+    fireEvent.click(chip("Catalogue"));
+    expect(location.hash).toBe("#/my-charts");
+    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 });
 

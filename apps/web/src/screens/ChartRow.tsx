@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { libraryLine } from "../charts";
+import { chartMeta, libraryLine } from "../charts";
 import { chartHref } from "../route";
 import { loadFavourites, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon } from "../icons";
@@ -41,9 +41,14 @@ export function ChartRow({ chart, favourite }: { chart: Chart; favourite: boolea
   );
 }
 
-/** The muted line under a title: feel, subdivision, written tempo and difficulty dots. */
+/**
+ * The muted line under a title: feel, subdivision, written tempo and
+ * difficulty dots. A chart the drummer wrote carries no tags, which would
+ * leave that line reading only the tempo, so it reads how many bars, the
+ * meter and the tempo instead. One list, one row, two kinds of chart.
+ */
 export function ChartMetaLine({ chart }: { chart: Chart }) {
-  const parts = libraryLine(chart);
+  const parts = chart.tags ? libraryLine(chart) : ownLine(chart);
   const difficulty = chart.tags?.difficulty;
   return (
     <span className="list__meta">
@@ -55,6 +60,12 @@ export function ChartMetaLine({ chart }: { chart: Chart }) {
       )}
     </span>
   );
+}
+
+/** The line for a chart with no tags: how many bars, the time signature and the written tempo. */
+function ownLine(chart: Chart): string[] {
+  const meta = chartMeta(chart);
+  return [`${meta.bars} ${meta.bars === 1 ? "bar" : "bars"}`, meta.ts, `${meta.tempoGlyph} ${meta.bpm}`];
 }
 
 function Dots({ n }: { n: number }) {
