@@ -288,10 +288,16 @@ here because a gate that is not named gets skipped.
   endpoint, user written documents rendered through the engraver, a file import
   path, and a larger public surface. The scope list is already written in the
   technical review. Do not start cold, and do not leave it until the last week.
-- **M3-42 The Supabase tier.** This was M2-16's own stated condition and it has
-  arrived. A paused free project is a student who signs in and finds nothing, and
-  no story anywhere describes what the app shows in that state. 1.0 invites a class
-  of students onto their own history; do not do that on a plan that sleeps.
+- **M3-42 The Supabase tier. DEFERRED by the owner on 7 September, revisit
+  November 2026.** This was M2-16's own stated condition and it has arrived. A
+  paused free project is a student who signs in and finds nothing, and no story
+  anywhere describes what the app shows in that state. 1.0 invites a class of
+  students onto their own history; do not do that on a plan that sleeps. The owner
+  will test alone on Free for a couple of months and move to Pro after that, which
+  keeps this a gate on 1.0 rather than on today: the risk while it is deferred is
+  one person's own testing, not a class. Free pauses a project after one week of
+  inactivity and carries no backups; Pro is $25 a month. Capacity is not the
+  deciding factor at either tier.
 - **M3-47 What free during early access means. SETTLED 7 September 2026.** You pay
   to write, reading is free. The whole catalogue stays free for everyone, signed in
   or not; a free account writes a small number of its own charts; grandfathering is
