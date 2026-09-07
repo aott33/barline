@@ -1,0 +1,243 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YFHHACC2BEATS0FTANDSX0",
+  "title": "Eighth-note beat with accented hi-hat on the beats and soft ands",
+  "subtitle": "The hi-hat is loud on 1, 2, 3 and 4 and quiet on every and, so the beat breathes instead of running flat",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 88
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "rock",
+      "pop"
+    ],
+    "feel": "straight",
+    "subdivision": "eighth",
+    "techniques": [
+      "accents",
+      "dynamics"
+    ],
+    "difficulty": 2,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 2 because the notes are the same eighth-note beat a level 1 chart uses and the only new thing is loud and soft in the right hand, held steady for two bars. Everything sits on one stem. Play the whole bar at mp, then let the four accented hi-hat notes come out a little on top of that. Aim for two clear levels, not three: the beats loud, the ands quiet, no drift in between. Keep the stick height honest, about the height of a fist for the accents and an inch off the cymbal for the ands, and let the height do the work rather than squeezing harder. If the ands creep up in volume, play a bar of hi-hat alone until the two levels hold, then put the kick and snare back.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "dynamic": "mp",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat",
+                  "art": [
+                    "accent"
+                  ]
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
