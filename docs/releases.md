@@ -317,13 +317,14 @@ here because a gate that is not named gets skipped.
 
 **Gate on 1.1**
 
-- **M3-40 Decide the Supabase auth flow before Google sign in is enabled.** The
-  client is on the implicit flow, which puts tokens in the URL fragment. Today the
-  device binding on the emailed link mitigates it; an external provider's redirect
-  will not pass through that binding. This is a decision taken before M2-32, not
-  after, and it touches the existing link path too. Decider: the owner, on the
-  tech-lead's recommendation, inside the M3-39 review rather than as a separate
-  sitting.
+- **M3-40 The Supabase auth flow. SETTLED 7 September 2026: PKCE.** The client was
+  on the implicit flow, which puts tokens in the URL fragment; an external
+  provider's redirect would not have passed through the emailed link's device
+  binding. Decided and shipped ahead of M2-32 and on its own, so a break in the
+  emailed link path is attributable. The exchange now needs a verifier the device
+  stored when it asked, so the device binding is enforced by the flow itself. One
+  thing still outstanding before Google: a real sign-in test on a preview, which
+  no test in the repo can stand in for.
 
 **Decisions that block nothing and should still be written down:** who the first
 users are and roughly how many (it is what settles M2-39), and the `profiles`
