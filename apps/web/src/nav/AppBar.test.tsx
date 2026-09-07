@@ -153,6 +153,18 @@ describe("Menu contents", () => {
     expect(screen.getByText("Free while Barline is in early access. Nothing is stored about you unless you sign in.")).toBeTruthy();
   });
 
+  it("offers the roadmap, and marks it when it is the page you are on", () => {
+    const { unmount } = render(<AppBar here="library" />);
+    open();
+    const row = within(dialog()).getByRole("link", { name: "What we are building" });
+    expect(row.getAttribute("href")).toBe("#/roadmap");
+    expect(row.getAttribute("aria-current")).toBeNull();
+    unmount();
+    render(<AppBar here="roadmap" />);
+    open();
+    expect(within(dialog()).getByRole("link", { name: "What we are building" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("asks a signed-out drummer to sign in, and says why", () => {
     render(<AppBar here="library" />);
     open();

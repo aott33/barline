@@ -1,0 +1,210 @@
+import { useEffect } from "react";
+import { CHARTS } from "../charts";
+import { AppBar } from "../nav/AppBar";
+import { CheckIcon } from "../icons";
+import { LIBRARY_HREF } from "../route";
+
+/**
+ * The public roadmap at `#/roadmap`: what the app does today, what is being
+ * written now, what comes after it, and what is only an idea. Built from
+ * docs/releases.md, for someone who has never seen the repository.
+ *
+ * Two rules from that plan shape everything here. There are no dates, because
+ * one team shipping fast beats its own estimate half the time and misses it
+ * badly the other half; what replaces a date is the stated order plus one
+ * testable done condition per release, in a sentence a visitor can check by
+ * trying the app. And the internal work stays off the page: tests, tidying and
+ * anything that would describe a weakness out loud get the one plumbing line at
+ * the foot and nothing else.
+ *
+ * The four buckets are sections down the page, not columns. At 390 wide four
+ * columns can only be a horizontal scroller or four crushed strips, and this is
+ * read on a phone; from 760 up they pair off into two columns, in reading order.
+ */
+
+/** A bucket's state, which is also how an item is marked: a tick means it is in the app now. */
+export type BucketState = "shipped" | "building" | "next" | "later";
+
+export interface Bucket {
+  id: BucketState;
+  /** The column heading from the plan. */
+  heading: string;
+  /** The release this bucket is, in the app's own words. Early access carries no version number, by decision. */
+  release: string;
+  /** The one sentence that says this release is finished, on the release being written. Everything else carries none. */
+  done: string | null;
+  items: string[];
+}
+
+export const HONESTY =
+  "Made by a small team. Roughly this order, no dates, and it changes when we learn something.";
+
+export const GLANCE_LINE = "A tick means it is in the app now.";
+
+/**
+ * How many charts the library holds is a fact the page can read rather than a
+ * number to keep in step by hand: the catalogue grows in this very release, and
+ * a visitor can count. The token stands in the copy so the fingerprint below
+ * covers the sentence and not the count, which moves on its own.
+ */
+export const COUNT_TOKEN = "{charts}";
+export const fillCount = (line: string, count: number): string => line.replace(COUNT_TOKEN, String(count));
+
+export const BUCKETS: Bucket[] = [
+  {
+    id: "shipped",
+    heading: "Shipped",
+    release: "Early access",
+    done: null,
+    items: [
+      "Read proper drum notation on a phone.",
+      "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
+      "Answer three questions and get something to practise.",
+      "Write your own beat on your phone.",
+      `${COUNT_TOKEN} charts to play, at five levels.`,
+      "Sign in and your practice follows you to your other devices.",
+      "Signed out, everything still works.",
+    ],
+  },
+  {
+    id: "building",
+    heading: "Building now",
+    release: "1.0 Hand it over",
+    done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
+    items: [
+      "Send a chart with one link, at the right tempo and with the right bars looped.",
+      "Name a chart when you save it.",
+      "A line from your teacher on the chart.",
+      "Triplets, ghost notes, flams and cross-stick in the editor.",
+      "Other time signatures, repeats, and editing a chart you already have.",
+      "Beginner charts open with the counts and the drum names showing.",
+      "Once you have opened it, it works in a garage with no signal.",
+      "The first beat everyone learns, as its own chart.",
+      "An eight bar phrase with a fill in bars 4 and 8.",
+      "More charts at the first level, especially fills.",
+    ],
+  },
+  {
+    id: "next",
+    heading: "Next",
+    release: "1.1 Practice that counts",
+    done: null,
+    items: [
+      "See what you have practised and when, without opening each chart.",
+      "Log a session in one tap, for the practice you did away from the app.",
+      "A practice timer, with a target in minutes.",
+      "A year of your practice on one page, a square a day, warmer the more you did.",
+      "An order to work through when you are starting out.",
+      "Sign in with Google.",
+      "Every chart says where it is saved.",
+      "Tap a word like ghost note and read what it means.",
+    ],
+  },
+  {
+    id: "later",
+    heading: "Later, not promised",
+    release: "No order yet",
+    done: null,
+    items: [
+      "Take a photo of a paper sheet and get a chart you can play.",
+      "Record a pass from the phone and listen back.",
+      "A chart you can print.",
+      "A second kit to play the charts through.",
+      "Charts grouped by student or by lesson.",
+    ],
+  },
+];
+
+/**
+ * The day this page's words last changed, and a fingerprint of those words.
+ *
+ * The failure mode of a roadmap is a stamp nobody remembers to touch, so the
+ * two are checked against each other in the tests: change a line of copy above
+ * and the fingerprint no longer matches, the suite fails, and the only way past
+ * it is to set both. A build date would move on every deploy and say nothing;
+ * this moves when, and only when, the page says something new.
+ */
+export const LAST_UPDATED = "2026-09-07";
+export const COPY_FINGERPRINT = "4e826bd0";
+
+/** Every word this page renders, in one place, so the fingerprint covers all of it. */
+export function pageCopy(): string[] {
+  return [
+    HONESTY,
+    GLANCE_LINE,
+    ...BUCKETS.flatMap((b) => [b.heading, b.release, b.done ?? "", ...b.items]),
+  ];
+}
+
+/** FNV-1a over the copy, as eight hex digits. Small, stable across machines, and no dependency. */
+export function copyFingerprint(copy: string[] = pageCopy()): string {
+  const text = copy.join(" ");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-09-07" as "7 September 2026". Written out rather than left to the browser's locale, so every visitor reads the same words. */
+export function formatStamp(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const month = MONTHS[(m ?? 1) - 1];
+  return month ? `${d} ${month} ${y}` : iso;
+}
+
+/** The whole page. No state, no network, nothing loaded from anywhere. */
+export function Roadmap({ chartCount = CHARTS.length }: { chartCount?: number } = {}) {
+  useEffect(() => { document.title = "What we are building · Barline"; }, []);
+
+  return (
+    <main className="screen roadmap">
+      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="roadmap" />
+      <header className="roadmap__head">
+        <h1 className="roadmap__title">What we are building</h1>
+        <p className="roadmap__honesty">{HONESTY}</p>
+        <p className="roadmap__note muted">{GLANCE_LINE}</p>
+      </header>
+
+      <div className="roadmap__buckets">
+        {BUCKETS.map((bucket) => <BucketSection key={bucket.id} bucket={bucket} chartCount={chartCount} />)}
+      </div>
+
+      <footer className="roadmap__foot muted">
+        <p className="roadmap__stamp">Last updated {formatStamp(LAST_UPDATED)}</p>
+      </footer>
+    </main>
+  );
+}
+
+function BucketSection({ bucket, chartCount }: { bucket: Bucket; chartCount: number }) {
+  const titleId = `roadmap-${bucket.id}`;
+  return (
+    <section className={`roadmap__bucket roadmap__bucket--${bucket.id}`} aria-labelledby={titleId}>
+      <h2 id={titleId} className="roadmap__bucket-title">{bucket.heading}</h2>
+      <p className="roadmap__release">{bucket.release}</p>
+      {bucket.done && <p className="roadmap__done">{bucket.done}</p>}
+      <ul className="roadmap__items">
+        {bucket.items.map((item) => <Item key={item} state={bucket.id} text={fillCount(item, chartCount)} />)}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * One line of work. The mark is the whole distinction between shipped and the
+ * rest: a tick you can go and verify, an open ring for the release being
+ * written, a faint ring for the one after it, a dot for an idea. No bar and no
+ * percentage, because neither would be a number anyone could stand behind.
+ */
+function Item({ state, text }: { state: BucketState; text: string }) {
+  return (
+    <li className="roadmap__item">
+      <span className={`roadmap__mark roadmap__mark--${state}`} aria-hidden="true">{state === "shipped" && <CheckIcon />}</span>
+      <span className="roadmap__item-text">{text}</span>
+    </li>
+  );
+}

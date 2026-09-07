@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, FINDER_HREF, MY_CHARTS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, FINDER_HREF, MY_CHARTS_HREF, ROADMAP_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
 import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
@@ -54,6 +54,15 @@ describe("parseRoute", () => {
     expect(ACCOUNT_HREF).toBe("#/account");
     expect(parseRoute(ACCOUNT_HREF)).toEqual({ screen: "account" });
     expect(parseRoute("#/account/")).toEqual({ screen: "account" });
+  });
+
+  it("parses the roadmap, with or without a trailing slash, and nothing under it", () => {
+    expect(ROADMAP_HREF).toBe("#/roadmap");
+    expect(parseRoute(ROADMAP_HREF)).toEqual({ screen: "roadmap" });
+    expect(parseRoute("#/roadmap/")).toEqual({ screen: "roadmap" });
+    expect(parseRoute("#/roadmaps")).toEqual({ screen: "library" });
+    expect(parseRoute("#/roadmap/1.0")).toEqual({ screen: "library" });
+    expect(parseRoute("#/road")).toEqual({ screen: "library" });
   });
 
   it("parses the practice finder: one screen at #/find", () => {

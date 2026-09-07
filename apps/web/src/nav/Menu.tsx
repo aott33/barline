@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, ROADMAP_HREF } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { syncLine } from "../screens/syncLine";
-import { ChevronRightIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon } from "../icons";
+import { ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
-export type MenuHere = "library" | "finder" | "myCharts" | "about";
+export type MenuHere = "library" | "finder" | "myCharts" | "about" | "roadmap";
 
 /** The iOS wording, for a phone with no install event of its own. */
 export const SHARE_LINE = "Tap Share, then Add to Home Screen.";
@@ -72,6 +72,7 @@ export function Menu({ account, here, onClose }: { account: AccountState; here?:
             <Row href={FINDER_HREF} icon={<HelpIcon />} label="Help me choose" current={here === "finder"} />
             <Row href={MY_CHARTS_HREF} icon={<MyChartsIcon />} label="My charts" current={here === "myCharts"} />
             <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Barline" current={here === "about"} />
+            <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <HomeScreenRow />
           </ul>
         </div>

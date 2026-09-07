@@ -1,0 +1,393 @@
+# Barline releases
+
+The plan of record for what ships when, and the source the public roadmap page is
+built from. Every open item in `docs/backlog.md` is assigned here to exactly one
+release and one category, or to the Cut list. Proposed by the product-owner agent
+on 7 September 2026 and accepted by the owner the same day.
+
+Section 7 is the one to read before touching the public page: it says which items
+appear, which are reworded, and which must never appear at all.
+
+---
+
+## 1. The ruling on V1
+
+**The reviewer is right, and I would sharpen it.** A version number that a drummer
+cannot feel is just a build number. "We did a security review and added a second
+sign-in button" is not something a teacher would notice on a Tuesday; "you write
+the beat at the lesson and the student has it before they get home" is. So V1 is
+the release where the lesson loop closes. But sharing alone does not close it: a
+chart that arrives called "New chart", with no line saying what to do with it,
+written in the only two note values the editor can currently write, is half a
+handover. V1 is therefore the release where a teacher can **write** what they
+actually teach, **name** it, **say what to do with it**, and **hand it over**, and
+the student can open it, read it and play it with no account and no signal. The
+security review, the hosting tier and the promise behind "free during early
+access" are gates on that release, not its content. Google sign in is a second
+door into a room a learner can already walk into with a six digit code, and it
+waits for the release that is about not losing your work.
+
+The owner's V0 to V1 framing is right about one thing and I am keeping it: what is
+live now is not 1.0, and should not be called it.
+
+**The versions, in full. Three named releases and one horizon list.**
+
+| Name | What it is | State |
+|---|---|---|
+| **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practise, keep your own charts, sign in and have it follow you | Shipped |
+| **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Building now |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Next |
+| **Later** | Named, not promised, no order yet | Later |
+
+Four buckets is as few as this work honestly needs. Two would force the practice
+work into 1.0 and make 1.0 never ship; five would mean naming a release for
+plumbing.
+
+---
+
+## 2. Categories
+
+Six, in a drummer's words. Every item carries exactly one.
+
+1. **Write a beat** (the editor)
+2. **Hand it to someone** (sharing, links, signing in, where a chart lives)
+3. **Charts to play** (the catalogue)
+4. **Practice that counts** (history and the week)
+5. **Reading it at the kit** (what the page shows, and whether it opens with no signal)
+6. **Under the hood** (security, hosting, tests, tidying; mostly not for the public page, see section 6)
+
+---
+
+## 3. Every open item assigned
+
+Cut after this plan was written: **M3-45 tempo ramp**, on the owner's call on 7
+September 2026. Not useful at the moment, and it goes back on the list if it comes
+up in practice. It was inherited from the product spec rather than asked for, and
+the framing that reached the roadmap was something the app cannot do: a pass is the
+transport wrapping round, not the drummer playing.
+
+### 1.0 Hand it over
+
+**Write a beat**
+- M3-13 Ask for a chart title once, on the first save
+- M3-10 What Save does in the editor
+- M3-14 A teacher's line of instruction on a chart
+- M3-5 Editor, second cut: meters, repeats, open an existing chart, copy a catalogue chart
+- M3-17 Triplets and the beginner marks in the editor
+
+**Hand it to someone**
+- M3-6 Share a chart with one link
+- M3-16 A share link carries the tempo and the loop
+- M3-21 My charts says where a chart lives
+
+**Charts to play**
+- M3-23 The money beat, level 1, on its own
+- M3-24 An eight-bar phrase with a fill in bars 4 and 8
+- M3-25 The teacher's lesson sheet is a groove, not an exercise
+- M3-26 Catalogue batch 4: depth at level 1, especially fills
+
+**Reading it at the kit**
+- M3-18 Beginner charts open the way the reference render looks
+- M3-44 The app opens with no network
+
+**Under the hood**
+- M3-39 Security review, scoped to everything since the last one (GATE)
+- M3-42 The Supabase tier (GATE)
+- M3-47 Decide what free during early access means, in writing (GATE)
+- M3-28 A write the account will never accept is dropped, not retried forever (GATE)
+- M3-41 A body size cap before validation on the API
+- M3-31 A sign-in link renders the app even when the account service is slow
+- M3-36 A chart that stops validating does not vanish in silence
+- M3-29 The client checks a chart against the schema, not a shape guess
+- M3-34 Every fixture engraves at three widths
+- M3-43 Bring the backlog and the changelog up to date with what shipped
+
+### 1.1 Practice that counts
+
+**Practice that counts**
+- M3-20 Your practice across every chart, one screen
+- M3-19 I practised this today, one tap
+- M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all)
+- M3-50 A year of practice on one page, a square a day (the coach rules first: it contradicts the no streaks, no graphs position already stated)
+
+**Hand it to someone**
+- M3-22 One offer to sign in, once there is something worth keeping
+- M2-32 Sign in with Google
+- M3-40 Decide the Supabase auth flow before Google sign in is enabled (GATE on M2-32)
+
+**Write a beat**
+- M3-9 Tag your own charts, by asking almost nothing
+
+**Charts to play**
+- M3-27 An ordered first month, not a curated list
+- M3-48 Tap a word you do not know and read what it means
+
+**Under the hood**
+- M3-30 CI fails when the schema, the TypeScript types and the Pydantic models drift apart
+- M3-32 Split settings.ts into one file per store
+- M3-33 A small browser suite for the measurements jsdom cannot make
+- M3-35 The adapter's error mapping is tested against real PostgREST replies
+- M3-37 A linter for TypeScript
+- M3-38 A check that the deployed database is at the migration the code expects
+- M3-46 Bring the drum-coach's memory file up to date
+
+### Later
+
+- M3-7 Photo import spike (Write a beat). Condition before it starts, from the product review: the teacher says that retyping sheets is what slows them down, and there is a cost cap and a go line. It cannot deliver anything to a student, so it does not compete with a release that can.
+- M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
+
+### Cut
+
+- **M2-1 Postgres schema from the catalogue schema doc.** Delivered under the Supabase plan. Superseded with an unticked box, so it reads as open work when it is not. Tick it and close it.
+- **M2-2 Accounts with email magic link.** Same: shipped as M2-20. Close the box.
+- **M2-37 Teacher's picks.** Replaced by M3-27. A beginner handed a library this size does not need a badge on some of them, they need an order with a next at the end of each chart. Do not build both.
+- **M2-39 Public user count.** A migration, a trigger, a security definer function and a threshold constant, to render a line that shows nothing under fifty users. With one teacher's class it may never render at all. The landing page is not a reason to build database plumbing.
+
+Two related cuts that are not top level ids, recorded so they are not rediscovered
+as gaps: the `profiles` table named inside M2-17 is dropped on purpose (the email
+lives in auth and no screen shows a name), and the three trailing drum-coach
+wording passes inside M2-21, M2-24 and M2-27 are folded into the copy pass that
+comes with M3-13 and M3-14 rather than carried as three fragments nobody will
+schedule.
+
+---
+
+## 4. The three releases in detail
+
+### Early access (shipped)
+
+**What a drummer can do:** read proper drum notation on a phone, loop the bar they
+cannot play, slow it down, count out loud with it, find something to practise by
+answering three questions, write their own beat, and sign in so their loops,
+tempos, favourites and practice days follow them to the next device. 39 charts
+in the library, 37 of them the catalogue.
+
+**Not included, and this is the whole reason 1.0 exists:** there is no way to give
+a chart to another person.
+
+### 1.0 Hand it over
+
+**One line:** your teacher writes the beat at the lesson, names it, writes what to
+do with it, and sends you a link that opens with the right tempo and the right
+bars looped, on your phone, in a garage with no signal.
+
+**The three items that are the point:**
+- **M3-6 Share a chart with one link.** Without this there is no release. A
+  catalogue chart already opens from a link in a fresh browser; a chart a teacher
+  wrote does not leave their account.
+- **M3-13 Ask for a chart title once.** Three charts from one lesson are three
+  rows reading "New chart". A chart with no name is a note to self, not a handover.
+- **M3-17 Triplets and the beginner marks in the editor.** Month two is currently
+  unwritable: no shuffle, no one drop, no first ghost note, no waltz. A teacher
+  using the app for half of what they teach and paper for the rest soon uses paper.
+
+**Riding along:** M3-10, M3-14, M3-5, M3-16, M3-21, the four catalogue items, the
+two reading items, and the ten under the hood items. Every one of them is here
+because a stranger is about to open a chart cold: the beginner defaults (M3-18),
+the app opening with no signal (M3-44), a shelf deep enough to hold a beginner for
+more than a week (M3-26), and a chart that never disappears without a word (M3-36).
+
+**Start with:** M3-13 and M3-10 together (one decision, one small change), then
+M3-6, then M3-5 and M3-17.
+
+**1.0 does NOT include:**
+- Google sign in, or any second sign in method. The six digit code works.
+- A teacher account, a class list, a student roster or any view of another person's
+  practice. Sharing is a link, not a relationship.
+- A week view of practice, or one tap practice logging. Both 1.1.
+- Photo import of a paper sheet.
+- Payment of any kind, or a free tier limit applied to anybody.
+- Path routes, pre-rendered pages or anything aimed at search engines.
+
+**Known risks:** 1.0 is the biggest release on this page and everything after it is
+smaller, which is what makes it 1.0. The editor pair (M3-5 and M3-17) is the part
+most likely to run long, and it is the only place I would cut: if 1.0 slips, M3-17
+moves to 1.1 and 1.0 ships with a teacher able to hand over first month material
+only. M3-6 and M3-13 never move. The second risk is that the security review
+(M3-39) finds work, which is why it starts early in the release and not the week
+before it ships.
+
+### 1.1 Practice that counts
+
+**One line:** you can see your whole week on one screen, and count the practice you
+did with the phone on the music stand and Play never pressed.
+
+**The two items that are the point:**
+- **M3-20 Your practice across every chart, one screen.** A teacher reconstructing a
+  student's week by opening charts one at a time is spending lesson time on
+  admin. The rows already exist and are already summed across devices.
+- **M3-19 I practised this today, one tap.** Most beginner practice happens on an
+  acoustic kit with the phone as a music stand, and today all of it counts as zero.
+
+**Riding along:** M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27,
+and the seven under the hood items that are the tidying 1.0 will have earned.
+
+**1.1 does NOT include:**
+- Streaks, graphs, badges or scores. The practice screen's plain list is the
+  standard and it stays. One challenge to this is open: M3-50 proposes a year of
+  practice as a grid of squares, which is a streak device by any other name. The
+  coach rules on it before it is built, and the plain list stands until they do.
+- Recording yourself from the phone microphone. Real project, storage and privacy
+  attached, not a feature to bolt on here.
+- Routines, that is a string of charts played through in order. It shares a
+  mechanism with M3-27 and can follow it later.
+- Any e-kit input or hit scoring.
+
+**Known risks:** M3-19 and the pass counter can disagree, so the week view has to
+show a hand logged day and a played day without one contradicting the other. That
+is a wording decision for the drum-coach before the screen is built. M2-32 must not
+start before M3-40 is answered.
+
+### Later
+
+Named so they are not forgotten and not promised: photo import of a paper sheet
+(M3-7) and organic reach (M3-x). Also sitting here without backlog ids, from the
+teaching review: recording a pass from the phone, a printable PDF, a second sampled
+kit, and grouping charts by student or lesson. The practice timer moved out of this
+list into 1.1 on 7 September 2026. None of these should be filed as stories until 1.1 ships.
+
+---
+
+## 5. What is already true but unnamed
+
+The live app has no version label anywhere, and the honest retrospective label is
+one word, not a series: **Early access**. Everything from the first engraved staff
+to the finder is one continuous thing that only one small group of people has used.
+
+**Do not retrofit version numbers to the past.** Carving M1, M2 and M3 into 0.1,
+0.2 and 0.3 would be invented tidiness: a version number is a promise made to the
+people who were there, and for those builds nobody was. The dated changelog at the
+foot of `docs/backlog.md` is already the honest history, written in sentences a
+drummer can read, and it is better than a number would be. On the roadmap page the
+shipped column should carry those sentences and not ids or versions: "read a chart
+and loop the bar you cannot play", "write a beat on your phone in six taps",
+"sign in and your loops, tempos and practice follow you".
+
+One thing worth adding, which is not tidiness: put the label in the app. A line in
+the menu footer reading "Early access, updated 7 September 2026" costs nothing and
+means a student reporting a problem can say which app they have. It also gives 1.0
+something to be the successor of, which is the only real argument for naming the
+present at all.
+
+---
+
+## 6. The gates
+
+A gate is not a feature. It is a condition that has to be true before a release is
+allowed out, and it does not appear as a card a visitor can look forward to. Named
+here because a gate that is not named gets skipped.
+
+**Gates on 1.0**
+
+- **M3-39 Security review, second pass.** 1.0 is the release where a document one
+  person wrote is opened by another person, so the sharing path is new attack
+  surface on top of five things that widened since the last review: a second public
+  origin holding the service role key, an unauthenticated and unbounded validate
+  endpoint, user written documents rendered through the engraver, a file import
+  path, and a larger public surface. The scope list is already written in the
+  technical review. Do not start cold, and do not leave it until the last week.
+- **M3-42 The Supabase tier.** This was M2-16's own stated condition and it has
+  arrived. A paused free project is a student who signs in and finds nothing, and
+  no story anywhere describes what the app shows in that state. 1.0 invites a class
+  of students onto their own history; do not do that on a plan that sleeps.
+- **M3-47 Decide what free during early access means, in writing.** The sentence is
+  already live on the landing page and in the menu with nothing behind it. 1.0 is
+  when the number of people that promise binds stops being one. Decide which
+  features, for how long, and what happens to a student's practice history if a
+  paid tier arrives, while it is cheap to decide. Note the spec's free tier limits
+  (15 charts, 5 imports, 7 days of history) have already leaked into shipped code
+  as a comment; capping a teacher's own students later is the worst available first
+  impression.
+- **M3-28 A permanent refusal is dropped and reported, not retried forever.** Filed
+  as a finding, behaves like a gate: an account at its row cap blocks its own queue
+  permanently and silently, while showing an ordinary waiting state. 1.0's promise
+  is that what you write reaches the other person's phone.
+
+**Gate on 1.1**
+
+- **M3-40 Decide the Supabase auth flow before Google sign in is enabled.** The
+  client is on the implicit flow, which puts tokens in the URL fragment. Today the
+  device binding on the emailed link mitigates it; an external provider's redirect
+  will not pass through that binding. This is a decision taken before M2-32, not
+  after, and it touches the existing link path too. Decider: the owner, on the
+  tech-lead's recommendation, inside the M3-39 review rather than as a separate
+  sitting.
+
+**Decisions that block nothing and should still be written down:** who the first
+users are and roughly how many (it is what settles M2-39), and the `profiles`
+table being dropped on purpose. Decider on both: the owner.
+
+---
+
+## 7. What should not be on a public page at all
+
+**Belongs on the page as it stands, in a drummer's words already**
+
+M3-6, M3-13, M3-14, M3-16, M3-17, M3-5, M3-23, M3-24, M3-26, M3-27, M3-19, M3-20,
+M3-48, M2-32. These are already written as things a person can do and need no
+translation.
+
+**Belongs on the page, reworded**
+
+- M3-18 becomes "beginner charts open with the counts and the drum names showing".
+- M3-44 becomes "the app opens and plays with no signal".
+- M3-21 and M3-22 become one line: "every chart says where it is saved, and the app
+  offers to keep it for you before you can lose it".
+- M3-25 becomes part of the catalogue line, not a card of its own. Nobody outside
+  the repository knows what a kind tag is.
+- M3-36 and M3-31 become one trust line: "your charts do not disappear, and the app
+  opens even when something we depend on is slow".
+- M3-39 and M3-42 appear as one short line under a heading like Trust: "before we
+  invite more students, an independent security pass and paid hosting for your
+  practice history". Name that the review happens. Never name what it is reviewing.
+- M3-47 does not belong on the roadmap at all, it belongs on a short pricing note
+  linked from it, because it is an answer rather than a plan.
+
+**Should not appear anywhere public**
+
+M3-28, M3-29, M3-30, M3-32, M3-33, M3-34, M3-35, M3-37, M3-38, M3-41, M3-43,
+M3-46, M3-x, and M2-39 (cut anyway). Splitting a 1215 line file, adding a linter,
+a CI drift check and golden renders are the price of the work, not the work; a
+visitor reading them learns that the team talks to itself in public. M3-41 is the
+important one on that list: a public card saying "add a size cap to the
+unauthenticated validate endpoint" is a description of how to attack the service.
+It ships silently.
+
+**One line for the whole category is enough:** "Some of what we build is
+plumbing: tests, tidying, and keeping the app fast and safe. It does not get cards
+on this page."
+
+---
+
+## 8. Dates
+
+**No dates on the page.** A small team shipping fast will beat its own estimate
+half the time and miss it badly the other half, and a public roadmap is read as a
+promise by exactly the people you least want to disappoint, which here is one
+teacher and their students. The page says outright that the order and the list can
+change, which is the same admission a date would quietly break.
+
+**What replaces them, so the page does not read as vague:**
+
+1. **Order, stated as fact.** Four columns: Shipped, Building now, Next, Later, not
+   promised. A visitor learns the sequence, which is the thing they actually want
+   to know, and the sequence is true.
+2. **A done condition per release, in one testable sentence.** "1.0 is done when a
+   teacher can write a chart, name it, and send a link a student can open with the
+   tempo and the loop already set." A visitor can check that themselves by trying
+   it. That is stronger than a month, because a date tells you when to look and a
+   condition tells you what you are looking for.
+3. **A last updated date on the page, and only that one date.** Beside a link to
+   the changelog, which is dated per shipped thing and always has been. A page
+   updated last week is not vague; a page with an untouched date from four months
+   ago is, which is the real argument for keeping the page short enough to update.
+4. **One sentence of honesty at the top.** The owner chose the wording on 7
+   September 2026, and the page carries it: "Barline is made by a small team. We
+   will do our best to ship what is on this page, but it is not a promise: we
+   change the order, and the list itself, when we think that is the right call.
+   This page changes when something ships, not on a schedule." The earlier draft
+   said one drummer; the site speaks as a team, and this file follows the site.
+
+The only place a date is worth writing is the one the owner controls completely:
+the day early access ends, once M3-47 has been decided. That is a promise about a
+promise, and it should be on the pricing note rather than the roadmap.

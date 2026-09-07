@@ -12,6 +12,11 @@ import { useEffect, useState } from "react";
  * the screen replaces the hash with `#/find` on arrival. Someone's bookmark
  * keeps working and Back does not bounce between the two hashes.
  *
+ * `#/roadmap` is the public roadmap: what is in the app, what is being
+ * written now, what comes after it, and what is only an idea. It is a page
+ * about the app rather than a screen of it, so it sits beside `#/about` and is
+ * reachable from the menu and from the foot of the landing page.
+ *
  * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
  * to practise and a phone has room for one library. The route only says where
@@ -23,6 +28,7 @@ import { useEffect, useState } from "react";
 export type Route =
   | { screen: "library"; focus?: "mine" }
   | { screen: "about" }
+  | { screen: "roadmap" }
   | { screen: "chart"; id: string }
   | { screen: "practice"; id: string }
   | { screen: "edit"; id: string }
@@ -32,6 +38,7 @@ export type Route =
 export const LIBRARY_HREF = "#/";
 export const MY_CHARTS_HREF = "#/my-charts";
 export const ABOUT_HREF = "#/about";
+export const ROADMAP_HREF = "#/roadmap";
 export const ACCOUNT_HREF = "#/account";
 export const FINDER_HREF = "#/find";
 export const chartHref = (id: string) => `#/chart/${encodeURIComponent(id)}`;
@@ -41,6 +48,7 @@ export const editHref = (id: string) => `${chartHref(id)}/edit`;
 const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit)?\/?$/;
 const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
+const ROADMAP = /^\/roadmap\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
 /** `#/find`, and the four routes the wizard used, which are aliases for it now. */
 const FIND = /^\/find(\/[^/?#]*)?\/?$/;
@@ -49,6 +57,7 @@ export function parseRoute(hash: string): Route {
   const path = hash.replace(/^#/, "");
   if (ACCOUNT.test(path)) return { screen: "account" };
   if (ABOUT.test(path)) return { screen: "about" };
+  if (ROADMAP.test(path)) return { screen: "roadmap" };
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
   if (FIND.test(path)) return { screen: "finder" };
   const m = CHART.exec(path);

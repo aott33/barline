@@ -40,6 +40,12 @@ describe("Landing copy", () => {
     expect(document.title).toBe("Barline");
   });
 
+  it("points at the roadmap from the footer, where a first-time visitor can reach it", () => {
+    render(<Landing onOpen={() => {}} />);
+    const foot = document.querySelector<HTMLElement>(".landing__foot")!;
+    expect(within(foot).getByRole("link", { name: "What we are building" }).getAttribute("href")).toBe("#/roadmap");
+  });
+
   it("has no input element, no image file and no em dash", () => {
     const { container } = render(<Landing onOpen={() => {}} />);
     expect(container.querySelectorAll("input, textarea, select").length).toBe(0);

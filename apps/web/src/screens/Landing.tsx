@@ -7,7 +7,7 @@ import { ShapeEl } from "../chart/ShapeEl";
 import { PlayIcon, StopIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { useTransport, type PlayheadFrame } from "../playback";
-import { ACCOUNT_HREF, LIBRARY_HREF } from "../route";
+import { ACCOUNT_HREF, LIBRARY_HREF, ROADMAP_HREF } from "../route";
 import { safeStorage } from "../settings";
 import { HomeScreenHint } from "./HomeScreenHint";
 
@@ -83,6 +83,7 @@ export function Landing({ back = false, onOpen }: LandingProps) {
       <footer className="landing__foot muted">
         <p>Nothing is stored about you unless you sign in. No analytics, no tracking.</p>
         <a href={ACCOUNT_HREF}>Account and privacy</a>
+        <a href={ROADMAP_HREF}>What we are building</a>
       </footer>
     </main>
   );
