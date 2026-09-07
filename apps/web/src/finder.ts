@@ -111,7 +111,7 @@ export function chartDrums(chart: Chart): Set<string> {
 }
 
 /**
- * The toggle on the results, for someone practising on a rubber pad: hands
+ * The toggle on the results, for someone practicing on a rubber pad: hands
  * only, and nothing but the snare sounds. No `kind`, because a hands-only
  * reading study is fine on a pad and is not a rudiment. Cross-stick and
  * rimshot are articulations on the snare, so they pass.
@@ -133,7 +133,7 @@ export interface FinderRanking {
   charts: Chart[];
   /** How many charts at the head of the list matched the genre answer, so the screen knows where the divider goes. 0 when no genre was chosen or none matched. */
   genreMatches: number;
-  /** The question ids set aside to leave something to practise, in the order they were dropped: genre first, then focus, then level. */
+  /** The question ids set aside to leave something to practice, in the order they were dropped: genre first, then focus, then level. */
   dropped: string[];
 }
 

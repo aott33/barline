@@ -25,7 +25,7 @@ export const STRUCTURED_DATA = {
   "@type": "WebApplication",
   name: "Barline",
   url: "https://barline.io/",
-  description: "Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.",
+  description: "Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
   applicationCategory: "EducationalApplication",
   operatingSystem: "Any",
   offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
@@ -60,7 +60,7 @@ export function Landing({ back = false, onOpen }: LandingProps) {
         <h1 className="landing__title">Barline</h1>
       </header>
       <Hero chart={chart} />
-      <p className="landing__lead">Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.</p>
+      <p className="landing__lead">Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.</p>
       <div>
         <button type="button" className="btn btn--primary landing__open" onClick={onOpen}>Open Barline</button>
       </div>

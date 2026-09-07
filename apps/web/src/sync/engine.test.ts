@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { StorageLike } from "../settings";
 import { newChartDocument } from "../myCharts";
 import type { ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord, PrivateChartRecord, SyncSnapshot } from "./backend";
+import { httpErrorKind } from "./backend";
 import { BACKOFF_BASE_MS, BACKOFF_CAP_MS, OUTBOX_KEY, backoffDelay, batches, chartEntries, compare, coversPracticeDay, dropStale, enqueue, entriesFor, entryKey, failurePlan, quarantined, readChartCursors, readOutbox, readPracticeCursors, reconcile, reconcileCharts, reconcilePracticeDays, validateOutboxEntry, withoutEntries, withoutUser, writeOutbox, type Outbox, type OutboxEntry } from "./engine";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -390,5 +391,35 @@ describe("dropStale for own charts", () => {
     expect(keep.map((x) => (x.record as PrivateChartRecord).id)).toEqual([C2]);
     // Without a chart list nothing is covered, so a first sign-in still uploads what is queued.
     expect(dropStale(entries, empty).stale).toEqual([]);
+  });
+});
+
+describe("what an HTTP status means to the queue", () => {
+  it("drops the row cap's refusal instead of retrying it forever", () => {
+    // The trigger raises P0001, which PostgREST returns as 400. This used to read as
+    // "unknown", which waits and retries, so an account at its cap blocked its own
+    // queue permanently while the app showed an ordinary waiting state.
+    expect(httpErrorKind(400)).toBe("forbidden");
+    expect(failurePlan(httpErrorKind(400), false)).toBe("drop");
+  });
+
+  it("waits on a rate limit rather than losing the write", () => {
+    expect(httpErrorKind(429)).toBe("busy");
+    expect(failurePlan(httpErrorKind(429), false)).toBe("wait_error");
+    expect(failurePlan(httpErrorKind(408), false)).toBe("wait_error");
+  });
+
+  it("keeps the kinds the queue already relied on", () => {
+    expect(httpErrorKind(undefined)).toBe("offline");
+    expect(httpErrorKind(401)).toBe("unauthorized");
+    expect(httpErrorKind(403)).toBe("forbidden");
+    expect(httpErrorKind(500)).toBe("unknown");
+    expect(failurePlan(httpErrorKind(500), false)).toBe("wait_error");
+  });
+
+  it("drops the other refusals a chart write can earn", () => {
+    // An oversized body (413, the API's new cap), a chart that failed validation (422),
+    // and an id another account holds (409). None of them get better by being retried.
+    for (const status of [409, 413, 422, 404]) expect(httpErrorKind(status)).toBe("forbidden");
   });
 });

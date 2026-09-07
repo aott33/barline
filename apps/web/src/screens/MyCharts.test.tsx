@@ -42,7 +42,7 @@ describe("the Mine filter", () => {
   it("sits second in the filter row, before Favourites and the kinds, whether or not there is anything in it", () => {
     render(<Library charts={CHARTS} />);
     const labels = chips().getAllByRole("button").map((b) => b.textContent);
-    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practising"]);
+    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
     expect(labels.length).toBeGreaterThan(4); // then the catalogue's own kinds
     // A chip that came and went would make the row jump and hide the feature from the people who have not found it.
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");

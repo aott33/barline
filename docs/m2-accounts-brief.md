@@ -145,10 +145,10 @@ M2-28 Per-chart practice view.
 - [ ] No charts, graphs or streaks in this slice; a list is enough.
 - [ ] Drum-coach reviews the wording and confirms the view encourages tempo bumps, not pass chasing.
 
-M2-29 Practice history sync and Recently practised sort.
+M2-29 Practice history sync and Recently practiced sort.
 - As a teacher, I want my student's history to be on whichever device they open so that we can look at it together in the lesson.
 - [ ] Practice days are a record type in the queue, merged by the practice-day rule (larger counts, wider range, later last tempo); test covers two devices recording the same day offline then syncing.
-- [ ] The library gains a Recently practised sort driven by the latest practice day per chart, local or synced.
+- [ ] The library gains a Recently practiced sort driven by the latest practice day per chart, local or synced.
 - [ ] No 7 day cap is applied; a comment points at M4 billing for where the cap goes.
 
 ### Slice 5: private charts
@@ -163,7 +163,7 @@ M2-30 Private charts table, RLS and validated write.
 - [ ] RLS test: user A cannot read user B's private chart by id.
 
 M2-31 My charts in the library.
-- As a learner, I want my own charts beside the catalogue so that practising them uses the same loop and tempo tools.
+- As a learner, I want my own charts beside the catalogue so that practicing them uses the same loop and tempo tools.
 - [ ] A My charts section in the library lists the signed-in user's private charts; signed out, the section is absent.
 - [ ] Opening one renders and plays with the full practice dock; per-chart settings, favourites and practice history work on it because they key on chart id.
 - [ ] Private charts are cached locally after first open so they play offline.
@@ -171,7 +171,7 @@ M2-31 My charts in the library.
 
 ## What done looks like
 
-Sign in on a laptop, set a loop and tempo on a chart, favourite it, play ten passes. Sign in on a phone: the Continue card offers that chart with the same loop and tempo, the star is lit, the Practice sheet shows ten passes today. Turn the phone's network off and practise for ten minutes with no change in behaviour; turn it on and the passes appear on the laptop. Delete the account and no row for that user exists anywhere.
+Sign in on a laptop, set a loop and tempo on a chart, favourite it, play ten passes. Sign in on a phone: the Continue card offers that chart with the same loop and tempo, the star is lit, the Practice sheet shows ten passes today. Turn the phone's network off and practice for ten minutes with no change in behaviour; turn it on and the passes appear on the laptop. Delete the account and no row for that user exists anywhere.
 
 ## Known risks
 

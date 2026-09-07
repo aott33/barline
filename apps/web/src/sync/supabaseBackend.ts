@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { barlineApiUrl, supabaseEnv, type SupabaseEnv } from "../env";
 import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
 import { hasLinkSignIn, readPendingSignIn, type AuthBackend, type AuthUser, type LinkSignInResult } from "./auth";
-import { PULL_LIMIT, SyncError, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePrivateChartRecord } from "./records";
 
 /**
@@ -73,13 +73,12 @@ const fromIso = (s: unknown): number | null => {
   const ms = Date.parse(s);
   return Number.isFinite(ms) ? ms : null;
 };
-/** Network failures arrive with no HTTP status; RLS and auth failures arrive as 401 or 403. */
-function kindOf(status: number | undefined): SyncErrorKind {
-  if (!status) return "offline";
-  if (status === 401) return "unauthorized";
-  if (status === 403) return "forbidden";
-  return "unknown";
-}
+/**
+ * Network failures arrive with no HTTP status; RLS and auth failures arrive as
+ * 401 or 403; the row cap trigger raises P0001, which PostgREST returns as 400.
+ * That last one is why this delegates rather than keeping its own list.
+ */
+const kindOf = httpErrorKind;
 
 function unwrap<T>(reply: Reply<T>, what: string): T {
   if (reply.error) throw new SyncError(kindOf(reply.status), `${what}: ${reply.error.message}`, reply.status);
@@ -92,7 +91,18 @@ interface AuthFailure { message: string; status?: number; code?: string }
 
 function authError(error: AuthFailure, what: string, unauthorizedStatuses: readonly number[] = [401]): SyncError {
   const status = error.status || undefined;
-  const kind: SyncErrorKind = !status ? "offline" : unauthorizedStatuses.includes(status) ? "unauthorized" : status === 403 ? "forbidden" : "unknown";
+  // Supabase rate-limits code emails per address, roughly a minute apart, and answers 429.
+  // Without the busy kind that arrived as "unknown" and the screen told the drummer to check
+  // their email address, which was the one thing that was not wrong.
+  const kind: SyncErrorKind = !status
+    ? "offline"
+    : unauthorizedStatuses.includes(status)
+      ? "unauthorized"
+      : status === 403
+        ? "forbidden"
+        : httpErrorKind(status) === "busy"
+          ? "busy"
+          : "unknown";
   return new SyncError(kind, `${what}: ${error.message}`, status);
 }
 
@@ -115,15 +125,12 @@ export interface SupabaseServices {
 const REFRESH_DEAD_STATUSES: readonly number[] = [400, 401, 403];
 
 /**
- * The API's answer to a chart write, in the queue's terms: 401 refreshes,
- * any other 4xx is the device's own mistake (a chart the API refused, an id
- * another account holds, the cap) and is dropped and reported, 5xx waits.
+ * The API's answer to a chart write, in the queue's terms. The same rule as
+ * every other call: a chart the API refused, an id another account holds, the
+ * cap and an oversized body are all dropped and reported, while a rate limit
+ * waits instead of losing the write.
  */
-function apiErrorKind(status: number): SyncErrorKind {
-  if (status === 401) return "unauthorized";
-  if (status >= 400 && status < 500) return "forbidden";
-  return "unknown";
-}
+const apiErrorKind = httpErrorKind;
 
 /** The one line of an API error body worth showing: FastAPI's `detail`, a string or an object with a message. */
 async function apiErrorMessage(response: Response): Promise<string> {
@@ -171,7 +178,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
   const client = (): Promise<SupabaseClient> =>
     (clientPromise ??= import("@supabase/supabase-js").then((m) => {
       const c = m.createClient(env.url, env.anonKey, {
-        auth: { storageKey: AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" },
+        auth: { storageKey: AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
       });
       c.auth.onAuthStateChange((_event, session) => {
         if (!muted) emit(userOf(session?.user));
@@ -413,6 +420,17 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
    * signing this device into that account would hand its data to whoever
    * sent it. In that case the client is not created, no session exists, and
    * the caller shows one line. Never throws.
+   */
+  /**
+   * PKCE, so the link comes back with a `code` in the query rather than tokens
+   * in the fragment, and the exchange needs the verifier this device stored
+   * when it asked for the code. Creating the client is what performs the
+   * exchange, because `detectSessionInUrl` reads the URL on the way up; the
+   * `getSession` call is how we wait for it.
+   *
+   * A link opened on a device that never asked for it has no verifier and
+   * cannot complete, which is the same answer `readPendingSignIn` already
+   * gave. The device binding is now enforced by the flow as well as by us.
    */
   async function completeLinkSignIn(url: string): Promise<LinkSignInResult> {
     if (!hasLinkSignIn(url)) return "completed";

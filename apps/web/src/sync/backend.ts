@@ -58,7 +58,7 @@ export const PULL_LIMIT = 1000;
 export interface PullOptions {
   /**
    * Only practice days synced after this server time (milliseconds), so a
-   * device that pulls often is not sent every day ever practised each time.
+   * device that pulls often is not sent every day ever practiced each time.
    * Null or absent means all of them: the first pull after a sign-in. The
    * adapter widens the window a little (rows whose `synced_at` is up to a
    * minute before the cursor come back too), because `synced_at` is the
@@ -102,8 +102,33 @@ export interface SyncUser {
   email: string | null;
 }
 
-/** Why a call failed, in the terms the queue rules use: offline retries, 401 refreshes, 403 drops and reports. */
-export type SyncErrorKind = "offline" | "unauthorized" | "forbidden" | "signed_out" | "unknown";
+/** Why a call failed, in the terms the queue rules use: offline and busy retry, 401 refreshes, forbidden drops and reports. */
+export type SyncErrorKind = "offline" | "unauthorized" | "forbidden" | "busy" | "signed_out" | "unknown";
+
+/** Statuses that mean try again in a moment rather than never: a timeout and a rate limit. */
+const RETRYABLE_STATUSES: readonly number[] = [408, 429];
+
+/**
+ * The one rule turning an HTTP status into a queue decision, shared by the
+ * Supabase adapter, the API path and the fake so they cannot drift apart.
+ * They did drift once: the chart path dropped any 4xx but 401 while the five
+ * database paths only knew 401 and 403, so the row cap trigger's 400 fell
+ * through to "retry forever" and an account at its cap blocked its own queue
+ * permanently while showing an ordinary waiting state.
+ *
+ * No status at all is the network, so offline. 401 is a token to refresh. A
+ * timeout or a rate limit is the server asking for a moment, so it waits and
+ * is never dropped, because dropping a rate-limited write loses it silently.
+ * Every other 4xx is this device's own mistake, which no amount of retrying
+ * will fix: dropped and reported. 5xx waits.
+ */
+export function httpErrorKind(status: number | undefined): SyncErrorKind {
+  if (!status) return "offline";
+  if (status === 401) return "unauthorized";
+  if (RETRYABLE_STATUSES.includes(status)) return "busy";
+  if (status >= 400 && status < 500) return "forbidden";
+  return "unknown";
+}
 
 export class SyncError extends Error {
   constructor(public readonly kind: SyncErrorKind, message: string, public readonly status?: number) {

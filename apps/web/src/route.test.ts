@@ -46,7 +46,7 @@ describe("parseRoute", () => {
     expect(parseRoute(practiceHref("abc"))).toEqual({ screen: "practice", id: "abc" });
     expect(parseRoute("#/chart/abc/practice/")).toEqual({ screen: "practice", id: "abc" });
     expect(parseRoute(practiceHref("beats (lesson 1)"))).toEqual({ screen: "practice", id: "beats (lesson 1)" });
-    expect(parseRoute("#/chart/abc/practise")).toEqual({ screen: "library" });
+    expect(parseRoute("#/chart/abc/practicing")).toEqual({ screen: "library" });
     expect(parseRoute("#/chart//practice")).toEqual({ screen: "library" });
   });
 

@@ -7,7 +7,7 @@ Draft for the owner, written to the decisions already made. Stories go into docs
 - Page title and wordmark (h1): `Barline`
 - Hero caption: `Beat 1 from the teacher's lesson sheet.` Accessible name adds `, quarter note equals 80`
 - Hero controls (live only): `Play`, `Stop`
-- The sentence: `Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.`
+- The sentence: `Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.`
 - Point 1: `Charts a teacher would write` / `Proper drum notation: hands up, feet down, counts above the staff.`
 - Point 2: `Loop any bar or beat, with a real counting voice` / `Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.`
 - Point 3: `Practice follows you between devices` / `Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.`

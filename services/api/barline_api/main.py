@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from barline_api.chart.validate import schema_path, schema_validator, validate
 from barline_api.charts import router as charts_router
+from barline_api.limits import BodySizeLimitMiddleware, cap_issues
 from barline_api.settings import describe, settings
 
 log = logging.getLogger("barline_api")
@@ -54,6 +55,10 @@ app.add_middleware(
     max_age=600,
 )
 
+# Outside the CORS middleware, so an oversized body is refused before anything
+# else looks at it. Added last, which puts it first in the chain.
+app.add_middleware(BodySizeLimitMiddleware)
+
 app.include_router(charts_router)
 
 
@@ -64,6 +69,13 @@ def health() -> dict[str, str]:
 
 @app.post("/charts/validate")
 def validate_chart(doc: dict[str, Any]) -> dict[str, Any]:
-    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid. No token needed."""
+    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid. No token needed.
+
+    Needs no token, so both halves of the cost are bounded: the body by the
+    size middleware before this runs, the reply by `cap_issues`. `omitted`
+    says how many issues were left out rather than letting a short list read
+    as a nearly valid chart.
+    """
     issues = validate(doc)
-    return {"valid": not issues, "issues": [asdict(i) for i in issues]}
+    shown, omitted = cap_issues(issues)
+    return {"valid": not issues, "issues": [asdict(i) for i in shown], "omitted": omitted}

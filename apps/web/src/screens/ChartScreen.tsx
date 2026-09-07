@@ -217,7 +217,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           playing. A chart with no notes, which is every chart written in the editor, gets no card at all. */}
       {notes && (
         <section className="chart-notes" aria-labelledby="chart-notes-title">
-          <h2 id="chart-notes-title" className="chart-notes__title">How to practise this</h2>
+          <h2 id="chart-notes-title" className="chart-notes__title">How to practice this</h2>
           <p className="chart-notes__body">{notes}</p>
         </section>
       )}

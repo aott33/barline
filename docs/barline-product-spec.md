@@ -39,7 +39,7 @@ In:
 - Notation display options: two-voice or single-voice teaching style, beat counts above the staff (1 + 2 + 3 + 4 +), inline drum labels on the first staff
 - Mixer: independent click and kit volume, mute the kit (click only), mute individual voices, choice of kit sound (at least two kits at launch)
 - Catalogue: 60 to 80 original grooves and fills across six genres, vetted by a paid working drummer; beginner charts written in single-voice teaching style
-- Library: search and filter by tag taxonomy, sort by difficulty, favourites, recently practised
+- Library: search and filter by tag taxonomy, sort by difficulty, favourites, recently practiced
 - Practice finder: a short guided wizard for learners who don't know the vocabulary (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable) that maps answers to tag filters and explains the terms it picked
 - Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account
 - Accounts: email plus magic link

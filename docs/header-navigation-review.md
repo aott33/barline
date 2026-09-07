@@ -44,7 +44,7 @@ Contents now, in order:
 4. `Add to home screen`, only where the hint shows today.
 5. Footer, muted: `Free while Barline is in early access. Nothing is stored about you unless you sign in.`
 
-Later, as they ship: `Find something to practise`, `My charts`, `Teacher's picks`, `Settings` (the device options now in the dock sheet), `Help`. Sign out stays on the account screen.
+Later, as they ship: `Find something to practice`, `My charts`, `Teacher's picks`, `Settings` (the device options now in the dock sheet), `Help`. Sign out stays on the account screen.
 
 ### Mockups
 

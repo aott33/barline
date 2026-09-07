@@ -34,7 +34,7 @@ live now is not 1.0, and should not be called it.
 
 | Name | What it is | State |
 |---|---|---|
-| **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practise, keep your own charts, sign in and have it follow you | Shipped |
+| **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Building now |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Next |
 | **Later** | Named, not promised, no order yet | Later |
@@ -107,7 +107,7 @@ transport wrapping round, not the drummer playing.
 
 **Practice that counts**
 - M3-20 Your practice across every chart, one screen
-- M3-19 I practised this today, one tap
+- M3-19 I practiced this today, one tap
 - M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all)
 - M3-50 A year of practice on one page, a square a day (the coach rules first: it contradicts the no streaks, no graphs position already stated)
 
@@ -159,7 +159,7 @@ schedule.
 ### Early access (shipped)
 
 **What a drummer can do:** read proper drum notation on a phone, loop the bar they
-cannot play, slow it down, count out loud with it, find something to practise by
+cannot play, slow it down, count out loud with it, find something to practice by
 answering three questions, write their own beat, and sign in so their loops,
 tempos, favourites and practice days follow them to the next device. 39 charts
 in the library, 37 of them the catalogue.
@@ -218,7 +218,7 @@ did with the phone on the music stand and Play never pressed.
 - **M3-20 Your practice across every chart, one screen.** A teacher reconstructing a
   student's week by opening charts one at a time is spending lesson time on
   admin. The rows already exist and are already summed across devices.
-- **M3-19 I practised this today, one tap.** Most beginner practice happens on an
+- **M3-19 I practiced this today, one tap.** Most beginner practice happens on an
   acoustic kit with the phone as a music stand, and today all of it counts as zero.
 
 **Riding along:** M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27,
@@ -288,10 +288,16 @@ here because a gate that is not named gets skipped.
   endpoint, user written documents rendered through the engraver, a file import
   path, and a larger public surface. The scope list is already written in the
   technical review. Do not start cold, and do not leave it until the last week.
-- **M3-42 The Supabase tier.** This was M2-16's own stated condition and it has
-  arrived. A paused free project is a student who signs in and finds nothing, and
-  no story anywhere describes what the app shows in that state. 1.0 invites a class
-  of students onto their own history; do not do that on a plan that sleeps.
+- **M3-42 The Supabase tier. DEFERRED by the owner on 7 September, revisit
+  November 2026.** This was M2-16's own stated condition and it has arrived. A
+  paused free project is a student who signs in and finds nothing, and no story
+  anywhere describes what the app shows in that state. 1.0 invites a class of
+  students onto their own history; do not do that on a plan that sleeps. The owner
+  will test alone on Free for a couple of months and move to Pro after that, which
+  keeps this a gate on 1.0 rather than on today: the risk while it is deferred is
+  one person's own testing, not a class. Free pauses a project after one week of
+  inactivity and carries no backups; Pro is $25 a month. Capacity is not the
+  deciding factor at either tier.
 - **M3-47 What free during early access means. SETTLED 7 September 2026.** You pay
   to write, reading is free. The whole catalogue stays free for everyone, signed in
   or not; a free account writes a small number of its own charts; grandfathering is
@@ -311,13 +317,14 @@ here because a gate that is not named gets skipped.
 
 **Gate on 1.1**
 
-- **M3-40 Decide the Supabase auth flow before Google sign in is enabled.** The
-  client is on the implicit flow, which puts tokens in the URL fragment. Today the
-  device binding on the emailed link mitigates it; an external provider's redirect
-  will not pass through that binding. This is a decision taken before M2-32, not
-  after, and it touches the existing link path too. Decider: the owner, on the
-  tech-lead's recommendation, inside the M3-39 review rather than as a separate
-  sitting.
+- **M3-40 The Supabase auth flow. SETTLED 7 September 2026: PKCE.** The client was
+  on the implicit flow, which puts tokens in the URL fragment; an external
+  provider's redirect would not have passed through the emailed link's device
+  binding. Decided and shipped ahead of M2-32 and on its own, so a break in the
+  emailed link path is attributable. The exchange now needs a verifier the device
+  stored when it asked, so the device binding is enforced by the flow itself. One
+  thing still outstanding before Google: a real sign-in test on a preview, which
+  no test in the repo can stand in for.
 
 **Decisions that block nothing and should still be written down:** who the first
 users are and roughly how many (it is what settles M2-39), and the `profiles`

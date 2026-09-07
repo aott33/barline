@@ -39,12 +39,12 @@ describe("Library Continue card", () => {
     // At the written tempo the card would otherwise say the same number twice, so it says it once.
     expect(card.textContent!.match(/♩/g)).toHaveLength(1);
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
-    // 72 is not the chart's written tempo, so the card says the tempo it was practised at.
+    // 72 is not the chart's written tempo, so the card says the tempo it was practiced at.
     const looped = screen.getByRole("link", { name: /^Continue / });
-    const practised = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
-    expect(looped.querySelector(".continue__summary")!.textContent).toBe(practised);
-    expect(looped.getAttribute("aria-label")).toBe(`Continue ${chart.title}, ${practised}`);
-    // Two tempos now, and they are two different facts: the written one and the practised one.
+    const practiced = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
+    expect(looped.querySelector(".continue__summary")!.textContent).toBe(practiced);
+    expect(looped.getAttribute("aria-label")).toBe(`Continue ${chart.title}, ${practiced}`);
+    // Two tempos now, and they are two different facts: the written one and the practiced one.
     expect(looped.textContent!.match(/♩/g)).toHaveLength(2);
     expect(looped.textContent).toContain(`${chartMeta(chart).tempoGlyph} ${chartMeta(chart).bpm}`);
     act(() => { applyRemoteLastChart(localStorage, { chartId: other.id, updatedAt: 3 }); });
@@ -160,7 +160,7 @@ describe("Library favourites", () => {
   });
 });
 
-describe("Library order and the Practising chip", () => {
+describe("Library order and the Practicing chip", () => {
   const list = () => screen.getByRole("list");
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
   const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
@@ -173,37 +173,37 @@ describe("Library order and the Practising chip", () => {
     render(<Library charts={CHARTS} />);
     expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
     expect(titles().slice(0, 3)).toEqual([a.title, b.title, c.title]);
-    // Practising is a chip, not an order: the catalogue list is unmoved by a pass.
+    // Practicing is a chip, not an order: the catalogue list is unmoved by a pass.
     expect(within(screen.getByRole("group", { name: "Which charts" })).getAllByRole("button").map((el) => el.textContent).slice(0, 4))
-      .toEqual(["Catalogue", "Mine", "Favourites", "Practising"]);
+      .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
   });
 
-  it("shows the charts with practice history under Practising, most recent first, following new passes", () => {
+  it("shows the charts with practice history under Practicing, most recent first, following new passes", () => {
     const [a, b, c] = [CHARTS[0]!, CHARTS[1]!, CHARTS[2]!];
     recordPass(localStorage, b.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     recordPass(localStorage, c.id, { seconds: 6, bpm: 80, at: T0 + DAY }, () => T0);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practising"));
-    expect(chip("Practising").getAttribute("aria-pressed")).toBe("true");
-    // Only what has been practised, and only that: c yesterday, then b the day before.
+    fireEvent.click(chip("Practicing"));
+    expect(chip("Practicing").getAttribute("aria-pressed")).toBe("true");
+    // Only what has been practiced, and only that: c yesterday, then b the day before.
     expect(titles()).toEqual([c.title, b.title]);
-    expect(list().getAttribute("aria-label")).toBe("Practising");
+    expect(list().getAttribute("aria-label")).toBe("Practicing");
     // A pass played now, or a day that arrives from the account, moves that chart up while the library is open.
     act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * DAY }, () => T0); });
     expect(titles()).toEqual([a.title, c.title, b.title]);
     act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * DAY), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
     expect(titles()).toEqual([b.title, a.title, c.title]); // the latest day on any device counts
     // The search field still narrows what is on screen, and a query that matches nothing inside
-    // Practising falls through to the search empty state rather than the one about practising.
+    // Practicing falls through to the search empty state rather than the one about practicing.
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
     expect(document.querySelector(".empty")!.textContent).toContain('No charts match "nothing like this"');
   });
 
-  it("says what Practising is for when nothing has been practised, and leads back to all charts", () => {
+  it("says what Practicing is for when nothing has been practiced, and leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practising"));
+    fireEvent.click(chip("Practicing"));
     const empty = document.querySelector<HTMLElement>(".empty")!;
-    expect(empty.textContent).toContain("Nothing practised yet. Play a chart with the metronome and it turns up here.");
+    expect(empty.textContent).toContain("Nothing practiced yet. Play a chart with the metronome and it turns up here.");
     expect(within(empty).getByRole("link", { name: "Help me choose" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
@@ -220,9 +220,9 @@ describe("Library order and the Practising chip", () => {
       expect(said().getAttribute("aria-atomic")).toBe("true");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, by level.`);
-      fireEvent.click(chip("Practising"));
+      fireEvent.click(chip("Practicing"));
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toBe("Practising. 1 chart, most recent first.");
+      expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
       fireEvent.click(chip("Grooves"));
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
@@ -296,8 +296,8 @@ describe("Library ways into the practice finder", () => {
     expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
   });
 
-  it("carries the first run card until a chart has been opened or a day practised here", () => {
-    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practise.");
+  it("carries the first run card until a chart has been opened or a day practiced here", () => {
+    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practice.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
     // One way in at a time: the card is offering the button 60px above the block, so the block does not

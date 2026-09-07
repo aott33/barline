@@ -290,7 +290,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
             </>
           ) : (
             <>
-              <p>No charts to practise yet.</p>
+              <p>No charts to practice yet.</p>
               <a className="btn" href={LIBRARY_HREF}>Go to the library</a>
             </>
           )}

@@ -363,7 +363,7 @@ input { font: inherit; color: inherit; }
 .library { padding-top: 16px; padding-bottom: 48px; }
 .library .appbar { margin-bottom: 12px; }
 .not-found__back { margin-top: 16px; }
-/* The first run card: no chart opened and nothing practised here yet, so the finder is offered before the filters. */
+/* The first run card: no chart opened and nothing practiced here yet, so the finder is offered before the filters. */
 .library__first-run {
   display: grid;
   gap: 10px;

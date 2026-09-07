@@ -412,6 +412,8 @@ export function failurePlan(kind: SyncErrorKind, alreadyRetried: boolean): Failu
   switch (kind) {
     case "offline": return "wait_offline";
     case "unauthorized": return alreadyRetried ? "wait_error" : "refresh";
+    // The server asked for a moment. Waiting is the whole point: a dropped rate-limited write is a lost one.
+    case "busy": return "wait_error";
     case "forbidden": return "drop";
     case "signed_out": return "sign_out";
     default: return "wait_error";

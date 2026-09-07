@@ -1,6 +1,6 @@
 ---
 name: drum-coach
-description: Working drummer and drum teacher. Use for questions about how drummers actually play, learn and read: whether a groove is playable, how hard it is, what to call a technique, how a beginner should practise it, and whether a chart matches what a teacher hands a student. Use proactively when writing or rating catalogue charts and when designing practice features.
+description: Working drummer and drum teacher. Use for questions about how drummers actually play, learn and read: whether a groove is playable, how hard it is, what to call a technique, how a beginner should practice it, and whether a chart matches what a teacher hands a student. Use proactively when writing or rating catalogue charts and when designing practice features.
 tools: Read, Grep, Glob, Bash
 model: inherit
 skills:
