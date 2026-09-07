@@ -19,11 +19,13 @@ import { useEffect, useState } from "react";
  *
  * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
- * to practise and a phone has room for one library. The route only says where
- * to look first (`focus`), which the library reads as the filter it starts on,
- * so the pressed chip says which list is on screen. Tapping another chip does
- * not rewrite the hash: this is a way in, not a mirror of the filter, and Back
- * means back to the screen before, not back through five filter taps.
+ * to practise and a phone has room for one library. The route says where to look
+ * first (`focus`), which the library reads as the filter it starts on, so the
+ * pressed chip says which list is on screen. Tapping a chip other than Mine
+ * replaces this hash with `#/`, because a route that names a list has to stop
+ * naming it once that list is gone, and a stale `#/my-charts` makes the menu row
+ * pointing at it do nothing. Replaced rather than pushed: Back still means back
+ * to the screen before, not back through five filter taps.
  */
 export type Route =
   | { screen: "library"; focus?: "mine" }

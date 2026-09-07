@@ -164,10 +164,35 @@ describe("App routing for the charts a drummer writes", () => {
     act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
-    // Tapping another chip changes the list without rewriting the hash: this route is a way in, not a mirror.
+    // Tapping another chip changes the list and stands the hash down, because #/my-charts names a
+    // list that is no longer on screen.
     fireEvent.click(chip("Catalogue"));
-    expect(location.hash).toBe("#/my-charts");
+    expect(location.hash).toBe("#/");
     expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(CHARTS.length);
+  });
+
+  it("My charts still works after a trip through another chip, because the hash stood down", () => {
+    write("Lesson beat");
+    render(<App />);
+    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip("Catalogue"));
+    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    // The second tap of the menu row. It used to do nothing at all: the hash still read
+    // #/my-charts, so following the link fired no hashchange and the filter never moved.
+    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("a chip that is not Mine leaves the hash alone when it was never #/my-charts", () => {
+    write("Lesson beat");
+    location.hash = "#/";
+    render(<App />);
+    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+    fireEvent.click(chip("Favourites"));
+    expect(location.hash).toBe("#/");
   });
 });
 

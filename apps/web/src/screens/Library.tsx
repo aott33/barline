@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTISED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
-import { FINDER_HREF, chartHref, editHref } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
@@ -68,8 +68,8 @@ function useLatestPractice(): Map<string, LastPractice> {
  * spoken with the list rather than shown as a button.
  *
  * `focus` is set by `#/my-charts` from the menu, which is this screen opened on
- * Mine. It only says where to look first, so the chip is what the drummer sees
- * and the hash is left alone when they tap another one.
+ * Mine. It says where to look first, and Mine is the one chip the hash can name,
+ * so it is the one chip the hash has to keep up with: see `pickKind`.
  */
 export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
   const [query, setQuery] = useState("");
@@ -114,7 +114,25 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const order = showingPractised ? "most recent first" : showingMine ? "newest change first" : "by level";
   // First run: nothing opened and nothing practised on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
-  const showAll = () => { setQuery(""); setKind("all"); };
+  /**
+   * Moving off Mine replaces `#/my-charts` with the library's own hash. Without
+   * it the route goes on claiming a list that is no longer on screen, and the
+   * menu's My charts row then does nothing at all the next time it is tapped,
+   * because the hash it points at is the hash we are already on. Replaced rather
+   * than pushed, so Back still means back to the screen before rather than back
+   * through five filter taps, and the router is told by hand because
+   * replaceState fires no hashchange of its own. Only Mine needs this: `#/` is
+   * the library, and every other chip is a cut of the library, so the hash saying
+   * so is true whichever one is pressed.
+   */
+  const pickKind = (next: string) => {
+    setKind(next);
+    if (focus === "mine" && next !== MINE_FILTER) {
+      history.replaceState(null, "", `${location.pathname}${location.search}${LIBRARY_HREF}`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+  };
+  const showAll = () => { setQuery(""); pickKind("all"); };
   // Clear leaves the query and nothing else: the chip a drummer chose survives it, and so does the
   // scroll. showAll above is the empty state's button and drops the chip as well, which would throw
   // someone out of Fills or out of Mine. Focus goes back to the field in the same handler, while the
@@ -178,7 +196,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
           {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
         </div>
-        <KindChips kind={kind} kinds={kinds} onPick={setKind} />
+        <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
       {shown.length ? (
