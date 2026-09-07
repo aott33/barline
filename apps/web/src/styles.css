@@ -508,12 +508,12 @@ input { font: inherit; color: inherit; }
 .landing__hint .btn { justify-self: start; }
 .landing__foot { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
 .landing__foot a { justify-self: start; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-/* The filter block: the two buttons, the search field, the chip strip and the sort, above one list. */
+/* The filter block: the two buttons, the search field and the chip strip, above one list. */
 .library__filters { display: grid; gap: 12px; margin-bottom: 8px; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the
    whole row with ::after so the chevron and the gaps open the chart too; the heart is raised above it. */
-.list__item { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 10px; border-bottom: 1px solid var(--hairline); transition: background-color 120ms ease; }
+.list__item { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-radius: 10px; border-bottom: 1px solid var(--hairline); transition: background-color 120ms ease; }
 .list__item:last-child { border-bottom: 0; }
 .list__item:hover { background: var(--toggle-off); }
 .list__item:active { background: var(--toggle-hover); }
@@ -545,19 +545,29 @@ input { font: inherit; color: inherit; }
 }
 .list__fav:hover { background: var(--toggle-hover); color: var(--text); }
 .list__fav[aria-pressed="true"] { color: var(--accent); }
-.list__title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Titles say what the chart is, so a single line loses the part that tells them apart. Two lines, then the ellipsis. */
+.list__title, .continue__title {
+  font-size: 17px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 .list__meta {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
   color: var(--text-muted); font-size: 13px;
 }
 .list__sep { color: var(--text-faint); }
-.list__chevron { flex: 0 0 auto; color: var(--text-faint); }
+/* 8px of row gap and 4px here: the heart's tappable edge is 12px from the chevron, two targets that do different things. */
+.list__chevron { flex: 0 0 auto; margin-inline-start: 4px; color: var(--text-faint); }
 .dots { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; }
 .dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); opacity: 0.45; }
 .dots i.on { background: var(--text-muted); opacity: 1; }
 .empty { display: grid; justify-items: center; gap: 16px; padding: 40px 4px; color: var(--text-muted); text-align: center; }
 
-/* Continue card: the chart opened last, with its saved loop and tempo, above the filters. */
+/* Continue card: the chart opened last, with its saved loop, above the filters. */
 .continue {
   display: flex;
   align-items: center;
@@ -574,7 +584,7 @@ input { font: inherit; color: inherit; }
 .continue:active { background: var(--toggle-hover); }
 .continue__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
 .continue__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
-.continue__title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* .continue__title is two lines then an ellipsis, with .list__title above: one title, one rule. */
 .continue__summary { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 
 /* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
@@ -642,9 +652,6 @@ input { font: inherit; color: inherit; }
 .practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 .practice__empty .muted { font-size: 14px; }
-
-/* Library sort: a two-way segmented control. Its buttons say what they are, so the row carries no label of its own. */
-.library__sort { justify-self: start; }
 
 /* Chart screen */
 
@@ -992,7 +999,6 @@ input { font: inherit; color: inherit; }
   .landing { padding-top: 40px; gap: 24px; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
-  .library__sort { grid-column: 1 / -1; }
   .library__actions, .library__note { grid-column: 1 / -1; }
   .finder { padding-top: 48px; max-width: 620px; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }

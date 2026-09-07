@@ -16,7 +16,7 @@ import { Library } from "./Library";
 
 /**
  * The charts a drummer writes are a filter on the library's one list, not a
- * second list above it: Mine is a chip beside All and Favourites, New chart
+ * second list above it: Mine is a chip beside Catalogue and Favourites, New chart
  * lives in the filter block whichever chip is pressed, and a row of your own
  * is the same row a catalogue chart gets.
  */
@@ -28,7 +28,8 @@ const write = (id: string, title: string, at: number) => saveMyChart(localStorag
 
 const chips = () => within(screen.getByRole("group", { name: "Which charts" }));
 const chip = (name: string) => chips().getByRole("button", { name });
-const list = () => screen.getByRole("list", { name: "Charts" });
+/** One list on the screen, and it carries the pressed chip's name, so it is found by role alone. */
+const list = () => screen.getByRole("list");
 const rows = () => within(list()).getAllByRole("listitem");
 const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
@@ -41,8 +42,8 @@ describe("the Mine filter", () => {
   it("sits second in the filter row, before Favourites and the kinds, whether or not there is anything in it", () => {
     render(<Library charts={CHARTS} />);
     const labels = chips().getAllByRole("button").map((b) => b.textContent);
-    expect(labels.slice(0, 3)).toEqual(["Catalogue", "Mine", "Favourites"]);
-    expect(labels.length).toBeGreaterThan(3); // then the catalogue's own kinds
+    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practising"]);
+    expect(labels.length).toBeGreaterThan(4); // then the catalogue's own kinds
     // A chip that came and went would make the row jump and hide the feature from the people who have not found it.
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
   });
@@ -50,7 +51,7 @@ describe("the Mine filter", () => {
   it("says what Mine is for when there is nothing in it, and offers both ways on", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.click(chip("Mine"));
-    expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
     const empty = document.querySelector<HTMLElement>(".empty")!;
     expect(empty.textContent).toContain("Nothing here yet. Write your own beat and it lives in the library with the rest.");
     expect(within(empty).getByRole("button", { name: "New chart" })).toBeTruthy();
@@ -69,6 +70,7 @@ describe("the Mine filter", () => {
 
     fireEvent.click(chip("Mine"));
     expect(titles()).toEqual(["Second beat", "Lesson beat"]);
+    expect(list().getAttribute("aria-label")).toBe("Mine");
     const row = rows()[0]!;
     expect(row.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${OTHER}`);
     // An untagged chart reads bars, meter and tempo where a catalogue chart reads feel and subdivision.
@@ -104,19 +106,17 @@ describe("the Mine filter", () => {
     expect(titles().length).toBeGreaterThan(0);
   });
 
-  it("relabels the first sort button under Mine, where there is no difficulty to sort by", () => {
+  it("takes the store's own order, newest change first, with no control to say so", () => {
     write(ID, "Lesson beat", 1_000);
     write(OTHER, "Second beat", 2_000);
     render(<Library charts={CHARTS} />);
-    const sort = () => within(screen.getByRole("group", { name: "Sort" }));
-    expect(sort().getByRole("button", { name: "By level" }).getAttribute("aria-pressed")).toBe("true");
+    // There is one row of controls in the block, and nothing to relabel under Mine.
+    expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
     fireEvent.click(chip("Mine"));
-    // The block does not change height: the button is relabelled, not removed, and it holds the store's own order.
-    expect(sort().getByRole("button", { name: "Recently changed" }).getAttribute("aria-pressed")).toBe("true");
     expect(titles()).toEqual(["Second beat", "Lesson beat"]);
-    expect(sort().getByRole("button", { name: "Recently practised" })).toBeTruthy();
-    fireEvent.click(chip("Catalogue"));
-    expect(sort().getByRole("button", { name: "By level" })).toBeTruthy();
+    // Editing the older chart makes it the newest change, and the list follows while the screen is open.
+    act(() => { write(ID, "Lesson beat, edited", 3_000); });
+    expect(titles()).toEqual(["Lesson beat, edited", "Second beat"]);
   });
 
   it("hearts one of your own charts like a catalogue card", () => {
@@ -138,7 +138,7 @@ describe("the Mine filter", () => {
     act(() => { applyRemoteChart(localStorage, record); });
     expect(titles()).toEqual(["From the laptop"]);
     act(() => { applyRemoteChart(localStorage, { ...record, updatedAt: 6_000, deletedAt: 6_000 }); });
-    expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
     expect(document.querySelector(".empty")!.textContent).toContain("Nothing here yet");
   });
 

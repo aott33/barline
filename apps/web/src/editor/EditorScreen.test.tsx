@@ -77,7 +77,7 @@ describe("the six-tap path", () => {
     cleanup();
     render(<Library charts={CHARTS} />);
     fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
-    const rows = within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem");
+    const rows = within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem");
     expect(rows[0]!.querySelector(".list__title")!.textContent).toBe("New chart");
     expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${ID}`);
   });

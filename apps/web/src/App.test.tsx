@@ -132,7 +132,7 @@ describe("App routing for the charts a drummer writes", () => {
     const chips = within(screen.getByRole("group", { name: "Which charts" }));
     expect(chips.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed")).toBe("true");
     expect(chips.getByRole("button", { name: "Catalogue" }).getAttribute("aria-pressed")).toBe("false");
-    const list = within(screen.getByRole("list", { name: "Charts" }));
+    const list = within(screen.getByRole("list", { name: "Mine" }));
     expect(list.getAllByRole("listitem")).toHaveLength(1);
     expect(list.getByText("Lesson beat")).toBeTruthy();
     // The menu row for it says it is the page you are on.
@@ -150,7 +150,7 @@ describe("App routing for the charts a drummer writes", () => {
     // The menu row is a link, so the screen behind it is never remounted: only a hashchange arrives.
     act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
-    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
     // Tapping another chip changes the list without rewriting the hash: this route is a way in, not a mirror.
     fireEvent.click(chip("Catalogue"));
     expect(location.hash).toBe("#/my-charts");

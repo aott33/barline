@@ -188,8 +188,8 @@ charts carry no tags, so every finder filter would either drop all of them or
 pass all of them. My charts stays in the library.
 
 The finder complements the library filters rather than replacing them. The
-library keeps its search field, its kind buttons and its Sort, and the finder
-writes none of them. Two audiences for one catalogue: the filters are for
+library keeps its search field and its chip row, and the finder writes neither
+of them. Two audiences for one catalogue: the filters are for
 someone who knows the words Fills and Rudiments, the finder is for someone who
 does not.
 
