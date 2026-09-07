@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
-import { NEW_CHART_TITLE, deleteMyChart, saveMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart } from "../myCharts";
+import { relativeTime } from "../screens/syncLine";
+import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
+import type { PrivateChartRecord } from "../sync/backend";
 import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
 import { useTransport, useWakeLock } from "../playback";
@@ -99,27 +102,34 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const tag = useRef<string | null>(null);
   const [counts, setCounts] = useState(true);
   const [open, setOpen] = useState<OpenCell | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The record as the device holds it. What the save line speaks from, so it can never describe a save the store did not take. */
+  const [stored, setStored] = useState(() => readMyChartRecord(safeStorage(), id));
+  /** The one line for a save that did not happen. It stays until the next successful save rather than fading. */
+  const [problem, setProblem] = useState<string | null>(null);
+  /** Set once the chart has been asked to be named, so a second Save press never asks again. */
+  const asked = useRef(false);
+  const [asking, setAsking] = useState(false);
+  /** Spoken on a save press only, never as the clock ticks, so a screen reader hears the save and not the minutes passing. */
+  const [announced, setAnnounced] = useState<string | null>(null);
   const frameSink: FrameSink = useRef(null);
 
   const chart = useMemo(() => chartFromGrid(doc.grid, doc.meta), [doc]);
   const transport = useTransport(chart, { bpm: doc.meta.tempo?.bpm ?? 80, loop: null, countMode: "off", countIn: false, onFrame: (f) => frameSink.current?.(f) });
   useWakeLock(transport.state.playing);
 
-  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current); }, []);
-
-  const say = useCallback((line: string) => {
-    setNote(line);
-    if (noteTimer.current) clearTimeout(noteTimer.current);
-    noteTimer.current = setTimeout(() => setNote(null), 2500);
-  }, []);
+  // ChartRoute hands a fresh chart object down whenever the store changes, so this
+  // re-reads the record after a save and after a change that arrived from elsewhere.
+  useEffect(() => { setStored(readMyChartRecord(safeStorage(), id)); }, [chart, id]);
 
   /** Records a change. A `run` name coalesces a burst of typing into one step back. */
   const apply = useCallback((next: Doc, run?: string) => {
     setHistory((h) => (run && run === tag.current ? { ...h, present: next } : push(h, next)));
     tag.current = run ?? null;
+    // Touching anything answers the naming nudge and clears a problem the next save will re-report.
+    setAsking(false);
+    setProblem(null);
+    setAnnounced(null);
   }, []);
   const onGrid = useCallback((next: Grid, run?: string) => apply({ grid: next, meta: doc.meta }, run), [apply, doc.meta]);
   const onMeta = useCallback((next: GridMeta, run?: string) => apply({ grid: doc.grid, meta: next }, run), [apply, doc.grid]);
@@ -129,13 +139,57 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     onMeta({ ...doc.meta, tempo: { ...(doc.meta.tempo ?? {}), bpm } });
   };
 
+  /**
+   * The title the chart is stored under. Empty means the drummer has not named
+   * it, not that they want it blank, so the stored name stands. Never
+   * re-invented, so re-saving an unnamed chart a week later does not rename it
+   * to that day's date.
+   */
+  const savedTitle = doc.meta.title.trim() || stored?.title || chart.title;
+  /** Kept from the record. Forcing "original" here rewrote the rights of an imported chart, and left it reading as unsaved for ever. */
+  const rightsSource = stored?.rightsSource ?? "original";
+
+  /**
+   * There is something to save when what is on screen differs from what the
+   * device holds, compared the same way `saveMyChart` compares it, so the
+   * button and the store can never disagree. `samePrivateChartContent` ignores
+   * the stamp, and the chart is the one already built for the preview.
+   */
+  const dirty = useMemo(() => {
+    if (!stored) return true;
+    const candidate = { id, title: savedTitle, chart, rightsSource, updatedAt: 0, deletedAt: null } as PrivateChartRecord;
+    return !samePrivateChartContent(stored, candidate);
+  }, [stored, id, savedTitle, chart, rightsSource]);
+
   const save = () => {
-    const title = doc.meta.title.trim() || NEW_CHART_TITLE;
-    const meta2: GridMeta = { ...doc.meta, id, title, rights: { ...(doc.meta.rights ?? {}), source: "original", status: "private" } };
-    const result = saveMyChart(safeStorage(), { id, title, chart: chartFromGrid(doc.grid, meta2), rightsSource: "original" });
-    if (result === "saved" || result === "unchanged") { say("Saved"); if (title !== doc.meta.title) onMeta(meta2); return; }
-    say(result === "full" ? "There is no room for another chart. Delete one first." : result === "invalid" ? "That chart could not be saved." : "This browser will not let Barline save anything.");
+    const meta2: GridMeta = { ...doc.meta, id, title: savedTitle, rights: { ...(doc.meta.rights ?? {}), source: rightsSource, status: "private" } };
+    const result = saveMyChart(safeStorage(), { id, title: savedTitle, chart: chartFromGrid(doc.grid, meta2), rightsSource });
+    if (result === "saved" || result === "unchanged") {
+      setProblem(null);
+      setStored(readMyChartRecord(safeStorage(), id));
+      // Asked once per chart per visit to the editor, and never when the drummer has already named it.
+      // No focus move and no keyboard: a save happens mid-sentence, with a student waiting.
+      if (!asked.current && isAutoTitle(savedTitle)) {
+        asked.current = true;
+        setAsking(true);
+        setAnnounced("Saved. Now give it a name.");
+      } else {
+        setAnnounced("Saved");
+      }
+      return;
+    }
+    setAsking(false);
+    setAnnounced(null);
+    setProblem(
+      result === "no_room" ? "There is no room left in this browser. Delete a chart and try again."
+      : result === "full" ? `You have ${MY_CHARTS_CAP} charts, which is as many as one account holds. Delete one and save again.`
+      : result === "invalid" ? "Something in this chart is wrong, so it was not saved. Undo your last change and try again."
+      : "This browser will not let Barline keep anything. The chart is safe while this page is open, so copy it onto paper before you close it.",
+    );
   };
+
+  /** What the header says about this device: a state that stays, rather than a word that fades. */
+  const savedLine = asking ? "Saved. Now give it a name." : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
   /** Soft delete, as the row did: the chart leaves every list and the deletion travels to the account. */
   const remove = () => {
@@ -158,12 +212,18 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         <input
           className="editor__title"
           type="text"
-          value={doc.meta.title}
+          value={isAutoTitle(doc.meta.title) ? "" : doc.meta.title}
           aria-label="Chart title"
-          maxLength={120}
-          placeholder={NEW_CHART_TITLE}
+          maxLength={CHART_TITLE_MAX}
+          placeholder="Name this chart"
+          aria-describedby={asking ? "editor-saved" : undefined}
+          data-asking={asking ? "true" : undefined}
           onChange={(e) => onMeta({ ...doc.meta, title: e.target.value }, "title")}
+          onBlur={(e) => { const t = e.target.value.trim(); if (t !== e.target.value) onMeta({ ...doc.meta, title: t }, "title"); }}
         />
+        <p id="editor-saved" className={"editor__saved" + (asking ? " editor__saved--ask" : "")}>{savedLine}</p>
+        {problem && <p className="editor__problem" role="alert">{problem}</p>}
+        <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announced}</p>
         <div className="editor__row">
           <div className="editor__tempo" role="group" aria-label="Tempo">
             <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
@@ -218,7 +278,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       <nav className={"editor__dock" + (confirming ? " editor__dock--confirm" : "")} data-dock aria-label="Editor controls">
         {confirming ? (
           <>
-            <p className="editor__confirm">Delete {doc.meta.title.trim() || NEW_CHART_TITLE}? It goes from this device and from every device you are signed in on.</p>
+            <p className="editor__confirm">Delete {savedTitle}? It goes from this device and from every device you are signed in on.</p>
             <button type="button" className="btn btn--danger" onClick={remove}>Delete</button>
             <button type="button" className="btn" onClick={() => setConfirming(false)}>Keep</button>
           </>
@@ -234,11 +294,10 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
               {transport.state.playing ? <StopIcon /> : <PlayIcon />}
               <span>{transport.state.playing ? "Stop" : "Play"}</span>
             </button>
-            <button type="button" className="editor__save btn btn--primary" onClick={save}>Save</button>
+            <button type="button" className={"editor__save btn " + (dirty ? "btn--primary" : "btn--quiet")} onClick={save}>{dirty ? "Save" : "Saved"}</button>
           </>
         )}
       </nav>
-      <p className="editor__note" role="status" aria-live="polite">{note}</p>
     </div>
   );
 }

@@ -111,7 +111,7 @@ export interface MyChartInput {
  * not pass the eight rules and was refused before storage; "full" means this
  * device already holds `MY_CHARTS_CAP` charts, as the account would.
  */
-export type SaveResult = "saved" | "unchanged" | "invalid" | "full" | "no_storage";
+export type SaveResult = "saved" | "unchanged" | "invalid" | "full" | "no_room" | "no_storage";
 
 /**
  * Writes one chart, keeping the others. The record is stamped with `now()`
@@ -139,7 +139,14 @@ export function saveMyChart(storage: StorageLike | null | undefined, input: MyCh
     if (!next) return "invalid";
     if (prev && samePrivateChartContent(prev, next)) return "unchanged";
     store[input.id] = stripId({ ...next, updatedAt: now() });
-    writeStore(storage, store);
+    // The write gets its own catch. Everything above it reads, and the whole store is
+    // re-serialised here, so this is the throw that means the device is out of room
+    // rather than the browser refusing storage outright. They need different words.
+    try {
+      writeStore(storage, store);
+    } catch {
+      return "no_room";
+    }
     notifySettings({ kind: "chart_doc", id: input.id, source: "local" });
     return "saved";
   } catch {
@@ -221,6 +228,50 @@ export function clearMyCharts(storage: StorageLike | null | undefined): void {
 
 /** The title a new chart starts with. The editor (M3-4) is where it gets a name of its own. */
 export const NEW_CHART_TITLE = "New chart";
+
+/** Month names in one fixed table, not `Intl`, so a default name reads the same in every locale and the tests are exact. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "New chart", "New chart, 7 Sep" and "New chart, 7 Sep (2)": the names the app gives, as opposed to a name a person typed. */
+const AUTO_TITLE = /^New chart(, \d{1,2} [A-Z][a-z]{2}( \(\d+\))?)?$/;
+
+/** True when this title is one the app chose. What the editor uses to decide whether a chart still wants a name. */
+export function isAutoTitle(title: string): boolean {
+  return AUTO_TITLE.test(title.trim());
+}
+
+/**
+ * The name a chart is given when nobody has named it: "New chart, 7 Sep", and
+ * "New chart, 7 Sep (2)" when that day already has one. Three charts from one
+ * lesson are then three different rows in the library whether or not the
+ * drummer ever names them, which is the whole of the complaint behind M3-13.
+ *
+ * Soft-deleted rows are counted, so a name cannot collide with a deletion that
+ * is still travelling to the account. `exceptId` leaves a chart's own name
+ * alone, so re-saving a chart a week later never renames it.
+ */
+export function untitledName(storage: StorageLike | null | undefined, now: Clock = Date.now, exceptId?: string): string {
+  const d = new Date(now());
+  const base = `${NEW_CHART_TITLE}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const taken = new Set<string>();
+  if (storage) {
+    try {
+      for (const [id, row] of Object.entries(readStore(storage))) {
+        if (id === exceptId) continue;
+        const title = (row as { title?: unknown }).title;
+        if (typeof title === "string") taken.add(title);
+      }
+    } catch {
+      /* an unreadable store cannot make a name unavailable */
+    }
+  }
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 1000; n += 1) {
+    const candidate = `${base} (${n})`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return base;
+}
 /** The tempo a new chart starts at: the speed the teacher writes a first beat at, and the editor's default (M3-4). */
 export const NEW_CHART_BPM = 80;
 
@@ -260,7 +311,9 @@ export function newChartDocument(id: string, title: string = NEW_CHART_TITLE): C
  */
 export function createMyChart(storage: StorageLike | null | undefined, now: Clock = Date.now, makeId: () => string = newChartId): PrivateChartRecord | null {
   const id = makeId();
-  const chart = newChartDocument(id);
+  // Named at creation rather than at a first save, so a chart is distinct in the
+  // library from the moment New chart is tapped, including one nobody ever keeps.
+  const chart = newChartDocument(id, untitledName(storage, now));
   const result = saveMyChart(storage, { id, title: chart.title, chart, rightsSource: "original" }, now);
   return result === "saved" ? readMyChartRecord(storage, id) : null;
 }

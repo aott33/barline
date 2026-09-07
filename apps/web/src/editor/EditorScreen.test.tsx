@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
-import { createMyChart, newChartDocument, readMyChart, readMyChartRecord } from "../myCharts";
+import { createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
 import { EditorScreen } from "./EditorScreen";
 
@@ -53,7 +53,7 @@ describe("the six-tap path", () => {
 
     // Tap six: Save.
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(screen.getByRole("status").textContent).toBe("Saved. Now give it a name.");
 
     const saved = stored(id)!;
     expect(saved.rightsSource).toBe("original");
@@ -70,15 +70,16 @@ describe("the six-tap path", () => {
     render(<EditorScreen chart={stored()!.chart} mine />);
     fireEvent.click(cell("Kick", "beat 1"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(screen.getByRole("status").textContent).toBe("Saved");
-    // Still the editor: the grid and the controls are where they were.
-    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Saved. Now give it a name.");
+    // Still the editor: the grid and the controls are where they were. The button now
+    // reads Saved, which is the state carried at the thumb.
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
     expect(cell("Kick", "beat 1").getAttribute("aria-pressed")).toBe("true");
     cleanup();
     render(<Library charts={CHARTS} />);
     fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
     const rows = within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem");
-    expect(rows[0]!.querySelector(".list__title")!.textContent).toBe("New chart");
+    expect(rows[0]!.querySelector(".list__title")!.textContent).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
     expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${ID}`);
   });
 });
@@ -93,10 +94,11 @@ describe("deleting a chart", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);
     fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
-    expect(screen.getByText(/^Delete New chart\?/)).toBeTruthy();
+    expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
     expect(stored()).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    // Nothing was edited in this test, so the chart matches the store and the button says so.
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
   });
 
   it("deletes the soft way and goes back to the library", () => {
@@ -261,5 +263,156 @@ describe("refusing what it cannot edit", () => {
     render(<EditorScreen chart={sextuplet} mine />);
     expect(screen.getByRole("alert").textContent).toContain("This chart uses notation the editor cannot edit yet");
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
+
+/**
+ * The save state, which is the whole of M3-10. The owner's report was that
+ * saving on a phone gave no way to tell whether it had worked: the old pill
+ * said "Saved" and faded after two and a half seconds, so the answer was gone
+ * by the time they looked back down from the student. What replaces it is a
+ * state that stays, in two places at once.
+ */
+describe("what the editor says about saving", () => {
+  const line = () => document.querySelector(".editor__saved")!.textContent;
+
+  beforeEach(() => { createMyChart(localStorage, () => 1_000, () => ID); });
+
+  it("opens saying when the chart last saved, with nothing to save", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(line()).toMatch(/^Saved /);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+  });
+
+  it("one tap says there is something to save, and saving says so again", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    expect(line()).toBe("Changes not saved");
+    expect(screen.getByRole("button", { name: "Save" }).className).toContain("btn--primary");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(line()).toBe("Saved. Now give it a name.");
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+  });
+
+  it("undoing back to what the store holds reads as saved again, with no save", () => {
+    // The proof that dirty is a comparison with the record rather than a flag that
+    // is set on edit and cleared on save. A flag would still read as unsaved here.
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    expect(line()).toBe("Changes not saved");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(line()).toMatch(/^Saved /);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+  });
+
+  it("never disables Save, so a wrong answer can never trap the chart", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect((screen.getByRole("button", { name: "Saved" }) as HTMLButtonElement).disabled).toBe(false);
+    // Pressing it with nothing to save is accepted: saveMyChart answers "unchanged",
+    // writes nothing and does not move the stamp, so this can never look like a failure.
+    fireEvent.click(screen.getByRole("button", { name: "Saved" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(readMyChartRecord(localStorage, ID)!.updatedAt).toBe(1_000);
+  });
+
+  it("says a save did not happen, and keeps saying it until one does", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Snare", "beat 2"));
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string) => {
+      // Only the chart store throws. safeStorage() probes with its own key and must still work.
+      if (key.includes("charts")) throw new DOMException("quota", "QuotaExceededError");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert").textContent).toBe("There is no room left in this browser. Delete a chart and try again.");
+    expect(line()).toBe("Changes not saved");
+    setItem.mockRestore();
+    // The edits are still on screen and the button is the retry.
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("asking for a name, once", () => {
+  const line = () => document.querySelector(".editor__saved")!.textContent;
+  const title = () => screen.getByRole("textbox", { name: "Chart title" }) as HTMLInputElement;
+
+  beforeEach(() => { createMyChart(localStorage, () => 1_000, () => ID); });
+
+  it("asks after the first save, without stealing focus or opening the keyboard", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(line()).toBe("Saved. Now give it a name.");
+    // A teacher saves mid-sentence with a student waiting. A keyboard that appears
+    // unbidden covers the grid at exactly that moment.
+    expect(document.activeElement).not.toBe(title());
+  });
+
+  it("does not ask a second time, however many saves follow", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(cell("Snare", "beat 2"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(line()).toMatch(/^Saved /);
+    expect(line()).not.toBe("Saved. Now give it a name.");
+  });
+
+  it("never asks a chart that already has a name", () => {
+    cleanup();
+    localStorage.clear();
+    const named = newChartDocument(ID, "Lesson beat");
+    render(<EditorScreen chart={named} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(line()).not.toBe("Saved. Now give it a name.");
+    expect(screen.getByRole("status").textContent).toBe("Saved");
+  });
+
+  it("the field asks a question rather than showing a name that reads as answered", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(title().value).toBe("");
+    expect(title().placeholder).toBe("Name this chart");
+  });
+
+  it("typing a name clears the ask, and the name is what gets saved", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(title(), { target: { value: "Lesson beat" } });
+    expect(line()).not.toBe("Saved. Now give it a name.");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(readMyChartRecord(localStorage, ID)!.title).toBe("Lesson beat");
+  });
+
+  it("a title of only spaces is trimmed away, and the chart keeps the name it had", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const before = readMyChartRecord(localStorage, ID)!.title;
+    fireEvent.change(title(), { target: { value: "   " } });
+    fireEvent.blur(title());
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(readMyChartRecord(localStorage, ID)!.title).toBe(before);
+  });
+});
+
+describe("a chart that came from somewhere else", () => {
+  const line = () => document.querySelector(".editor__saved")!.textContent;
+
+  it("opens as saved, and saving does not rewrite where it came from", () => {
+    // save() used to force rightsSource "original". With a state line that compares
+    // the screen against the record, an imported chart would have read "Changes not
+    // saved" for ever, and the save that line invited would have rewritten its rights.
+    // The record validator requires the document's own rights to agree with the record's,
+    // which is the invariant save() now respects instead of overwriting.
+    const base = newChartDocument(ID, "From a photo");
+    const chart = { ...base, rights: { source: "imported" as const, status: "private" as const } };
+    expect(saveMyChart(localStorage, { id: ID, title: "From a photo", chart, rightsSource: "imported" })).toBe("saved");
+    render(<EditorScreen chart={readMyChart(localStorage, ID)!.chart} mine />);
+    expect(line()).toMatch(/^Saved /);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(readMyChartRecord(localStorage, ID)!.rightsSource).toBe("imported");
+    expect(line()).toMatch(/^Saved /);
   });
 });
