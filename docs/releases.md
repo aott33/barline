@@ -78,6 +78,7 @@ transport wrapping round, not the drummer playing.
 **Hand it to someone**
 - M3-6 Share a chart with one link
 - M3-16 A share link carries the tempo and the loop
+- M3-51 Save a chart that arrived by link into your own charts
 - M3-21 My charts says where a chart lives
 
 **Charts to play**
@@ -93,7 +94,7 @@ transport wrapping round, not the drummer playing.
 **Under the hood**
 - M3-39 Security review, scoped to everything since the last one (GATE)
 - M3-42 The Supabase tier (GATE)
-- M3-47 Decide what free during early access means, in writing (GATE)
+- M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
 - M3-28 A write the account will never accept is dropped, not retried forever (GATE)
 - M3-41 A body size cap before validation on the API
 - M3-31 A sign-in link renders the app even when the account service is slow
@@ -133,6 +134,7 @@ transport wrapping round, not the drummer playing.
 
 ### Later
 
+- M3-52 One entitlement flag on an account (Under the hood), then M3-53 Take payment. Both follow the M3-47 decision and neither is 1.0. There is nothing to gate until 1.0 exists, and the free number is still open.
 - M3-7 Photo import spike (Write a beat). Condition before it starts, from the product review: the teacher says that retyping sheets is what slows them down, and there is a cost cap and a go line. It cannot deliver anything to a student, so it does not compete with a release that can.
 - M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
 
@@ -290,14 +292,18 @@ here because a gate that is not named gets skipped.
   arrived. A paused free project is a student who signs in and finds nothing, and
   no story anywhere describes what the app shows in that state. 1.0 invites a class
   of students onto their own history; do not do that on a plan that sleeps.
-- **M3-47 Decide what free during early access means, in writing.** The sentence is
-  already live on the landing page and in the menu with nothing behind it. 1.0 is
-  when the number of people that promise binds stops being one. Decide which
-  features, for how long, and what happens to a student's practice history if a
-  paid tier arrives, while it is cheap to decide. Note the spec's free tier limits
-  (15 charts, 5 imports, 7 days of history) have already leaked into shipped code
-  as a comment; capping a teacher's own students later is the worst available first
-  impression.
+- **M3-47 What free during early access means. SETTLED 7 September 2026.** You pay
+  to write, reading is free. The whole catalogue stays free for everyone, signed in
+  or not; a free account writes a small number of its own charts; grandfathering is
+  bounded by when early access ends rather than by a headcount; no ads, ever. The
+  spec's free tier limits (15 charts, 5 imports, 7 days of history) are overturned,
+  not deferred: charts are compiled into the bundle, so capping the catalogue is
+  theatre anyone can read past in devtools, and capping a student's own history is
+  the worst available first impression. The decision, the rejected alternatives and
+  the copy are in `docs/pricing-and-the-free-tier.md`. The landing and menu copy
+  shipped with it. What remains is not a gate on 1.0: how many charts a free
+  account writes, and when early access ends. Both are the owner's, and both are
+  better answered after watching a month of real writing.
 - **M3-28 A permanent refusal is dropped and reported, not retried forever.** Filed
   as a finding, behaves like a gate: an account at its row cap blocks its own queue
   permanently and silently, while showing an ordinary waiting state. 1.0's promise
@@ -341,7 +347,10 @@ translation.
   invite more students, an independent security pass and paid hosting for your
   practice history". Name that the review happens. Never name what it is reviewing.
 - M3-47 does not belong on the roadmap at all, it belongs on a short pricing note
-  linked from it, because it is an answer rather than a plan.
+  linked from it, because it is an answer rather than a plan. Settled on 7
+  September; the answer is in `docs/pricing-and-the-free-tier.md`, and there is
+  still deliberately no pricing note and nothing linking to one, because the
+  feature list a paid tier withholds cannot be written until 1.0 is.
 
 **Should not appear anywhere public**
 
@@ -389,5 +398,6 @@ change, which is the same admission a date would quietly break.
    said one drummer; the site speaks as a team, and this file follows the site.
 
 The only place a date is worth writing is the one the owner controls completely:
-the day early access ends, once M3-47 has been decided. That is a promise about a
-promise, and it should be on the pricing note rather than the roadmap.
+the day early access ends. M3-47 is now decided and that date is what closes its
+grandfather clause, so it is still unset on purpose. It belongs on the pricing note
+rather than the roadmap.

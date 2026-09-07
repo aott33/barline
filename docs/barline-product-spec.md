@@ -43,7 +43,7 @@ In:
 - Practice finder: a short guided wizard for learners who don't know the vocabulary (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable) that maps answers to tag filters and explains the terms it picked
 - Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account
 - Accounts: email plus magic link
-- Billing: free tier (limited catalogue, importer capped) and monthly subscription via Stripe
+- Billing: free tier and monthly subscription. Superseded on what the free tier holds: see `docs/pricing-and-the-free-tier.md`
 - In-app chart editor good enough for the catalogue authors
 
 Out (explicit non-goals for v1):
@@ -112,12 +112,28 @@ Barline's kit sounds are sampled recordings of real drums, one audio file per vo
 
 Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one tighter studio kit, trimmed to 3 velocity layers and 2 round robins per voice and encoded as Opus so each kit is a few MB. Attribution shown in the app's credits screen. Long term, record a Barline house kit.
 
-## Free tier limits (proposal)
+## Free tier limits (proposal, SUPERSEDED 7 September 2026)
 
-- Catalogue: 15 charts, spread across genres and difficulty levels
-- Imports: 5 charts stored
-- Practice history: last 7 days
-- Tempo ramp, offline downloads, additional kits: subscription only
+Kept for the record. The owner settled this under M3-47 and the answer is the
+opposite of the proposal: you pay to write, reading is free. The decision, with
+the reasoning and the copy it produces, is in `docs/pricing-and-the-free-tier.md`.
+
+What was proposed, and what happened to it:
+
+- ~~Catalogue: 15 charts, spread across genres and difficulty levels~~ Dropped.
+  Charts are compiled into the app bundle, so a cap on reading is theatre anyone
+  can read past in devtools, and making it real would cost the offline story.
+- ~~Imports: 5 charts stored~~ Still available as a lever, but as a cost control
+  rather than scarcity: photo import calls a model API and costs money per use.
+- ~~Practice history: last 7 days~~ Dropped. A student's own history is what they
+  came back for, and deleting it to sell it back is the worst available first
+  impression.
+- ~~Tempo ramp, offline downloads, additional kits: subscription only~~ The tempo
+  ramp was cut from the backlog entirely on 7 September, so that part is stale for
+  a second reason.
+
+What replaces it: the free tier is reading, the whole catalogue, for everyone. The
+paid tier is writing your own charts and sending them by link. No ads, on any tier.
 
 ## Open items
 
