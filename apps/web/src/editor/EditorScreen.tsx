@@ -254,7 +254,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         </div>
         {offerTwoVoices && (
           <p className="editor__offer" role="status">
-            There is a kick with no hand on it. Feet on their own stems writes that the way a teacher would.
+            A foot plays where no hand does. Feet on their own stems writes that the way a teacher would.
           </p>
         )}
       </header>

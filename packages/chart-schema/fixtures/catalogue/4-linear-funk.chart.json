@@ -176,15 +176,12 @@
           "events": [
             {
               "dur": "1/4",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
             },
             {
               "dur": "1/8",
@@ -362,15 +359,12 @@
           "events": [
             {
               "dur": "1/4",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
             },
             {
               "dur": "1/8",

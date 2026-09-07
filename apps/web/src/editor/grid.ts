@@ -1,6 +1,6 @@
 import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { F, Frac, KEY, barContexts, barLength, beatGroups, placeVoice } from "barline-engrave";
+import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice } from "barline-engrave";
 
 /**
  * The editor's grid model: the pure half of the chart editor.
@@ -17,11 +17,16 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, placeVoice } from "ba
  * - Take the bar's onsets as exact rationals. A note runs to the next onset,
  *   but never past the end of its own beat, and never past the next half-beat
  *   boundary unless it starts on the beat or on the half beat.
+ * - A note that starts ON a beat may reach one step further, to the half beat
+ *   after the next beat, as long as it stays inside its own half bar: a kick on
+ *   1 held to the "and" of 2 is a dotted quarter, which is the shape of the
+ *   long short bass figure on the page. The same figure from beat 2 would
+ *   swallow beat 3 and is refused. Rests never get this step.
  * - So on a sixteenth grid, from the beat you may write 1/16, 1/8, a dotted
- *   1/8 or 1/4; from the "e" or the "a" only 1/16; from the "+" only 1/16 or
- *   1/8. A hit on the beat followed by a hit on the "a" is a dotted eighth. A
- *   hit on the "e" followed by nothing until beat 2 is a sixteenth plus an
- *   eighth rest, not a dotted eighth.
+ *   1/8, 1/4 or a dotted 1/4; from the "e" or the "a" only 1/16; from the "+"
+ *   only 1/16 or 1/8. A hit on the beat followed by a hit on the "a" is a
+ *   dotted eighth. A hit on the "e" followed by nothing until beat 2 is a
+ *   sixteenth plus an eighth rest, not a dotted eighth.
  * - Each remaining stretch is filled with the fewest rests obeying the same
  *   boundaries, largest first, left to right: an empty beat is one quarter
  *   rest, never a half rest joining two beats; a wholly empty bar is a single
@@ -164,8 +169,13 @@ export const editorRows = (voicing: Voicing): RowId[] => (voicing === "hands-fee
 export function setVoicing(grid: Grid, voicing: Voicing): Grid {
   if ((grid.voicing ?? "one") === voicing) return grid;
   const keepFoot = voicing === "hands-feet" || grid.bars.some((bar) => bar.cells["hhfoot"]?.some((c) => c.on));
-  const wanted = keepFoot ? [...new Set([...grid.rows, ...editorRows(voicing)])] : grid.rows.filter((r) => r !== "hhfoot");
-  const rows = inStaffOrder(wanted, {});
+  // Only the hi-hat foot comes and goes. Unioning the whole editor row list would
+  // hand a ride chart a hi-hat row back, which kills the ride swap and leaves a
+  // dead row; and reordering rows here would undo an order the chart itself set.
+  // The foot is the lowest thing on the staff, so the end of the list is its place.
+  const rows = keepFoot
+    ? grid.rows.includes("hhfoot") ? grid.rows : [...grid.rows, "hhfoot"]
+    : grid.rows.filter((r) => r !== "hhfoot");
   return { ...grid, voicing, rows, bars: grid.bars.map((bar) => withRows(bar, rows)) };
 }
 
@@ -283,6 +293,46 @@ function limitFrom(ts: TimeSignature, pos: Frac): Frac {
   return pos.lt(half) ? half : group.end;
 }
 
+/**
+ * Where a note starting at `pos` ends, given the next onset (or the end of the
+ * bar). A note may reach one step further than a rest: a note that starts on a
+ * beat may run to the half beat after the next beat, so a kick on 1 held to the
+ * "and" of 2 is a dotted quarter rather than a quarter, an eighth rest and an
+ * eighth. That is the shape of the long short bass figure on the page.
+ *
+ * The extra step is only ever taken to MEET a note. A gap that ends anywhere
+ * else keeps the ordinary limit, so a kick on 1 with nothing until beat 3 is
+ * still a quarter and a quarter rest, not a dotted quarter and an eighth rest.
+ *
+ * The condition is the middle of the bar, not the beat. A dotted quarter from
+ * beat 1 or from beat 3 stays inside its own half bar and every beat still has
+ * a visible attack; the same figure from beat 2 would swallow beat 3, so it is
+ * refused. A bar with an odd number of beats has no middle to protect.
+ *
+ * Rests keep the stricter rule, which is deliberate and is what a publisher
+ * prints: a dotted eighth rest inside a beat is ordinary, a dotted quarter rest
+ * across a beat is not.
+ *
+ * Simple meters only. In a compound meter the beat is already a dotted value,
+ * so half of the next one is not a value anybody writes.
+ */
+function noteEnd(ts: TimeSignature, pos: Frac, next: Frac): Frac {
+  const limit = limitFrom(ts, pos);
+  if (next.lte(limit)) return next;
+  if (isCompound(ts)) return limit;
+  const groups = beatGroups(ts);
+  const at = groups.findIndex((g) => pos.eq(g.start));
+  const after = at < 0 ? undefined : groups[at + 1];
+  if (!after) return limit;
+  const reach = after.start.add(after.end.sub(after.start).div(2));
+  if (!next.eq(reach)) return limit;
+  const length = barLength(ts);
+  const mid = length.div(F(2, 1));
+  if (groups.length % 2 === 0 && pos.lt(mid) && mid.lt(reach)) return limit;
+  return reach;
+}
+
+
 // ---- Chart to grid -------------------------------------------------------
 
 const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
@@ -329,11 +379,12 @@ export function gridFromChart(chart: Chart): GridResult {
       // the up voice on save would move a drum the author put somewhere on purpose,
       // so a chart that is not hands over feet is refused instead.
       const drumsIn = (v: Voice) => new Set((v.events as Event[]).flatMap((e) => ("notes" in e ? e.notes ?? [] : []).map((n) => n.drum)));
+      // A drum in both voices needs no check of its own: it is either a foot, which
+      // the up-voice line catches, or it is not, which the down-voice line catches.
       const upDrums = drumsIn(up);
       const downDrums = drumsIn(down);
       for (const d of downDrums) if (!isFootRow(d)) return refuse("voicing", `its down voice is not only the feet: it has the ${d}`, index);
       for (const d of upDrums) if (isFootRow(d)) return refuse("voicing", `it writes the ${d} on up stems while a down voice exists`, index);
-      for (const d of upDrums) if (downDrums.has(d)) return refuse("voicing", `the ${d} is in both voices of one bar`, index);
     }
 
     for (const item of bar.voices.flatMap((v) => v.events as Event[])) {
@@ -406,7 +457,7 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
 }
 
 /** Writes one bar's events: the notes by the rule above, then the rests that fill what is left. */
-function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta): Event[] {
+function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false): Event[] {
   const unit = slotLength(bar.resolution);
   const length = barLength(ts);
   const slots = slotCount(ts, bar.resolution);
@@ -416,15 +467,18 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
   /**
    * Fewest rests from `at` to `to`, largest first, obeying the same boundaries.
    *
-   * A wholly empty half bar is one half rest, which is what a drummer writes and
-   * what the conventions sheet prints. It never straddles the middle of the bar:
-   * beats 1 and 2, or beats 3 and 4, never 2 and 3. A voice that is silent for a
-   * whole half bar is common the moment the feet get their own stems, and never
-   * happens in the single-voice style, which is why this arrives with two voices.
+   * In the feet voice a wholly empty half bar is one half rest, which is what a
+   * drummer writes and what the conventions sheet prints. It never straddles the
+   * middle of the bar: beats 1 and 2, or beats 3 and 4, never 2 and 3.
+   *
+   * The hands keep the module's own rule of one quarter rest per empty beat.
+   * Consolidating there would respell every single-voice chart whose second half
+   * is empty, so a chart saved before this change would reopen as changed and be
+   * rewritten on the next save. The feet are new writing, so nothing moves.
    */
   const rests = (at: Frac, to: Frac) => {
     const mid = length.div(F(2, 1));
-    if ((at.eq(Frac.zero) && to.eq(mid)) || (at.eq(mid) && to.eq(length))) {
+    if (halfRests && ((at.eq(Frac.zero) && to.eq(mid)) || (at.eq(mid) && to.eq(length)))) {
       const w = exactWritten(to.sub(at));
       if (w) { events.push({ ...written(w), rest: true }); return; }
     }
@@ -450,8 +504,7 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
     const pos = unit.mul(slot);
     rests(cursor, pos);
     const next = i + 1 < onsets.length ? unit.mul(onsets[i + 1]!) : length;
-    const limit = limitFrom(ts, pos);
-    const end = next.lt(limit) ? next : limit;
+    const end = noteEnd(ts, pos, next);
     const span = end.sub(pos);
     const w = exactWritten(span) ?? largestWithin(span);
     if (!w) return;
@@ -472,7 +525,7 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
     const voices: Voice[] = grid.voicing === "hands-feet"
       ? [
           { stem: "up", events: eventsOf(bar, grid.rows.filter((r) => !isFootRow(r)), barTs, meta) },
-          { stem: "down", events: eventsOf(bar, grid.rows.filter(isFootRow), barTs, meta) },
+          { stem: "down", events: eventsOf(bar, grid.rows.filter(isFootRow), barTs, meta, true) },
         ]
       : [{ stem: "up", events: eventsOf(bar, grid.rows, barTs, meta) }];
     return bar.label === undefined
@@ -650,5 +703,7 @@ export function swapHatRow(grid: Grid): Grid {
     for (const [slot, list] of Object.entries(bar.order ?? {})) order[Number(slot)] = list.map((row) => (row === from ? to : row));
     return withOrder({ ...bar, cells }, order);
   });
-  return { rows, bars };
+  // Spread, never a fresh literal: a literal drops every field the Grid grows later,
+  // and dropping `voicing` would put the feet back on the hands' stems on one tap.
+  return { ...grid, rows, bars };
 }

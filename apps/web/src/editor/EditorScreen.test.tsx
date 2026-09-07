@@ -484,7 +484,7 @@ describe("the marks a teacher can now write", () => {
 
 describe("feet on their own stems", () => {
   const voicing = () => screen.getByRole("button", { name: "Feet on their own stems" });
-  const offer = () => screen.queryByText(/There is a kick with no hand on it/);
+  const offer = () => screen.queryByText(/A foot plays where no hand does/);
 
   beforeEach(() => { createMyChart(localStorage, () => 1_000, () => ID); });
 
