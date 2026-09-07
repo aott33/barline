@@ -489,7 +489,7 @@ describe("Finder results", () => {
     // No catalogue at all, and the pad toggle is off, so it is not the pad's fault.
     localStorage.clear();
     render(<Finder charts={[]} />);
-    expect(screen.getByText("No charts to practise yet.")).toBeTruthy();
+    expect(screen.getByText("No charts to practice yet.")).toBeTruthy();
     expect(screen.queryByText("Nothing in the library for a pad yet.")).toBeNull();
     expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
   });

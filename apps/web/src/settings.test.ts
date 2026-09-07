@@ -683,7 +683,7 @@ describe("practice days", () => {
     }
   });
 
-  it("finds the latest day a chart was practised on any device, for the library's Recently practised order", () => {
+  it("finds the latest day a chart was practiced on any device, for the library's Recently practiced order", () => {
     const s = mine();
     const tomorrow = T0 + 24 * 3_600_000;
     recordPass(s, "c1", { seconds: 6, bpm: 80, at: T0 }, at(T0));

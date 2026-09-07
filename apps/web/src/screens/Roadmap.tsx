@@ -59,7 +59,7 @@ export const BUCKETS: Bucket[] = [
     items: [
       "Read proper drum notation on a phone.",
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
-      "Answer three questions and get something to practise.",
+      "Answer three questions and get something to practice.",
       "Write your own beat on your phone.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
       "Sign in and your practice follows you to your other devices.",
@@ -90,7 +90,7 @@ export const BUCKETS: Bucket[] = [
     release: "1.1 Practice that counts",
     done: null,
     items: [
-      "See what you have practised and when, without opening each chart.",
+      "See what you have practiced and when, without opening each chart.",
       "Log a session in one tap, for the practice you did away from the app.",
       "A practice timer, with a target in minutes.",
       "A year of your practice on one page, a square a day, warmer the more you did.",
@@ -125,7 +125,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "4e826bd0";
+export const COPY_FINGERPRINT = "c93195f0";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

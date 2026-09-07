@@ -1112,7 +1112,7 @@ export function readPracticeDay(storage: StorageLike | null | undefined, chartId
   return localPracticeDay(chartId, day, deviceId, readPracticeStore(storage)[chartId]?.[day]?.[deviceId]);
 }
 
-/** The latest day each chart was practised on, on any device, with when that day's last pass completed, for the library's Recently practised order. */
+/** The latest day each chart was practiced on, on any device, with when that day's last pass completed, for the library's Recently practiced order. */
 export function latestPracticeByChart(storage: StorageLike | null | undefined): Map<string, { day: string; lastAt: number }> {
   const out = new Map<string, { day: string; lastAt: number }>();
   for (const r of listPracticeDays(storage)) {

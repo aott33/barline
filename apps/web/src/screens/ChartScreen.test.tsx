@@ -92,7 +92,7 @@ describe("ChartScreen teaching", () => {
   it("shows the chart's practice notes under the notation, under a plain heading", () => {
     render(<ChartScreen chart={withNotes} />);
     const notes = document.querySelector<HTMLElement>(".chart-notes")!;
-    expect(within(notes).getByRole("heading", { name: "How to practise this", level: 2 })).toBeTruthy();
+    expect(within(notes).getByRole("heading", { name: "How to practice this", level: 2 })).toBeTruthy();
     expect(notes.querySelector(".chart-notes__body")!.textContent).toBe(withNotes.notes!.trim());
     // The whole paragraph, not a first sentence: the advice is the part after the rating reason.
     expect(notes.textContent!.length).toBeGreaterThan(100);
@@ -120,7 +120,7 @@ describe("ChartScreen teaching", () => {
     render(<ChartScreen chart={newChartDocument("01J9YNEWCHART000000000TEST")} mine />);
     expect(document.querySelector(".chart-notes")).toBeNull();
     expect(document.querySelector(".title-block__subtitle")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "How to practise this" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "How to practice this" })).toBeNull();
     // The screen is otherwise whole: the notation and the dock are there.
     expect(document.querySelector(".chart-surface")).toBeTruthy();
     expect(document.querySelector(".dock")).toBeTruthy();

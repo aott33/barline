@@ -174,7 +174,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       )}
       {firstRun && (
         <div className="library__first-run">
-          <p>New here? Answer three questions and get a short list to practise.</p>
+          <p>New here? Answer three questions and get a short list to practice.</p>
           <FindLink />
         </div>
       )}
@@ -214,7 +214,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </div>
       ) : noPractised ? (
         <div className="empty">
-          <p>Nothing practised yet. Play a chart with the metronome and it turns up here.</p>
+          <p>Nothing practiced yet. Play a chart with the metronome and it turns up here.</p>
           <div className="empty__actions">
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>
             <FindLink />
@@ -246,7 +246,7 @@ function chipLabel(kind: string): string {
   if (kind === "all") return "Catalogue";
   if (kind === MINE_FILTER) return "Mine";
   if (kind === FAVOURITES_FILTER) return "Favourites";
-  if (kind === PRACTISED_FILTER) return "Practising";
+  if (kind === PRACTISED_FILTER) return "Practicing";
   return kindLabel(kind);
 }
 
@@ -298,7 +298,7 @@ function KindChips({ kind, kinds, onPick }: { kind: string; kinds: string[]; onP
       <Chip value={MINE_FILTER} label="Mine" kind={kind} onPick={onPick} />
       <Chip value={FAVOURITES_FILTER} label="Favourites" kind={kind} onPick={onPick} />
       {/* Fourth, beside the other cut across both sources, and before the kinds. */}
-      <Chip value={PRACTISED_FILTER} label="Practising" kind={kind} onPick={onPick} />
+      <Chip value={PRACTISED_FILTER} label="Practicing" kind={kind} onPick={onPick} />
       {kinds.map((k) => <Chip key={k} value={k} label={kindLabel(k)} kind={kind} onPick={onPick} />)}
     </div>
   );

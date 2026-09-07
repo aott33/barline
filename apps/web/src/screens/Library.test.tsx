@@ -160,7 +160,7 @@ describe("Library favourites", () => {
   });
 });
 
-describe("Library order and the Practising chip", () => {
+describe("Library order and the Practicing chip", () => {
   const list = () => screen.getByRole("list");
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
   const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
@@ -175,19 +175,19 @@ describe("Library order and the Practising chip", () => {
     expect(titles().slice(0, 3)).toEqual([a.title, b.title, c.title]);
     // Practising is a chip, not an order: the catalogue list is unmoved by a pass.
     expect(within(screen.getByRole("group", { name: "Which charts" })).getAllByRole("button").map((el) => el.textContent).slice(0, 4))
-      .toEqual(["Catalogue", "Mine", "Favourites", "Practising"]);
+      .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
   });
 
-  it("shows the charts with practice history under Practising, most recent first, following new passes", () => {
+  it("shows the charts with practice history under Practicing, most recent first, following new passes", () => {
     const [a, b, c] = [CHARTS[0]!, CHARTS[1]!, CHARTS[2]!];
     recordPass(localStorage, b.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     recordPass(localStorage, c.id, { seconds: 6, bpm: 80, at: T0 + DAY }, () => T0);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practising"));
-    expect(chip("Practising").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip("Practicing"));
+    expect(chip("Practicing").getAttribute("aria-pressed")).toBe("true");
     // Only what has been practised, and only that: c yesterday, then b the day before.
     expect(titles()).toEqual([c.title, b.title]);
-    expect(list().getAttribute("aria-label")).toBe("Practising");
+    expect(list().getAttribute("aria-label")).toBe("Practicing");
     // A pass played now, or a day that arrives from the account, moves that chart up while the library is open.
     act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * DAY }, () => T0); });
     expect(titles()).toEqual([a.title, c.title, b.title]);
@@ -199,11 +199,11 @@ describe("Library order and the Practising chip", () => {
     expect(document.querySelector(".empty")!.textContent).toContain('No charts match "nothing like this"');
   });
 
-  it("says what Practising is for when nothing has been practised, and leads back to all charts", () => {
+  it("says what Practicing is for when nothing has been practiced, and leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practising"));
+    fireEvent.click(chip("Practicing"));
     const empty = document.querySelector<HTMLElement>(".empty")!;
-    expect(empty.textContent).toContain("Nothing practised yet. Play a chart with the metronome and it turns up here.");
+    expect(empty.textContent).toContain("Nothing practiced yet. Play a chart with the metronome and it turns up here.");
     expect(within(empty).getByRole("link", { name: "Help me choose" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
@@ -220,9 +220,9 @@ describe("Library order and the Practising chip", () => {
       expect(said().getAttribute("aria-atomic")).toBe("true");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, by level.`);
-      fireEvent.click(chip("Practising"));
+      fireEvent.click(chip("Practicing"));
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toBe("Practising. 1 chart, most recent first.");
+      expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
       fireEvent.click(chip("Grooves"));
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
@@ -296,8 +296,8 @@ describe("Library ways into the practice finder", () => {
     expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
   });
 
-  it("carries the first run card until a chart has been opened or a day practised here", () => {
-    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practise.");
+  it("carries the first run card until a chart has been opened or a day practiced here", () => {
+    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practice.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
     // One way in at a time: the card is offering the button 60px above the block, so the block does not

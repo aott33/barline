@@ -12,7 +12,7 @@ const COPY = [
   "Beat 1 from the teacher's lesson sheet.",
   "Play",
   "Stop",
-  "Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.",
+  "Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
   "Open Barline",
   "Charts a teacher would write",
   "Proper drum notation: hands up, feet down, counts above the staff.",
@@ -83,7 +83,7 @@ describe("Landing document", () => {
     expect(data["@type"]).toBe("WebApplication");
     expect(data.url).toBe("https://barline.io/");
     expect(data.offers.price).toBe("0");
-    expect(data.description).toBe("Barline is a drum practice app: charts to read, loop and practise, written the way a teacher writes them.");
+    expect(data.description).toBe("Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
   });
 });
 
