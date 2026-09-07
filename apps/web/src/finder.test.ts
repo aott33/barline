@@ -191,12 +191,17 @@ describe("ranking the results", () => {
     expect(ranking.genreMatches).toBeGreaterThan(rankCharts(catalogue, { genre: ["Jazz and blues"] }).genreMatches);
   });
 
-  it("says so when nothing in the catalogue is in the genre asked for, and shows the level instead", () => {
+  it("says so when nothing at that level is in the genre asked for, and shows the level instead", () => {
+    // A fixed set, not the catalogue: which genres are thin is a content question that changes as charts are added.
+    const fake = [
+      played("a", ["hihat", "kick"], { kind: "groove", difficulty: 1, genre: ["rock"] }),
+      played("b", ["hihat", "snare"], { kind: "groove", difficulty: 2, genre: ["rock"] }),
+    ];
     const choices = { level: ["Just starting"], genre: ["Metal and punk"] };
-    const ranking = rankCharts(catalogue, choices);
+    const ranking = rankCharts(fake, choices);
     expect(ranking.dropped).toEqual(["genre"]);
     expect(ranking.genreMatches).toBe(0);
-    expect(ranking.charts.length).toBeGreaterThan(0);
+    expect(ids(ranking.charts)).toEqual(["a", "b"]);
     expect(resultsLine(choices, ranking))
       .toBe("Nothing yet in metal and punk at your level, so here is everything at your level. Easiest first.");
   });

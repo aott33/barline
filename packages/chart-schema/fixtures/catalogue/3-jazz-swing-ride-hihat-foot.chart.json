@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01K9PNJZZSWNGR1DEHHF00T3B7",
+  "title": "Swing ride pattern with hi-hat foot on 2 and 4",
+  "subtitle": "The ride plays the skip note on 2 and 4 while the left foot closes and the kick feathers every beat",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 132
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "jazz"
+    ],
+    "feel": "swing",
+    "subdivision": "triplet",
+    "techniques": [
+      "hi-hat foot",
+      "independence"
+    ],
+    "difficulty": 3,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "RF",
+      "LF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 3 for three limbs doing three different jobs at once. The right hand plays the swing ride, a quarter note and then the last third of the beat on 2 and 4, written as a quarter plus an eighth inside a triplet bracket. The left foot closes the hi-hat on 2 and 4. The right foot feathers the kick on all four beats: it is written in parentheses because you should feel it more than hear it, just enough weight to sit under the ride. Learn the ride alone, add the left foot, and put the kick in last. The left hand is free here on purpose, so rest the stick and do not fill the gaps yet.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "dynamic": "mp",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "tuplet": {
+                "actual": 3,
+                "normal": 2,
+                "base": "1/8"
+              },
+              "events": [
+                {
+                  "dur": "1/4",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                },
+                {
+                  "dur": "1/8",
+                  "notes": [
+                    {
+                      "drum": "ride"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick",
+                  "art": [
+                    "ghost"
+                  ]
+                },
+                {
+                  "drum": "hhfoot"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
