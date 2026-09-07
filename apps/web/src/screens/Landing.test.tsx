@@ -20,8 +20,8 @@ const COPY = [
   "Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.",
   "Practice follows you between devices",
   "Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.",
-  "Free while Barline is in early access. Early users keep what they have.",
-  "Nothing is stored about you unless you sign in. No analytics, no tracking.",
+  "Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.",
+  "Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.",
   "Account and privacy",
 ];
 

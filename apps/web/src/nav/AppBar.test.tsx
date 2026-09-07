@@ -150,7 +150,7 @@ describe("Menu contents", () => {
     expect(within(rows).getByRole("link", { name: "About Barline" }).getAttribute("href")).toBe("#/about");
     expect(within(rows).getByRole("link", { name: "About Barline" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByText("Free while Barline is in early access. Nothing is stored about you unless you sign in.")).toBeTruthy();
+    expect(screen.getByText("Free while Barline is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
   });
 
   it("offers the roadmap, and marks it when it is the page you are on", () => {

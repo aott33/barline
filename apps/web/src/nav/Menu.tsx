@@ -76,7 +76,7 @@ export function Menu({ account, here, onClose }: { account: AccountState; here?:
             <HomeScreenRow />
           </ul>
         </div>
-        <p className="menu__foot">Free while Barline is in early access. Nothing is stored about you unless you sign in.</p>
+        <p className="menu__foot">Free while Barline is in early access. Nothing is stored on our servers unless you sign in.</p>
       </div>
     </>
   );

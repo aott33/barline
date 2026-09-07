@@ -78,10 +78,10 @@ export function Landing({ back = false, onOpen }: LandingProps) {
           <p>Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.</p>
         </li>
       </ul>
-      <p className="landing__pricing muted">Free while Barline is in early access. Early users keep what they have.</p>
+      <p className="landing__pricing muted">Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.</p>
       <HomeScreenHint storage={storage} />
       <footer className="landing__foot muted">
-        <p>Nothing is stored about you unless you sign in. No analytics, no tracking.</p>
+        <p>Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.</p>
         <a href={ACCOUNT_HREF}>Account and privacy</a>
         <a href={ROADMAP_HREF}>What we are building</a>
       </footer>
