@@ -35,3 +35,44 @@
 - Defects confirmed: tie on the last event of a bar draws nothing (engraveVoice keeps allGeo per bar); bar `text` is right-anchored at the bar end and reads as part of the next bar's section label; planSystems uses one bars-per-system for the whole chart so one sextuplet bar (need 356px) forces 2 bars/system at 1100px and grows a 390 page to 408; drum label column with 20 drums is 190px tall and only readable on the first system.
 - Doc vs engraver: chart-model.md says dead stroke is a dot inside the head, SKILL.md and engrave.ts draw "+". Ask the teacher, then align the doc.
 - Counts over a quarter triplet print "1 trip let 2 trip let"; over a sextuplet "1 +". Both defensible, both open questions for the teacher.
+
+## Environment correction (2026-09-07)
+- There IS a rasteriser: `<scratchpad>/venv/bin/cairosvg in.svg -o out.png -s 2.5`. Earlier note saying none exists is wrong.
+- Fast trick for previewing a y-position fix without editing the repo: post-process the SVG, wrap the glyph elements in
+  `<g transform="translate(0,-4.5)">`, re-rasterise. Used it to check the down-voice rest height.
+
+## Two voices in the editor: ruling for M3-60 (2026-09-07)
+Measured over the 40 fixtures: 19 carry a down voice; the down voice is exactly {kick, hhfoot} in all of them; no foot in
+an up voice while a down voice exists; no drum in both voices of a bar; no [down, up] ordering.
+- VOICING IS PER CHART in the editor (`Grid.voicing: "one" | "hands-feet"`), while the FORMAT stays per bar. 18/19 two-voice
+  fixtures are uniform; the one mixed chart (conventions-sheet bars 22-24) is a specimen sheet, not a piece. Mixing makes
+  rest heights jump between bars because `engrave.ts:375` computes `single` per bar. Editor refuses a mixed chart.
+- IT IS A CONTROL, NOT INFERRED. 12 of the 19 two-voice charts are fully collapsible (every foot onset coincides with a
+  hand onset), so the notes alone would have said "one voice" for charts a teacher deliberately wrote in two.
+  Collapsing stays a display preference; never a save.
+- DEFAULT SINGLE VOICE. Beginner charts survive it because the hats play every eighth, so every kick shares a stem.
+  Trigger to suggest two voices: any slot where a foot row is on and no hand row is on. Only single-voice fixture that
+  crosses it: catalogue/2-kick-doubles-groove (kick double on 3-e, beam implies the hands played the "e").
+- DOWN VOICE USES THE SAME onset-to-duration rule as the up voice (grid.ts:15-30 boundary rule), plus rest consolidation:
+  empty half bar -> one half rest, empty bar -> one whole rest, never straddling the middle of the bar.
+  Kick on 1 and 3 in 4/4 = `1/4 kick, 1/4 rest, 1/4 kick, 1/4 rest`.
+  Rejected alternatives, tested against the corpus: uncapped fill-to-next-note gives half notes (open noteheads on a kick);
+  half-bar fill capped at a dotted quarter gives `1/4. + 1/8 rest` for kick on 1 and 3, which nobody prints.
+  Cost of the ruling: 3 fixtures get respelled (3-bossa-cross-stick bars 1-2 dotted quarters, 3-sixteenth-hihat-open-hats
+  bar 1, 4-linear-funk bars 1-2). Consolidation is what makes conventions-sheet bar 23 and ghost-groove bar 4 match.
+- EMPTY VOICE: when the switch is on, every bar carries both voices, the silent one holding a whole rest (chart model
+  line 48: a present voice must be complete). Feet-but-no-hands is the same the other way up. Do not store a chart whose
+  down voice is empty in every bar: keep the switch unavailable until the chart has a foot note.
+
+## Rendering issue found (2026-09-07, still open)
+- engrave.ts:591 down-voice rest y = `top + 4.5*SP` = exactly hhfoot's staff position, so rests land in the hi-hat foot's
+  space and read as rests for that one drum ("x, rest, x" down the foot line). The comment at 585-590 claims the down voice
+  stays "around the bottom line"; the bottom line is 4*SP. Fix is `top + 4*SP`, which also lines the quarter rest up with
+  the half rest (593) and the whole rest (592). Latent today (no fixture has hhfoot plus rests in one down voice), live as
+  soon as a teacher can write a foot part. Earlier memory entry said 4.5SP "straddling the bottom line" was intended; on
+  a drum staff it is not, because 4.5 is a drum position.
+
+## Validator gaps noticed while ruling M3-60
+- Two voices with the same `stem` is schema-legal; engrave.ts:378 keys a Map by stem so the second overwrites the first.
+- The same drum in both voices of one bar is schema-legal and prints two heads at one staff position with opposed stems.
+Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts producing two-voice charts.
