@@ -31,6 +31,11 @@ const titles = () => screen.getAllByRole("listitem").map((li) => within(li).getB
 const row = (name: string) => screen.getByRole("button", { name });
 const heading = () => document.querySelector<HTMLElement>(".finder__count")!.textContent;
 const bar = () => document.querySelector<HTMLElement>(".finder__bar")!;
+/** The open question's footer row: Clear on the left, and the button that moves the flow on. */
+const foot = () => document.querySelector<HTMLElement>(".finder__foot")!;
+const onwards = () => within(foot()).getByRole("button", { name: /^(Skip this question|Next: |See the charts)/ });
+/** The shape of the open question, which must not change when an answer is chosen. */
+const shape = () => Array.from(document.querySelector(".finder__q")!.children).map((e) => e.tagName + "." + e.className);
 const status = () => screen.getByRole("status");
 
 /** jsdom lays nothing out, so the bar is told the page scrolls and where the results heading sits. */
@@ -44,7 +49,7 @@ beforeEach(() => {
   fake.state = base;
   localStorage.clear();
   location.hash = "#/find";
-  resultsTop = 500;
+  resultsTop = 900;
   Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 2000 });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     return { top: this.classList.contains("finder__count") ? resultsTop : 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
@@ -97,10 +102,11 @@ describe("Finder questions", () => {
     // Every option is a pressable button: tapping the chosen one again takes it off, which is not what a radio does.
     fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
     expect(readFinderAnswers(localStorage)).toEqual({ level: ["A basic beat"] });
-    fireEvent.click(row("Level, A basic beat, Change"));
+    // The question stays open and the card stays where it was, wearing the answer.
     expect(screen.getByRole("button", { name: "A basic beat" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Beats and fills" }));
     expect(readFinderAnswers(localStorage)).toEqual({ level: ["Beats and fills"] });
+    expect(screen.getByRole("button", { name: "A basic beat" }).getAttribute("aria-pressed")).toBe("false");
 
     fireEvent.click(row("Music, Any, Choose"));
     fireEvent.click(screen.getByRole("button", { name: "Rock and pop" }));
@@ -116,26 +122,84 @@ describe("Finder questions", () => {
     expect(readFinderAnswers(localStorage).genre).toEqual(["Funk and soul"]);
   });
 
-  it("folds an answered question to one row and opens the next one that has no answer", () => {
+  it("chooses an answer without folding the question or changing the shape of the block", () => {
     render(<Finder charts={CHARTS} />);
+    const before = shape();
     fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
-    const folded = row("Level, A basic beat, Change");
-    // Focus lands on the row that replaced the options, which confirms the answer.
-    expect(document.activeElement).toBe(folded);
+    // The question is still open, with the same three parts in it, and the option that was tapped is
+    // still there wearing its answer. Nothing folded, nothing opened, and the intro line stayed put.
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: FOCUS!.text })).toBeNull();
+    expect(row("Focus, Any, Choose")).toBeTruthy();
+    expect(shape()).toEqual(before);
+    expect(screen.getByText("Three questions, tap what fits. Skip any of them.")).toBeTruthy();
+    // Nothing was destroyed, so the screen moves focus nowhere by hand: in a browser it stays on the
+    // button that was pressed and a screen reader hears it flip to selected. A jsdom click does not
+    // focus anything, so what is checked here is that nothing was moved.
+    expect(document.activeElement).toBe(document.body);
+    // The footer row was there before the answer and is there after it, so nothing below it moved.
+    expect(within(foot()).getByRole("button", { name: "Clear" })).toBeTruthy();
+  });
+
+  it("moves on only when the footer button is tapped, which folds this question and opens the next", () => {
+    render(<Finder charts={CHARTS} />);
+    // With nothing chosen the same button is the way past the question.
+    expect(onwards().textContent).toBe("Skip this question");
+    fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
+    // Chosen, it names the question it will open.
+    expect(onwards().textContent).toBe("Next: what to work on");
+    fireEvent.click(onwards());
+    expect(row("Level, A basic beat, Change")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: FOCUS!.text })).toBeTruthy();
-    // Nothing is tapped for the person: the block that opens starts with its heading, so no option
-    // lands under the point the finger just left.
+    // Focus lands on the heading of the question that opened, which is what the button promised.
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: FOCUS!.text }));
+    // The block that opens starts with its heading and the footer row is the last thing in it, so
+    // the control that was tapped is at the end of the block. jsdom lays nothing out, so what lands
+    // under the finger is measured in a browser at 390x844 and recorded in the screen brief.
     const blocks = Array.from(document.querySelector(".finder__questions")!.children);
     expect(blocks.map((b) => b.tagName)).toEqual(["BUTTON", "SECTION", "BUTTON"]);
     expect(blocks[1]!.firstElementChild!.tagName).toBe("H2");
+    expect(blocks[1]!.lastElementChild!.className).toBe("finder__foot");
 
-    // Answering focus opens genre, the last one with no answer, and answering all three leaves nothing open.
-    fireEvent.click(screen.getByRole("button", { name: "My feet" }));
+    // Skipping a question folds it with no answer and opens the next one all the same.
+    expect(onwards().textContent).toBe("Skip this question");
+    fireEvent.click(onwards());
+    expect(row("Focus, Any, Choose")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
+  });
+
+  it("ends the last question at the list rather than folding it", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Music, Any, Choose"));
+    expect(onwards().textContent).toBe("See the charts");
     fireEvent.click(screen.getByRole("button", { name: "Latin and reggae" }));
+    // Still See the charts, because there is no question after this one to name.
+    expect(onwards().textContent).toBe("See the charts");
+    fireEvent.click(onwards());
+    // Nothing folds: the styles stay open with the list under them, which is the right end state.
+    expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
+    expect(document.activeElement).toBe(document.querySelector(".finder__count"));
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("never scrolls the page out from under the finger: every focus move is preventScroll", () => {
+    const moved: { on: string; preventScroll: unknown }[] = [];
+    const real = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options?: FocusOptions) {
+      moved.push({ on: this.className, preventScroll: options?.preventScroll });
+      real.call(this, options);
+    });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
+    fireEvent.click(onwards());
+    fireEvent.click(screen.getByRole("button", { name: "My feet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(onwards());
     fireEvent.click(row("Level, A basic beat, Change"));
-    fireEvent.click(screen.getByRole("button", { name: "Beats and fills" }));
-    expect(document.querySelectorAll(".finder__q").length).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(moved.length).toBeGreaterThan(0);
+    for (const move of moved) expect(move, move.on).toMatchObject({ preventScroll: true });
   });
 
   it("moves focus to the heading of the question that opens, so it is announced", () => {
@@ -150,11 +214,14 @@ describe("Finder questions", () => {
     saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
     render(<Finder charts={CHARTS} />);
     fireEvent.click(row("Level, A basic beat, Change"));
-    fireEvent.click(screen.getByRole("button", { name: "Clear this answer" }));
+    fireEvent.click(within(foot()).getByRole("button", { name: "Clear" }));
     expect(readFinderAnswers(localStorage)).toEqual({ focus: ["My feet"] });
     // Still open, so the options are still there to choose from.
     expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Clear this answer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    // Clear is destroyed by its own tap, so focus goes to the button beside it, where the finger is.
+    expect(onwards().textContent).toBe("Skip this question");
+    expect(document.activeElement).toBe(onwards());
     fireEvent.click(row("Focus, My feet, Change"));
     expect(row("Level, Any, Choose")).toBeTruthy();
   });
@@ -207,6 +274,17 @@ describe("Finder results", () => {
     fireEvent.click(within(bar()).getByRole("button"));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     // Scrolled into the list, the same control is the way back to the questions.
+    scrolledTo(0);
+    expect(within(bar()).getByRole("button").textContent).toBe("Change answers");
+  });
+
+  it("stands the bar down while the heading is on screen, so the count is not shown twice", () => {
+    render(<Finder charts={CHARTS} />);
+    expect(bar()).toBeTruthy();
+    // The heading scrolls up into view: the bar would now repeat a count already on screen.
+    scrolledTo(400);
+    expect(document.querySelector(".finder__bar")).toBe(null);
+    // Past it, and the bar is the way back to the questions again.
     scrolledTo(0);
     expect(within(bar()).getByRole("button").textContent).toBe("Change answers");
   });

@@ -37,6 +37,18 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
    The count and the line that explains it also end up 40px apart instead of on
    different screens, which matters when the ladder relaxes an answer and the
    number stays higher than the answers suggest.
+6. **Selecting and moving on are two taps.** Reversed after the owner used the
+   accordion: they prefer it to the four screens it replaced, but they get lost
+   when selecting options. Measured at 390x844, one tap on a level answer
+   changed eight things in one paint. It unmounted the card that was touched
+   before its amber state was ever painted, replaced 471px of screen with the
+   next question while the page geometry said nothing had happened, left a live
+   answer of that next question under the finger at all four level answers, and
+   with the page scrolled it threw the whole screen back to the top. So a tap
+   now does one kind of thing. Choosing an answer changes the results and never
+   the layout; one button, in a footer row that is always there, folds the
+   question and opens the next. The one screen, the accordion, the folding and
+   the sticky bar are all kept. What changed is what a single tap does.
 
 ## Entry
 
@@ -71,16 +83,61 @@ unanswered question filters nothing. So what the person sees is one heading,
 its four to six options and two one-line rows, which is the volume a wizard
 step had, with the list under it rather than a screen away.
 
-Answering a question that takes one answer folds it and opens the next one with
-no answer yet. Genre takes more than one, so it stays open: there may be a
-second style, and it is last, so the end state is the styles and the list
-moving under them. Tapping a folded row opens that question and folds the
-others. The app never scrolls on an answer tap.
+Choosing an answer moves nothing. The question stays open, the card stays
+exactly where the finger left it and turns amber, and what changes is the
+count, the line and the list below. The block ends in a footer row that is
+always rendered and always one target high, so what appears in it never shifts
+the list under it: `Clear` on the left once there is something to clear, and on
+the right the one button that moves the flow on. That button reads `Skip this
+question` with nothing chosen, `Next: what to work on` and `Next: what music`
+once there is an answer, and `See the charts` on the last question. It folds
+this question to its row and opens the next one, answered or not, and it is the
+only tap on the form that moves the page, on a button whose words say what will
+appear. On the last question there is nothing left to open, so it takes you
+down to the list and nothing folds: the styles stay open with the results under
+them, which is the right end state.
+
+Genre takes more than one answer, so its cards toggle and stay amber. The count
+cannot move there, because genre ranks rather than excludes, so the amber card
+and the `Clear` appearing are the registration signal, and the reordered list
+with `Other styles` under it is the change. With the footer row always present,
+choosing a style no longer pushes the count and the whole list 54px down.
+
+Tapping a folded row opens that question and folds the others. The app scrolls
+only where the words on the control promised it: to the results on `See the
+charts` and on the bar, and to a question that opens when that question is not
+already in view, parked under the app bar. Focus is moved by hand wherever the
+tapped control is destroyed, and every move is `preventScroll`. Without it the
+browser scrolls the target into view, and a tap taken with the page scrolled
+throws the screen back to the top: measured, a scroll of 360 to 0 and the
+results heading 391px down the screen from one tap on an answer.
+
+Measured in a browser at 390x844, tapping an answer with the page at the top
+now moves the results heading 0px at all three questions, where it moved 26px,
+31px and 54px before, and the card that was tapped is still under the finger
+wearing its amber state. With the page scrolled to 360 while answering, the
+scroll stays at 360, where it went to 0 before. `Clear` with the page scrolled
+moves nothing either, and leaves the finger over the empty half of the footer
+row.
+
+One thing the two taps do not buy back completely. When the footer button folds
+a question and the next one opens, the finger can still end up over a live
+answer of that next question: measured, dead space 6px from the nearest answer
+going from level to focus, and directly over `Anything` going from focus to
+music. No layout or scroll rule fixes that, because the finger's distance into
+the question that opens is set by the height of the question that just folded,
+which is content. What the split does buy is that this can now only follow a
+deliberate press on a button that says what it will do, and never a tap on an
+answer. Tapping an answer twice is a normal gesture, since it is how an answer
+is taken back off; pressing `Next` twice is not.
 
 On arrival with nothing answered, question 1 is open and the intro line reads
 `Three questions, tap what fits. Skip any of them.`, which is what the step
-counter said. With answers stored, all three are folded and the results are
-near the top: coming back is a glance, not a re-run.
+counter said. It goes on the first tap that folds a question rather than on the
+first answer, because an answer is not allowed to move anything and losing the
+line would shift the whole form up by its height at the first tap of the pass.
+With answers stored, all three are folded and the results are near the top:
+coming back is a glance, not a re-run.
 
 One bar is pinned to the bottom of the viewport, 56px plus the safe area,
 carrying the live count and one tap between the list and the form: `See them`
@@ -91,10 +148,11 @@ scroll and in landscape, where the count is a heading anyway.
 ## No answers, partial answers, empty results
 
 The count is a heading over the list, `12 charts`, and the same number is on the
-bar, so a partial set is a normal outcome and the person watches it move. There
-is no `Skip`: leaving a question folded skips it, and `Clear this answer` inside
-an open question is the way back to no answer, which tapping the chosen option
-again also does but nothing on the screen said. No answers at all means the
+bar, so a partial set is a normal outcome and the person watches it move. A
+question is skipped by moving past it, on the footer button that reads `Skip
+this question` while nothing is chosen, and leaving a question folded skips it
+too. `Clear` in the footer is the way back to no answer, which tapping the
+chosen option again also does but nothing on the screen said. No answers at all means the
 whole catalogue in the finder's order, under the line `Every chart, easiest
 first.`
 
@@ -236,7 +294,7 @@ With the pad toggle on: `Hands only, playable on a pad. Easiest first.`
 ## Story
 
 - [x] M3-8 Practice finder screen: three questions on the built matching engine | done | frontend dev then drum-coach on the copy
-- [ ] M3-12 Practice finder on one screen: the questions in an accordion above the results | todo | frontend dev
+- [ ] M3-12 Practice finder on one screen: the questions in an accordion above the results, where selecting an answer and moving on are two separate taps | todo | frontend dev
 
 Acceptance:
 - `#/find` parses to `{ screen: "finder" }`; the four routes the wizard used
@@ -249,9 +307,16 @@ Acceptance:
   the ranked list length for the answers so far.
 - The level answers render their hint text, as a description rather than part
   of the option's name.
-- One question is open at a time: answering a single answer question folds it
-  to its row and opens the next one with no answer, opening a folded row folds
-  the others, and `Clear this answer` leaves the question open with no answer.
+- Choosing an answer changes the results and nothing else: the question stays
+  open with the same three parts in it, the card that was tapped is still there
+  with `aria-pressed="true"`, the other two questions stay folded, and the intro
+  line stays where it is.
+- One question is open at a time, and only the footer button moves the flow on:
+  it reads `Skip this question`, `Next: what to work on`, `Next: what music` and
+  `See the charts` in those four cases, it folds this question to its row and
+  opens the next one whether or not it was answered, and on the last question it
+  folds nothing and scrolls to the results heading instead. Opening a folded row
+  folds the others, and `Clear` leaves the question open with no answer.
 - No answers: the results list every catalogue chart in the finder's order under
   `Every chart, easiest first.`
 - Empty set: with a fixed fake chart set that no answer combination matches, the
@@ -282,7 +347,10 @@ Acceptance:
   radios, since tapping the chosen one clears it, and there is no roving
   tabindex or arrow key handling to make them.
 - Focus is moved by hand where the tapped control is destroyed: to the heading
-  of the question that opens, and to the row that replaced the options.
+  of the question that opens, to the footer button beside a `Clear` that has
+  gone, and to the results heading on `See the charts`. Every move passes
+  `preventScroll`, which is asserted, so a tap never scrolls the page out from
+  under the finger.
 - One visually hidden `role="status"` region carries the count and the results
   line, held back about 300ms so two quick taps are one announcement. The list
   is never a live region.

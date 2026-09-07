@@ -27,6 +27,15 @@ import { ChartRow, useFavourites } from "./ChartRow";
  * form, and the whole point is that changing an answer is one tap from the
  * results.
  *
+ * Selecting and moving on are two separate taps, and that split is the rule
+ * the screen is built on. Tapping an option changes the amber card and the
+ * results under it and moves nothing: the card you touched stays where you
+ * left it. The footer row at the end of an open question is always there, at
+ * one row high whatever it holds, and its right hand button is the only
+ * control that folds this question and opens the next one. So a tap either
+ * changes the results or changes the layout, never both, and the tap that
+ * changes the layout is on a button whose words say what will appear.
+ *
  * One question is open at a time and an answered one folds to a single row,
  * so the screen stays about as short as one wizard step used to be and
  * coming back is a glance. The count and the results line sit under the
@@ -49,10 +58,15 @@ export function Finder({ charts }: { charts: Chart[] }) {
   // Nothing answered yet: the first question is open and the rest are one row each. Answers already
   // stored: nothing is open, so the results sit near the top and coming back is a glance.
   const [open, setOpen] = useState<string | null>(() => (answeredCount(answers) ? null : FINDER_QUESTIONS[0]?.id ?? null));
+  // The line that says how long this is. It goes on the first tap that moves the page rather than on
+  // the first answer, because an answer is not allowed to move anything: losing it under the finger
+  // would shift the whole form up by its height at the most important tap of the pass.
+  const [intro, setIntro] = useState(() => answeredCount(answers) === 0);
   const [wanted, setWanted] = useState<FocusTarget | null>(null);
   const favourites = useFavourites();
   const headings = useRef<Record<string, HTMLHeadingElement | null>>({});
   const summaries = useRef<Record<string, HTMLButtonElement | null>>({});
+  const feet = useRef<Record<string, HTMLButtonElement | null>>({});
   const questions = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLHeadingElement>(null);
 
@@ -76,7 +90,11 @@ export function Finder({ charts }: { charts: Chart[] }) {
     saveFinderAnswers(storage, next);
   };
 
-  /** Every tap is written: one answer on a single question, and a toggle within the list on a question that takes more than one. */
+  /**
+   * Every tap is written: one answer on a single question, and a toggle within the list on a
+   * question that takes more than one. Nothing else happens. The question stays open, the card
+   * stays under the finger with its amber state on it, and the only thing that moves is the list.
+   */
   const choose = (question: FinderQuestion, label: string) => {
     const chosen = answers[question.id] ?? [];
     const picked = question.multi
@@ -85,13 +103,22 @@ export function Finder({ charts }: { charts: Chart[] }) {
     const next = { ...answers, [question.id]: picked };
     if (!picked.length) delete next[question.id];
     record(next);
-    // A question that takes one answer is done on the tap, so it folds to its row and the next
-    // unanswered question opens under it. Taking the answer back off is not an answer, so it stays
-    // open. A question that takes more than one stays open either way: there may be a second style.
-    if (!question.multi && picked.length) {
-      setOpen(nextUnanswered(question.id, next));
-      setWanted({ kind: "summary", id: question.id });
+  };
+
+  /**
+   * The footer's right hand button, and the only tap that moves the page: this question folds to
+   * its row and the one after it opens, answered or not. On the last question there is nothing to
+   * open, so it takes you down to the list instead and nothing folds.
+   */
+  const advance = (question: FinderQuestion) => {
+    setIntro(false);
+    const next = nextQuestion(question.id);
+    if (!next) {
+      setWanted({ kind: "results" });
+      return;
     }
+    setOpen(next.id);
+    setWanted({ kind: "heading", id: next.id });
   };
 
   /** Back to no answer on this question, which the block stays open for: the row it folds to will read Any. */
@@ -99,9 +126,13 @@ export function Finder({ charts }: { charts: Chart[] }) {
     const next = { ...answers };
     delete next[question.id];
     record(next);
+    // Clear is destroyed by its own tap, so focus goes to the button beside it, which is where the
+    // finger already is and now reads Skip this question.
+    setWanted({ kind: "foot", id: question.id });
   };
 
   const show = (id: string) => {
+    setIntro(false);
     setOpen(id);
     setWanted({ kind: "heading", id });
   };
@@ -116,25 +147,41 @@ export function Finder({ charts }: { charts: Chart[] }) {
     setAnswers({});
     setPad(false);
     clearFinderAnswers(storage);
+    setIntro(true);
     setOpen(first);
     if (first) setWanted({ kind: "heading", id: first });
   };
 
-  // Opening a question and answering one both destroy the button that was tapped, so focus is moved
-  // by hand or it lands on the body: to the heading of the question that opened, which announces the
-  // question, and to the row that replaced the options, which confirms the answer.
+  // Opening a question, moving on from one and clearing an answer all destroy the button that was
+  // tapped, so focus is moved by hand or it lands on the body. Every move is `preventScroll`:
+  // without it the browser scrolls the target into view, and a tap taken with the page scrolled
+  // throws the whole screen back to the top. The page is scrolled only where the words on the
+  // button promised it, and only far enough to put the target under the app bar.
   useEffect(() => {
     if (!wanted) return;
-    const el = wanted.kind === "heading" ? headings.current[wanted.id] : summaries.current[wanted.id];
-    el?.focus();
     setWanted(null);
+    if (wanted.kind === "foot") {
+      feet.current[wanted.id ?? ""]?.focus({ preventScroll: true });
+      return;
+    }
+    if (wanted.kind === "results") {
+      results.current?.focus({ preventScroll: true });
+      scrollUnderAppBar(results.current);
+      return;
+    }
+    const heading = headings.current[wanted.id ?? ""];
+    heading?.focus({ preventScroll: true });
+    // The question that opens takes the space the one above it left, so it is almost always in
+    // view already. Only when it is not is the page moved, and then only under the app bar.
+    const top = heading?.getBoundingClientRect().top;
+    if (top !== undefined && (top < UNDER_APP_BAR || top > window.innerHeight - UNDER_APP_BAR)) scrollUnderAppBar(heading);
   }, [wanted]);
 
   return (
     <main className="screen finder">
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="finder" />
       <h1 className="finder__title">Help me choose</h1>
-      {answeredCount(answers) === 0 && (
+      {intro && (
         <p className="finder__intro">Three questions, tap what fits. Skip any of them.</p>
       )}
       <div className="finder__questions" ref={questions}>
@@ -173,9 +220,15 @@ export function Finder({ charts }: { charts: Chart[] }) {
                   );
                 })}
               </div>
-              {chosen.length > 0 && (
-                <button type="button" className="btn btn--quiet finder__clear" onClick={() => clear(question)}>Clear this answer</button>
-              )}
+              {/* Always one row high, so choosing an answer never moves the list under it. */}
+              <div className="finder__foot">
+                {chosen.length > 0 && (
+                  <button type="button" className="btn btn--quiet finder__clear" onClick={() => clear(question)}>Clear</button>
+                )}
+                <button type="button" className="btn finder__next"
+                  ref={(el) => { feet.current[question.id] = el; }}
+                  onClick={() => advance(question)}>{nextLabel(question, chosen.length > 0)}</button>
+              </div>
             </section>
           );
         })}
@@ -184,7 +237,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
         <span>Pad only, hands</span>
       </button>
       <ResultsAnnouncement text={`${countLabel}. ${line}`} />
-      <h2 className="finder__count" ref={results}>{countLabel}</h2>
+      <h2 className="finder__count" tabIndex={-1} ref={results}>{countLabel}</h2>
       <p className="finder__line">{line}</p>
       {count === 0 ? (
         <div className="empty">
@@ -224,8 +277,23 @@ export function Finder({ charts }: { charts: Chart[] }) {
   );
 }
 
-/** Where focus goes after a question opens or is answered. */
-interface FocusTarget { kind: "heading" | "summary"; id: string }
+/** Where focus goes after a question opens, an answer is cleared, or the list is asked for. */
+interface FocusTarget { kind: "heading" | "foot" | "results"; id?: string }
+
+/** Where the app bar ends, which is where anything the screen scrolls to is parked. */
+const UNDER_APP_BAR = 88;
+
+/** The sticky bar's own height, from `--finder-bar-h`, so it can tell when it would cover the count it repeats. */
+const BAR_H = 56;
+
+/** True when this device asks for as little movement as possible. */
+const reducedMotion = (): boolean =>
+  typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Park an element just under the app bar, which its `scroll-margin-top` takes care of. Jumps when motion is not wanted. */
+function scrollUnderAppBar(el: Element | null | undefined): void {
+  el?.scrollIntoView?.({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+}
 
 /** How many questions carry an answer. An empty list is no answer, whatever the state holds between a tap and a save. */
 const answeredCount = (answers: Record<string, readonly string[]>): number =>
@@ -238,6 +306,22 @@ const answeredCount = (answers: Record<string, readonly string[]>): number =>
  */
 const SHORT_NAMES: Record<string, string> = { level: "Level", focus: "Focus", genre: "Music" };
 const shortName = (question: FinderQuestion): string => question.short ?? SHORT_NAMES[question.id] ?? question.text;
+
+/** What a question asks, in the middle of a sentence, for the button that opens it. */
+const ASK_WORDS: Record<string, string> = { level: "your level", focus: "what to work on", genre: "what music" };
+
+/**
+ * The words on the footer's right hand button, which name what the tap will
+ * put on the screen: the next question by what it asks, or the list itself
+ * when there is no question after this one. With nothing chosen the same
+ * button is the way past a question, which is why there is no separate Skip.
+ */
+function nextLabel(question: FinderQuestion, chosen: boolean): string {
+  const next = nextQuestion(question.id);
+  if (!next) return "See the charts";
+  if (!chosen) return "Skip this question";
+  return `Next: ${ASK_WORDS[next.id] ?? shortName(next).toLowerCase()}`;
+}
 
 /**
  * What a folded question reads as. No answer is `Any`, which is the honest
@@ -252,10 +336,10 @@ function summaryValue(chosen: readonly string[]): string {
   return more.length ? `${shown} +${more.length}` : shown;
 }
 
-/** The question that opens when this one is answered: the next one down with no answer yet, or none. */
-function nextUnanswered(afterId: string, answers: Record<string, readonly string[]>): string | null {
+/** The question after this one, answered or not, or none when this is the last. */
+function nextQuestion(afterId: string): FinderQuestion | null {
   const index = FINDER_QUESTIONS.findIndex((q) => q.id === afterId);
-  return FINDER_QUESTIONS.slice(index + 1).find((q) => (answers[q.id]?.length ?? 0) === 0)?.id ?? null;
+  return FINDER_QUESTIONS[index + 1] ?? null;
 }
 
 /**
@@ -273,15 +357,13 @@ function ResultsAnnouncement({ text }: { text: string }) {
   return <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{said}</p>;
 }
 
-/** Where the results heading has to reach for the bar to call it arrived: just under the app bar. */
-const RESULTS_REACHED = 88;
-
 /**
  * The bar at the bottom of the viewport: the live count, and one tap between
  * the list and the form from anywhere on the screen. It is last in the DOM
  * because it is a shortcut past the content above it, so tab order ends on it
- * rather than starting there. It is not rendered when the page does not
- * scroll, where the count in the heading is already in view.
+ * rather than starting there. It is not rendered when the page does not scroll,
+ * nor while the results heading is on screen, because in both of those the bar
+ * would show the same count a few pixels under the heading that already says it.
  */
 function ResultsBar({ countLabel, layout, questions, results }: {
   countLabel: string;
@@ -292,12 +374,17 @@ function ResultsBar({ countLabel, layout, questions, results }: {
 }) {
   const [scrolls, setScrolls] = useState(false);
   const [arrived, setArrived] = useState(false);
+  const [showing, setShowing] = useState(false);
 
   useEffect(() => {
     const measure = () => {
       setScrolls(document.documentElement.scrollHeight - window.innerHeight > 24);
       const top = results.current?.getBoundingClientRect().top;
-      setArrived(top !== undefined && top <= RESULTS_REACHED);
+      setArrived(top !== undefined && top <= UNDER_APP_BAR);
+      // The bar is a way to the part of the page you cannot see. While the count
+      // in the heading is on screen the bar would say the same number twice, so
+      // it stands down until the heading is above the app bar or below the bar.
+      setShowing(top === undefined || top <= UNDER_APP_BAR || top >= window.innerHeight - BAR_H);
     };
     measure();
     window.addEventListener("scroll", measure, { passive: true });
@@ -309,12 +396,8 @@ function ResultsBar({ countLabel, layout, questions, results }: {
     // The page grows and shrinks as questions open and the list changes, so it is measured again then.
   }, [results, layout]);
 
-  if (!scrolls) return null;
-  const jump = () => {
-    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const to = arrived ? questions.current : results.current;
-    to?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  };
+  if (!scrolls || !showing) return null;
+  const jump = () => scrollUnderAppBar(arrived ? questions.current : results.current);
   return (
     <div className="finder__bar">
       <span className="finder__bar-count">{countLabel}</span>

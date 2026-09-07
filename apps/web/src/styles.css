@@ -390,7 +390,15 @@ input { font: inherit; color: inherit; }
    row, so at 390 wide an open question, two rows and the count all fit without
    scrolling, and the scrolling that is left is scrolling into the results. The
    bar at the bottom of the viewport carries the live count and the one tap
-   between the list and the form. */
+   between the list and the form.
+
+   Choosing an answer must not move anything, so the open block keeps the same
+   height whatever is chosen: the footer row is always there at one target
+   high, and Clear appearing inside it changes nothing below. A folded row is
+   a raised surface with no border and a question heading is 20px, so the
+   answers you have given, the choices in front of you and the name of the
+   screen are three different things to look at rather than one stack of
+   cards. */
 
 .finder {
   padding-top: 16px;
@@ -401,8 +409,9 @@ input { font: inherit; color: inherit; }
   align-content: start;
 }
 .finder .appbar { margin-bottom: 4px; }
-.finder__title, .finder__q-title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
-.finder__q-title { scroll-margin-top: var(--scroll-margin); }
+.finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
+/* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
+.finder__q-title { font: italic 400 20px/1.25 var(--font-title); letter-spacing: -0.01em; scroll-margin-top: var(--scroll-margin); }
 .finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .finder__questions { display: grid; gap: 8px; scroll-margin-top: var(--scroll-margin); }
 .finder__q { display: grid; gap: 10px; }
@@ -425,7 +434,12 @@ input { font: inherit; color: inherit; }
 .finder__option[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
 .finder__option-label { font-size: 16px; font-weight: 500; }
 .finder__option-hint { color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+/* The footer of an open question: Clear on the left once there is something to clear, and on the
+   right the one button that folds this question and opens the next. Always rendered and always one
+   target high, so choosing an answer never moves the list underneath. */
+.finder__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: var(--target); }
 .finder__clear { justify-self: start; }
+.finder__next { grid-column: 2; }
 /* A folded question: its short name, the answer, and the word that says what a tap does. */
 .finder__answered {
   display: flex;
@@ -435,13 +449,12 @@ input { font: inherit; color: inherit; }
   min-height: var(--target);
   padding: 10px 14px;
   border-radius: var(--radius);
-  border: 1px solid var(--hairline);
-  background: var(--surface);
+  background: var(--surface-raised);
   color: var(--text);
   text-align: left;
   transition: background-color 120ms ease;
 }
-.finder__answered:hover { background: var(--surface-raised); }
+.finder__answered:hover { background: var(--toggle-hover); }
 .finder__answered-name { flex: 0 0 auto; min-width: 52px; color: var(--text-muted); font-size: 13px; }
 /* One line, whatever the answer is: the whole string is in the button's name for a screen reader. */
 .finder__answered-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
