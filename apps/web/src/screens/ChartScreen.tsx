@@ -25,6 +25,10 @@ const nowSeconds = () => (typeof performance !== "undefined" ? performance.now()
 /** `mine` marks one of the drummer's own charts, which has no author to name; everything else on the screen is the same. */
 export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: boolean }) {
   const meta = useMemo(() => chartMeta(chart), [chart]);
+  // The two fields the chart carries for the drummer and the app has never drawn. Blank is the same as absent:
+  // a chart written in the editor has neither, and an empty heading would be worse than no heading.
+  const subtitle = chart.subtitle?.trim();
+  const notes = chart.notes?.trim();
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
@@ -161,6 +165,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       <header className="chart-head">
         <div className="title-block">
           <h1 className="title-block__title">{chart.title}</h1>
+          {/* One line saying what the chart is, under the title where a subtitle belongs. Measured at 390
+              wide it moves the first system down 23 to 61px, usually 42: 36 of the 39 library charts still
+              show the same systems at rest, and the three that do not are four-system charts that already
+              needed a scroll. The paragraph in `notes` is far too long for that spot and goes under the
+              chart instead. */}
+          {subtitle && <p className="title-block__subtitle">{subtitle}</p>}
           <p className="title-block__meta">
             <span>{mine ? "Your chart" : meta.author}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
@@ -200,6 +210,17 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           frameSink={frameSink}
         />
       </section>
+
+      {/* The chart's own teaching, under the notation. Every catalogue chart carries a paragraph of practice
+          advice and none of it was ever shown. It sits after the chart because it is a paragraph: above the
+          staff it would push the first system down the phone, and it is read once before playing, not while
+          playing. A chart with no notes, which is every chart written in the editor, gets no card at all. */}
+      {notes && (
+        <section className="chart-notes" aria-labelledby="chart-notes-title">
+          <h2 id="chart-notes-title" className="chart-notes__title">How to practise this</h2>
+          <p className="chart-notes__body">{notes}</p>
+        </section>
+      )}
 
       <PracticeDock
         playing={transport.state.playing}

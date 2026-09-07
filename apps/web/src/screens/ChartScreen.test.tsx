@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
+import { newChartDocument } from "../myCharts";
 import { applyRemoteFavourite, isFavourite } from "../settings";
 import { ChartScreen } from "./ChartScreen";
 
@@ -75,5 +76,59 @@ describe("ChartScreen favourite", () => {
     const toolbar = document.querySelector<HTMLElement>(".toolbar")!;
     const order = Array.from(toolbar.children).map((el) => el.textContent);
     expect(order.indexOf("Practice")).toBe(order.indexOf("Favourite") + 1);
+  });
+});
+
+/**
+ * Every catalogue chart carries a paragraph of practice advice in `notes` and a
+ * one-line description in `subtitle`, and the screen used to read neither. The
+ * paragraph goes under the notation, where it costs the first system nothing;
+ * the one-liner goes under the title, where a subtitle belongs. A chart written
+ * in the editor has neither field, and gets neither block.
+ */
+describe("ChartScreen teaching", () => {
+  const withNotes = CHARTS.find((c) => c.notes && c.subtitle)!;
+
+  it("shows the chart's practice notes under the notation, under a plain heading", () => {
+    render(<ChartScreen chart={withNotes} />);
+    const notes = document.querySelector<HTMLElement>(".chart-notes")!;
+    expect(within(notes).getByRole("heading", { name: "How to practise this", level: 2 })).toBeTruthy();
+    expect(notes.querySelector(".chart-notes__body")!.textContent).toBe(withNotes.notes!.trim());
+    // The whole paragraph, not a first sentence: the advice is the part after the rating reason.
+    expect(notes.textContent!.length).toBeGreaterThan(100);
+  });
+
+  it("keeps the notes after the chart and before the dock, so nothing is pushed off the top of a phone", () => {
+    render(<ChartScreen chart={withNotes} />);
+    const screenEl = document.querySelector<HTMLElement>(".chart-screen")!;
+    const order = Array.from(screenEl.children).map((el) => el.className.split(" ")[0]);
+    expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-surface") + 1);
+    expect(order.indexOf("chart-notes")).toBeLessThan(order.indexOf("dock"));
+    // Nothing new sits between the title and the staff except the subtitle line.
+    const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
+    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__hint"]);
+  });
+
+  it("shows the subtitle as the title's second line, not inside the notes", () => {
+    render(<ChartScreen chart={withNotes} />);
+    const subtitle = document.querySelector<HTMLElement>(".title-block__subtitle")!;
+    expect(subtitle.textContent).toBe(withNotes.subtitle!.trim());
+    expect(document.querySelector(".chart-notes")!.textContent).not.toContain(withNotes.subtitle);
+  });
+
+  it("says nothing at all for a chart with no notes and no subtitle, which is every chart a drummer writes", () => {
+    render(<ChartScreen chart={newChartDocument("01J9YNEWCHART000000000TEST")} mine />);
+    expect(document.querySelector(".chart-notes")).toBeNull();
+    expect(document.querySelector(".title-block__subtitle")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "How to practise this" })).toBeNull();
+    // The screen is otherwise whole: the notation and the dock are there.
+    expect(document.querySelector(".chart-surface")).toBeTruthy();
+    expect(document.querySelector(".dock")).toBeTruthy();
+  });
+
+  it("treats a blank field as no field, so a chart cannot show an empty heading", () => {
+    render(<ChartScreen chart={{ ...withNotes, notes: "   ", subtitle: "  " }} />);
+    expect(document.querySelector(".chart-notes")).toBeNull();
+    expect(document.querySelector(".title-block__subtitle")).toBeNull();
   });
 });

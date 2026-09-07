@@ -697,6 +697,9 @@ input { font: inherit; color: inherit; }
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px;
   color: var(--text-muted); font-size: 14px;
 }
+/* The one-line description the chart already carries. It is the title's second line, not teaching:
+   `filterCharts` searches it beside the title and the author, and that is where a reader looks for it. */
+.title-block__subtitle { color: var(--text); font-size: 14px; line-height: 1.35; text-wrap: balance; }
 .title-block__sep { color: var(--text-faint); }
 /* Status line: quieter than the meta by size and spacing, not by dropping below 4.5:1 contrast. */
 /* Two lines are reserved so the chart does not jump when the status wraps, for example while a loop handle is dragged. */
@@ -735,6 +738,22 @@ input { font: inherit; color: inherit; }
 .bar-current { fill: var(--bar-current); }
 .bar-selected { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .playhead { fill: var(--accent); }
+
+/* The chart's practice notes, under the notation and open at rest. It is a paragraph, so it costs the
+   notation nothing by sitting after it; on the two-bar charts most of the catalogue is made of, it lands
+   in the space between the last system and the dock and needs no scroll. */
+.chart-notes {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.chart-notes__title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.chart-notes__body { font-size: 15px; line-height: 1.55; color: var(--text); }
 
 /* Floating pill toolbar: bottom-left over the chart on phone, top row on desktop. */
 .title-block__edit { margin-top: 4px; }
@@ -1132,7 +1151,9 @@ input { font: inherit; color: inherit; }
     text-wrap: wrap;
   }
   .title-block__meta { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; font-size: 13px; white-space: nowrap; }
-  /* The status line keeps announcing to screen readers; it only leaves the screen. */
+  /* The status line and the subtitle keep speaking to screen readers; they only leave the screen,
+     because the title block is one baseline row at this height and the chart wants every pixel. */
+  .title-block__subtitle,
   .title-block__hint {
     position: absolute;
     width: 1px; height: 1px;
