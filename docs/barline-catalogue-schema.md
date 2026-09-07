@@ -83,20 +83,21 @@ A chart is rated at the level of its hardest bar. Authors record the reason for 
 
 ## Practice finder
 
-Four questions, plain language, each answer mapped to filters. The result page shows the filters it chose in the user's words with the technical term beside it ("notes you barely hear, called ghost notes"), so the vocabulary gets taught as a side effect.
+Three questions, plain language, one per screen, each answer mapped to filters. The line above the results says what the list is in the learner's words with the plain gloss of the tag beside it ("notes you barely hear"), so the vocabulary gets taught as a side effect.
 
-1. What do you want to play? → genre (multi). Options: rock and pop, funk and soul, jazz and blues, metal and punk, latin and world, don't mind
-2. How long have you been playing? → difficulty range. Under 6 months (1 to 2), 6 months to 2 years (2 to 3), 2 to 5 years (3 to 4), longer (4 to 5)
-3. What are you working on right now? → techniques and kind. Options:
-   - Keeping a steady beat → kind groove, difficulty 1 to 2, technique tempo control
+1. What can you already play? → difficulty range. Just starting (1 to 2), a basic beat (2 to 3), beats and fills (3 to 4), ghost notes and shuffles (4 to 5). Each answer carries a `hint`, the line shown under the label. Playing time does not predict what a student can play, so the question names a thing rather than a level.
+2. What do you want to work on? → techniques and kind. Options:
+   - Keeping a steady beat → kind groove
    - My feet → techniques kick doubles, hi-hat foot, four on the floor; limbs RF, LF
-   - Fills → kind fill
-   - Making it groove → techniques ghost notes, dynamics, accents
+   - Fills and breaks → kind fill
+   - Making it sound less stiff → techniques ghost notes, dynamics, accents
    - Faster hands → kind rudiment, techniques single strokes, double strokes, paradiddle
-   - Reading music → notation_style single, difficulty 1 to 2, kind exercise
-4. What are you practising on? → kit hint. Full kit, electronic kit, practice pad (restricts to kind rudiment and hands techniques)
+   - Reading music → notation_style single
+3. What kind of music do you want to play? → genre (multi). Options: rock and pop, funk and soul, jazz and blues, metal and punk, latin and reggae, anything. Genre is asked last and ranks the results rather than excluding: the matches come first, then the rest at the same level.
 
-The mapping lives in `taxonomy.json` under `finder`, so tuning it is a content change, not a release.
+Level filters, focus filters, genre ranks. An empty result is never shown: answers are dropped in a fixed order, genre first, then focus, then level, until the list has charts, and the line above says what was set aside. The gear question is one toggle on the results instead, `Pad only, hands`, which keeps the charts whose every tagged limb is a hand and whose every sounded drum is the snare.
+
+The mapping lives in `taxonomy.json` under `finder`, so tuning it is a content change, not a release. The screen is `apps/web/src/screens/Finder.tsx` and the rules are `apps/web/src/finder.ts`.
 
 ## Search
 

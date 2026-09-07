@@ -18,8 +18,9 @@ import { normalizeLoop, type BarMeter } from "./chart/loop";
  *   own record; the screens add the devices up for a day.
  * - `barline.device.v1`: device-only fields (the device id, keep awake, play
  *   side, the per-chart drum label toggle, whose default depends on the
- *   viewport, and whether the home screen hint was dismissed). Never synced,
- *   so no timestamp. The id names this device's
+ *   viewport, whether the home screen hint was dismissed, and the practice
+ *   finder's answers with the time of their last change). Never synced,
+ *   so no timestamp on the record itself. The id names this device's
  *   practice rows and goes up inside them, nowhere else.
  *
  * `updatedAt` is milliseconds since the epoch, as `Date.now()` returns, and is
@@ -218,6 +219,20 @@ export interface DeviceRecord {
   labels: Record<string, boolean>;
   /** True once Not now was tapped on the landing page's home screen hint; the hint never shows again on this device. */
   homeScreenHintDismissed?: boolean;
+  /** The practice finder's answers. Absent until a question is answered here. */
+  finder?: FinderRecord;
+}
+
+/**
+ * The practice finder's answers: the question id to the labels chosen on it,
+ * and `at`, the time of the last change. Device only, like the rest of the
+ * record: a finder pass is a starting point rather than a preference, so it
+ * never syncs and carries no `updatedAt`. If it is ever synced it becomes its
+ * own record with its own `updatedAt`, never a field on the preferences.
+ */
+export interface FinderRecord {
+  answers: Record<string, string[]>;
+  at: number;
 }
 
 export const GUIDE_LEVEL_DEFAULT = 100;
@@ -345,7 +360,54 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (typeof entry.id === "string" && entry.id) device.id = entry.id;
   if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
   if (entry.homeScreenHintDismissed === true) device.homeScreenHintDismissed = true;
+  const finder = readFinder(entry.finder);
+  if (finder) device.finder = finder;
   return device;
+}
+
+/** The stored finder answers, or null when the field is absent or malformed. Anything that is not a list of labels is dropped. */
+function readFinder(value: unknown): FinderRecord | null {
+  if (!isRecord(value) || !isRecord(value.answers)) return null;
+  const answers: Record<string, string[]> = {};
+  for (const [questionId, labels] of Object.entries(value.answers)) {
+    if (!Array.isArray(labels)) continue;
+    const kept = labels.filter((l): l is string => typeof l === "string" && !!l);
+    if (kept.length) answers[questionId] = kept;
+  }
+  return { answers, at: isNum(value.at) ? value.at : 0 };
+}
+
+/** The finder answers stored on this device: question id to the labels chosen on it. Empty when the finder has not been used here. */
+export function readFinderAnswers(storage: StorageLike | null | undefined): Record<string, string[]> {
+  return readDevice(storage).finder?.answers ?? {};
+}
+
+/**
+ * Records the finder's answers, stamped with the time of the change. Called
+ * on every tap, so the step screens keep no state of their own. Device only,
+ * so nothing is queued for the account. Never throws.
+ */
+export function saveFinderAnswers(storage: StorageLike | null | undefined, answers: Record<string, string[]>, now: Clock = Date.now): void {
+  if (!storage) return;
+  try {
+    const device = readDevice(storage);
+    const kept: Record<string, string[]> = {};
+    for (const [questionId, labels] of Object.entries(answers)) if (labels.length) kept[questionId] = [...labels];
+    writeJson(storage, DEVICE_KEY, { ...device, finder: { answers: kept, at: now() } } satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the answers live for this visit only */
+  }
+}
+
+/** Forgets the finder's answers: Start over. Never throws. */
+export function clearFinderAnswers(storage: StorageLike | null | undefined): void {
+  if (!storage) return;
+  try {
+    const { finder: _finder, ...device } = readDevice(storage);
+    writeJson(storage, DEVICE_KEY, device satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the answers live for this visit only */
+  }
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, MY_CHARTS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, FINDER_HREF, FINDER_RESULTS_HREF, MY_CHARTS_HREF, chartHref, editHref, finderStepHref, parseRoute, practiceHref } from "./route";
+import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
   it("treats the empty, root and unknown hashes as the library", () => {
@@ -53,6 +54,33 @@ describe("parseRoute", () => {
     expect(ACCOUNT_HREF).toBe("#/account");
     expect(parseRoute(ACCOUNT_HREF)).toEqual({ screen: "account" });
     expect(parseRoute("#/account/")).toEqual({ screen: "account" });
+  });
+
+  it("parses the practice finder: bare #/find, one route per question, and the results", () => {
+    expect(FINDER_HREF).toBe("#/find");
+    expect(FINDER_RESULTS_HREF).toBe("#/find/results");
+    // Bare #/find carries no step: the screen opens the results when this device has answers and question 1 when it does not.
+    expect(parseRoute(FINDER_HREF)).toEqual({ screen: "finder", step: "" });
+    for (const q of FINDER_QUESTIONS) {
+      expect(finderStepHref(q.id)).toBe(`#/find/${q.id}`);
+      expect(parseRoute(finderStepHref(q.id))).toEqual({ screen: "finder", step: q.id });
+      expect(parseRoute(`${finderStepHref(q.id)}/`)).toEqual({ screen: "finder", step: q.id });
+    }
+    expect(parseRoute(FINDER_RESULTS_HREF)).toEqual({ screen: "finder", step: "results" });
+    expect(parseRoute("#/find/results/")).toEqual({ screen: "finder", step: "results" });
+  });
+
+  it("falls back to question 1 on an unknown step and on a trailing slash", () => {
+    const first = FINDER_QUESTIONS[0]!.id;
+    expect(parseRoute("#/find/")).toEqual({ screen: "finder", step: first });
+    expect(parseRoute("#/find/gear")).toEqual({ screen: "finder", step: first });
+    expect(parseRoute("#/find/RESULTS")).toEqual({ screen: "finder", step: first });
+  });
+
+  it("leaves the other routes alone", () => {
+    expect(parseRoute("#/finder")).toEqual({ screen: "library" });
+    expect(parseRoute("#/find/level/1")).toEqual({ screen: "library" });
+    expect(parseRoute("#/chart/find")).toEqual({ screen: "chart", id: "find" });
   });
 
   it("does not mistake near misses or sign-in link tokens for the account route", () => {

@@ -224,7 +224,7 @@ From `docs/backlog.md` and the product spec roadmap:
 - The kit is a synthesised placeholder; sampled kits, the mixer and tempo ramp are M4.
 - The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables and no authoring editor yet (M3-4).
 - Private charts have their table and their validated write path (M3-1, M3-2) and the client seam (`listCharts`, `pushChart`, `deleteChart` on `SyncBackend`); My charts in the library and the sync wiring are M3-3, sharing by link M3-6.
-- Sign in with Google (M2-32) and teacher's picks (M2-37) are open; the practice finder has its matching rules but not its screen.
+- Sign in with Google (M2-32) and teacher's picks (M2-37) are open; the practice finder has its matching rules and its screen (M2-15, M3-8), and the charts the drum coach found missing for it (jazz, latin, reggae, beginner accents and ghost notes, a level 1 fill, more hands-only charts) are their own slice.
 - A pull fetches at most 1000 rows per table and refuses a truncated snapshot rather than guess.
 - Offline works only as far as the browser cache; downloads, billing and the free tier limits are M4. Own-audio sync (M5) and native shells (M6) come after public v1.
 - Nested tuplets, cross-staff notation and per-note stem direction are outside chart model 1.0.
