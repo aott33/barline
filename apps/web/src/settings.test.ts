@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, clearFinderAnswers, readFinderAnswers, saveFinderAnswers, type PracticeDayRecord } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -828,6 +828,28 @@ describe("finder answers", () => {
     expect(JSON.parse(s.data[DEVICE_KEY]!).finder).toBeUndefined();
   });
 
+  it("remembers the pad toggle beside the answers, and forgets both on Start over", () => {
+    const s = fakeStorage();
+    const id = deviceId(s);
+    // What is under the sticks is not changed by opening a chart and coming back, so it is stored.
+    expect(readFinderPad(s)).toBe(false);
+    saveFinderPad(s, true, at(1000));
+    expect(readFinderPad(s)).toBe(true);
+    // Answering a question never turns it off, and turning it off never forgets the answers.
+    saveFinderAnswers(s, { level: ["A basic beat"] }, at(2000));
+    expect(readFinderPad(s)).toBe(true);
+    expect(JSON.parse(s.data[DEVICE_KEY]!).finder).toEqual({ answers: { level: ["A basic beat"] }, pad: true, at: 2000 });
+    saveFinderPad(s, false, at(3000));
+    expect(readFinderPad(s)).toBe(false);
+    expect(readFinderAnswers(s)).toEqual({ level: ["A basic beat"] });
+    // Off is the absence of the field, so a device that never touched the toggle stores what it always did.
+    expect(JSON.parse(s.data[DEVICE_KEY]!).finder).toEqual({ answers: { level: ["A basic beat"] }, at: 3000 });
+    saveFinderPad(s, true, at(4000));
+    clearFinderAnswers(s);
+    expect(readFinderPad(s)).toBe(false);
+    expect(deviceId(s)).toBe(id);
+  });
+
   it("drops an answer that is not a list of labels and never throws on unusable storage", () => {
     expect(readFinderAnswers(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ finder: "nope" }) }))).toEqual({});
     expect(readFinderAnswers(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ finder: { answers: { level: "A basic beat", focus: [7, "My feet", ""], genre: [] } } }) }))).toEqual({ focus: ["My feet"] });
@@ -836,5 +858,9 @@ describe("finder answers", () => {
     expect(() => clearFinderAnswers(broken)).not.toThrow();
     expect(readFinderAnswers(null)).toEqual({});
     expect(() => saveFinderAnswers(null, { level: ["A basic beat"] })).not.toThrow();
+    expect(readFinderPad(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ finder: { answers: {}, pad: "yes" } }) }))).toBe(false);
+    expect(readFinderPad(null)).toBe(false);
+    expect(() => saveFinderPad(broken, true)).not.toThrow();
+    expect(() => saveFinderPad(null, true)).not.toThrow();
   });
 });

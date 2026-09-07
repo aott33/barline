@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Chart } from "@barline/chart-schema";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
 import { FINDER_QUESTIONS, PAD_ANSWER, matchesAnswer, rankCharts } from "../finder";
-import { readFinderAnswers, saveFinderAnswers } from "../settings";
+import { readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad } from "../settings";
 import { OUTBOX_KEY, readOutbox } from "../sync/engine";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
@@ -27,116 +27,205 @@ const played = (id: string, title: string, drums: string[], tags: Chart["tags"])
 });
 
 const titles = () => screen.getAllByRole("listitem").map((li) => within(li).getByRole("link").textContent ?? "");
+/** A folded question, by the name a screen reader hears: "Level, A basic beat, Change". */
+const row = (name: string) => screen.getByRole("button", { name });
+const heading = () => document.querySelector<HTMLElement>(".finder__count")!.textContent;
+const bar = () => document.querySelector<HTMLElement>(".finder__bar")!;
+const status = () => screen.getByRole("status");
 
-beforeEach(() => { fake.state = base; localStorage.clear(); location.hash = "#/find"; });
-afterEach(cleanup);
+/** jsdom lays nothing out, so the bar is told the page scrolls and where the results heading sits. */
+let resultsTop = 500;
+const scrolledTo = (top: number) => {
+  resultsTop = top;
+  fireEvent.scroll(window);
+};
 
-describe("Finder steps", () => {
-  it("renders each question and its answers from the taxonomy, one per screen", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LEVEL!.text);
-    expect(screen.getByText("Question 1 of 3")).toBeTruthy();
-    const group = screen.getByRole("radiogroup");
-    for (const option of LEVEL!.options) expect(within(group).getByRole("radio", { name: option.label })).toBeTruthy();
-    cleanup();
+beforeEach(() => {
+  fake.state = base;
+  localStorage.clear();
+  location.hash = "#/find";
+  resultsTop = 500;
+  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 2000 });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return { top: this.classList.contains("finder__count") ? resultsTop : 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  });
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-    render(<Finder charts={CHARTS} step={FOCUS!.id} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(FOCUS!.text);
-    expect(screen.getByText("Question 2 of 3")).toBeTruthy();
-    for (const option of FOCUS!.options) expect(screen.getByRole("radio", { name: option.label })).toBeTruthy();
+describe("Finder questions", () => {
+  it("opens on one screen: the first question, the other two folded, and the list already under them", () => {
+    render(<Finder charts={CHARTS} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Help me choose");
+    expect(screen.getByText("Three questions, tap what fits. Skip any of them.")).toBeTruthy();
+    // Question 1 is open, with its options; the rest are one row each, and an unanswered one reads Any.
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    const group = screen.getByRole("group", { name: LEVEL!.text });
+    for (const option of LEVEL!.options) expect(within(group).getByRole("button", { name: option.label })).toBeTruthy();
+    expect(row("Focus, Any, Choose").getAttribute("aria-expanded")).toBe("false");
+    expect(row("Music, Any, Choose")).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: FOCUS!.text })).toBeNull();
+    // The results are there from the first paint, so someone who would rather just scroll can.
+    expect(heading()).toBe(`${CHARTS.length} charts`);
+    expect(screen.getByText("Every chart, easiest first.")).toBeTruthy();
+    expect(titles().length).toBe(CHARTS.length);
   });
 
-  it("renders the hint under each level answer", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
+  it("renders every question and its answers from the taxonomy, one open at a time", () => {
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Focus, Any, Choose"));
+    // Opening one folds the other: exactly one question is expanded at any moment.
+    expect(screen.getByRole("heading", { level: 2, name: FOCUS!.text })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: LEVEL!.text })).toBeNull();
+    expect(row("Level, Any, Choose")).toBeTruthy();
+    for (const option of FOCUS!.options) expect(screen.getByRole("button", { name: option.label })).toBeTruthy();
+    fireEvent.click(row("Music, Any, Choose"));
+    for (const option of GENRE!.options) expect(screen.getByRole("button", { name: option.label })).toBeTruthy();
+    expect(row("Focus, Any, Choose")).toBeTruthy();
+  });
+
+  it("renders the hint under each level answer, as a description rather than part of the name", () => {
+    render(<Finder charts={CHARTS} />);
     for (const option of LEVEL!.options) expect(screen.getByText(option.hint!)).toBeTruthy();
-    const radio = screen.getByRole("radio", { name: "A basic beat" });
-    expect(document.getElementById(radio.getAttribute("aria-describedby")!)!.textContent)
+    const option = screen.getByRole("button", { name: "A basic beat" });
+    expect(document.getElementById(option.getAttribute("aria-describedby")!)!.textContent)
       .toBe("hi-hat, kick and snare, kept going for a whole song");
   });
 
-  it("takes one answer on level, and more than one on genre, writing every tap to the device", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    fireEvent.click(screen.getByRole("radio", { name: "A basic beat" }));
-    expect(screen.getByRole("radio", { name: "A basic beat" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Beats and fills" }));
-    expect(screen.getByRole("radio", { name: "A basic beat" }).getAttribute("aria-checked")).toBe("false");
+  it("takes one answer on level and focus, and more than one on genre, writing every tap to the device", () => {
+    render(<Finder charts={CHARTS} />);
+    // Every option is a pressable button: tapping the chosen one again takes it off, which is not what a radio does.
+    fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
+    expect(readFinderAnswers(localStorage)).toEqual({ level: ["A basic beat"] });
+    fireEvent.click(row("Level, A basic beat, Change"));
+    expect(screen.getByRole("button", { name: "A basic beat" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Beats and fills" }));
     expect(readFinderAnswers(localStorage)).toEqual({ level: ["Beats and fills"] });
-    cleanup();
 
-    render(<Finder charts={CHARTS} step={GENRE!.id} />);
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    fireEvent.click(row("Music, Any, Choose"));
     fireEvent.click(screen.getByRole("button", { name: "Rock and pop" }));
     fireEvent.click(screen.getByRole("button", { name: "Funk and soul" }));
     expect(screen.getByRole("button", { name: "Rock and pop" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Funk and soul" }).getAttribute("aria-pressed")).toBe("true");
     expect(readFinderAnswers(localStorage).genre).toEqual(["Rock and pop", "Funk and soul"]);
-    // Tapping a chosen answer again takes it back off.
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    // A question that takes more than one answer stays open: there may be a second style.
+    expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Rock and pop" }));
     expect(readFinderAnswers(localStorage).genre).toEqual(["Funk and soul"]);
   });
 
-  it("counts the ranked list for the answers so far and offers it as the way to stop early", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    const count = () => screen.getByRole("link", { name: /^See / });
-    expect(count().textContent).toBe(`See ${CHARTS.length} charts now`);
-    expect(count().getAttribute("href")).toBe("#/find/results");
-    fireEvent.click(screen.getByRole("radio", { name: "Just starting" }));
-    const ranked = rankCharts(CHARTS, { level: ["Just starting"] }).charts.length;
-    expect(count().textContent).toBe(`See ${ranked} charts now`);
-    expect(ranked).toBeLessThan(CHARTS.length);
+  it("folds an answered question to one row and opens the next one that has no answer", () => {
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
+    const folded = row("Level, A basic beat, Change");
+    // Focus lands on the row that replaced the options, which confirms the answer.
+    expect(document.activeElement).toBe(folded);
+    expect(screen.getByRole("heading", { level: 2, name: FOCUS!.text })).toBeTruthy();
+    // Nothing is tapped for the person: the block that opens starts with its heading, so no option
+    // lands under the point the finger just left.
+    const blocks = Array.from(document.querySelector(".finder__questions")!.children);
+    expect(blocks.map((b) => b.tagName)).toEqual(["BUTTON", "SECTION", "BUTTON"]);
+    expect(blocks[1]!.firstElementChild!.tagName).toBe("H2");
+
+    // Answering focus opens genre, the last one with no answer, and answering all three leaves nothing open.
+    fireEvent.click(screen.getByRole("button", { name: "My feet" }));
+    expect(screen.getByRole("heading", { level: 2, name: GENRE!.text })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Latin and reggae" }));
+    fireEvent.click(row("Level, A basic beat, Change"));
+    fireEvent.click(screen.getByRole("button", { name: "Beats and fills" }));
+    expect(document.querySelectorAll(".finder__q").length).toBe(0);
   });
 
-  it("Skip records nothing for the question and moves on, and Next moves on with the answer kept", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Just starting" }));
-    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
-    expect(readFinderAnswers(localStorage)).toEqual({});
-    expect(location.hash).toBe(`#/find/${FOCUS!.id}`);
-    cleanup();
+  it("moves focus to the heading of the question that opens, so it is announced", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Focus, Any, Choose"));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: FOCUS!.text }));
+    expect((document.activeElement as HTMLElement).tabIndex).toBe(-1);
+  });
 
-    render(<Finder charts={CHARTS} step={FOCUS!.id} />);
-    fireEvent.click(screen.getByRole("radio", { name: "My feet" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  it("clears one answer without folding the question, and the row it folds to reads Any", () => {
+    saveFinderAnswers(localStorage, { level: ["A basic beat"], focus: ["My feet"] });
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(row("Level, A basic beat, Change"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear this answer" }));
     expect(readFinderAnswers(localStorage)).toEqual({ focus: ["My feet"] });
-    expect(location.hash).toBe(`#/find/${GENRE!.id}`);
-    cleanup();
+    // Still open, so the options are still there to choose from.
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear this answer" })).toBeNull();
+    fireEvent.click(row("Focus, My feet, Change"));
+    expect(row("Level, Any, Choose")).toBeTruthy();
+  });
 
-    render(<Finder charts={CHARTS} step={GENRE!.id} />);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(location.hash).toBe("#/find/results");
+  it("names a question that takes more than one answer by the first two, and counts the rest", () => {
+    saveFinderAnswers(localStorage, { genre: ["Rock and pop", "Funk and soul"] });
+    const { unmount } = render(<Finder charts={CHARTS} />);
+    expect(row("Music, Rock and pop, funk and soul, Change")).toBeTruthy();
+    unmount();
+    saveFinderAnswers(localStorage, { genre: ["Rock and pop", "Funk and soul", "Jazz and blues"] });
+    render(<Finder charts={CHARTS} />);
+    expect(row("Music, Rock and pop, funk and soul +1, Change")).toBeTruthy();
   });
 
   it("carries a named Back link to the library and says the finder is the page you are on", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
-    fireEvent.click(within(bar).getByRole("button", { name: "Menu" }));
+    render(<Finder charts={CHARTS} />);
+    const appbar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(appbar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    fireEvent.click(within(appbar).getByRole("button", { name: "Menu" }));
     const menu = within(screen.getByRole("dialog"));
     expect(menu.getByRole("link", { name: "Help me choose" }).getAttribute("aria-current")).toBe("page");
     expect(menu.getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
   });
+
+  it("lands on #/find from a bookmark of one of the wizard's routes", () => {
+    location.hash = "#/find/genre";
+    render(<Finder charts={CHARTS} />);
+    expect(location.hash).toBe("#/find");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Help me choose");
+  });
 });
 
 describe("Finder results", () => {
-  it("with no answers lists every catalogue chart in the finder's order", () => {
-    render(<Finder charts={CHARTS} step="results" />);
-    expect(screen.getByText("Every chart, easiest first.")).toBeTruthy();
-    expect(titles().length).toBe(CHARTS.length);
-    expect(titles()[0]!.startsWith(rankCharts(CHARTS, {}).charts[0]!.title)).toBe(true);
+  it("counts the ranked list for the answers so far, in the heading and in the bar", () => {
+    render(<Finder charts={CHARTS} />);
+    expect(heading()).toBe(`${CHARTS.length} charts`);
+    expect(within(bar()).getByText(`${CHARTS.length} charts`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Just starting" }));
+    const ranked = rankCharts(CHARTS, { level: ["Just starting"] }).charts.length;
+    expect(ranked).toBeLessThan(CHARTS.length);
+    expect(heading()).toBe(`${ranked} charts`);
+    expect(within(bar()).getByText(`${ranked} charts`)).toBeTruthy();
+    expect(titles().length).toBe(ranked);
   });
 
-  it("opens #/find on the results once this device has answers, and question 1 before that", () => {
-    const { unmount } = render(<Finder charts={CHARTS} step="" />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LEVEL!.text);
-    unmount();
-    saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    render(<Finder charts={CHARTS} step="" />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your short list");
+  it("offers one tap between the list and the form, wherever the screen is scrolled to", () => {
+    render(<Finder charts={CHARTS} />);
+    // The list is below the fold, so the bar is the way down to it.
+    expect(within(bar()).getByRole("button").textContent).toBe("See them");
+    fireEvent.click(within(bar()).getByRole("button"));
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    // Scrolled into the list, the same control is the way back to the questions.
+    scrolledTo(0);
+    expect(within(bar()).getByRole("button").textContent).toBe("Change answers");
+  });
+
+  it("says what the list is, and says the count and the line once, politely, when it changes", async () => {
+    render(<Finder charts={CHARTS} />);
+    expect(status().textContent).toBe(`${CHARTS.length} charts. Every chart, easiest first.`);
+    fireEvent.click(screen.getByRole("button", { name: "Just starting" }));
+    // Held back a moment, so two quick taps are one announcement.
+    expect(status().textContent).toBe(`${CHARTS.length} charts. Every chart, easiest first.`);
+    const ranking = rankCharts(CHARTS, { level: ["Just starting"] });
+    await waitFor(() => expect(status().textContent).toBe(`${ranking.charts.length} charts. Everything at your level. Easiest first.`));
+    // The list itself is never a live region: twenty three rows re-announced on every tap is unusable.
+    expect(screen.getByRole("list", { name: "Charts" }).getAttribute("aria-live")).toBeNull();
   });
 
   it("puts the genre matches first and keeps the rest under them", () => {
     saveFinderAnswers(localStorage, { level: ["Ghost notes and shuffles"], genre: ["Funk and soul"] });
-    render(<Finder charts={CHARTS} step="results" />);
+    render(<Finder charts={CHARTS} />);
     const ranking = rankCharts(CHARTS, { level: ["Ghost notes and shuffles"], genre: ["Funk and soul"] });
     const lists = screen.getAllByRole("list");
     expect(lists.length).toBe(2);
@@ -153,24 +242,29 @@ describe("Finder results", () => {
       played("b", "Rock groove with a snare push", ["hihat", "snare"], { kind: "groove", difficulty: 4, genre: ["rock"] }),
     ];
     saveFinderAnswers(localStorage, { level: ["Just starting"], focus: ["Fills and breaks"], genre: ["Jazz and blues"] });
-    render(<Finder charts={charts} step="results" />);
+    render(<Finder charts={charts} />);
     expect(titles().length).toBe(2);
     const line = screen.getByText(/^Nothing yet in /).textContent!;
     expect(line).toBe("Nothing yet in jazz and blues, fills and breaks, just starting, so here is every chart. Easiest first.");
     expect(line.indexOf("jazz and blues")).toBeLessThan(line.indexOf("fills and breaks"));
-
-    // Change answers goes back to question 1 with everything still selected.
-    expect(screen.getByRole("link", { name: "Change answers" }).getAttribute("href")).toBe(`#/find/${LEVEL!.id}`);
-    cleanup();
-    render(<Finder charts={charts} step={LEVEL!.id} />);
-    expect(screen.getByRole("radio", { name: "Just starting" }).getAttribute("aria-checked")).toBe("true");
-    cleanup();
-    render(<Finder charts={charts} step={FOCUS!.id} />);
-    expect(screen.getByRole("radio", { name: "Fills and breaks" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("holds the pad toggle: hands only, and the paradiddle under a kick is not offered", () => {
-    render(<Finder charts={CHARTS} step="results" />);
+  it("is one tap from the results to changing any one answer", () => {
+    saveFinderAnswers(localStorage, { level: ["Just starting"], focus: ["Fills and breaks"], genre: ["Jazz and blues"] });
+    render(<Finder charts={CHARTS} />);
+    // Coming back is a glance: three rows, nothing expanded, the list right under them.
+    expect(document.querySelectorAll(".finder__q").length).toBe(0);
+    expect(screen.queryByText("Three questions, tap what fits. Skip any of them.")).toBeNull();
+    // One tap on the question, one tap on the answer, and the list under it has moved.
+    fireEvent.click(row("Level, Just starting, Change"));
+    expect(screen.getByRole("button", { name: "Just starting" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Beats and fills" }));
+    expect(readFinderAnswers(localStorage).level).toEqual(["Beats and fills"]);
+    expect(titles().length).toBe(rankCharts(CHARTS, { level: ["Beats and fills"], focus: ["Fills and breaks"], genre: ["Jazz and blues"] }).charts.length);
+  });
+
+  it("holds the pad toggle: hands only, the paradiddle under a kick is not offered, and it is remembered", () => {
+    const { unmount } = render(<Finder charts={CHARTS} />);
     const pad = () => screen.getByRole("button", { name: "Pad only, hands" });
     expect(pad().getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(pad());
@@ -178,40 +272,67 @@ describe("Finder results", () => {
     expect(screen.getByText("Hands only, playable on a pad. Easiest first.")).toBeTruthy();
     const onPad = CHARTS.filter((c) => matchesAnswer(c, PAD_ANSWER));
     expect(onPad.length).toBeGreaterThan(0);
-    expect(titles().length).toBe(onPad.length);
     for (const chart of CHARTS) {
       const shown = titles().some((t) => t.startsWith(chart.title));
       expect(shown, chart.title).toBe(matchesAnswer(chart, PAD_ANSWER));
     }
+    // What is under the sticks did not change because a chart was opened and closed.
+    expect(readFinderPad(localStorage)).toBe(true);
+    unmount();
+    render(<Finder charts={CHARTS} />);
+    expect(pad().getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(pad());
+    expect(readFinderPad(localStorage)).toBe(false);
     expect(titles().length).toBe(CHARTS.length);
   });
 
-  it("opens a chart at #/chart/<id>, like a library row", () => {
-    render(<Finder charts={CHARTS} step="results" />);
-    const first = rankCharts(CHARTS, {}).charts[0]!;
-    const row = screen.getAllByRole("listitem")[0]!;
-    expect(within(row).getByRole("link").getAttribute("href")).toBe(`#/chart/${first.id}`);
-    expect(within(row).getByRole("button", { name: /favourite/i })).toBeTruthy();
+  it("says what is empty: a pad with nothing for it, or a library with nothing in it", () => {
+    // Nothing hands only in this set, so the pad toggle is the reason the list is empty.
+    const charts = [played("a", "Rock groove", ["hihat", "kick"], { kind: "groove", difficulty: 2 })];
+    saveFinderPad(localStorage, true);
+    const { unmount } = render(<Finder charts={charts} />);
+    expect(screen.getByText("Nothing in the library for a pad yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show every chart" }));
+    expect(screen.getByText("Rock groove")).toBeTruthy();
+    unmount();
+
+    // No catalogue at all, and the pad toggle is off, so it is not the pad's fault.
+    localStorage.clear();
+    render(<Finder charts={[]} />);
+    expect(screen.getByText("No charts to practise yet.")).toBeTruthy();
+    expect(screen.queryByText("Nothing in the library for a pad yet.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
   });
 
-  it("keeps the answers across a remount and a route change, and Start over forgets them", () => {
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    fireEvent.click(screen.getByRole("radio", { name: "A basic beat" }));
-    cleanup();
-    // A route change and a fresh mount both find the answer where it was left.
-    render(<Finder charts={CHARTS} step={GENRE!.id} />);
-    fireEvent.click(screen.getByRole("button", { name: "Latin and reggae" }));
-    cleanup();
-    render(<Finder charts={CHARTS} step={LEVEL!.id} />);
-    expect(screen.getByRole("radio", { name: "A basic beat" }).getAttribute("aria-checked")).toBe("true");
-    expect(readFinderAnswers(localStorage)).toEqual({ level: ["A basic beat"], genre: ["Latin and reggae"] });
-    cleanup();
+  it("opens a chart at #/chart/<id>, like a library row", () => {
+    render(<Finder charts={CHARTS} />);
+    const first = rankCharts(CHARTS, {}).charts[0]!;
+    const first_row = screen.getAllByRole("listitem")[0]!;
+    expect(within(first_row).getByRole("link").getAttribute("href")).toBe(`#/chart/${first.id}`);
+    expect(within(first_row).getByRole("button", { name: /favourite/i })).toBeTruthy();
+  });
 
-    render(<Finder charts={CHARTS} step="results" />);
+  it("keeps the answers across a remount, and Start over forgets them without queueing anything", () => {
+    const { unmount } = render(<Finder charts={CHARTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
+    fireEvent.click(row("Music, Any, Choose"));
+    fireEvent.click(screen.getByRole("button", { name: "Latin and reggae" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pad only, hands" }));
+    unmount();
+
+    render(<Finder charts={CHARTS} />);
+    expect(row("Level, A basic beat, Change")).toBeTruthy();
+    expect(row("Music, Latin and reggae, Change")).toBeTruthy();
+    expect(readFinderAnswers(localStorage)).toEqual({ level: ["A basic beat"], genre: ["Latin and reggae"] });
+
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
     expect(readFinderAnswers(localStorage)).toEqual({});
-    expect(location.hash).toBe(`#/find/${LEVEL!.id}`);
+    expect(readFinderPad(localStorage)).toBe(false);
+    // Back to the first visit: question 1 open, the other two folded, the intro line back.
+    expect(screen.getByRole("heading", { level: 2, name: LEVEL!.text })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: LEVEL!.text }));
+    expect(screen.getByText("Three questions, tap what fits. Skip any of them.")).toBeTruthy();
+    expect(titles().length).toBe(CHARTS.length);
     // A finder pass is a starting point, not a preference: nothing is queued for an account.
     expect(localStorage.getItem(OUTBOX_KEY)).toBeNull();
     expect(readOutbox(localStorage)).toEqual([]);

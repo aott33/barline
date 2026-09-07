@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Chart } from "@barline/chart-schema";
 import {
   FINDER_QUESTIONS,
@@ -7,156 +7,198 @@ import {
   resultsLine,
   type FinderQuestion,
 } from "../finder";
-import { FINDER_RESULTS_STEP, LIBRARY_HREF, finderStepHref } from "../route";
-import { clearFinderAnswers, readFinderAnswers, safeStorage, saveFinderAnswers } from "../settings";
+import { FINDER_HREF, LIBRARY_HREF } from "../route";
+import {
+  clearFinderAnswers,
+  readFinderAnswers,
+  readFinderPad,
+  safeStorage,
+  saveFinderAnswers,
+  saveFinderPad,
+} from "../settings";
 import { AppBar } from "../nav/AppBar";
+import { ChevronRightIcon } from "../icons";
 import { ChartRow, useFavourites } from "./ChartRow";
 
 /**
- * The practice finder: three questions, one per screen, on the matching
- * engine in `finder.ts`. Level first, because it is the only answer that
- * decides whether a chart is playable at all; genre last, because on a small
- * catalogue it is the answer most likely to empty the list, so it ranks the
- * results rather than filtering them.
+ * The practice finder: three questions and the list they lead to, on one
+ * screen, on the matching engine in `finder.ts`. The questions are
+ * independent and every answer is one tap, so this is a filter rather than a
+ * form, and the whole point is that changing an answer is one tap from the
+ * results.
  *
- * The answers live on the device (`barline.device.v1`, never synced) and are
- * written on every tap, so a step screen keeps nothing of its own and coming
- * back to `#/find` opens the results. Every step carries the live count and a
- * Skip, so stopping early and answering nothing are both normal.
+ * One question is open at a time and an answered one folds to a single row,
+ * so the screen stays about as short as one wizard step used to be and
+ * coming back is a glance. The count and the results line sit under the
+ * questions and update on every tap; the bar at the bottom of the viewport
+ * carries the same count and the shortest way between the list and the form.
+ *
+ * The answers and the pad toggle live on the device (`barline.device.v1`,
+ * never synced) and are written on every tap, so the screen holds nothing
+ * that a chart and a Back can lose.
  *
  * The results are the library's rows, so a chart opens with the dock, the
  * loop, the saved tempo and the practice history exactly as it does from the
  * library. Catalogue only: the charts a drummer writes carry no tags, so
  * every finder filter would either drop all of them or pass all of them.
  */
-export function Finder({ charts, step }: { charts: Chart[]; step: string }) {
+export function Finder({ charts }: { charts: Chart[] }) {
   const storage = useMemo(() => safeStorage(), []);
   const [answers, setAnswers] = useState<Record<string, string[]>>(() => readFinderAnswers(storage));
-  // The pad toggle belongs to the results screen, not to the answers: it says what is under the sticks today.
-  const [pad, setPad] = useState(false);
-  useEffect(() => { document.title = "Help me choose · Barline"; }, []);
+  const [pad, setPad] = useState(() => readFinderPad(storage));
+  // Nothing answered yet: the first question is open and the rest are one row each. Answers already
+  // stored: nothing is open, so the results sit near the top and coming back is a glance.
+  const [open, setOpen] = useState<string | null>(() => (answeredCount(answers) ? null : FINDER_QUESTIONS[0]?.id ?? null));
+  const [wanted, setWanted] = useState<FocusTarget | null>(null);
+  const favourites = useFavourites();
+  const headings = useRef<Record<string, HTMLHeadingElement | null>>({});
+  const summaries = useRef<Record<string, HTMLButtonElement | null>>({});
+  const questions = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLHeadingElement>(null);
 
-  const answered = Object.keys(answers).length > 0;
-  // Bare #/find opens the results when this device has answers already, and question 1 when it does not.
-  const resolved = step === "" ? (answered ? FINDER_RESULTS_STEP : FINDER_QUESTIONS[0]?.id ?? FINDER_RESULTS_STEP) : step;
+  useEffect(() => {
+    // One screen, so this is the whole finder's title, in the words on the button people tapped.
+    document.title = "Help me choose · Barline";
+    // The wizard's four routes are aliases now. Landing on one replaces the hash so Back does not
+    // bounce between the old route and this one.
+    if (location.hash.startsWith("#/find") && location.hash !== FINDER_HREF) location.replace(FINDER_HREF);
+  }, []);
+
+  const ranking = useMemo(() => rankCharts(charts, answers, pad ? [PAD_ANSWER] : []), [charts, answers, pad]);
+  const count = ranking.charts.length;
+  const countLabel = count === 1 ? "1 chart" : `${count} charts`;
+  const line = resultsLine(answers, ranking, pad);
+  const matched = ranking.charts.slice(0, ranking.genreMatches);
+  const rest = ranking.charts.slice(ranking.genreMatches);
 
   const record = (next: Record<string, string[]>) => {
     setAnswers(next);
     saveFinderAnswers(storage, next);
   };
 
-  const startOver = () => {
-    setAnswers({});
-    setPad(false);
-    clearFinderAnswers(storage);
-    location.hash = finderStepHref(FINDER_QUESTIONS[0]?.id ?? "");
-  };
-
-  const question = FINDER_QUESTIONS.find((q) => q.id === resolved);
-  if (!question) {
-    return (
-      <Results charts={charts} answers={answers} pad={pad} onPad={setPad} onStartOver={startOver} />
-    );
-  }
-  return <Step charts={charts} question={question} answers={answers} onRecord={record} />;
-}
-
-/** One question: its answers, the live count over them, and the two ways on. */
-function Step({ charts, question, answers, onRecord }: {
-  charts: Chart[];
-  question: FinderQuestion;
-  answers: Record<string, string[]>;
-  onRecord(next: Record<string, string[]>): void;
-}) {
-  const index = FINDER_QUESTIONS.findIndex((q) => q.id === question.id);
-  const next = FINDER_QUESTIONS[index + 1];
-  const onwards = next ? finderStepHref(next.id) : finderStepHref(FINDER_RESULTS_STEP);
-  const chosen = answers[question.id] ?? [];
-  const count = rankCharts(charts, answers).charts.length;
-
   /** Every tap is written: one answer on a single question, and a toggle within the list on a question that takes more than one. */
-  const choose = (label: string) => {
+  const choose = (question: FinderQuestion, label: string) => {
+    const chosen = answers[question.id] ?? [];
     const picked = question.multi
       ? (chosen.includes(label) ? chosen.filter((l) => l !== label) : [...chosen, label])
       : (chosen.includes(label) ? [] : [label]);
-    const rest = { ...answers };
-    delete rest[question.id];
-    onRecord(picked.length ? { ...rest, [question.id]: picked } : rest);
+    const next = { ...answers, [question.id]: picked };
+    if (!picked.length) delete next[question.id];
+    record(next);
+    // A question that takes one answer is done on the tap, so it folds to its row and the next
+    // unanswered question opens under it. Taking the answer back off is not an answer, so it stays
+    // open. A question that takes more than one stays open either way: there may be a second style.
+    if (!question.multi && picked.length) {
+      setOpen(nextUnanswered(question.id, next));
+      setWanted({ kind: "summary", id: question.id });
+    }
   };
 
-  /** Skip records nothing for this question and moves on, so a partial set of answers is a normal outcome. */
-  const skip = () => {
-    const rest = { ...answers };
-    delete rest[question.id];
-    onRecord(rest);
-    location.hash = onwards;
+  /** Back to no answer on this question, which the block stays open for: the row it folds to will read Any. */
+  const clear = (question: FinderQuestion) => {
+    const next = { ...answers };
+    delete next[question.id];
+    record(next);
   };
+
+  const show = (id: string) => {
+    setOpen(id);
+    setWanted({ kind: "heading", id });
+  };
+
+  const showPad = (on: boolean) => {
+    setPad(on);
+    saveFinderPad(storage, on);
+  };
+
+  const startOver = () => {
+    const first = FINDER_QUESTIONS[0]?.id ?? null;
+    setAnswers({});
+    setPad(false);
+    clearFinderAnswers(storage);
+    setOpen(first);
+    if (first) setWanted({ kind: "heading", id: first });
+  };
+
+  // Opening a question and answering one both destroy the button that was tapped, so focus is moved
+  // by hand or it lands on the body: to the heading of the question that opened, which announces the
+  // question, and to the row that replaced the options, which confirms the answer.
+  useEffect(() => {
+    if (!wanted) return;
+    const el = wanted.kind === "heading" ? headings.current[wanted.id] : summaries.current[wanted.id];
+    el?.focus();
+    setWanted(null);
+  }, [wanted]);
 
   return (
     <main className="screen finder">
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="finder" />
-      <h1 className="finder__question" id="finder-question">{question.text}</h1>
-      <p className="finder__step">Question {index + 1} of {FINDER_QUESTIONS.length}</p>
-      <a className="finder__count" href={finderStepHref(FINDER_RESULTS_STEP)}>
-        See {count} {count === 1 ? "chart" : "charts"} now
-      </a>
-      <div className="finder__options" role={question.multi ? "group" : "radiogroup"} aria-labelledby="finder-question">
-        {question.options.map((option, i) => {
-          const on = chosen.includes(option.label);
-          const labelId = `finder-option-${question.id}-${i}`;
-          const hintId = `${labelId}-hint`;
+      <h1 className="finder__title">Help me choose</h1>
+      {answeredCount(answers) === 0 && (
+        <p className="finder__intro">Three questions, tap what fits. Skip any of them.</p>
+      )}
+      <div className="finder__questions" ref={questions}>
+        {FINDER_QUESTIONS.map((question) => {
+          const chosen = answers[question.id] ?? [];
+          const headingId = `finder-question-${question.id}`;
+          if (open !== question.id) {
+            return (
+              <button key={question.id} type="button" className="finder__answered" aria-expanded={false}
+                aria-label={`${shortName(question)}, ${summaryValue(chosen)}, ${chosen.length ? "Change" : "Choose"}`}
+                ref={(el) => { summaries.current[question.id] = el; }}
+                onClick={() => show(question.id)}>
+                <span className="finder__answered-name">{shortName(question)}</span>
+                <span className={chosen.length ? "finder__answered-value" : "finder__answered-value is-any"}>{summaryValue(chosen)}</span>
+                <span className="finder__answered-action">{chosen.length ? "Change" : "Choose"}</span>
+                <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+              </button>
+            );
+          }
           return (
-            <button key={option.label} type="button" className="finder__option"
-              role={question.multi ? undefined : "radio"}
-              aria-checked={question.multi ? undefined : on}
-              aria-pressed={question.multi ? on : undefined}
-              aria-labelledby={labelId} aria-describedby={option.hint ? hintId : undefined}
-              onClick={() => choose(option.label)}>
-              <span className="finder__option-label" id={labelId}>{option.label}</span>
-              {option.hint && <span className="finder__option-hint" id={hintId}>{option.hint}</span>}
-            </button>
+            <section key={question.id} className="finder__q" aria-labelledby={headingId}>
+              <h2 className="finder__q-title" id={headingId} tabIndex={-1}
+                ref={(el) => { headings.current[question.id] = el; }}>{question.text}</h2>
+              <div className="finder__options" role="group" aria-labelledby={headingId}>
+                {question.options.map((option, i) => {
+                  const labelId = `finder-option-${question.id}-${i}`;
+                  const hintId = `${labelId}-hint`;
+                  return (
+                    <button key={option.label} type="button" className="finder__option"
+                      aria-pressed={chosen.includes(option.label)}
+                      aria-labelledby={labelId} aria-describedby={option.hint ? hintId : undefined}
+                      onClick={() => choose(question, option.label)}>
+                      <span className="finder__option-label" id={labelId}>{option.label}</span>
+                      {option.hint && <span className="finder__option-hint" id={hintId}>{option.hint}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {chosen.length > 0 && (
+                <button type="button" className="btn btn--quiet finder__clear" onClick={() => clear(question)}>Clear this answer</button>
+              )}
+            </section>
           );
         })}
       </div>
-      <div className="finder__actions">
-        <button type="button" className="btn btn--quiet" onClick={skip}>Skip</button>
-        <button type="button" className="btn btn--primary finder__next" onClick={() => { location.hash = onwards; }}>Next</button>
-      </div>
-    </main>
-  );
-}
-
-/**
- * The short list. Genre matches come first and the rest follow under a
- * heading, because being shown a good beat in the wrong style is no harm.
- * The list is never empty for a set of answers: `rankCharts` drops them in a
- * fixed order until charts are left, and the line above says what went.
- */
-function Results({ charts, answers, pad, onPad, onStartOver }: {
-  charts: Chart[];
-  answers: Record<string, string[]>;
-  pad: boolean;
-  onPad(on: boolean): void;
-  onStartOver(): void;
-}) {
-  const favourites = useFavourites();
-  const ranking = useMemo(() => rankCharts(charts, answers, pad ? [PAD_ANSWER] : []), [charts, answers, pad]);
-  const matched = ranking.charts.slice(0, ranking.genreMatches);
-  const rest = ranking.charts.slice(ranking.genreMatches);
-  const first = FINDER_QUESTIONS[0]?.id ?? "";
-
-  return (
-    <main className="screen finder finder--results">
-      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="finder" />
-      <h1 className="finder__title">Your short list</h1>
-      <p className="finder__line">{resultsLine(answers, ranking, pad)}</p>
-      <button type="button" className="toggle finder__pad" aria-pressed={pad} onClick={() => onPad(!pad)}>
+      <button type="button" className="toggle finder__pad" aria-pressed={pad} onClick={() => showPad(!pad)}>
         <span>Pad only, hands</span>
       </button>
-      {ranking.charts.length === 0 ? (
+      <ResultsAnnouncement text={`${countLabel}. ${line}`} />
+      <h2 className="finder__count" ref={results}>{countLabel}</h2>
+      <p className="finder__line">{line}</p>
+      {count === 0 ? (
         <div className="empty">
-          <p>Nothing in the library for a pad yet.</p>
-          <button type="button" className="btn" onClick={() => onPad(false)}>Show every chart</button>
+          {pad ? (
+            <>
+              <p>Nothing in the library for a pad yet.</p>
+              <button type="button" className="btn" onClick={() => showPad(false)}>Show every chart</button>
+            </>
+          ) : (
+            <>
+              <p>No charts to practise yet.</p>
+              <a className="btn" href={LIBRARY_HREF}>Go to the library</a>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -174,10 +216,109 @@ function Results({ charts, answers, pad, onPad, onStartOver }: {
           )}
         </>
       )}
-      <div className="finder__actions finder__actions--results">
-        <a className="btn" href={finderStepHref(first)}>Change answers</a>
-        <button type="button" className="btn btn--quiet" onClick={onStartOver}>Start over</button>
+      <div className="finder__actions">
+        <button type="button" className="btn btn--quiet" onClick={startOver}>Start over</button>
       </div>
+      <ResultsBar countLabel={countLabel} layout={`${open ?? ""}:${pad}:${count}`} questions={questions} results={results} />
     </main>
+  );
+}
+
+/** Where focus goes after a question opens or is answered. */
+interface FocusTarget { kind: "heading" | "summary"; id: string }
+
+/** How many questions carry an answer. An empty list is no answer, whatever the state holds between a tap and a save. */
+const answeredCount = (answers: Record<string, readonly string[]>): number =>
+  FINDER_QUESTIONS.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+
+/**
+ * The one word a folded question is labelled with. It is content, so it comes
+ * from the taxonomy when it is there; these are the fallbacks until the key
+ * lands beside `text`.
+ */
+const SHORT_NAMES: Record<string, string> = { level: "Level", focus: "Focus", genre: "Music" };
+const shortName = (question: FinderQuestion): string => question.short ?? SHORT_NAMES[question.id] ?? question.text;
+
+/**
+ * What a folded question reads as. No answer is `Any`, which is the honest
+ * word: an unanswered question filters nothing. A question that takes more
+ * than one answer shows two and counts the rest, so the row stays one line at
+ * 390 wide.
+ */
+function summaryValue(chosen: readonly string[]): string {
+  if (chosen.length === 0) return "Any";
+  const [first, second, ...more] = chosen;
+  const shown = second ? `${first}, ${second.toLowerCase()}` : first!;
+  return more.length ? `${shown} +${more.length}` : shown;
+}
+
+/** The question that opens when this one is answered: the next one down with no answer yet, or none. */
+function nextUnanswered(afterId: string, answers: Record<string, readonly string[]>): string | null {
+  const index = FINDER_QUESTIONS.findIndex((q) => q.id === afterId);
+  return FINDER_QUESTIONS.slice(index + 1).find((q) => (answers[q.id]?.length ?? 0) === 0)?.id ?? null;
+}
+
+/**
+ * The list changed under the form, said once, politely. The whole line
+ * matters more than the count: when the ladder drops an answer, the line is
+ * the only place that says so. Held back by a moment so two quick taps are
+ * one announcement and so it does not cut across the button's own state.
+ */
+function ResultsAnnouncement({ text }: { text: string }) {
+  const [said, setSaid] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setSaid(text), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{said}</p>;
+}
+
+/** Where the results heading has to reach for the bar to call it arrived: just under the app bar. */
+const RESULTS_REACHED = 88;
+
+/**
+ * The bar at the bottom of the viewport: the live count, and one tap between
+ * the list and the form from anywhere on the screen. It is last in the DOM
+ * because it is a shortcut past the content above it, so tab order ends on it
+ * rather than starting there. It is not rendered when the page does not
+ * scroll, where the count in the heading is already in view.
+ */
+function ResultsBar({ countLabel, layout, questions, results }: {
+  countLabel: string;
+  /** Whatever changes the height of the page: the open question, the pad toggle and the count. */
+  layout: string;
+  questions: RefObject<HTMLDivElement>;
+  results: RefObject<HTMLHeadingElement>;
+}) {
+  const [scrolls, setScrolls] = useState(false);
+  const [arrived, setArrived] = useState(false);
+
+  useEffect(() => {
+    const measure = () => {
+      setScrolls(document.documentElement.scrollHeight - window.innerHeight > 24);
+      const top = results.current?.getBoundingClientRect().top;
+      setArrived(top !== undefined && top <= RESULTS_REACHED);
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+    // The page grows and shrinks as questions open and the list changes, so it is measured again then.
+  }, [results, layout]);
+
+  if (!scrolls) return null;
+  const jump = () => {
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const to = arrived ? questions.current : results.current;
+    to?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
+  return (
+    <div className="finder__bar">
+      <span className="finder__bar-count">{countLabel}</span>
+      <button type="button" className="btn finder__bar-action" onClick={jump}>{arrived ? "Change answers" : "See them"}</button>
+    </div>
   );
 }

@@ -17,15 +17,26 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
    they are fresh. Genre last because on a small catalogue it is the answer most
    likely to empty the list.
 2. **Gear stops being a question.** Two of its three answers filtered nothing
-   and returned the same list. It becomes one toggle on the results screen,
-   `Pad only, hands`, which the few people on a pad will find and nobody else
-   has to answer.
+   and returned the same list. It becomes one toggle, `Pad only, hands`,
+   between the questions and the results, which the few people on a pad will
+   find and nobody else has to answer.
 3. **Genre ranks, it does not exclude.** With 23 charts, a hard genre filter
    leaves 98 of the 144 answer combinations empty. Genre matches come first,
    then a divider, then the rest at the same level. Nobody was ever harmed by
    being shown a good beat in the wrong style.
 4. **The catalogue charts the coach asked for are the next slice**, not this
    one. The finder has to read well with the catalogue as it stands today.
+5. **One screen, not four.** Reversed after the owner used it: "I don't like
+   the UI where I can't easily go back and change answers." The three questions
+   are independent, the options never change, and answering in any order gives
+   the same list, so there is no sequence for a wizard to earn. What the person
+   is doing is filtering, and the wizard put a form's ceremony on a filter's
+   job: changing the genre answer alone cost five interactions. The reasoning
+   below that survives is the volume (one question at a time, so a nervous
+   learner is not interrogated) and the running count; an accordion keeps both.
+   The count and the line that explains it also end up 40px apart instead of on
+   different screens, which matters when the ladder relaxes an answer and the
+   number stays higher than the answers suggest.
 
 ## Entry
 
@@ -40,39 +51,71 @@ the finder is for someone already in the library.
 
 ## Exit
 
-Results rows open `#/chart/<id>` like any library row. Back from the results
-goes to the library, not back through the questions. Back from question 1 goes
-to the library.
+Results rows open `#/chart/<id>` like any library row. Back goes to the
+library, from anywhere on the screen: opening a question is not history, so
+phone Back leaves the finder the way it leaves the library.
 
-## One question per screen
+## One screen, three questions in an accordion
 
-At 390 wide each answer is a full width row of at least 44px, and the level
-answers carry a hint line under the label. One question, its step line and the
-buttons fill one screen with no scrolling. All three on one screen is about two
-screens of scrolling and hides the running count. One per screen also gives
-phone Back for free and lets the learner stop early.
+`#/find` is the whole finder: the title `Help me choose`, the three questions,
+the pad toggle, then the results. At 390 wide each answer is a full width row
+of at least 44px, and the level answers carry a hint line under the label.
+
+Exactly one question is open at a time, and an answered one folds to a single
+row: the question's short name (`Level`, `Focus`, `Music`), the answer, and
+`Change`. An unanswered folded question reads `Any` and `Choose`, because an
+unanswered question filters nothing. So what the person sees is one heading,
+its four to six options and two one-line rows, which is the volume a wizard
+step had, with the list under it rather than a screen away.
+
+Answering a question that takes one answer folds it and opens the next one with
+no answer yet. Genre takes more than one, so it stays open: there may be a
+second style, and it is last, so the end state is the styles and the list
+moving under them. Tapping a folded row opens that question and folds the
+others. The app never scrolls on an answer tap.
+
+On arrival with nothing answered, question 1 is open and the intro line reads
+`Three questions, tap what fits. Skip any of them.`, which is what the step
+counter said. With answers stored, all three are folded and the results are
+near the top: coming back is a glance, not a re-run.
+
+One bar is pinned to the bottom of the viewport, 56px plus the safe area,
+carrying the live count and one tap between the list and the form: `See them`
+until the results heading is reached, `Change answers` after it. That is the
+answer to the owner's complaint. The bar goes away when the page does not
+scroll and in landscape, where the count is a heading anyway.
 
 ## No answers, partial answers, empty results
 
-Every step carries a quiet line `See 12 charts now` with the live count over the
-answers so far, so a partial set is a normal outcome. `Skip` records nothing for
-that question and moves on. No answers at all means the whole catalogue in the
-finder's order, under the line `Every chart, easiest first.`
+The count is a heading over the list, `12 charts`, and the same number is on the
+bar, so a partial set is a normal outcome and the person watches it move. There
+is no `Skip`: leaving a question folded skips it, and `Clear this answer` inside
+an open question is the way back to no answer, which tapping the chosen option
+again also does but nothing on the screen said. No answers at all means the
+whole catalogue in the finder's order, under the line `Every chart, easiest
+first.`
 
-An empty result is never shown. Drop answers in a fixed order, genre first, then
-focus, until the list has charts, and say what went in the line above it:
+An empty result is never shown for a set of answers. Drop answers in a fixed
+order, genre first, then focus, until the list has charts, and say what went in
+the line above it:
 `Nothing yet in funk at your level, so here is everything at your level. Easiest first.`
-The results always carry `Change answers` and `Start over`.
+The two ways the list can still be empty are not answers, so they read as what
+they are: with the pad toggle on, `Nothing in the library for a pad yet.` and
+`Show every chart`; with no catalogue at all, `No charts to practise yet.` and
+`Go to the library`. `Start over` sits at the bottom.
 
 ## Answers are remembered, on the device only
 
 They go in `barline.device.v1` (`DeviceRecord.finder`: question id to chosen
-labels, plus the time of the last change), written on every tap, so the step
-screens hold no state of their own. They do not sync: a finder pass is a
-starting point rather than a preference. This needs no migration, no new record
-type and no outbox slot. If they are ever synced they become their own record
-with their own `updatedAt`, never a field on `preferences`. `#/find` with
-answers already stored opens the results; `Start over` clears them and opens
+labels, the pad toggle as `pad`, plus the time of the last change), written on
+every tap, so the screen holds no state a chart and a Back can lose. The pad
+toggle is there for the same reason as the answers: what is under the sticks
+did not change because you opened a chart and came back. Absent means off, so a
+device that never touches it stores the record it always did, and there is no
+migration. They do not sync: a finder pass is a starting point rather than a
+preference. This needs no new record type and no outbox slot. If they are ever
+synced they become their own record with their own `updatedAt`, never a field
+on `preferences`. `Start over` clears the answers and the toggle and opens
 question 1.
 
 ## The result list is the library list
@@ -91,13 +134,19 @@ does not.
 
 ## Routes
 
-`#/find` (the results when answers are stored, question 1 otherwise),
-`#/find/level`, `#/find/focus`, `#/find/genre` and `#/find/results`. The step is
-a question id from taxonomy, so a new question needs no route change; an unknown
-step falls back to question 1. `parseRoute` returns
-`{ screen: "finder"; step: string }`; add `FINDER_HREF`, `finderStepHref(id)`
-and `FINDER_RESULTS_HREF` beside the other constants, and `"finder"` to
-`MenuHere`.
+One route, `#/find`, which is what all four entry points already link to.
+`parseRoute` returns `{ screen: "finder" }`, and `FINDER_HREF` is the only
+constant; `"finder"` is a `MenuHere`.
+
+`#/find/level`, `#/find/focus`, `#/find/genre` and `#/find/results` were a
+screen each. They stay as aliases for anyone who bookmarked one: anything under
+`/find/` returns the finder, and the screen replaces the hash with `#/find` on
+arrival so Back does not bounce between the two. Nothing is lost, because the
+old routes never carried the answers either, so a shared `#/find/results` link
+always showed the recipient a different list from the sender's. The answers stay
+off the URL: the catalogue is 23 charts and a taxonomy label in a hash query is
+a new encoding to version every time an answer is renamed. A teacher wanting to
+send a student a pre-filled link is the one thing that would change that call.
 
 ## Content changes, in `taxonomy.json` under `finder`
 
@@ -183,37 +232,59 @@ With the pad toggle on: `Hands only, playable on a pad. Easiest first.`
 
 ## Story
 
-- [ ] M3-8 Practice finder screen: three questions, one per screen, on the built matching engine | todo | frontend dev then drum-coach on the copy
+- [x] M3-8 Practice finder screen: three questions on the built matching engine | done | frontend dev then drum-coach on the copy
+- [ ] M3-12 Practice finder on one screen: the questions in an accordion above the results | todo | frontend dev
 
 Acceptance:
-- `#/find`, the three step routes and `#/find/results` parse; an unknown step
-  and a trailing slash both resolve to question 1; the other routes are
-  unchanged (`route.test.ts`).
-- A step renders its question and options read from `FINDER_QUESTIONS`, not hard
-  coded; `genre` takes more than one answer, the others take one; `Skip` and
-  `Next` advance; the count on `See N charts now` equals the ranked list length
-  for the answers so far.
-- The level answers render their hint text.
+- `#/find` parses to `{ screen: "finder" }`; the four routes the wizard used
+  parse to the same screen, with or without a trailing slash, so a bookmark
+  keeps working; the other routes are unchanged (`route.test.ts`).
+- Landing on one of those aliases replaces the hash with `#/find`.
+- The screen renders all three questions and their options read from
+  `FINDER_QUESTIONS`, not hard coded; `genre` takes more than one answer, the
+  others take one; the count in the `12 charts` heading and on the bar equals
+  the ranked list length for the answers so far.
+- The level answers render their hint text, as a description rather than part
+  of the option's name.
+- One question is open at a time: answering a single answer question folds it
+  to its row and opens the next one with no answer, opening a folded row folds
+  the others, and `Clear this answer` leaves the question open with no answer.
 - No answers: the results list every catalogue chart in the finder's order under
   `Every chart, easiest first.`
 - Empty set: with a fixed fake chart set that no answer combination matches, the
-  results are not empty, the line names what was set aside, the ladder drops
-  genre before focus, and `Change answers` returns to question 1 with the
-  answers still selected.
+  results are not empty, the line names what was set aside, and the ladder drops
+  genre before focus.
+- Changing one answer is two taps from the results, the row and the answer, with
+  the previous answer still selected when the question opens.
 - Genre ranks: with an answer that matches some charts, the genre matches come
   first and the others still appear, in the finder's order within each group.
 - The pad toggle: `catalogue/3-paradiddle-kick-1-3.chart.json` is not offered,
-  a hands only chart is, and a hands only chart that sounds a tom is not.
-- Answers survive a remount and a route change, `Start over` clears them, and
-  nothing reaches the outbox (assert the queue is empty after a full pass).
+  a hands only chart is, and a hands only chart that sounds a tom is not; it
+  survives a remount, and `Start over` clears it.
+- An empty list says which empty it is: the pad toggle's copy only when the
+  toggle is on, and `No charts to practise yet.` otherwise.
+- Answers survive a remount, `Start over` clears them, and nothing reaches the
+  outbox (assert the queue is empty after a full pass).
 - Entry points: the library button, the menu row with `aria-current` on the
   finder, both empty states, and the first run card, which is absent once there
   is a last chart or a practice day (tested both ways).
 - A results row opens `#/chart/<id>`; with a private chart in
   `barline.charts.v1`, that chart is not in the results.
-- Each step is a heading with a `Question 2 of 3` line, options in a radiogroup
-  or, for `genre`, pressable options with `aria-pressed`; the app bar carries a
-  named Back link.
+- The screen is `Help me choose` as the `h1` and the `document.title`, each
+  question is an `h2`, every option is a button with `aria-pressed` inside a
+  `role="group"` labelled by its question, a folded question is a button with
+  `aria-expanded="false"` named `Level, A basic beat, Change`, and the app bar
+  carries a named Back link. No `role="radio"`: the options do not behave like
+  radios, since tapping the chosen one clears it, and there is no roving
+  tabindex or arrow key handling to make them.
+- Focus is moved by hand where the tapped control is destroyed: to the heading
+  of the question that opens, and to the row that replaced the options.
+- One visually hidden `role="status"` region carries the count and the results
+  line, held back about 300ms so two quick taps are one announcement. The list
+  is never a live region.
+- The bar carries the count and reads `See them` until the results heading is
+  reached and `Change answers` after it; it is not rendered when the page does
+  not scroll.
 - Signed out throughout; no horizontal scroll at 390px, screenshot in the pull
   request.
 
