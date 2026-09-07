@@ -177,10 +177,34 @@ describe("refusing what the editor cannot edit", () => {
     expect(refusal(oneBar([{ dur: "1/1", notes: [{ drum: "snare" }], tremolo: 3 }]))?.reason).toBe("tremolo");
   });
 
-  it("refuses sticking", () => {
-    const out = refusal(oneBar([{ dur: "1/1", notes: [{ drum: "snare", sticking: "R" }] }]));
-    expect(out?.reason).toBe("sticking");
-    expect(out?.message).toContain("sticking");
+  it("opens sticking rather than refusing it, and hands it back unchanged", () => {
+    const chart = oneBar([
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+    ]);
+    const read = gridFromChart(chart);
+    expect("reason" in read).toBe(false);
+    if ("reason" in read) return;
+    expect(read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L", "R", "L"]);
+    const trip = roundTrip(chart);
+    expect(trip.ok && trip.same).toBe(true);
+  });
+
+  it("keeps sticking through a change of resolution, which is where a copy would drop it", () => {
+    // Every cell copy goes through one helper for this reason: eighths to sixteenths
+    // and back rebuilds every cell, and a copy that forgot a field would lose the hand.
+    const chart = oneBar([
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+      { dur: "1/2", rest: true },
+    ]);
+    const read = gridFromChart(chart);
+    if ("reason" in read) throw new Error("refused");
+    const finer = setBarResolution(read.grid, 0, "1/16");
+    const back = setBarResolution(finer, 0, "1/8");
+    expect(back.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L"]);
   });
 
   it("refuses a mark outside the set it keeps, naming the mark", () => {
@@ -354,5 +378,41 @@ describe("editing the grid", () => {
     grid = setCellArt(grid, 0, "snare", 2, "accent", true);
     grid = toggleCell(grid, 0, "snare", 2);
     expect(grid.bars[0]!.cells.snare![2]).toEqual({ on: false, art: [] });
+  });
+});
+
+describe("the rudiment sheets the editor used to turn away", () => {
+  /**
+   * Sticking was the single biggest one-feature win in the catalogue: five charts
+   * were blocked by it and by nothing else, and they are exactly the pad and
+   * paradiddle sheets a teacher hands out in month two. Measured, not guessed:
+   * every other blocker either appears with a second one or opens a single chart.
+   */
+  const STICKING_SHEETS = [
+    "1-one-beat-snare-fill-on-beat-4",
+    "2-flam-study-flams-on-the-beats-singles-between",
+    "2-single-stroke-roll-quarters-eighths-sixteenths",
+    "3-pad-double-strokes",
+    "4-paradiddle-accents-through-four-inversions",
+  ];
+
+  for (const name of STICKING_SHEETS) {
+    it(`opens ${name} and hands it back unchanged`, () => {
+      const chart = CATALOGUE[name];
+      expect(chart, `${name} is missing from the catalogue`).toBeTruthy();
+      const trip = roundTrip(chart!);
+      expect(trip.ok, `refused: ${trip.ok ? "" : trip.refusal.message}`).toBe(true);
+      expect(trip.ok && trip.same).toBe(true);
+    });
+  }
+
+  it("keeps which hand plays each note, not just the fact that some hand did", () => {
+    const read = gridFromChart(CATALOGUE["3-pad-double-strokes"]!);
+    if ("reason" in read) throw new Error(read.message);
+    const hands = read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking);
+    expect(hands.length).toBeGreaterThan(0);
+    expect(hands.every((h) => h === "R" || h === "L")).toBe(true);
+    // A double stroke sheet is RRLL, so both hands are written and they are not alternating singles.
+    expect(new Set(hands).size).toBe(2);
   });
 });

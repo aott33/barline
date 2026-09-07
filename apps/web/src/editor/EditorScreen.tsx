@@ -19,10 +19,13 @@ import {
   deleteBar,
   gridFromChart,
   paletteFor,
+  type Sticking,
   rowLabel,
   setBarLabel,
   setBarResolution,
+  STICKING,
   setCellArt,
+  setCellSticking,
   swapHatRow,
   toggleCell,
   type Grid,
@@ -271,6 +274,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(doc.grid.bars[open.bar]!.resolution, open.slot)}`}
           art={cell.art}
           onSet={(mark, on) => onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on))}
+          sticking={cell.sticking}
+          onSticking={(hand) => onGrid(setCellSticking(doc.grid, open.bar, open.row, open.slot, hand))}
           onClose={() => setOpen(null)}
         />
       )}
@@ -302,8 +307,16 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   );
 }
 
-/** The marks for one cell: three in the palette, and a line naming any the chart already carries that the palette does not offer. */
-function MarkMenu({ row, where, art, onSet, onClose }: { row: RowId; where: string; art: Articulation[]; onSet(mark: Articulation, on: boolean): void; onClose(): void }) {
+/**
+ * The marks for one cell: the palette for that row, which hand plays it, and a
+ * line naming anything the chart already carries that the palette does not
+ * offer. Sticking is its own row because it is one choice rather than a mark:
+ * a note is played with a hand or with neither, never with both.
+ */
+function MarkMenu({ row, where, art, onSet, sticking, onSticking, onClose }: {
+  row: RowId; where: string; art: Articulation[]; onSet(mark: Articulation, on: boolean): void;
+  sticking?: Sticking; onSticking(hand: Sticking): void; onClose(): void;
+}) {
   const offered = paletteFor(row);
   const kept = art.filter((a) => !offered.includes(a));
   return (
@@ -314,6 +327,14 @@ function MarkMenu({ row, where, art, onSet, onClose }: { row: RowId; where: stri
           <button key={mark} type="button" className={"btn marks__btn" + (art.includes(mark) ? " is-on" : "")} aria-pressed={art.includes(mark)}
             onClick={() => onSet(mark, !art.includes(mark))}>
             {ART_LABEL[mark] ?? mark}
+          </button>
+        ))}
+      </div>
+      <div className="marks__row" role="group" aria-label="Which hand">
+        {STICKING.map((hand) => (
+          <button key={hand} type="button" className={"btn marks__btn" + (sticking === hand ? " is-on" : "")} aria-pressed={sticking === hand}
+            onClick={() => onSticking(hand)}>
+            {hand === "R" ? "Right hand" : "Left hand"}
           </button>
         ))}
       </div>

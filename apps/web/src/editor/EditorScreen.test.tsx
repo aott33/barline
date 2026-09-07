@@ -416,3 +416,68 @@ describe("a chart that came from somewhere else", () => {
     expect(line()).toMatch(/^Saved /);
   });
 });
+
+describe("the marks a teacher can now write", () => {
+  const marks = (row: string, where: string) => {
+    hold(cell(row, where));
+    return screen.getByRole("dialog", { name: new RegExp(`^Marks for `) });
+  };
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); createMyChart(localStorage, () => 1_000, () => ID); });
+
+  it("offers a ghost note, a flam and a cross-stick on the snare", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Snare", "beat 2"));
+    const menu = within(marks("Snare", "beat 2"));
+    // Kept on the way in and out since M3-4, but until now there was no way to write one,
+    // which is most of what a teacher writes in month two.
+    expect(menu.getByRole("button", { name: "Ghost" })).toBeTruthy();
+    expect(menu.getByRole("button", { name: "Flam" })).toBeTruthy();
+    expect(menu.getByRole("button", { name: "Cross-stick" })).toBeTruthy();
+  });
+
+  it("keeps a cross-stick to the snare, where the notation puts it", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    const menu = within(marks("Kick", "beat 1"));
+    // An x head on the snare line is the snare and nothing else.
+    expect(menu.queryByRole("button", { name: "Cross-stick" })).toBeNull();
+    // Nor is a ghosted or flammed cymbal something a teacher writes for a beginner.
+    expect(menu.getByRole("button", { name: "Ghost" })).toBeTruthy();
+  });
+
+  it("offers neither ghost nor flam on a cymbal", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Hi-hat", "beat 1"));
+    const menu = within(marks("Hi-hat", "beat 1"));
+    expect(menu.queryByRole("button", { name: "Ghost" })).toBeNull();
+    expect(menu.queryByRole("button", { name: "Flam" })).toBeNull();
+    expect(menu.getByRole("button", { name: "Open hi-hat" })).toBeTruthy();
+  });
+
+  it("writes a ghost note onto the chart, and saves it", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Snare", "beat 2"));
+    fireEvent.click(within(marks("Snare", "beat 2")).getByRole("button", { name: "Ghost" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const notes = readMyChart(localStorage, ID)!.chart.bars[0]!.voices[0]!.events.flatMap((e) => ("notes" in e ? e.notes ?? [] : []));
+    expect(notes.some((n) => n.drum === "snare" && (n.art ?? []).includes("ghost"))).toBe(true);
+  });
+
+  it("writes which hand plays a note, and a second tap takes it off again", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Snare", "beat 2"));
+    fireEvent.click(within(marks("Snare", "beat 2")).getByRole("button", { name: "Right hand" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const sticking = () => readMyChart(localStorage, ID)!.chart.bars[0]!.voices[0]!.events
+      .flatMap((e) => ("notes" in e ? e.notes ?? [] : [])).find((n) => n.drum === "snare")?.sticking;
+    expect(sticking()).toBe("R");
+    // R and L are one choice, not two marks, so tapping the one already there clears it.
+    fireEvent.click(within(marks("Snare", "beat 2")).getByRole("button", { name: "Right hand" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(sticking()).toBeUndefined();
+  });
+});

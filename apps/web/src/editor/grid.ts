@@ -44,12 +44,27 @@ export type Resolution = "1/8" | "1/16";
 /** A row of the grid: a drum id. */
 export type RowId = string;
 
-/** One cell: whether the row is struck on that slot, and the marks on it. */
+/** One cell: whether the row is struck on that slot, the marks on it, and which hand played it. */
 export interface GridCell {
   on: boolean;
   /** Marks kept in the order the chart wrote them, so a chart comes back the way it went in. */
   art: Articulation[];
+  /**
+   * The hand, written under the staff. Absent on most notes, because most
+   * charts do not say. It is the whole point of a rudiment sheet though: five
+   * of the catalogue's charts are pad and paradiddle exercises that the editor
+   * refused outright until it could hold this.
+   */
+  sticking?: Sticking;
 }
+
+/** Which hand, in the chart format's own words. */
+export type Sticking = "R" | "L";
+/** Offered on every row, because a foot pattern is written with the hands on a pad chart too, and R and L never sit together. */
+export const STICKING: Sticking[] = ["R", "L"];
+
+/** A cell copied whole. Every field, so adding one to `GridCell` can never leak out of a copy that forgot it. */
+const copyCell = (c: GridCell): GridCell => ({ on: c.on, art: [...c.art], ...(c.sticking ? { sticking: c.sticking } : {}) });
 
 /** Bar fields the editor does not offer, carried through a round trip untouched. */
 export type BarExtra = Omit<Bar, "voices" | "section">;
@@ -110,9 +125,21 @@ export const EDITOR_ROWS: RowId[] = ["crash", "hihat", "tom1", "snare", "floor",
 
 /** The marks the editor keeps: three are in the palette, the rest are preserved where a chart already carries them. */
 export const KEPT_ART: Articulation[] = ["accent", "ghost", "flam", "crossStick", "open", "closed"];
-/** The palette in version one. Open and closed are offered on a cymbal row only. */
-export const PALETTE_ART: Articulation[] = ["accent", "open", "closed"];
+/**
+ * The palette: what a long press offers, filtered by row. Ghost, flam and
+ * cross-stick were already kept on the way in and out, so a chart that had them
+ * came back with them; what was missing was any way for a teacher to write one,
+ * which is most of month two.
+ *
+ * Rows are constrained by what the notation means rather than by taste. Open and
+ * closed belong to a cymbal. Cross-stick is an x head on the snare line, so it
+ * is the snare and nothing else. Ghost and flam are for drums: a ghosted or
+ * flammed cymbal is not something a teacher writes for a beginner.
+ */
+export const PALETTE_ART: Articulation[] = ["accent", "ghost", "flam", "crossStick", "open", "closed"];
 const HAT_ONLY_ART: Articulation[] = ["open", "closed"];
+const DRUM_ONLY_ART: Articulation[] = ["ghost", "flam"];
+const SNARE_ONLY_ART: Articulation[] = ["crossStick"];
 
 /** Marks that cannot both sit on one note. */
 const EXCLUSIVE: Articulation[][] = [["accent", "ghost"], ["open", "closed"]];
@@ -125,8 +152,14 @@ export const rowLabel = (row: RowId): string => ROW_LABEL[row] ?? KEY[row]?.labe
 /** Whether a row takes the open and closed marks: the cymbals do, the drums do not. */
 export const isCymbalRow = (row: RowId): boolean => (KEY[row]?.notehead ?? "normal") === "x";
 
-/** The marks the long press offers for a row. */
-export const paletteFor = (row: RowId): Articulation[] => PALETTE_ART.filter((a) => !HAT_ONLY_ART.includes(a) || isCymbalRow(row));
+/** The marks the long press offers for a row, which is the palette minus whatever that row cannot mean. */
+export const paletteFor = (row: RowId): Articulation[] =>
+  PALETTE_ART.filter((a) => {
+    if (HAT_ONLY_ART.includes(a)) return isCymbalRow(row);
+    if (SNARE_ONLY_ART.includes(a)) return row === "snare";
+    if (DRUM_ONLY_ART.includes(a)) return !isCymbalRow(row);
+    return true;
+  });
 
 const staffPosition = (row: RowId, meta?: { kit?: Chart["kit"] }): number => meta?.kit?.[row]?.staffPosition ?? KEY[row]?.staffPosition ?? 1.5;
 
@@ -216,7 +249,6 @@ export function gridFromChart(chart: Chart): GridResult {
       if (item.tie) return refuse("tie", "it has tied notes", index);
       if (item.tremolo) return refuse("tremolo", "it has tremolo marks", index);
       for (const note of item.notes ?? []) {
-        if (note.sticking) return refuse("sticking", "it has sticking written under the staff", index);
         for (const art of note.art ?? []) if (!KEPT_ART.includes(art)) return refuse("articulation", `it uses the ${art} mark`, index);
       }
     }
@@ -244,7 +276,9 @@ export function gridFromChart(chart: Chart): GridResult {
     const order: Record<number, RowId[]> = {};
     for (const p of placed) {
       const slot = p.pos.div(unit).toNumber();
-      for (const note of p.notes) cells[note.drum]![slot] = { on: true, art: [...(note.art ?? [])] };
+      for (const note of p.notes) {
+        cells[note.drum]![slot] = { on: true, art: [...(note.art ?? [])], ...(note.sticking ? { sticking: note.sticking } : {}) };
+      }
       const drums = p.notes.map((n) => n.drum);
       const staff = inStaffOrder(drums, chart);
       if (drums.length > 1 && drums.some((d, i) => d !== staff[i])) order[slot] = drums;
@@ -271,8 +305,11 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
   const remembered = bar.order?.[slot]?.filter((row) => on.includes(row)) ?? [];
   const drums = [...remembered, ...inStaffOrder(on.filter((row) => !remembered.includes(row)), meta)];
   return drums.map((drum) => {
-    const art = bar.cells[drum]![slot]!.art;
-    return art.length ? { drum, art: [...art] } : { drum };
+    const cell = bar.cells[drum]![slot]!;
+    const note: Note = { drum };
+    if (cell.art.length) note.art = [...cell.art];
+    if (cell.sticking) note.sticking = cell.sticking;
+    return note;
   });
 }
 
@@ -367,7 +404,7 @@ export const MAX_BARS = 8;
 
 const cloneCells = (cells: Record<RowId, GridCell[]>): Record<RowId, GridCell[]> => {
   const out: Record<RowId, GridCell[]> = {};
-  for (const [row, slots] of Object.entries(cells)) out[row] = slots.map((c) => ({ on: c.on, art: [...c.art] }));
+  for (const [row, slots] of Object.entries(cells)) out[row] = slots.map(copyCell);
   return out;
 };
 
@@ -415,7 +452,26 @@ export function setCellArt(grid: Grid, index: number, row: RowId, slot: number, 
     if (!cell || !cell.on) return bar;
     const blocked = new Set(on ? EXCLUSIVE.filter((pair) => pair.includes(art)).flat() : []);
     const kept = cell.art.filter((a) => a !== art && !blocked.has(a));
-    cells[row]![slot] = { on: true, art: on ? [...kept, art] : kept };
+    // Spread the cell rather than rebuilding it, so the hand survives a change of mark.
+    cells[row]![slot] = { ...cell, on: true, art: on ? [...kept, art] : kept };
+    return { ...bar, cells };
+  });
+}
+
+/**
+ * Writes which hand plays a note, or takes it off. R and L are one choice, not
+ * two marks, so setting one replaces the other and setting the one already there
+ * clears it: a second tap on R means "actually, no hand written", which is what
+ * a teacher means when they tap it again.
+ */
+export function setCellSticking(grid: Grid, index: number, row: RowId, slot: number, sticking: Sticking): Grid {
+  return mapBar(grid, index, (bar) => {
+    const cells = cloneCells(bar.cells);
+    const cell = cells[row]?.[slot];
+    if (!cell || !cell.on) return bar;
+    const next: GridCell = { on: true, art: [...cell.art] };
+    if (cell.sticking !== sticking) next.sticking = sticking;
+    cells[row]![slot] = next;
     return { ...bar, cells };
   });
 }
@@ -434,8 +490,8 @@ export function setBarResolution(grid: Grid, index: number, resolution: Resoluti
     const cells: Record<RowId, GridCell[]> = {};
     for (const [row, slots] of Object.entries(bar.cells)) {
       cells[row] = widen
-        ? slots.flatMap((cell) => [{ on: cell.on, art: [...cell.art] }, { on: false, art: [] as Articulation[] }])
-        : slots.filter((_, i) => i % 2 === 0).map((cell) => ({ on: cell.on, art: [...cell.art] }));
+        ? slots.flatMap((cell) => [copyCell(cell), { on: false, art: [] as Articulation[] }])
+        : slots.filter((_, i) => i % 2 === 0).map(copyCell);
     }
     const order: Record<number, RowId[]> = {};
     for (const [slot, rows] of Object.entries(bar.order ?? {})) {
