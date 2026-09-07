@@ -36,7 +36,7 @@ live now is not 1.0, and should not be called it.
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practise, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Building now |
-| **1.1 Practice that counts** | The app measures the practice that actually happens, and pushes the tempo up | Next |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Next |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -52,13 +52,19 @@ Six, in a drummer's words. Every item carries exactly one.
 1. **Write a beat** (the editor)
 2. **Hand it to someone** (sharing, links, signing in, where a chart lives)
 3. **Charts to play** (the catalogue)
-4. **Practice that counts** (history, the week, the tempo ramp)
+4. **Practice that counts** (history and the week)
 5. **Reading it at the kit** (what the page shows, and whether it opens with no signal)
 6. **Under the hood** (security, hosting, tests, tidying; mostly not for the public page, see section 6)
 
 ---
 
 ## 3. Every open item assigned
+
+Cut after this plan was written: **M3-45 tempo ramp**, on the owner's call on 7
+September 2026. Not useful at the moment, and it goes back on the list if it comes
+up in practice. It was inherited from the product spec rather than asked for, and
+the framing that reached the roadmap was something the app cannot do: a pass is the
+transport wrapping round, not the drummer playing.
 
 ### 1.0 Hand it over
 
@@ -99,7 +105,6 @@ Six, in a drummer's words. Every item carries exactly one.
 ### 1.1 Practice that counts
 
 **Practice that counts**
-- M3-45 Tempo ramp, a few beats each pass
 - M3-20 Your practice across every chart, one screen
 - M3-19 I practised this today, one tap
 
@@ -187,7 +192,7 @@ M3-6, then M3-5 and M3-17.
 - Google sign in, or any second sign in method. The six digit code works.
 - A teacher account, a class list, a student roster or any view of another person's
   practice. Sharing is a link, not a relationship.
-- A week view of practice, a tempo ramp, or one tap practice logging. All 1.1.
+- A week view of practice, or one tap practice logging. Both 1.1.
 - Photo import of a paper sheet.
 - Payment of any kind, or a free tier limit applied to anybody.
 - Path routes, pre-rendered pages or anything aimed at search engines.
@@ -202,13 +207,10 @@ before it ships.
 
 ### 1.1 Practice that counts
 
-**One line:** you can see your whole week on one screen, count the practice you did
-with the phone on the music stand and Play never pressed, and let the app push the
-tempo up a few beats each time you get through it clean.
+**One line:** you can see your whole week on one screen, and count the practice you
+did with the phone on the music stand and Play never pressed.
 
-**The three items that are the point:**
-- **M3-45 Tempo ramp.** The product spec's own core loop, and the pass counter that
-  drives it already exists. It is the one tool that turns practising into improving.
+**The two items that are the point:**
 - **M3-20 Your practice across every chart, one screen.** A teacher reconstructing a
   student's week by opening charts one at a time is spending lesson time on
   admin. The rows already exist and are already summed across devices.
@@ -318,7 +320,7 @@ table being dropped on purpose. Decider on both: the owner.
 **Belongs on the page as it stands, in a drummer's words already**
 
 M3-6, M3-13, M3-14, M3-16, M3-17, M3-5, M3-23, M3-24, M3-26, M3-27, M3-19, M3-20,
-M3-45, M3-48, M2-32. These are already written as things a person can do and need no
+M3-48, M2-32. These are already written as things a person can do and need no
 translation.
 
 **Belongs on the page, reworded**
