@@ -107,6 +107,8 @@ transport wrapping round, not the drummer playing.
 **Practice that counts**
 - M3-20 Your practice across every chart, one screen
 - M3-19 I practised this today, one tap
+- M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all)
+- M3-50 A year of practice on one page, a square a day (the coach rules first: it contradicts the no streaks, no graphs position already stated)
 
 **Hand it to someone**
 - M3-22 One offer to sign in, once there is something worth keeping
@@ -222,7 +224,9 @@ and the seven under the hood items that are the tidying 1.0 will have earned.
 
 **1.1 does NOT include:**
 - Streaks, graphs, badges or scores. The practice screen's plain list is the
-  standard and it stays.
+  standard and it stays. One challenge to this is open: M3-50 proposes a year of
+  practice as a grid of squares, which is a streak device by any other name. The
+  coach rules on it before it is built, and the plain list stands until they do.
 - Recording yourself from the phone microphone. Real project, storage and privacy
   attached, not a feature to bolt on here.
 - Routines, that is a string of charts played through in order. It shares a
@@ -238,9 +242,9 @@ start before M3-40 is answered.
 
 Named so they are not forgotten and not promised: photo import of a paper sheet
 (M3-7) and organic reach (M3-x). Also sitting here without backlog ids, from the
-teaching review: recording a pass from the phone, a practice timer with a minutes
-target, a printable PDF, a second sampled kit, and grouping charts by student or
-lesson. None of these should be filed as stories until 1.1 ships.
+teaching review: recording a pass from the phone, a printable PDF, a second sampled
+kit, and grouping charts by student or lesson. The practice timer moved out of this
+list into 1.1 on 7 September 2026. None of these should be filed as stories until 1.1 ships.
 
 ---
 

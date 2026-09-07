@@ -92,6 +92,8 @@ export const BUCKETS: Bucket[] = [
     items: [
       "See what you have practised and when, without opening each chart.",
       "Log a session in one tap, for the practice you did away from the app.",
+      "A practice timer, with a target in minutes.",
+      "A year of your practice on one page, a square a day, warmer the more you did.",
       "An order to work through when you are starting out.",
       "Sign in with Google.",
       "Every chart says where it is saved.",
@@ -106,7 +108,6 @@ export const BUCKETS: Bucket[] = [
     items: [
       "Take a photo of a paper sheet and get a chart you can play.",
       "Record a pass from the phone and listen back.",
-      "A practice timer with a target in minutes.",
       "A chart you can print.",
       "A second kit to play the charts through.",
       "Charts grouped by student or by lesson.",
@@ -124,7 +125,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "89ff364a";
+export const COPY_FINGERPRINT = "4e826bd0";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
