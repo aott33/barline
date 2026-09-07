@@ -233,6 +233,40 @@ describe("Library order and the Practising chip", () => {
   });
 });
 
+describe("Library search field", () => {
+  const box = () => screen.getByRole("searchbox", { name: "Search charts" }) as HTMLInputElement;
+  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+  const clear = () => screen.queryByRole("button", { name: "Clear search" });
+
+  it("offers no Clear until something is typed, then clears the query and keeps the chip", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Fills"));
+    // Nothing typed, nothing to clear: the placeholder keeps the whole field.
+    expect(clear()).toBeNull();
+    fireEvent.change(box(), { target: { value: "swing" } });
+    expect(box().value).toBe("swing");
+    fireEvent.click(clear()!);
+    expect(box().value).toBe("");
+    // The chip a drummer chose survives the press; only the query goes.
+    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(box());
+    expect(clear()).toBeNull();
+    // A query of only spaces filters nothing and still needs one press out of it.
+    fireEvent.change(box(), { target: { value: "   " } });
+    expect(clear()).toBeTruthy();
+  });
+
+  it("clears the search on Escape", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Fills"));
+    fireEvent.change(box(), { target: { value: "swing" } });
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(box().value).toBe("");
+    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(box());
+  });
+});
+
 describe("Library ways into the practice finder", () => {
   const find = () => screen.getAllByRole("link", { name: "Help me choose" });
   const T0 = Date.UTC(2026, 8, 1, 12);

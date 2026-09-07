@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTISED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
@@ -75,6 +75,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
   const [note, setNote] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
   useEffect(() => { document.title = "Library · Barline"; }, []);
   // The library stays mounted across a hash change, so arriving on #/my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
@@ -114,6 +115,19 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // First run: nothing opened and nothing practised on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
   const showAll = () => { setQuery(""); setKind("all"); };
+  // Clear leaves the query and nothing else: the chip a drummer chose survives it, and so does the
+  // scroll. showAll above is the empty state's button and drops the chip as well, which would throw
+  // someone out of Fills or out of Mine. Focus goes back to the field in the same handler, while the
+  // button is still mounted, so the caret is already where the next search starts.
+  const clearSearch = () => {
+    setQuery("");
+    search.current?.focus();
+  };
+  // Escape is the same press from the keyboard, and only while there is something to clear; on an
+  // empty field it is left to bubble.
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && query) { e.preventDefault(); clearSearch(); }
+  };
 
   /** New chart: a starting point saved and opened in the editor, or the line saying why it could not be. */
   const newChart = () => {
@@ -156,8 +170,14 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           </button>
         </div>
         {note && <p className="library__note" role="alert">{note}</p>}
-        <input className="field" type="search" placeholder="Search by name or feel" aria-label="Search charts"
-          value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />
+        {/* The Clear button lives inside the field's own 44px, so a typed search is one press to
+            undo and the block is no taller for it. It exists on the raw value rather than the
+            trimmed one: a query of only spaces filters nothing and still needs a way out. */}
+        <div className={query ? "library__search is-clearable" : "library__search"}>
+          <input ref={search} className="field" type="search" placeholder="Search by name or feel" aria-label="Search charts"
+            value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
+          {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
+        </div>
         <KindChips kind={kind} kinds={kinds} onPick={setKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />

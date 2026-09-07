@@ -382,6 +382,32 @@ input { font: inherit; color: inherit; }
 .library__actions > .btn:only-child { flex: 0 0 auto; }
 /* Why New chart did nothing: the device is full, or this browser saves nothing. */
 .library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+/* Row B of the filter block: the search field, with Clear inside its own 44px so leaving a search
+   costs no height and no second row. The button is only there while something is typed, so the
+   placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
+   still reads as one box. The focus ring is the global :focus-visible rule. */
+.library__search { position: relative; }
+.library__search.is-clearable .field { padding-right: 72px; }
+.library__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  min-width: var(--target);
+  padding: 0 12px;
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  color: var(--text-muted);
+  /* 14px, like every other word you press in this app. 12px is for the uppercase kickers, which are not controls. */
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.library__clear:hover { background: var(--toggle-off); color: var(--text); }
+.library__clear:active { background: var(--toggle-hover); }
 .empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 /* ---- Practice finder ------------------------------------------------------
