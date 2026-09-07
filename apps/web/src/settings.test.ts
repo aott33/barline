@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, type PracticeDayRecord } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, clearFinderAnswers, readFinderAnswers, saveFinderAnswers, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -798,5 +798,43 @@ describe("favourites", () => {
     } finally {
       off();
     }
+  });
+});
+
+describe("finder answers", () => {
+  const at = (t: number) => () => t;
+
+  it("keeps the answers on the device, with the time of the last change, and nothing else", () => {
+    const s = fakeStorage();
+    expect(readFinderAnswers(s)).toEqual({});
+    saveFinderAnswers(s, { level: ["A basic beat"] }, at(1000));
+    expect(readFinderAnswers(s)).toEqual({ level: ["A basic beat"] });
+    saveFinderAnswers(s, { level: ["A basic beat"], genre: ["Rock and pop", "Funk and soul"] }, at(2000));
+    expect(readFinderAnswers(s)).toEqual({ level: ["A basic beat"], genre: ["Rock and pop", "Funk and soul"] });
+    // One device record, no record of its own, and no timestamp of the kind sync uses.
+    expect(Object.keys(s.data)).toEqual([DEVICE_KEY]);
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toEqual({ keepAwake: true, playSide: "right", labels: {}, finder: { answers: { level: ["A basic beat"], genre: ["Rock and pop", "Funk and soul"] }, at: 2000 } });
+  });
+
+  it("leaves the other device fields alone, and Start over forgets only the answers", () => {
+    const s = fakeStorage();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, playSide: "left" });
+    const id = deviceId(s);
+    saveFinderAnswers(s, { focus: ["My feet"] }, at(1));
+    clearFinderAnswers(s);
+    expect(readFinderAnswers(s)).toEqual({});
+    expect(deviceId(s)).toBe(id);
+    expect(loadGlobalSettings(s).playSide).toBe("left");
+    expect(JSON.parse(s.data[DEVICE_KEY]!).finder).toBeUndefined();
+  });
+
+  it("drops an answer that is not a list of labels and never throws on unusable storage", () => {
+    expect(readFinderAnswers(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ finder: "nope" }) }))).toEqual({});
+    expect(readFinderAnswers(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ finder: { answers: { level: "A basic beat", focus: [7, "My feet", ""], genre: [] } } }) }))).toEqual({ focus: ["My feet"] });
+    const broken: StorageLike = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("quota"); }, removeItem: () => { throw new Error("denied"); } };
+    expect(() => saveFinderAnswers(broken, { level: ["A basic beat"] })).not.toThrow();
+    expect(() => clearFinderAnswers(broken)).not.toThrow();
+    expect(readFinderAnswers(null)).toEqual({});
+    expect(() => saveFinderAnswers(null, { level: ["A basic beat"] })).not.toThrow();
   });
 });

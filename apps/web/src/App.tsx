@@ -6,6 +6,7 @@ import { readMyChart } from "./myCharts";
 import { LIBRARY_HREF, useRoute } from "./route";
 import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
+import { Finder } from "./screens/Finder";
 import { Landing } from "./screens/Landing";
 import { ChartScreen } from "./screens/ChartScreen";
 import { EditorScreen } from "./editor/EditorScreen";
@@ -29,6 +30,7 @@ export function App() {
 
   if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
+  if (route.screen === "finder") return <Finder charts={CHARTS} step={route.step} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
   if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} />;

@@ -35,52 +35,44 @@
     "displacement": "moving the snare off beats 2 and 4",
     "syncopation": "putting notes between the beats",
     "paradiddle": "the sticking pattern right left right right, left right left left",
+    "fill": "a short break where you leave the beat and play across the drums",
     "single-voice": "everything written on one stem, the way teachers write beginner beats"
   },
   "finder": {
     "questions": [
       {
-        "id": "music",
-        "text": "What do you want to play?",
+        "id": "level",
+        "text": "What can you already play?",
+        "options": [
+          { "label": "Just starting", "hint": "still finding the drums, or nothing yet", "difficulty": [1, 2] },
+          { "label": "A basic beat", "hint": "hi-hat, kick and snare, kept going for a whole song", "difficulty": [2, 3] },
+          { "label": "Beats and fills", "hint": "sixteenth kicks, open hi-hat, fills that land on 1", "difficulty": [3, 4] },
+          { "label": "Ghost notes and shuffles", "hint": "quiet notes, sixteenth hi-hats, odd meters", "difficulty": [4, 5] }
+        ]
+      },
+      {
+        "id": "focus",
+        "text": "What do you want to work on?",
+        "options": [
+          { "label": "Keeping a steady beat", "kind": ["groove"] },
+          { "label": "My feet", "techniques": ["kick doubles", "hi-hat foot", "four on the floor"], "limbs": ["RF", "LF"] },
+          { "label": "Fills and breaks", "kind": ["fill"] },
+          { "label": "Making it sound less stiff", "techniques": ["ghost notes", "dynamics", "accents"] },
+          { "label": "Faster hands", "kind": ["rudiment"], "techniques": ["single strokes", "double strokes", "paradiddle"] },
+          { "label": "Reading music", "notationStyle": "single" }
+        ]
+      },
+      {
+        "id": "genre",
+        "text": "What kind of music do you want to play?",
         "multi": true,
         "options": [
           { "label": "Rock and pop", "genre": ["rock", "pop"] },
           { "label": "Funk and soul", "genre": ["funk", "soul"] },
           { "label": "Jazz and blues", "genre": ["jazz", "blues"] },
           { "label": "Metal and punk", "genre": ["metal", "punk"] },
-          { "label": "Latin and world", "genre": ["latin", "world", "reggae"] },
-          { "label": "Don't mind", "genre": [] }
-        ]
-      },
-      {
-        "id": "experience",
-        "text": "How long have you been playing?",
-        "options": [
-          { "label": "Under 6 months", "difficulty": [1, 2] },
-          { "label": "6 months to 2 years", "difficulty": [2, 3] },
-          { "label": "2 to 5 years", "difficulty": [3, 4] },
-          { "label": "Longer", "difficulty": [4, 5] }
-        ]
-      },
-      {
-        "id": "focus",
-        "text": "What are you working on right now?",
-        "options": [
-          { "label": "Keeping a steady beat", "kind": ["groove"], "difficulty": [1, 2], "techniques": ["tempo control"] },
-          { "label": "My feet", "techniques": ["kick doubles", "hi-hat foot", "four on the floor"], "limbs": ["RF", "LF"] },
-          { "label": "Fills", "kind": ["fill"] },
-          { "label": "Making it groove", "techniques": ["ghost notes", "dynamics", "accents"] },
-          { "label": "Faster hands", "kind": ["rudiment"], "techniques": ["single strokes", "double strokes", "paradiddle"] },
-          { "label": "Reading music", "notationStyle": "single", "difficulty": [1, 2], "kind": ["exercise"] }
-        ]
-      },
-      {
-        "id": "gear",
-        "text": "What are you practising on?",
-        "options": [
-          { "label": "Full kit" },
-          { "label": "Electronic kit" },
-          { "label": "Practice pad", "kind": ["rudiment"], "limbs": ["RH", "LH"] }
+          { "label": "Latin and reggae", "genre": ["latin", "world", "reggae"] },
+          { "label": "Anything", "genre": [] }
         ]
       }
     ],

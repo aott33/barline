@@ -361,6 +361,69 @@ input { font: inherit; color: inherit; }
 .library { padding-top: 16px; padding-bottom: 48px; }
 .library .appbar { margin-bottom: 12px; }
 .not-found__back { margin-top: 16px; }
+/* The first run card: no chart opened and nothing practised here yet, so the finder is offered before the filters. */
+.library__first-run {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--accent-tint);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.library__find { justify-self: start; }
+.empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* ---- Practice finder ------------------------------------------------------
+   One question per screen: the question, the step line, the live count, the
+   answers as full width rows and the two ways on, all inside 390x844 with no
+   scrolling. The results are the library's rows under one plain line. */
+
+.finder { padding-top: 16px; padding-bottom: 48px; display: grid; gap: 12px; align-content: start; }
+.finder .appbar { margin-bottom: 4px; }
+.finder__question, .finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
+.finder__step { color: var(--text-muted); font-size: 13px; letter-spacing: 0.02em; }
+.finder__count {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--target);
+  padding: 0 12px;
+  margin: 0 -12px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.finder__count:hover { color: var(--text); }
+.finder__options { display: grid; gap: 8px; }
+.finder__option {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  width: 100%;
+  min-height: var(--target);
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.finder__option:hover { background: var(--surface-raised); }
+.finder__option[aria-checked="true"], .finder__option[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
+.finder__option-label { font-size: 16px; font-weight: 500; }
+.finder__option-hint { color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+.finder__actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.finder__next { flex: 1 1 auto; }
+.finder__actions--results { margin-top: 20px; }
+.finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.finder__pad { flex-direction: row; justify-self: start; padding: 0 14px; font-size: 13px; }
+.finder__more { margin-top: 12px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
 
 /* ---- Landing page --------------------------------------------------------
    One column at 720px, hero first. Nothing moves; the notation is the same ink
@@ -879,6 +942,8 @@ input { font: inherit; color: inherit; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
   .library__sort { grid-column: 1 / -1; }
+  .library__find { grid-column: 1 / -1; }
+  .finder { padding-top: 48px; max-width: 620px; }
   .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
   .chart-screen { padding-top: 28px; padding-bottom: 24px; }

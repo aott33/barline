@@ -176,3 +176,52 @@ describe("Library sort", () => {
     expect(screen.queryByRole("list", { name: "Charts" })).toBeNull();
   });
 });
+
+describe("Library ways into the practice finder", () => {
+  const find = () => screen.getAllByRole("link", { name: "Help me choose" });
+  const T0 = Date.UTC(2026, 8, 1, 12);
+
+  it("offers Help me choose in the filter block, above the search field", () => {
+    saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
+    render(<Library charts={CHARTS} />);
+    const block = document.querySelector<HTMLElement>(".library__filters")!;
+    const link = within(block).getByRole("link", { name: "Help me choose" });
+    expect(link.getAttribute("href")).toBe("#/find");
+    // Above the search field, so it is the first thing in the block.
+    expect(block.firstElementChild).toBe(link);
+  });
+
+  it("offers it in both empty states, beside Show all charts", () => {
+    render(<Library charts={CHARTS} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Filter charts" }), { target: { value: "nothing matches this" } });
+    const noMatch = document.querySelector<HTMLElement>(".empty")!;
+    expect(within(noMatch).getByRole("button", { name: "Show all charts" })).toBeTruthy();
+    expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+    fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
+
+    fireEvent.click(within(screen.getByRole("group", { name: "Kind of chart" })).getByRole("button", { name: "Favourites" }));
+    const noFavourites = document.querySelector<HTMLElement>(".empty")!;
+    expect(noFavourites.textContent).toContain("No favourites yet");
+    expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+  });
+
+  it("carries the first run card until a chart has been opened or a day practised here", () => {
+    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practise.");
+    const { unmount } = render(<Library charts={CHARTS} />);
+    expect(card()).toBeTruthy();
+    // The card is one of the two ways in on a first run: the filter block keeps its own.
+    expect(find().length).toBe(2);
+    unmount();
+
+    saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
+    const withChart = render(<Library charts={CHARTS} />);
+    expect(card()).toBeNull();
+    expect(find().length).toBe(1);
+    withChart.unmount();
+
+    localStorage.clear();
+    recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
+    render(<Library charts={CHARTS} />);
+    expect(card()).toBeNull();
+  });
+});

@@ -11,7 +11,8 @@ vi.mock("@supabase/supabase-js", () => {
 
 import { App } from "./App";
 import { deleteMyChart, newChartDocument, saveMyChart } from "./myCharts";
-import { DEVICE_KEY, DEFAULT_GLOBAL, saveGlobalSettings } from "./settings";
+import { DEVICE_KEY, DEFAULT_GLOBAL, saveFinderAnswers, saveGlobalSettings } from "./settings";
+import { CHARTS } from "./charts";
 import { AUTH_STORAGE_KEY } from "./sync/supabaseBackend";
 
 const landing = () => screen.queryByRole("button", { name: "Open Barline" });
@@ -135,5 +136,35 @@ describe("App routing for the charts a drummer writes", () => {
     const row = screen.getByRole("link", { name: "My charts" });
     expect(row.getAttribute("href")).toBe("#/my-charts");
     expect(row.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("App routing to the practice finder", () => {
+  const ID = "11111111-0000-0000-0000-000000000009";
+
+  it("opens question 1 at #/find, and the results once this device has answers", async () => {
+    saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
+    location.hash = "#/find";
+    const { unmount } = render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "What can you already play?" })).toBeTruthy();
+    expect(library()).toBeNull();
+    // A step is its own route, so phone Back walks the questions.
+    location.hash = "#/find/focus";
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "What do you want to work on?" })).toBeTruthy());
+    unmount();
+
+    saveFinderAnswers(localStorage, { level: ["A basic beat"] });
+    location.hash = "#/find";
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Your short list" })).toBeTruthy();
+  });
+
+  it("lists the catalogue only: a chart of your own is not in the results", () => {
+    saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
+    location.hash = "#/find/results";
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Your short list" })).toBeTruthy();
+    expect(screen.queryByText("My own beat")).toBeNull();
+    expect(screen.getAllByRole("listitem").length).toBe(CHARTS.length);
   });
 });

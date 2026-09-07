@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, sortByRecentPractice, type LastPractice } from "../charts";
-import { chartHref } from "../route";
+import { FAVOURITES_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FINDER_HREF, chartHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { defaultSettings, latestPracticeByChart, loadFavourites, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
+import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon } from "../icons";
-import { FavouriteButton } from "./FavouriteButton";
+import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MyCharts, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
 
@@ -47,18 +47,6 @@ function useLatestPractice(): Map<string, LastPractice> {
 /** The library order: by level (the default) or by the latest practice day. */
 export type LibrarySort = "level" | "recent";
 
-/** The favourited chart ids, re-read on every favourite change from this screen, another screen or the account. */
-function useFavourites(): Set<string> {
-  const [favourites, setFavourites] = useState(() => loadFavourites(safeStorage()));
-  useEffect(() => {
-    setFavourites(loadFavourites(safeStorage()));
-    return subscribeSettings((change) => {
-      if (change.kind === "favourite") setFavourites(loadFavourites(safeStorage()));
-    });
-  }, []);
-  return favourites;
-}
-
 /**
  * The library: the drummer's own charts first, then the catalogue with its
  * filters. `focus` is set by `#/my-charts` from the menu, which is the same
@@ -81,6 +69,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const openable = useMemo(() => [...mine.map((r) => r.chart), ...charts], [mine, charts]);
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
+  // First run: nothing opened and nothing practised on this device yet, so the finder is offered before the filters.
+  const firstRun = !resume && latest.size === 0;
 
   return (
     <main className="screen library">
@@ -90,14 +80,21 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <span className="continue__body">
             <span className="continue__kicker">Continue</span>
             <span className="continue__title">{resume.chart.title}</span>
-            <Meta chart={resume.chart} />
+            <ChartMetaLine chart={resume.chart} />
             <span className="continue__summary">{resume.summary}</span>
           </span>
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </a>
       )}
       <MyCharts charts={mine} focus={focus === "mine"} />
+      {firstRun && (
+        <div className="library__first-run">
+          <p>New here? Answer three questions and get a short list to practise.</p>
+          <FindLink />
+        </div>
+      )}
       <div className="library__filters">
+        <FindLink className="library__find" />
         <input className="field" type="search" placeholder="Filter charts" aria-label="Filter charts"
           value={query} onChange={(e) => setQuery(e.currentTarget.value)} autoComplete="off" />
         <div className="segmented" role="group" aria-label="Kind of chart">
@@ -117,65 +114,30 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       </div>
       {shown.length ? (
         <ul className="list" aria-label="Charts">
-          {shown.map((c) => <Row key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
+          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
         </ul>
       ) : noFavourites ? (
         <div className="empty">
           <p>No favourites yet. Tap the heart on a chart to keep it here.</p>
-          <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+          <div className="empty__actions">
+            <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+            <FindLink />
+          </div>
         </div>
       ) : (
         <div className="empty">
           <p>No charts match{query.trim() ? ` "${query.trim()}"` : ""}.</p>
-          <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+          <div className="empty__actions">
+            <button type="button" className="btn" onClick={() => { setQuery(""); setKind("all"); }}>Show all charts</button>
+            <FindLink />
+          </div>
         </div>
       )}
     </main>
   );
 }
 
-/**
- * One library card. The link is stretched over the whole row (see .list__link
- * in styles.css), so tapping the title, the meta line or the chevron opens the
- * chart; the heart sits above the stretched link and only toggles the
- * favourite. It is a sibling of the link, never inside it, so a tap on it
- * cannot navigate.
- */
-function Row({ chart, favourite }: { chart: Chart; favourite: boolean }) {
-  return (
-    <li className="list__item">
-      <a className="list__link" href={chartHref(chart.id)}>
-        <span className="list__body">
-          <span className="list__title">{chart.title}</span>
-          <Meta chart={chart} />
-        </span>
-      </a>
-      <FavouriteButton chartId={chart.id} favourite={favourite} className="list__fav" />
-      <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
-    </li>
-  );
-}
-
-/** The muted line under a title: feel, subdivision, written tempo and difficulty dots. */
-function Meta({ chart }: { chart: Chart }) {
-  const parts = libraryLine(chart);
-  const difficulty = chart.tags?.difficulty;
-  return (
-    <span className="list__meta">
-      {parts.map((p, i) => (
-        <span key={i}>{i > 0 && <span className="list__sep" aria-hidden="true">· </span>}{p}</span>
-      ))}
-      {difficulty && (
-        <span><span className="list__sep" aria-hidden="true">· </span><Dots n={difficulty} /></span>
-      )}
-    </span>
-  );
-}
-
-function Dots({ n }: { n: number }) {
-  return (
-    <span className="dots" role="img" aria-label={`Difficulty ${n} of 5`}>
-      {[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= n ? "on" : undefined} />)}
-    </span>
-  );
+/** The way into the practice finder: the filter block, the first run card and both empty states. */
+function FindLink({ className }: { className?: string }) {
+  return <a className={className ? `btn ${className}` : "btn"} href={FINDER_HREF}>Help me choose</a>;
 }

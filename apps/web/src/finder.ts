@@ -1,4 +1,4 @@
-import type { Chart } from "@barline/chart-schema";
+import { isTuplet, type Chart, type VoiceItem } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
 import { barContexts } from "barline-engrave";
 
@@ -8,22 +8,36 @@ import { barContexts } from "barline-engrave";
  * tuning an answer is a content change. Each answer is a set of filters; a
  * chart is a result when it passes every filter of every answer given.
  *
- * Genre is the one soft filter. "Don't mind" carries no genres and matches
+ * Genre is the one soft filter. "Anything" carries no genres and matches
  * everything, and a chart with no genre (a pad rudiment, a reading exercise)
- * matches every genre answer, so "Practice pad" and "Faster hands" still
- * return the hands-only rudiments whatever the player said they like to play.
+ * matches every genre answer, so the hands-only rudiments come back for
+ * "Faster hands" whatever the player said they like to play. On the results
+ * genre does not even exclude: `rankCharts` puts the genre matches first and
+ * shows the rest under them.
  */
 export interface FinderAnswer {
   label: string;
+  /** A line under the label, in the learner's words. The level answers carry one. */
+  hint?: string;
   genre?: string[];
   difficulty?: number[];
   kind?: string[];
   techniques?: string[];
+  /** Overlap: the chart uses at least one of these limbs. "My feet" is this rule. */
   limbs?: string[];
+  /** Subset: every limb the chart is tagged with is in this set. The pad toggle is this rule. */
+  limbsWithin?: string[];
+  /** Subset: every drum sounded anywhere in the document is in this set. Read from the chart, not from a tag. */
+  drumsWithin?: string[];
   notationStyle?: string;
 }
 
 export interface FinderQuestion { id: string; text: string; multi?: boolean; options: FinderAnswer[] }
+
+/** The three question ids, in the order they are asked. Genre is last, and ranks rather than excludes. */
+export const LEVEL_QUESTION = "level";
+export const FOCUS_QUESTION = "focus";
+export const GENRE_QUESTION = "genre";
 
 export const FINDER_QUESTIONS: FinderQuestion[] = (taxonomy as { finder: { questions: FinderQuestion[] } }).finder.questions;
 
@@ -46,6 +60,8 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
   if (answer.kind && answer.kind.length > 0 && (!t.kind || !answer.kind.includes(t.kind))) return false;
   if (!overlaps(answer.techniques, t.techniques)) return false;
   if (!overlaps(answer.limbs, t.limbs)) return false;
+  if (answer.limbsWithin && (t.limbs ?? []).some((l) => !answer.limbsWithin!.includes(l))) return false;
+  if (answer.drumsWithin && [...chartDrums(chart)].some((d) => !answer.drumsWithin!.includes(d))) return false;
   if (answer.notationStyle) {
     const single = chart.bars.every((b) => b.voices.length <= 1);
     if ((answer.notationStyle === "single") !== single) return false;
@@ -56,12 +72,140 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
 /** A chart's opening tempo in quarter notes per minute, so a dotted quarter 64 sorts as the 96 it plays at. */
 const quarterTempo = (c: Chart): number => barContexts(c)[0]?.bpm ?? c.tempo?.bpm ?? 100;
 
+/** The finder's order: easiest first, then slowest, then by title. */
+const finderOrder = (charts: readonly Chart[]): Chart[] =>
+  [...charts].sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || quarterTempo(a) - quarterTempo(b) || a.title.localeCompare(b.title));
+
 /**
  * The charts that pass every answer, easiest and slowest first (the finder's
- * default sort: difficulty, then tempo in quarters, then title).
+ * default sort: difficulty, then tempo in quarters, then title). Every answer
+ * has to pass, so this is the strict reading of a set of answers; the results
+ * screen uses `rankCharts`, which ranks on genre and relaxes rather than
+ * showing nothing.
  */
 export function findCharts(charts: readonly Chart[], answers: readonly FinderAnswer[]): Chart[] {
-  return charts
-    .filter((c) => answers.every((a) => matchesAnswer(c, a)))
-    .sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || quarterTempo(a) - quarterTempo(b) || a.title.localeCompare(b.title));
+  return finderOrder(charts.filter((c) => answers.every((a) => matchesAnswer(c, a))));
+}
+
+/**
+ * Every drum sounded anywhere in the document: every bar, every voice, every
+ * event (tuplets included) and every note. Read from the chart rather than
+ * from a tag, because a hands-only tom fill is tagged RH and LH and still
+ * needs three drums.
+ */
+export function chartDrums(chart: Chart): Set<string> {
+  const drums = new Set<string>();
+  const walk = (items: readonly VoiceItem[]): void => {
+    for (const item of items) {
+      if (isTuplet(item)) walk(item.events);
+      else for (const note of item.notes ?? []) drums.add(note.drum);
+    }
+  };
+  for (const bar of chart.bars) for (const voice of bar.voices) walk(voice.events);
+  return drums;
+}
+
+/**
+ * The toggle on the results, for someone practising on a rubber pad: hands
+ * only, and nothing but the snare sounds. No `kind`, because a hands-only
+ * reading study is fine on a pad and is not a rudiment. Cross-stick and
+ * rimshot are articulations on the snare, so they pass.
+ */
+export const PAD_ANSWER: FinderAnswer = { label: "Pad only, hands", limbsWithin: ["RH", "LH"], drumsWithin: ["snare"] };
+
+/** What the learner tapped, as it is stored on the device: question id to the labels chosen on it. */
+export type FinderChoices = Readonly<Record<string, readonly string[]>>;
+
+/** The answers chosen on one question, dropping any label the taxonomy no longer carries. */
+export function chosenAnswers(choices: FinderChoices, questionId: string): FinderAnswer[] {
+  return (choices[questionId] ?? [])
+    .map((label) => finderAnswer(questionId, label))
+    .filter((a): a is FinderAnswer => a !== undefined);
+}
+
+export interface FinderRanking {
+  /** The charts to show: the genre matches first, then the rest, each group in the finder's order. */
+  charts: Chart[];
+  /** How many charts at the head of the list matched the genre answer, so the screen knows where the divider goes. 0 when no genre was chosen or none matched. */
+  genreMatches: number;
+  /** The question ids set aside to leave something to practise, in the order they were dropped: genre first, then focus, then level. */
+  dropped: string[];
+}
+
+/**
+ * The results list. Level and focus filter; genre only ranks, because on a
+ * small catalogue a hard genre filter empties most answer combinations and
+ * nobody was ever harmed by being shown a good beat in the wrong style. An
+ * empty list is never returned for a set of answers: answers are dropped in
+ * a fixed order, genre first, then focus, then level, until charts are left,
+ * and `dropped` says what went so the screen can say it too.
+ *
+ * `extra` is the pad toggle, which the learner set on this screen and which
+ * is never relaxed.
+ */
+export function rankCharts(charts: readonly Chart[], choices: FinderChoices, extra: readonly FinderAnswer[] = []): FinderRanking {
+  const chosen = new Map(FINDER_QUESTIONS.map((q) => [q.id, chosenAnswers(choices, q.id)] as const));
+  const asked = FINDER_QUESTIONS.map((q) => q.id).filter((id) => chosen.get(id)!.length > 0);
+  // Genre never excludes, so keeping it or dropping it leaves the same pool.
+  const passes = (chart: Chart, ids: readonly string[]): boolean =>
+    extra.every((a) => matchesAnswer(chart, a))
+    && ids.every((id) => id === GENRE_QUESTION || chosen.get(id)!.some((a) => matchesAnswer(chart, a)));
+
+  let kept = asked;
+  let pool = charts.filter((c) => passes(c, kept));
+  while (pool.length === 0 && kept.length > 0) {
+    kept = kept.slice(0, -1);
+    pool = charts.filter((c) => passes(c, kept));
+  }
+  const dropped = asked.slice(kept.length).reverse();
+
+  const genre = kept.includes(GENRE_QUESTION) ? chosen.get(GENRE_QUESTION)! : [];
+  if (genre.length === 0) return { charts: finderOrder(pool), genreMatches: 0, dropped };
+  const matched = pool.filter((c) => genre.some((a) => matchesAnswer(c, a)));
+  if (matched.length === 0) return { charts: finderOrder(pool), genreMatches: 0, dropped: [GENRE_QUESTION, ...dropped] };
+  const rest = pool.filter((c) => !matched.includes(c));
+  return { charts: [...finderOrder(matched), ...finderOrder(rest)], genreMatches: matched.length, dropped };
+}
+
+const PLAIN_TERMS: Record<string, string> = (taxonomy as { plainTerms: Record<string, string> }).plainTerms;
+
+/**
+ * The plain gloss for what an answer looks for: the first tag it names with
+ * an entry in `plainTerms`, cut at the first comma so the line above the
+ * results stays short enough to read at arm's length.
+ */
+export function answerGloss(answer: FinderAnswer): string | null {
+  const terms = [...(answer.techniques ?? []), ...(answer.kind ?? [])];
+  if (answer.notationStyle === "single") terms.push("single-voice");
+  for (const term of terms) {
+    const plain = PLAIN_TERMS[term];
+    if (plain) return plain.split(",")[0]!.trim();
+  }
+  return null;
+}
+
+const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+
+/** The chosen labels of one question, in the learner's own words: "funk and soul or jazz and blues". */
+const chosenWords = (choices: FinderChoices, questionId: string): string =>
+  chosenAnswers(choices, questionId).map((a) => a.label.toLowerCase()).join(" or ");
+
+/**
+ * The line above the results, which says what the list is and, when the
+ * ladder had to drop an answer, what was set aside.
+ */
+export function resultsLine(choices: FinderChoices, ranking: FinderRanking, pad = false): string {
+  if (pad) return "Hands only, playable on a pad. Easiest first.";
+  const dropped = new Set(ranking.dropped);
+  const kept = (id: string) => chosenAnswers(choices, id).length > 0 && !dropped.has(id);
+  const focus = kept(FOCUS_QUESTION) ? chosenAnswers(choices, FOCUS_QUESTION)[0] : undefined;
+  const level = kept(LEVEL_QUESTION);
+  const shown = focus ? `${focus.label}${level ? " at your level" : ""}` : level ? "everything at your level" : "every chart";
+  const missing = ranking.dropped.map((id) => chosenWords(choices, id)).filter((w) => w).join(", ");
+  if (!missing) {
+    if (!focus && !level) return "Every chart, easiest first.";
+    const gloss = focus ? answerGloss(focus) : null;
+    return `${capitalize(shown)}${gloss ? `, ${gloss}` : ""}. Easiest first.`;
+  }
+  return `Nothing yet in ${missing}${level ? " at your level" : ""}, so here is ${shown}. Easiest first.`;
 }
