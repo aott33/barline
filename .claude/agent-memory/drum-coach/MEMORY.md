@@ -44,3 +44,25 @@
 - cross-stick: the stick laid flat across the drum, tip on the head and shoulder on the rim, for a wood-block click instead of a backbeat.
 - inversion (of a rudiment): the same sticking loop started one note later, so the doubles move to a different part of the beat.
 - flam: two sticks landing almost together, one just before the other, from two different stick heights.
+
+## Practice history and heat maps (7 September 2026, ruling on M3-50)
+
+The no-streaks position now reads as "no streak counters and no year view", not
+"no visual history at all". A grid is a record; a streak is a score you can
+break. Those are different objects and only the second is banned outright.
+
+The window length is the lever, more than opt-in: a year grid and an eight week
+grid are different things, because four days a week is 209 empty squares out of
+365 and reads as permanent absence, while at eight weeks a gap reads as last
+month.
+
+Denominators are the shaming device in practice copy. "22 days practised", never
+"22 of 56" and never a percentage.
+
+A grid measures attendance. Minutes are the input; the tempo a learner can hold
+clean is the outcome. Prefer showing tempo movement per chart over showing
+minutes, because it survives a missed fortnight intact.
+
+The adult and child cases differ over who else reads the screen, not over
+fragility: on a child's phone a practice record becomes a document a parent and
+a teacher read.
