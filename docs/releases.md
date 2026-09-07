@@ -132,7 +132,7 @@ Six, in a drummer's words. Every item carries exactly one.
 
 - **M2-1 Postgres schema from the catalogue schema doc.** Delivered under the Supabase plan. Superseded with an unticked box, so it reads as open work when it is not. Tick it and close it.
 - **M2-2 Accounts with email magic link.** Same: shipped as M2-20. Close the box.
-- **M2-37 Teacher's picks.** Replaced by M3-27. A beginner handed 37 charts does not need a badge on some of them, they need an order with a next at the end of each chart. Do not build both.
+- **M2-37 Teacher's picks.** Replaced by M3-27. A beginner handed a library this size does not need a badge on some of them, they need an order with a next at the end of each chart. Do not build both.
 - **M2-39 Public user count.** A migration, a trigger, a security definer function and a threshold constant, to render a line that shows nothing under fifty users. With one teacher's class it may never render at all. The landing page is not a reason to build database plumbing.
 
 Two related cuts that are not top level ids, recorded so they are not rediscovered
@@ -151,7 +151,8 @@ schedule.
 **What a drummer can do:** read proper drum notation on a phone, loop the bar they
 cannot play, slow it down, count out loud with it, find something to practise by
 answering three questions, write their own beat, and sign in so their loops,
-tempos, favourites and practice days follow them to the next device. 37 charts.
+tempos, favourites and practice days follow them to the next device. 39 charts
+in the library, 37 of them the catalogue.
 
 **Not included, and this is the whole reason 1.0 exists:** there is no way to give
 a chart to another person.
@@ -353,10 +354,11 @@ on this page."
 
 ## 8. Dates
 
-**No dates on the page.** One person shipping fast will beat their own estimate
+**No dates on the page.** A small team shipping fast will beat its own estimate
 half the time and miss it badly the other half, and a public roadmap is read as a
 promise by exactly the people you least want to disappoint, which here is one
-teacher and their students.
+teacher and their students. The page says outright that the order and the list can
+change, which is the same admission a date would quietly break.
 
 **What replaces them, so the page does not read as vague:**
 
@@ -372,8 +374,12 @@ teacher and their students.
    the changelog, which is dated per shipped thing and always has been. A page
    updated last week is not vague; a page with an untouched date from four months
    ago is, which is the real argument for keeping the page short enough to update.
-4. **One sentence of honesty at the top:** "Barline is built by one drummer. This
-   page changes when something ships, not on a schedule."
+4. **One sentence of honesty at the top.** The owner chose the wording on 7
+   September 2026, and the page carries it: "Barline is made by a small team. We
+   will do our best to ship what is on this page, but it is not a promise: we
+   change the order, and the list itself, when we think that is the right call.
+   This page changes when something ships, not on a schedule." The earlier draft
+   said one drummer; the site speaks as a team, and this file follows the site.
 
 The only place a date is worth writing is the one the owner controls completely:
 the day early access ends, once M3-47 has been decided. That is a promise about a

@@ -83,3 +83,13 @@ export const TrashIcon = () => (
 export const MyChartsIcon = () => (
   <svg {...base}><path d="M13 4H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8" /><path d="M16.5 3.5a1.8 1.8 0 0 1 2.6 2.5L14 11l-3 .8.8-3z" /></svg>
 );
+
+/** A tick: on the roadmap, work that is in the app already. */
+export const CheckIcon = () => (
+  <svg {...base} width={14} height={14} strokeWidth={3}><path d="M4.5 12.5l5 5 10-11" /></svg>
+);
+
+/** A flag on a pole: what we are building. */
+export const FlagIcon = () => (
+  <svg {...base}><path d="M6 21V4" /><path d="M6 5h11l-2.4 3.4L17 12H6z" /></svg>
+);

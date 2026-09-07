@@ -63,6 +63,19 @@ describe("App routing on first visit", () => {
     expect(screen.getByRole("link", { name: "About Barline" }).getAttribute("href")).toBe("#/about");
   });
 
+  it("renders the roadmap at #/roadmap, from a cold visit, with the menu row marking it", () => {
+    location.hash = "#/roadmap";
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "What we are building" })).toBeTruthy();
+    expect(landing()).toBeNull();
+    expect(library()).toBeNull();
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    const row = screen.getByRole("link", { name: "What we are building" });
+    expect(row.getAttribute("href")).toBe("#/roadmap");
+    expect(row.getAttribute("aria-current")).toBe("page");
+  });
+
   it("Open Barline writes the device record and routes to #/, and the next visit lands in the library", () => {
     render(<App />);
     expect(localStorage.getItem(DEVICE_KEY)).toBeNull();
