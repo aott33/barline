@@ -33,6 +33,8 @@ How it works:
 - On a PC the library's chips (Catalogue, Mine, Favourites and the kinds) wrap
   onto a second row instead of scrolling off the edge where a mouse could not
   reach them.
+- On a wide screen the roadmap's three sections sit side by side, Shipped,
+  Building now and Later, instead of leaving a hole under Building now.
 
 ## 1.0.0, 8 September 2026
 

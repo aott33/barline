@@ -19,7 +19,9 @@ import { LIBRARY_HREF } from "../route";
  *
  * The buckets are sections down the page, not columns. At 390 wide columns can
  * only be a horizontal scroller or crushed strips, and this is read on a phone;
- * from 760 up they pair off into two columns, in reading order. There were four
+ * from 768 up Shipped takes the left column and the other two stack on the
+ * right, and from 1024 up the three are three columns, left to right, the way
+ * a roadmap board reads (the grid rules are in styles.css). There were four
  * while 1.0 was being written; 1.0 shipped on 8 September 2026, and the plan
  * files nothing after 1.1 until 1.1 ships, so the page has three: what shipped,
  * what is being written, and the ideas with no order yet.

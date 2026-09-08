@@ -1085,6 +1085,9 @@ input { font: inherit; color: inherit; }
   .landing { padding-top: 40px; gap: 24px; }
   .roadmap { padding-top: 32px; }
   .roadmap__buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  /* Three sections in two columns: Shipped is the long one and takes the left column; Building now and
+     Later stack on the right, so the right side fills from the top rather than leaving a hole. */
+  .roadmap__bucket--shipped { grid-row: 1 / 3; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
 
@@ -1141,6 +1144,14 @@ input { font: inherit; color: inherit; }
   .sheet, .scrim { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
   .scrim { width: 100%; }
   .sheet { border-radius: 18px; bottom: 24px; border: 1px solid var(--hairline); }
+}
+
+/* On a wide screen the three sections are three columns, Shipped, Building now and Later, left to right,
+   the way a roadmap board reads: time flows right, every section starts at the top, no hole. */
+@media (min-width: 1024px) {
+  .roadmap { max-width: var(--content-w); }
+  .roadmap__buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .roadmap__bucket--shipped { grid-row: auto; }
 }
 
 /* ---- Compact landscape (short viewports, for example a phone turned sideways) ------
