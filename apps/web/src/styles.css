@@ -579,7 +579,6 @@ input { font: inherit; color: inherit; }
 }
 .roadmap__mark--shipped { background: var(--accent-soft); color: var(--accent); }
 .roadmap__mark--building { border: 2px solid var(--accent); }
-.roadmap__mark--next { border: 2px solid var(--text-faint); }
 .roadmap__mark--later::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
 
 

@@ -35,13 +35,23 @@ live now is not 1.0, and should not be called it.
 | Name | What it is | State |
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
-| **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Building now |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | Next |
+| **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Building now |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
 work into 1.0 and make 1.0 never ship; five would mean naming a release for
 plumbing.
+
+**Update, 8 September 2026: 1.0 shipped, on the owner's call.** Every item on its
+list is done or was moved off it on measurement, and its done condition is true in
+the app. The one gate still open, the hosting tier (M3-42), the owner released from
+the list: the tier moves to Pro in November after a couple of months of one
+person's testing, and until then the risk is that person's own history, not a
+class's. The public page now has three buckets, Shipped, Building now and Later,
+because nothing is filed after 1.1 until 1.1 ships, and a Next heading with nothing
+under it would be a promise. The hosting line came off the page with the release:
+it was an internal note, and what a server does is not a thing a drummer can do.
 
 ---
 
@@ -66,7 +76,7 @@ up in practice. It was inherited from the product spec rather than asked for, an
 the framing that reached the roadmap was something the app cannot do: a pass is the
 transport wrapping round, not the drummer playing.
 
-### 1.0 Hand it over
+### 1.0 Hand it over (shipped 8 September 2026)
 
 **Write a beat**
 - M3-13 Ask for a chart title once, on the first save (shipped 7 September, with M3-10)
@@ -94,7 +104,7 @@ transport wrapping round, not the drummer playing.
 
 **Under the hood**
 - M3-39 Security review, scoped to everything since the last one (GATE, done 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)
-- M3-42 The Supabase tier (GATE)
+- M3-42 The Supabase tier (was a GATE; released from 1.0 by the owner on 8 September, the tier moves in November 2026)
 - M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
 - M3-28 A write the account will never accept is dropped, not retried forever (GATE, done 7 September)
 - M3-41 A body size cap before validation on the API (shipped 7 September)
@@ -104,7 +114,7 @@ transport wrapping round, not the drummer playing.
 - M3-34 Every fixture engraves at three widths (shipped 8 September)
 - M3-43 Bring the backlog and the changelog up to date with what shipped (done 8 September)
 
-### 1.1 Practice that counts
+### 1.1 Practice that counts (building now)
 
 **Practice that counts**
 - M3-20 Your practice across every chart, one screen
@@ -171,7 +181,7 @@ ghost note example.
 **Not included, and this is the whole reason 1.0 exists:** there is no way to give
 a chart to another person.
 
-### 1.0 Hand it over
+### 1.0 Hand it over (shipped 8 September 2026)
 
 **One line:** your teacher writes the beat at the lesson, names it, writes what to
 do with it, and sends you a link that opens with the right tempo and the right
@@ -213,7 +223,7 @@ only. M3-6 and M3-13 never move. The second risk is that the security review
 (M3-39) finds work, which is why it starts early in the release and not the week
 before it ships.
 
-### 1.1 Practice that counts
+### 1.1 Practice that counts (building now)
 
 **One line:** you can see your whole week on one screen, and count the practice you
 did with the phone on the music stand and Play never pressed.
@@ -303,7 +313,9 @@ here because a gate that is not named gets skipped.
   keeps this a gate on 1.0 rather than on today: the risk while it is deferred is
   one person's own testing, not a class. Free pauses a project after one week of
   inactivity and carries no backups; Pro is $25 a month. Capacity is not the
-  deciding factor at either tier.
+  deciding factor at either tier. **Released from the 1.0 gate list on 8
+  September 2026**, when the owner called 1.0 ready: the tier still moves in
+  November, and the line about it came off the public page as an internal note.
 - **M3-47 What free during early access means. SETTLED 7 September 2026.** You pay
   to write, reading is free. The whole catalogue stays free for everyone, signed in
   or not; a free account writes a small number of its own charts; grandfathering is
@@ -363,8 +375,10 @@ than the argument behind it (`apps/web/src/screens/Roadmap.tsx`):
 - M3-36 and M3-31 are not on the page. The trust line proposed for them was cut
   with the rest of the framing, and the page's tests now forbid any line about
   internal work rather than asking for a softer one.
-- M3-42 is one line under Building now, "Hosting that cannot pause while a student
-  is signed in.", with no heading. M3-39 is not on the page at all: the line saying
+- M3-42 was one line under Building now, "Hosting that cannot pause while a student
+  is signed in.", with no heading, until 1.0 shipped on 8 September; the owner had
+  it removed as an internal note, and a test now keeps the words hosting, pause and
+  server off the page. M3-39 is not on the page at all: the line saying
   a review happens was cut on 7 September as a worry a visitor did not have. The
   tests keep every backlog id and the wording of the under the hood items (the
   endpoint, the caps, the queue) off the page; the word security is simply not
@@ -404,13 +418,15 @@ change, which is the same admission a date would quietly break.
 
 **What replaces them, so the page does not read as vague:**
 
-1. **Order, stated as fact.** Four columns: Shipped, Building now, Next, Later, not
-   promised. A visitor learns the sequence, which is the thing they actually want
+1. **Order, stated as fact.** Three sections since 1.0 shipped, four while it was
+   being written: Shipped, Building now, Later, not promised. A visitor learns the sequence, which is the thing they actually want
    to know, and the sequence is true.
-2. **A done condition per release, in one testable sentence.** "1.0 is done when a
-   teacher can write a chart, name it, and send a link a student can open with the
-   tempo and the loop already set." A visitor can check that themselves by trying
-   it. That is stronger than a month, because a date tells you when to look and a
+2. **A done condition per release, in one testable sentence.** "1.1 is done when
+   you can see your whole week of practice on one screen, and log the practice you
+   did with Play never pressed." A visitor can check that themselves by trying it.
+   1.0's was "a teacher can write a chart, name it, and send a link a student can
+   open with the tempo and the loop already set", and it came true on 8 September
+   2026. That is stronger than a month, because a date tells you when to look and a
    condition tells you what you are looking for.
 3. **A last updated date on the page, and only that one date.** The page carries
    "Last updated 8 September 2026" in its footer, and a test ties the date to a

@@ -88,7 +88,7 @@ Longer term, publisher licensing for real songs once revenue supports the legal 
 
 ## Roadmap
 
-Superseded 7 September 2026 by `docs/releases.md`, the plan of record: four buckets, Early access (shipped: everything live today), 1.0 Hand it over (building now: a teacher writes a chart and a student receives it), 1.1 Practice that counts (next) and Later. Every open backlog item is assigned to one of them, and the public page at `#/roadmap` is built from that document. The milestone list below is kept as history. M0 to M2 shipped roughly as written; M3 became private charts, the editor and sharing by link instead of importers; M4 to M6 were never scheduled, and the ramp, the sampled kit and billing in M4 are cut, not built and deferred respectively.
+Superseded 7 September 2026 by `docs/releases.md`, the plan of record: Early access (shipped: everything live before 1.0), 1.0 Hand it over (shipped 8 September 2026: a teacher writes a chart and a student receives it), 1.1 Practice that counts (building now) and Later. Every open backlog item is assigned to one of them, and the public page at `#/roadmap` is built from that document. The milestone list below is kept as history. M0 to M2 shipped roughly as written; M3 became private charts, the editor and sharing by link instead of importers; M4 to M6 were never scheduled, and the ramp, the sampled kit and billing in M4 are cut, not built and deferred respectively.
 
 Old plan:
 

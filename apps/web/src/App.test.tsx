@@ -35,6 +35,19 @@ describe("App routing on first visit", () => {
     expect(supabase.loaded).toBe(0);
   });
 
+  it("carries the menu on a first visit, and Library from it opens the library and writes the device record", () => {
+    render(<App />);
+    expect(landing()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    // The row's href is the hash the page is already at, so nothing else would move the visitor on.
+    const row = within(document.querySelector<HTMLElement>("#app-menu")!).getByRole("link", { name: "Library" });
+    expect(row.getAttribute("href")).toBe("#/");
+    fireEvent.click(row);
+    expect(library()).toBeTruthy();
+    expect(landing()).toBeNull();
+    expect(localStorage.getItem(DEVICE_KEY)).not.toBeNull();
+  });
+
   it("renders the library at #/ once any barline key exists", () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
     render(<App />);

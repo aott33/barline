@@ -45,13 +45,16 @@ export function App() {
 function Routed() {
   const route = useRoute();
   const storage = useMemo(() => safeStorage(), []);
-  // Open Barline was tapped on this page: `#/` is the library from now on, even where storage cannot remember it.
+  // Open Barline was tapped, or a link in the landing page's menu followed: `#/` is the library from now on, even where storage cannot remember it.
   const [opened, setOpened] = useState(false);
-  const open = useCallback(() => {
+  const settle = useCallback(() => {
     touchDevice(storage);
     setOpened(true);
-    location.hash = LIBRARY_HREF;
   }, [storage]);
+  const open = useCallback(() => {
+    settle();
+    location.hash = LIBRARY_HREF;
+  }, [settle]);
 
   const key = "id" in route ? `${route.screen}:${route.id}` : route.screen;
   useEffect(() => { window.scrollTo(0, 0); }, [key, opened]);
@@ -63,7 +66,7 @@ function Routed() {
   if (route.screen === "roadmap") return <Roadmap />;
   if (route.screen === "shared") return <SharedScreen payload={route.payload} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
-  if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} />;
+  if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} onLeave={settle} />;
   return <Library charts={CHARTS} focus={route.focus} />;
 }
 
