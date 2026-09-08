@@ -275,8 +275,9 @@ visit lands in the library, and `#/about` reaches the page from anywhere. On a
 phone that has not installed the app the page and the menu offer the home
 screen hint (`screens/HomeScreenHint.tsx`); Not now is remembered in the
 device record. `screens/Roadmap.tsx` is `#/roadmap`, the public roadmap built
-from `docs/releases.md`: four buckets (shipped, building, next, later), no
-dates, and the internal work kept off the page.
+from `docs/releases.md`: three buckets since 1.0 shipped (shipped, building,
+later; there was a next while 1.0 was being written), no dates, and the internal
+work kept off the page.
 
 ## Notation help
 
@@ -385,7 +386,7 @@ From `docs/backlog.md` and the product spec roadmap:
 
 - The kit is a synthesised placeholder; sampled kits, the mixer and tempo ramp are M4.
 - The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables. The editor writes a drummer's own charts and edits a catalogue chart only as a copy.
-- Private charts, My charts, the editor, sharing by link and the practice finder are all in early access. Left for 1.0: M3-18 (beginner charts open the way the reference render looks), M3-21 (My charts says where a chart lives) and the under-the-hood items `docs/releases.md` lists, the security review gate among them.
+- 1.0 Hand it over shipped on 8 September 2026: private charts, My charts, the editor, sharing by link, the practice finder and everything `docs/releases.md` lists under it. The hosting tier (M3-42) moves in November 2026 and is no longer a gate. 1.1 Practice that counts is next.
 - The editor refuses tuplets (M3-59), endings, ties, tremolo, 5/4 and 7/8; a chart written with them opens read-only with the reason. Sign in with Google (M2-32) is 1.1, behind the auth flow decision. The charts the drum coach still wants after batch 4 are M3-63.
 - A pull fetches at most 1000 rows per table and refuses a truncated snapshot rather than guess.
 - Offline works only as far as the browser cache; downloads, billing and the free tier limits are M4. Own-audio sync (M5) and native shells (M6) come after public v1.

@@ -53,15 +53,32 @@ describe("Landing copy", () => {
     expect(container.textContent).not.toContain("\u2014");
   });
 
-  it("shows the app bar, with the Library back link, only when reached from the library", () => {
-    const { unmount } = render(<Landing onOpen={() => {}} />);
-    expect(screen.queryByRole("link", { name: "Library" })).toBeNull();
-    expect(document.querySelector(".appbar")).toBeNull(); // the first thing a visitor sees keeps its own head
-    unmount();
+  it("carries the app bar and the menu on a first visit, with the wordmark as the one heading", () => {
+    render(<Landing onOpen={() => {}} />);
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
+    expect(within(bar).queryByRole("link", { name: "Library" })).toBeNull();
+    // The wordmark is the heading, so Barline is written once at the top, not in the bar and again under it.
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Barline"]);
+    expect(document.querySelector(".landing__head")).toBeNull();
+  });
+
+  it("carries the Library back link in the bar when reached from the library, and keeps its own head", () => {
     render(<Landing back onOpen={() => {}} />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
+    expect(document.querySelector(".landing__head .landing__title")?.textContent).toBe("Barline");
+  });
+
+  it("tells the caller when a link in the menu is followed, and not when the page's own links are", () => {
+    const onLeave = vi.fn();
+    render(<Landing onOpen={() => {}} onLeave={onLeave} />);
+    fireEvent.click(screen.getByRole("link", { name: "What we are building" }));
+    expect(onLeave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    fireEvent.click(within(document.querySelector<HTMLElement>("#app-menu")!).getByRole("link", { name: "Library" }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 });
 

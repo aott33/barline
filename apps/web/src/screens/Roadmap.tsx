@@ -17,19 +17,22 @@ import { LIBRARY_HREF } from "../route";
  * anything that would describe a weakness out loud get no card and no line
  * explaining their absence, which the tests pin.
  *
- * The four buckets are sections down the page, not columns. At 390 wide four
- * columns can only be a horizontal scroller or four crushed strips, and this is
- * read on a phone; from 760 up they pair off into two columns, in reading order.
+ * The buckets are sections down the page, not columns. At 390 wide columns can
+ * only be a horizontal scroller or crushed strips, and this is read on a phone;
+ * from 760 up they pair off into two columns, in reading order. There were four
+ * while 1.0 was being written; 1.0 shipped on 8 September 2026, and the plan
+ * files nothing after 1.1 until 1.1 ships, so the page has three: what shipped,
+ * what is being written, and the ideas with no order yet.
  */
 
 /** A bucket's state, which is also how an item is marked: a tick means it is in the app now. */
-export type BucketState = "shipped" | "building" | "next" | "later";
+export type BucketState = "shipped" | "building" | "later";
 
 export interface Bucket {
   id: BucketState;
   /** The column heading from the plan. */
   heading: string;
-  /** The release this bucket is, in the app's own words. Early access carries no version number, by decision. */
+  /** The release this bucket is, in the app's own words. Early access carried no version number, by decision; 1.0 is the first release that has one. */
   release: string;
   /** The one sentence that says this release is finished, on the release being written. Everything else carries none. */
   done: string | null;
@@ -54,7 +57,7 @@ export const BUCKETS: Bucket[] = [
   {
     id: "shipped",
     heading: "Shipped",
-    release: "Early access",
+    release: "1.0 Hand it over",
     done: null,
     items: [
       "Read proper drum notation on a phone, with the counts and the drum names showing on a beginner chart.",
@@ -76,17 +79,8 @@ export const BUCKETS: Bucket[] = [
   {
     id: "building",
     heading: "Building now",
-    release: "1.0 Hand it over",
-    done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
-    items: [
-      "Hosting that cannot pause while a student is signed in.",
-    ],
-  },
-  {
-    id: "next",
-    heading: "Next",
     release: "1.1 Practice that counts",
-    done: null,
+    done: "Done when you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     items: [
       "See what you have practiced and when, without opening each chart.",
       "Log a session in one tap, for the practice you did away from the app.",
@@ -123,7 +117,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-08";
-export const COPY_FINGERPRINT = "f5707da7";
+export const COPY_FINGERPRINT = "720df358";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
@@ -195,8 +189,8 @@ function BucketSection({ bucket, chartCount }: { bucket: Bucket; chartCount: num
 /**
  * One line of work. The mark is the whole distinction between shipped and the
  * rest: a tick you can go and verify, an open ring for the release being
- * written, a faint ring for the one after it, a dot for an idea. No bar and no
- * percentage, because neither would be a number anyone could stand behind.
+ * written, a dot for an idea. No bar and no percentage, because neither would
+ * be a number anyone could stand behind.
  */
 function Item({ state, text }: { state: BucketState; text: string }) {
   return (

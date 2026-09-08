@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts, engrave } from "barline-engrave";
 import { CHARTS, findChart } from "../charts";
@@ -39,6 +39,12 @@ export interface LandingProps {
   back?: boolean;
   /** Open Barline: the caller writes the device record and routes to the library. */
   onOpen(): void;
+  /**
+   * A link in the bar or the menu was followed from the root: the caller writes
+   * the device record, so `#/` is the library from now on and the Library row
+   * in the menu reaches it rather than this page again.
+   */
+  onLeave?(): void;
 }
 
 /**
@@ -46,19 +52,33 @@ export interface LandingProps {
  * one button. Copy and section order follow docs/landing-page-brief.md. No
  * input element, no animation, nothing loaded from anywhere.
  */
-export function Landing({ back = false, onOpen }: LandingProps) {
+export function Landing({ back = false, onOpen, onLeave }: LandingProps) {
   useEffect(() => { document.title = "Barline"; }, []);
   const storage = useMemo(() => safeStorage(), []);
   const chart = useMemo(() => findChart(CHARTS, HERO_CHART_ID) ?? CHARTS[0]!, []);
 
+  // Following any link in the bar or the menu is choosing to go in, so the device is marked as opened first.
+  const leave = (e: MouseEvent<HTMLElement>) => {
+    if (!onLeave) return;
+    const link = (e.target as Element | null)?.closest?.("a[href]");
+    if (link?.closest(".appbar")) onLeave();
+  };
+
   return (
-    <main className="screen landing">
+    <main className="screen landing" onClickCapture={leave}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredDataJson() }} />
-      {/* Reached from the library, the page joins the app and takes the bar; at the root it is the first thing anyone sees and keeps its own head. */}
-      {back && <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="about" />}
-      <header className="landing__head">
-        <h1 className="landing__title">Barline</h1>
-      </header>
+      {/*
+       * The bar and its menu are on this page as on every other, so the first thing anyone sees
+       * is not the one screen with no way to the library but the button. Reached from the
+       * library the bar carries the Back link and the page keeps its own head; at the root the
+       * bar's wordmark is the head, so Barline is not written twice down the top of the phone.
+       */}
+      <AppBar back={back ? { href: LIBRARY_HREF, label: "Library" } : undefined} here="about" />
+      {back && (
+        <header className="landing__head">
+          <h1 className="landing__title">Barline</h1>
+        </header>
+      )}
       <Hero chart={chart} />
       <p className="landing__lead">Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.</p>
       <div>

@@ -44,12 +44,14 @@ describe("Roadmap page", () => {
 });
 
 describe("Roadmap buckets", () => {
-  it("shows the four buckets as sections down the page, in the plan's order", () => {
+  it("shows the three buckets as sections down the page, in the plan's order", () => {
     render(<Roadmap />);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Shipped", "Building now", "Next", "Later, not promised"]);
+    // Four while 1.0 was being written. With 1.0 shipped there is nothing filed after 1.1, so
+    // there is no Next section: a heading with nothing under it would be a promise or a gap.
+    expect(headings).toEqual(["Shipped", "Building now", "Later, not promised"]);
     // Sections, not a row of columns: nothing on this page scrolls sideways.
-    expect(document.querySelectorAll(".roadmap__bucket").length).toBe(4);
+    expect(document.querySelectorAll(".roadmap__bucket").length).toBe(3);
   });
 
   it("renders every line of every bucket, under its own release name", () => {
@@ -84,7 +86,7 @@ describe("Roadmap buckets", () => {
     // is a promise, and on one already shipped it is padding.
     expect(document.querySelectorAll(".roadmap__done").length).toBe(1);
     expect(BUCKETS.find((b) => b.id === "building")!.done).toBe(
-      "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
+      "Done when you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     );
   });
 
@@ -94,7 +96,7 @@ describe("Roadmap buckets", () => {
     const shipped = marksIn("shipped");
     expect(shipped.length).toBe(BUCKETS[0]!.items.length);
     for (const mark of shipped) expect(mark.querySelector("svg")).toBeTruthy();
-    for (const id of ["building", "next", "later"]) {
+    for (const id of ["building", "later"]) {
       const marks = marksIn(id);
       expect(marks.length).toBe(BUCKETS.find((b) => b.id === id)!.items.length);
       for (const mark of marks) expect(mark.querySelector("svg")).toBeNull();
@@ -103,11 +105,19 @@ describe("Roadmap buckets", () => {
     expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
   });
 
-  it("carries no version number in the shipped bucket", () => {
+  it("names the shipped release as 1.0 and retrofits no number onto what came before it", () => {
     render(<Roadmap />);
-    // Early access was never numbered and is not being retrofitted with one.
-    expect(bucket("shipped").textContent).toMatch(/Early access/);
-    expect(bucket("shipped").textContent).not.toMatch(/\b\d+\.\d+\b/);
+    // Early access was never numbered and is not being retrofitted with one: 1.0 is the first
+    // version the page carries, and the lines from before it sit under it with the same tick.
+    const shipped = bucket("shipped").textContent ?? "";
+    expect(shipped).toContain("1.0 Hand it over");
+    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.0"]);
+    expect(shipped).not.toMatch(/Early access/);
+  });
+
+  it("carries the hosting line no longer: what a server does is not a thing a drummer can do", () => {
+    render(<Roadmap />);
+    expect(text()).not.toMatch(/\bhosting\b|\bpause\b|\bserver\b/i);
   });
 });
 

@@ -16,7 +16,7 @@ Written for the owner before the page was built, and kept as the copy of record 
 - ~~User count (past the threshold only): `{n} drummers have signed up so far.`~~ Cut with M2-39 on 7 September 2026; there is no count on the page.
 - Home screen hint, iOS Safari: `Add Barline to your home screen: tap Share, then Add to Home Screen.` With an install prompt: button `Add to home screen`. Dismiss: `Not now`
 - Footer: `Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.` Two links: `Account and privacy` (to `#/account`) and `What we are building` (to `#/roadmap`). (Replacing ~~`Nothing is stored about you unless you sign in. No analytics, no tracking.`~~ under M3-47: signed out, the app stores plenty on the device, so "about you" was a claim the old line could not keep.)
-- Back link, only when reached via `#/about`: `Library`, in the app bar. ~~Library header link: `About`~~ Removed by M2-42: the library has no header link any more, About Barline is a row in the menu on every screen.
+- The app bar with the Menu button, on every visit (added 8 September 2026: the owner reached for the menu on a first visit and found nothing to tap but the button; a link followed from the bar or the menu marks the device as opened, so Library in the menu reaches the library and not this page again). At the root the bar's wordmark is the page's heading; reached via `#/about` the bar carries the Back link `Library` and the page keeps its own `Barline` head. ~~Library header link: `About`~~ Removed by M2-42: the library has no header link any more, About Barline is a row in the menu on every screen.
 
 ## Sections, top to bottom
 
