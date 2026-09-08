@@ -81,8 +81,34 @@ export interface VoiceAudioContext {
   decodeAudioData(data: ArrayBuffer, ok?: (b: AudioBuffer) => void, fail?: (e: unknown) => void): Promise<AudioBuffer> | void;
 }
 
+/**
+ * How far into a clip the word actually starts. The recordings carry 35 to
+ * 47 ms of room tone before the voice (106 ms on "trip"), and a clip started
+ * on the beat then speaks that much late: at 76 bpm that is a tenth of an
+ * eighth note, and a drummer hears the count trailing the drum it names. So
+ * the lead is measured once at decode and the clip starts that far in. The
+ * threshold is a tenth of the clip's own peak, which steps over room tone and
+ * lands on the consonant. A buffer this cannot read (no channel data) plays
+ * from the start, as before.
+ */
+export const LEAD_THRESHOLD = 0.1;
+export function clipLead(buf: AudioBuffer): number {
+  try {
+    if (typeof buf.getChannelData !== "function" || !buf.sampleRate) return 0;
+    const data = buf.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < data.length; i++) { const a = Math.abs(data[i]!); if (a > peak) peak = a; }
+    if (peak === 0) return 0;
+    const thr = peak * LEAD_THRESHOLD;
+    for (let i = 0; i < data.length; i++) if (Math.abs(data[i]!) > thr) return i / buf.sampleRate;
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipStore = sharedClipStore()): VoiceKit {
-  const decoded = new Map<string, AudioBuffer>();
+  const decoded = new Map<string, { buf: AudioBuffer; lead: number }>();
   const pending = new Set<string>();
   let disposed = false;
   // Every clip plays through this bus, so one gain change scales the whole voice at once, mid-play included.
@@ -110,7 +136,7 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
         if (!data || disposed) return;
         // decodeAudioData detaches the buffer it is given; decode a copy so the store's cache survives.
         const buf = await decode(data.slice(0));
-        if (!disposed) decoded.set(file, buf);
+        if (!disposed) decoded.set(file, { buf, lead: clipLead(buf) });
       } catch {
         /* this word stays a click */
       } finally {
@@ -122,20 +148,21 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
   const say = (word: string, time: number, accent: boolean) => {
     if (disposed) return;
     const file = CLIP_WORDS[word];
-    const buf = file ? decoded.get(file) : undefined;
-    if (!buf) {
+    const clip = file ? decoded.get(file) : undefined;
+    if (!clip) {
       if (file) load(word);
       base.click(time, accent);
       return;
     }
     try {
       const src = ctx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = clip.buf;
       const g = ctx.createGain();
       g.gain.value = accent ? VOICE_GAIN_ACCENT : VOICE_GAIN;
       src.connect(g);
       g.connect(bus);
-      src.start(time);
+      // Skip the clip's leading silence, so the word lands on the beat and not a few hundredths after it.
+      src.start(time, clip.lead);
     } catch {
       base.click(time, accent);
     }

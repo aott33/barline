@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { CLIP_WORDS, VOICE_BUS_GAIN, VOICE_GAIN, VOICE_GAIN_ACCENT, createClipStore, createVoiceKit, type VoiceAudioContext } from "./voiceKit";
+import { CLIP_WORDS, VOICE_BUS_GAIN, VOICE_GAIN, VOICE_GAIN_ACCENT, clipLead, createClipStore, createVoiceKit, type VoiceAudioContext } from "./voiceKit";
 import { createNoopKit } from "./noopKit";
 
 /** Web Audio double whose decodeAudioData resolves only when the test says so. */
 function fakeAudioContext() {
-  const started: { buffer: unknown; time: number; gain: number }[] = [];
+  const started: { buffer: unknown; time: number; gain: number; offset?: number }[] = [];
   const decodes: { data: ArrayBuffer; resolve(b: unknown): void; reject(e: unknown): void }[] = [];
   const dest = { kind: "destination" };
   const gains: { gain: { value: number }; target: unknown }[] = [];
@@ -20,7 +20,7 @@ function fakeAudioContext() {
       const src = {
         buffer: null as unknown,
         connect(node: { gain?: { value: number } }) { if (node.gain) gain = node.gain.value; return node; },
-        start(t: number) { started.push({ buffer: src.buffer, time: t, gain }); },
+        start(t: number, offset?: number) { started.push({ buffer: src.buffer, time: t, gain, ...(offset ? { offset } : {}) }); },
       };
       return src as unknown as AudioBufferSourceNode;
     },
@@ -67,7 +67,40 @@ describe("createClipStore", () => {
   });
 });
 
+/** A one-channel buffer with `silent` seconds of near-nothing before a tone. */
+function bufferWithLead(sampleRate: number, silent: number, seconds = 0.3) {
+  const n = Math.round(sampleRate * seconds);
+  const data = new Float32Array(n);
+  const start = Math.round(sampleRate * silent);
+  for (let i = 0; i < n; i++) data[i] = i < start ? 0.002 * Math.sin(i) : 0.6 * Math.sin(i / 3);
+  return { sampleRate, numberOfChannels: 1, length: n, duration: seconds, getChannelData: () => data } as unknown as AudioBuffer;
+}
+
+describe("clipLead", () => {
+  it("measures the room tone before the word, and reads a buffer it cannot scan as no lead", () => {
+    expect(clipLead(bufferWithLead(10000, 0.045))).toBeCloseTo(0.045, 3);
+    expect(clipLead(bufferWithLead(10000, 0))).toBeLessThan(0.001); // the word starts at once
+    expect(clipLead({ kind: "decoded" } as unknown as AudioBuffer)).toBe(0);
+    expect(clipLead(bufferWithLead(10000, 0.3))).toBeLessThan(0.001); // all one level: the peak is that level, so it starts at once
+  });
+});
+
 describe("createVoiceKit", () => {
+  it("starts a clip past its leading silence, so the word lands on the beat", async () => {
+    const { ctx, started, decodes } = fakeAudioContext();
+    const f = fakeFetch();
+    const kit = createVoiceKit(ctx, createNoopKit(), createClipStore({ fetch: f.fetch }));
+    kit.say("3", 0, false);
+    await tick();
+    const buf = bufferWithLead(48000, 0.041);
+    decodes[0]!.resolve(buf);
+    await tick();
+    kit.say("3", 2, false);
+    expect(started).toHaveLength(1);
+    expect(started[0]!.time).toBe(2);
+    expect(started[0]!.offset).toBeCloseTo(0.041, 3);
+  });
+
   it("clicks until a clip has decoded, then plays the buffer with the voice gain", async () => {
     const { ctx, started, decodes } = fakeAudioContext();
     const base = createNoopKit();
