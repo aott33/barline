@@ -22,6 +22,11 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- The home screen icon on Android fills its shape, round or squircle, instead
+  of sitting as a small dark square inside a white circle.
+
 ## 1.0.5, 8 September 2026
 
 Two words on the report screen.

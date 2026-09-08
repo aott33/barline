@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512">
+  <!-- The maskable icon: the same mark on a full square, drawn at 78% so it sits
+       inside the circle Android and its launchers crop to. No rounded corners:
+       the phone cuts its own shape. -->
+  <rect width="32" height="32" fill="#141A22"/>
+  <g transform="translate(16 16) scale(0.78) translate(-16 -16)">
+    <path d="M5 11h22M5 16h22M5 21h22" stroke="#E6EAF0" stroke-opacity=".35" stroke-width="1.2"/>
+    <rect x="24.5" y="9" width="2.5" height="14" fill="#E6EAF0"/>
+    <ellipse cx="14" cy="18.5" rx="4.6" ry="3.3" transform="rotate(-20 14 18.5)" fill="#F5A524"/>
+    <path d="M18 17.4V7" stroke="#F5A524" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+</svg>
