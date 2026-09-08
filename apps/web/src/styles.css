@@ -1128,7 +1128,7 @@ input { font: inherit; color: inherit; }
 
 @media (max-height: 520px) and (orientation: landscape) {
   :root { --dock-h: 60px; --scroll-margin: 48px; }
-  .chart-screen { padding-top: 6px; padding-bottom: calc(var(--dock-h) + var(--safe-b) + 24px); }
+  .chart-screen { padding-top: 6px; padding-bottom: calc(var(--dock-h) + var(--safe-b) + 34px); }
   .chart-head { display: block; margin-bottom: 4px; }
   .title-block {
     display: flex;
@@ -1281,14 +1281,19 @@ input { font: inherit; color: inherit; }
 .editor__counts.is-on { background: var(--accent-soft); color: var(--accent); }
 
 .editor__preview {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  /* Opaque: the page scrolls under the pinned preview, and a translucent panel showed the rows through it. */
+  background: var(--surface);
+  box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.5);
   overflow-x: auto;
   overflow-y: auto;
-  max-height: 46vh;
+  max-height: 40vh;
   scroll-behavior: smooth;
   margin: 0 -16px 12px;
   padding: 8px 16px;
   border-radius: var(--radius);
-  background: var(--bar-current);
 }
 
 /* The pad: one block per bar. */
@@ -1322,6 +1327,7 @@ input { font: inherit; color: inherit; }
 .repeats { display: grid; gap: 8px; margin: 0 0 12px; }
 .repeats__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
 .repeat__step { display: inline-flex; align-items: center; gap: 4px; }
+.repeats__play { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .repeats__remove { min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
 .repeats__add { justify-self: start; }
 .menu__list--actions { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 8px; }

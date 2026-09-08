@@ -76,7 +76,8 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
             // Collapsed to its header line: the bar's number and label, and one tap opens its grid.
             <button type="button" className="pad__barhead pad__barhead--closed" aria-expanded={false} aria-label={`Open bar ${index + 1}${bar.label ? `, ${bar.label}` : ""}`} onClick={() => onOpenBar(index)}>
               <span className="pad__barno">Bar {index + 1}</span>
-              <span className="pad__barlabel">{bar.label ?? ""}</span>
+              {/* The label, then the bar's own text and whether it repeats the bar before, so the bar with the fill can be found from the list. */}
+              <span className="pad__barlabel">{[bar.label, bar.extra?.text, bar.extra?.simile ? `as bar ${index}` : undefined].filter(Boolean).join(" · ")}</span>
               <span className="pad__barres">{bar.resolution === "1/8" ? "8ths" : "16ths"}</span>
             </button>
           ) : (
@@ -86,7 +87,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               className="pad__label"
               type="text"
               value={bar.label ?? ""}
-              placeholder="Label"
+              placeholder={bar.extra?.text ?? "Label"}
               aria-label={`Label for bar ${index + 1}`}
               maxLength={40}
               onChange={(e) => onLabel(index, e.target.value)}

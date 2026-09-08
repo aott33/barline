@@ -160,7 +160,8 @@ describe("ChartScreen teaching", () => {
     // Nothing sits between the title and the staff except the subtitle line: the teacher's buttons
     // moved under the notation, beside the paragraph the teacher reads anyway.
     const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
-    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__hint"]);
+    // The loop hint lives in the Loop button now, so at rest the head is the title, the subtitle and the meta line.
+    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta"]);
     expect(order.indexOf("chart-actions")).toBe(order.indexOf("chart-surface") + 1);
   });
 

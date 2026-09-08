@@ -172,7 +172,7 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
       <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
         {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
         {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
-        {sel && <rect className="bar-selected" x={sel.x + 1} y={sel.y + 1} width={sel.w - 2} height={sel.h - 2} rx={6} />}
+        {sel && <rect className="bar-selected" x={sel.x + 1} y={Math.max(0, sel.y - 16)} width={sel.w - 2} height={sel.h - 2 + Math.min(16, sel.y)} rx={6} />}
         {shapes.map((s, i) => <ShapeEl key={i} s={s} />)}
         <rect ref={playhead} className="playhead" x={0} y={0} width={2} height={0} rx={1} visibility="hidden" />
         {startBox && <HandleMark x={startX} box={startBox} />}

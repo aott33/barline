@@ -221,7 +221,7 @@ export function PracticeDock(p: PracticeDockProps) {
           <button type="button" className="toggle dock__toggle" aria-pressed={!!p.loop} onClick={p.onToggleLoop}
             aria-label={(showPass ? `Pass ${p.pass}. ` : "") + (p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on")}>
             <span>Loop</span>
-            <span className="toggle__state">{showPass ? `pass ${p.pass}` : p.loop ? loopShort(p.loop) : "off"}</span>
+            <span className="toggle__state">{showPass ? `pass ${p.pass}` : p.loop ? loopShort(p.loop) : "tap bar"}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countMode !== "off"} onClick={() => p.onCountMode(nextCountMode(p.countMode))}
             aria-label={`Metronome: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>

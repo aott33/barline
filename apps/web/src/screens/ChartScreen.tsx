@@ -205,7 +205,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     ? `Looping ${loopLabel(settings.loop)}. Drag a handle to trim the loop to beats.`
     : selected !== null
       ? `Bar ${selected + 1} selected. Tap another bar to end the loop, or the same bar to loop it alone.`
-      : "Tap a bar to start a loop.";
+      : "";
 
   return (
     <div className="screen chart-screen">
@@ -229,7 +229,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
-          <p className="title-block__hint" aria-live="polite">{status}</p>
+          {status && <p className="title-block__hint" aria-live="polite">{status}</p>}
           {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
         </div>
       </header>

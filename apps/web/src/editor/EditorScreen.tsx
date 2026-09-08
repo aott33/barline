@@ -149,6 +149,9 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   useEffect(() => {
     const box = preview.current?.querySelector<SVGElement>(".bar-selected");
     if (box && typeof box.scrollIntoView === "function") box.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // The preview is pinned, so the open bar's grid comes up to sit under it: the note appears where the tap was.
+    const bar = document.querySelector<HTMLElement>(".pad__bar.is-open");
+    if (bar && typeof bar.scrollIntoView === "function") bar.scrollIntoView({ block: "nearest" });
   }, [openBar]);
   /** The record as the device holds it. What the save line speaks from, so it can never describe a save the store did not take. */
   const [stored, setStored] = useState(() => readMyChartRecord(safeStorage(), id));
@@ -316,9 +319,9 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>
             Counts {counts ? "on" : "off"}
           </button>
-          <button type="button" className={"btn editor__voicing" + (twoVoices ? " is-on" : "")} aria-pressed={twoVoices}
+          <button type="button" className={"btn editor__voicing" + (twoVoices ? " is-on" : "")} aria-pressed={twoVoices} aria-label="Feet on their own stems"
             onClick={() => onGrid(setVoicing(doc.grid, twoVoices ? "one" : "hands-feet"))}>
-            Feet on their own stems
+            Feet on their own stems {twoVoices ? "on" : "off"}
           </button>
         </div>
         {offerTwoVoices && (
@@ -333,7 +336,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           chart={chart}
           counts={counts}
           labels
-          barNumbers={false}
+          barNumbers
           loop={null}
           selected={openBar}
           currentBar={transport.state.bar}
@@ -445,9 +448,9 @@ function RepeatLine({ grid, onChange }: { grid: Grid; onChange(next: Grid): void
             {step(`Passage ${i + 1} from bar`, p.start + 1, 1, end + 1, (v) => write({ start: v - 1, end, count: p.count }))}
             <span>to</span>
             {step(`Passage ${i + 1} to bar`, end + 1, p.start + 1, grid.bars.length, (v) => write({ start: p.start, end: v - 1, count: p.count }))}
-            <span>, play</span>
+            <span className="repeats__play"><span>play</span>
             {step(`Passage ${i + 1} times`, p.count, REPEAT_MIN, REPEAT_MAX, (v) => write({ start: p.start, end, count: v }))}
-            <span>times</span>
+            <span>times</span></span>
             <button type="button" className="repeats__remove" aria-label={`Remove passage ${i + 1}`} onClick={() => onChange(setPassage(grid, i, null))}>Remove</button>
           </p>
         );
