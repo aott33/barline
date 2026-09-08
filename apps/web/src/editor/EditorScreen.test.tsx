@@ -275,6 +275,23 @@ describe("the rest of the screen", () => {
     expect(screen.queryByText(/Play \d times/)).toBeNull();
   });
 
+  it("switches the whole chart to 6/8: six cells counted 1 to 6, a dotted quarter tempo, and a chart that validates", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 1, count/ })).toHaveLength(6);
+    expect(cell("Hi-hat", "count 6")).toBeTruthy();
+    expect(screen.getByText(/♩\. 80/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 2, count/ })).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const chart = stored()!.chart;
+    expect(chart.timeSignature).toEqual({ num: 6, den: 8 });
+    expect(chart.tempo).toEqual({ bpm: 80, unit: "1/4", dots: 1 });
+    expect(chart.bars).toHaveLength(2);
+    expect(validateChart(chart)).toEqual([]);
+  });
+
   it("renames the chart from the title, with no dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);

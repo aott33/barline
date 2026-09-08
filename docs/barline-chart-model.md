@@ -36,6 +36,8 @@ A tempo is a metronome mark: `{ bpm, unit, dots }`, where `bpm` counts one `unit
 
 Tuplets are a wrapper around events. Written durations inside sum to `actual x base`; the wrapper occupies `normal x base` of real time. 3:2 over 1/8 is the eighth-note triplet; 6:4 over 1/16 is a sextuplet; 5:4 over 1/16 is a quintuplet. Nested tuplets are out of scope for 1.0 and rejected by validation.
 
+A wholly silent bar is written as one rest event of the bar's length (`1/1` in 4/4, `1/2` in 2/4, a dotted `1/2` in 3/4 and 6/8, a dotted `1/1` in 12/8) and is drawn as a centred whole rest whatever its written value, which is how a bar rest is printed in any meter.
+
 ## Voices
 
 Two styles are both first-class:

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
+import { tempoMarkOf } from "barline-engrave";
 import { ChartView, type FrameSink } from "../chart/ChartView";
+import { tempoGlyph } from "../charts";
 import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
 import { CHART_NOTES_MAX, CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
@@ -25,6 +27,10 @@ import {
   setBarResolution,
   setRepeatEnd,
   setRepeatStart,
+  setTimeSignature,
+  METER_OPTIONS,
+  meterLabel,
+  sameMeter,
   STICKING,
   setCellArt,
   setVoicing,
@@ -224,6 +230,13 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   };
 
   const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
+  const ts = doc.meta.timeSignature ?? { num: 4, den: 4 };
+  const onMeter = (label: string) => {
+    const pick = METER_OPTIONS.find((m) => meterLabel(m) === label);
+    if (!pick || sameMeter(pick, ts)) return;
+    setOpen(null);
+    apply(setTimeSignature(doc.grid, doc.meta, pick));
+  };
   /**
    * Offered, never thrown. The single voice starts telling a lie the moment a
    * foot plays where no hand does, because the beam says a hand played it. What
@@ -272,9 +285,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         <div className="editor__row">
           <div className="editor__tempo" role="group" aria-label="Tempo">
             <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
-            <span className="editor__bpm" aria-live="polite">{"♩"} {doc.meta.tempo?.bpm ?? 80}</span>
+            <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
             <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
           </div>
+          <select className="editor__meter" aria-label="Time signature" value={meterLabel(ts)} onChange={(e) => onMeter(e.target.value)}>
+            {METER_OPTIONS.map((m) => <option key={meterLabel(m)} value={meterLabel(m)}>{meterLabel(m)}</option>)}
+          </select>
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>
             Counts {counts ? "on" : "off"}
           </button>
@@ -308,6 +324,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
       <GridPad
         grid={doc.grid}
+        ts={ts}
         open={open}
         canAddBar={barCount < MAX_BARS}
         onSwapHatRow={() => { setOpen(null); onGrid(swapHatRow(doc.grid)); }}
@@ -315,7 +332,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         onLongPress={onLongPress}
         onLabel={(bar, label) => onGrid(setBarLabel(doc.grid, bar, label), `label:${bar}`)}
         onResolution={(bar, res: Resolution) => { setOpen(null); onGrid(setBarResolution(doc.grid, bar, res)); }}
-        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after)); }}
+        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after, ts)); }}
         onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); }}
         onRepeatStart={(bar, on) => { setOpen(null); onGrid(setRepeatStart(doc.grid, bar, on)); }}
         onRepeatEnd={(bar, count) => { setOpen(null); onGrid(setRepeatEnd(doc.grid, bar, count)); }}
@@ -338,7 +355,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       {open && cell && (
         <MarkMenu
           row={open.row}
-          where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(doc.grid.bars[open.bar]!.resolution, open.slot)}`}
+          where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(ts, doc.grid.bars[open.bar]!.resolution, open.slot)}`}
           art={cell.art}
           onSet={(mark, on) => onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on))}
           sticking={cell.sticking}
