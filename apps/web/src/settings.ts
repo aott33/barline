@@ -125,6 +125,8 @@ export interface GlobalSettings {
   lastChartId: string | null;
   /** Level of the click and counting voice against the drum kit, 0 to 100 percent. */
   guideLevel: number;
+  /** Level of the drums, 0 to 100 percent. Device only: what this phone plays, like the drum labels. */
+  drumLevel: number;
 }
 
 /** The account-synced part of one chart's settings. One row of `chart_settings` when signed in. */
@@ -221,6 +223,8 @@ export interface DeviceRecord {
   homeScreenHintDismissed?: boolean;
   /** The practice finder's answers and pad toggle. Absent until either is set here. */
   finder?: FinderRecord;
+  /** Drum level, 0 to 100. Absent means full, so a device that never touched the slider stores the record it always did. */
+  drumLevel?: number;
 }
 
 /**
@@ -243,7 +247,8 @@ export interface FinderRecord {
 }
 
 export const GUIDE_LEVEL_DEFAULT = 100;
-export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT };
+export const DRUM_LEVEL_DEFAULT = 100;
+export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT };
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
@@ -374,6 +379,7 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (typeof entry.id === "string" && entry.id) device.id = entry.id;
   if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
   if (entry.homeScreenHintDismissed === true) device.homeScreenHintDismissed = true;
+  if (isNum(entry.drumLevel) && clampLevel(entry.drumLevel) !== DRUM_LEVEL_DEFAULT) device.drumLevel = clampLevel(entry.drumLevel);
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
   return device;
@@ -686,6 +692,7 @@ export function loadGlobalSettings(storage: StorageLike | null | undefined, now:
     playSide: device.playSide,
     lastChartId: readLastChart(storage)?.chartId ?? DEFAULT_GLOBAL.lastChartId,
     guideLevel: prefs ? prefs.guideLevel : DEFAULT_GLOBAL.guideLevel,
+    drumLevel: device.drumLevel ?? DRUM_LEVEL_DEFAULT,
   };
 }
 
@@ -709,8 +716,12 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
     const lastChanged = prefs.lastChartId !== null && prevLast?.chartId !== prefs.lastChartId;
     if (prefs.lastChartId !== null && lastChanged) writeJson(storage, LAST_CHART_KEY, { chartId: prefs.lastChartId, updatedAt: now() } satisfies LastChartRecord);
     const device = readDevice(storage);
-    const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide;
-    writeJson(storage, DEVICE_KEY, { ...device, keepAwake: prefs.keepAwake, playSide: prefs.playSide } satisfies DeviceRecord);
+    const drumLevel = clampLevel(prefs.drumLevel);
+    const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide || (device.drumLevel ?? DRUM_LEVEL_DEFAULT) !== drumLevel;
+    const { drumLevel: _stored, ...rest } = device;
+    const next: DeviceRecord = { ...rest, keepAwake: prefs.keepAwake, playSide: prefs.playSide };
+    if (drumLevel !== DRUM_LEVEL_DEFAULT) next.drumLevel = drumLevel;
+    writeJson(storage, DEVICE_KEY, next satisfies DeviceRecord);
     if (!same || deviceChanged) notifySettings({ kind: "global", source: "local" });
     if (lastChanged) notifySettings({ kind: "lastChart", source: "local" });
   } catch {

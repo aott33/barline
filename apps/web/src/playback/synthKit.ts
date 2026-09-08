@@ -6,8 +6,8 @@ export const KIT_GAIN = 0.8;
 /**
  * Placeholder "preview kit": filtered noise bursts and pitch-swept tones
  * built from Web Audio primitives. One shared 2 s noise buffer, two buses:
- * `master` for the drums at 0.8 and `guide` for the click, whose gain the
- * level slider sets. Articulations that would change a sample are ignored
+ * `master` for the drums at 0.8 and `guide` for the click; each has a
+ * slider, so either can go to silence while the other plays. Articulations that would change a sample are ignored
  * except for the few that change the envelope (open/half-open hi-hat, choke,
  * bell, cross stick, rimshot).
  */
@@ -130,6 +130,12 @@ export function createSynthKit(ctx: AudioContext): Kit {
     try { guide.gain.value = guideGain(level); } catch { /* a detached node: nothing to hear anyway */ }
   };
 
+  /** The drum level scales the master from its full 0.8, so 100% is the balance the kit always had. */
+  const setDrumLevel = (level: number) => {
+    if (disposed) return;
+    try { master.gain.value = KIT_GAIN * guideGain(level); } catch { /* a detached node: nothing to hear anyway */ }
+  };
+
   // The preview kit has no voice: a spoken count is a click here.
   const say = (_word: string, t: number, accent: boolean) => click(t, accent);
 
@@ -140,5 +146,5 @@ export function createSynthKit(ctx: AudioContext): Kit {
     try { guide.disconnect(); } catch { /* already gone */ }
   };
 
-  return { hit, click, say, setGuideLevel, dispose };
+  return { hit, click, say, setGuideLevel, setDrumLevel, dispose };
 }

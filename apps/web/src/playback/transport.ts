@@ -80,6 +80,13 @@ export interface TransportDeps {
   onCount?(label: string | null): void;
   /** Page visibility; omit to use `document` when it exists, or none at all. */
   visibility?: VisibilitySource;
+  /**
+   * Seconds between the audio clock and the ear, as the audio context reports
+   * it (a phone can be a tenth of a second). The screen waits this long, so
+   * the bar and the count word move when the sound arrives, not when it was
+   * scheduled. Omit for none.
+   */
+  outputLatency?(): number;
 }
 
 /** Scheduling horizon in seconds while the page is visible. */
@@ -93,6 +100,8 @@ export const HIDDEN_LOOKAHEAD = 1.5;
 export const TICK_MS = 25;
 /** Delay between play() and the first sound, so the first events are not in the past. */
 export const START_LEAD = 0.05;
+/** The most output latency the screen will allow for, in seconds; a context reporting more is reporting nonsense. */
+export const MAX_OUTPUT_LATENCY = 0.5;
 
 /** Where each count-in click falls, as local time before bar one: the beat groups of one bar, or of two when a bar has fewer than three. */
 export function countInTimes(ts: TimeSignature, barSeconds: number): number[] {
@@ -325,9 +334,19 @@ export function createTransport(deps: TransportDeps): Transport {
     }
   };
 
+  /** What the audio clock read when the sound now reaching the ear was scheduled. */
+  const heard = () => {
+    try {
+      const d = deps.outputLatency?.() ?? 0;
+      return now() - (Number.isFinite(d) ? Math.min(MAX_OUTPUT_LATENCY, Math.max(0, d)) : 0);
+    } catch {
+      return now();
+    }
+  };
+
   const frame = () => {
     if (!state.playing) return;
-    const t = now();
+    const t = heard();
     while (cues.length && cues[0]!.audio <= t) {
       const c = cues.shift()!;
       if (c.count !== undefined) { onCount?.(c.count); continue; }

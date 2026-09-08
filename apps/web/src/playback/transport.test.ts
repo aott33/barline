@@ -13,7 +13,7 @@ const ghost = ghostJson as Chart;     // bars 0-1 repeated 3x, then fill and out
 
 const EIGHTH = 60 / 80 / 2; // 0.375 s at 80 bpm
 
-function setup(chart: Chart, visibility?: VisibilitySource) {
+function setup(chart: Chart, visibility?: VisibilitySource, outputLatency?: () => number) {
   const clock = fakeClock();
   const kit = createNoopKit();
   const states: TransportState[] = [];
@@ -25,6 +25,7 @@ function setup(chart: Chart, visibility?: VisibilitySource) {
     click(time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.click(time, accent); },
     say(word, time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.say(word, time, accent); },
     setGuideLevel(level) { kit.setGuideLevel(level); },
+    setDrumLevel(level) { kit.setDrumLevel(level); },
     dispose() { kit.dispose(); },
   };
   const counts: (string | null)[] = [];
@@ -38,6 +39,7 @@ function setup(chart: Chart, visibility?: VisibilitySource) {
     onFrame: (f) => frames.push(f),
     onCount: (l) => counts.push(l),
     visibility,
+    outputLatency,
   });
   return { clock, kit, states, frames, late, counts, transport, stamps };
 }
@@ -399,6 +401,35 @@ describe("transport", () => {
     expect(vis.listening).toBe(true);
     transport.dispose();
     expect(vis.unsubscribed).toBe(1);
+  });
+
+  it("moves the bar on screen when the sound reaches the ear, not when it was scheduled", () => {
+    // play() reports the first bar at once; the second bar's report is the one the clock times.
+    const firstBar = (h: ReturnType<typeof setup>) => h.stamps[h.states.findIndex((s) => s.playing && s.seq === 1)]!;
+    const plain = setup(teacher);
+    const late = setup(teacher, undefined, () => 0.1);
+    plain.transport.play();
+    late.transport.play();
+    plain.clock.advance(3.5);
+    late.clock.advance(3.5);
+    // The screen waits for the phone's output delay; the sound itself is scheduled at the same audio times.
+    expect(firstBar(late) - firstBar(plain)).toBeCloseTo(0.1, 1);
+    expect(late.kit.hits()[0]!.time).toBeCloseTo(plain.kit.hits()[0]!.time);
+    expect(late.late).toEqual([]);
+    // A frame at the same clock time sits earlier in the bar by the same delay.
+    const at = (h: ReturnType<typeof setup>) => h.frames.filter((f): f is PlayheadFrame => f !== null).pop()!.frac;
+    expect(at(plain) - at(late)).toBeCloseTo(0.1 / 3, 1);
+    // Nonsense from the context (NaN, negative, a second) is bounded or ignored.
+    for (const bad of [Number.NaN, -1, () => { throw new Error("no"); }] as const) {
+      const h = setup(teacher, undefined, typeof bad === "function" ? bad : () => bad);
+      h.transport.play();
+      h.clock.advance(3.5);
+      expect(firstBar(h)).toBeCloseTo(firstBar(plain), 2);
+    }
+    const huge = setup(teacher, undefined, () => 5);
+    huge.transport.play();
+    huge.clock.advance(4);
+    expect(firstBar(huge) - firstBar(plain)).toBeCloseTo(0.5, 1);
   });
 
   it("reports playhead frames while playing and null on stop", () => {

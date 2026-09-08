@@ -5,6 +5,7 @@ export type KitCall =
   | { type: "click"; time: number; accent: boolean }
   | { type: "say"; word: string; time: number; accent: boolean }
   | { type: "guide"; level: number }
+  | { type: "drums"; level: number }
   | { type: "dispose" };
 
 export interface RecordingKit extends Kit {
@@ -17,6 +18,8 @@ export interface RecordingKit extends Kit {
   says(): Extract<KitCall, { type: "say" }>[];
   /** The guide level most recently set, or null when it never was. */
   guideLevel(): number | null;
+  /** The drum level most recently set, or null when it never was. */
+  drumLevel(): number | null;
 }
 
 /** A silent kit that records every call. Safe anywhere, including SSR and tests. */
@@ -28,6 +31,7 @@ export function createNoopKit(): RecordingKit {
     click(time, accent) { calls.push({ type: "click", time, accent }); },
     say(word, time, accent) { calls.push({ type: "say", word, time, accent }); },
     setGuideLevel(level) { calls.push({ type: "guide", level }); },
+    setDrumLevel(level) { calls.push({ type: "drums", level }); },
     dispose() { calls.push({ type: "dispose" }); },
     hits() { return calls.filter((c): c is Extract<KitCall, { type: "hit" }> => c.type === "hit"); },
     clicks() { return calls.filter((c): c is Extract<KitCall, { type: "click" }> => c.type === "click"); },
@@ -35,6 +39,10 @@ export function createNoopKit(): RecordingKit {
     guideLevel() {
       const g = calls.filter((c): c is Extract<KitCall, { type: "guide" }> => c.type === "guide");
       return g.length ? g[g.length - 1]!.level : null;
+    },
+    drumLevel() {
+      const d = calls.filter((c): c is Extract<KitCall, { type: "drums" }> => c.type === "drums");
+      return d.length ? d[d.length - 1]!.level : null;
     },
   };
 }

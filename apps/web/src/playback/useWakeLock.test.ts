@@ -3,13 +3,19 @@ import { createWakeLockController, type WakeLockDocumentLike, type WakeLockNavig
 
 function fakeBrowser(opts: { supported?: boolean; deny?: boolean } = {}) {
   const requests: string[] = [];
-  const sentinels: (WakeLockSentinelLike & { releases: number })[] = [];
+  const sentinels: (WakeLockSentinelLike & { releases: number; lose(): void })[] = [];
   const navigator: WakeLockNavigatorLike = opts.supported === false ? {} : {
     wakeLock: {
       request(type) {
         requests.push(type);
         if (opts.deny) return Promise.reject(new Error("NotAllowedError"));
-        const s = { released: false, releases: 0, release() { s.releases++; s.released = true; return Promise.resolve(); } };
+        const s = {
+          released: false, releases: 0, onRelease: null as (() => void) | null,
+          release() { s.releases++; s.released = true; return Promise.resolve(); },
+          addEventListener(_t: "release", cb: () => void) { s.onRelease = cb; },
+          /** The browser lets the lock go on its own. */
+          lose() { s.released = true; s.onRelease?.(); },
+        };
         sentinels.push(s);
         return Promise.resolve(s);
       },
@@ -93,6 +99,33 @@ describe("wake lock controller", () => {
     c2.dispose();
     const c3 = createWakeLockController({ navigator: null, document: null });
     expect(() => { c3.setActive(true); c3.setActive(false); c3.dispose(); }).not.toThrow();
+  });
+
+  it("asks again when the browser lets the lock go on its own, while still active and visible", async () => {
+    const b = fakeBrowser();
+    const c = createWakeLockController({ navigator: b.navigator, document: b.document });
+    c.setActive(true);
+    await tick();
+    expect(c.held).toBe(true);
+    b.sentinels[0]!.lose();
+    expect(c.held).toBe(false);
+    await tick();
+    expect(b.requests).toEqual(["screen", "screen"]);
+    expect(c.held).toBe(true);
+    // Lost while hidden: wait for the page, as a hide would.
+    b.document.hidden = true;
+    b.sentinels[1]!.lose();
+    await tick();
+    expect(b.requests).toHaveLength(2);
+    b.setHidden(false);
+    await tick();
+    expect(b.requests).toHaveLength(3);
+    // Lost after we stopped wanting it: nothing.
+    c.setActive(false);
+    b.sentinels[2]!.lose();
+    await tick();
+    expect(b.requests).toHaveLength(3);
+    c.dispose();
   });
 
   it("releases a lock that arrives after it was turned off", async () => {
