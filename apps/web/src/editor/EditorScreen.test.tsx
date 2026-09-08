@@ -293,7 +293,7 @@ describe("the rest of the screen", () => {
     expect(screen.queryByRole("button", { name: /^Hi-hat, bar 2, beat/ })).toBeNull();
     // The tempo is in the dock now, and Delete chart is not.
     const dock = document.querySelector<HTMLElement>(".editor__dock")!;
-    expect(within(dock).getByRole("button", { name: "Faster by 5 bpm" })).toBeTruthy();
+    expect(within(dock).getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" })).toBeTruthy();
     expect(within(dock).queryByRole("button", { name: "Delete chart" })).toBeNull();
   });
 
@@ -342,9 +342,9 @@ describe("the rest of the screen", () => {
   it("steps the tempo without a dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);
-    fireEvent.click(screen.getByRole("button", { name: "Faster by 5 bpm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(stored()!.chart.tempo?.bpm).toBe(85);
+    expect(stored()!.chart.tempo?.bpm).toBe(81);
   });
 
   it("switches one bar to sixteenths, which is where the e and the a appear", () => {

@@ -28,5 +28,6 @@ export function toSvg(shapes: Shapes, width: number, height: number, opts: SvgOp
     fontSerif: opts.fontSerif ?? "Georgia, 'Times New Roman', serif",
   };
   const bg = o.paper ? `<rect width="100%" height="100%" fill="${o.paper}"/>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${bg}${shapes.map((s) => shapeToSvg(s, o)).join("")}</svg>`;
+  // Lining figures: the serif's digits are old-style by default, and a tempo of 80 read as 8o at arm's length.
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="font-variant-numeric:lining-nums">${bg}${shapes.map((s) => shapeToSvg(s, o)).join("")}</svg>`;
 }

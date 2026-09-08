@@ -1,3 +1,4 @@
+import { useHoldStep } from "../dock/holdStep";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
 import { tempoMarkOf } from "barline-engrave";
@@ -96,7 +97,7 @@ function withNotes(meta: GridMeta, notes: string): GridMeta {
 /** Which cell's marks menu is open. */
 interface OpenCell { bar: number; row: RowId; slot: number }
 
-const TEMPO_STEP = 5;
+// The tempo buttons move by 1 on a tap and by 5 at a time while held (dock/holdStep.ts), as on the chart screen.
 const TEMPO_MIN = 30;
 const TEMPO_MAX = 300;
 
@@ -196,6 +197,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const onGrid = useCallback((next: Grid, run?: string) => apply({ grid: next, meta: doc.meta }, run), [apply, doc.meta]);
   const onMeta = useCallback((next: GridMeta, run?: string) => apply({ grid: doc.grid, meta: next }, run), [apply, doc.grid]);
 
+  const slower = useHoldStep((by) => stepTempo(by), -1);
+  const faster = useHoldStep((by) => stepTempo(by), 1);
   const stepTempo = (by: number) => {
     const bpm = Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, (doc.meta.tempo?.bpm ?? 80) + by));
     onMeta({ ...doc.meta, tempo: { ...(doc.meta.tempo ?? {}), bpm } });
@@ -404,9 +407,9 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
             <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
             {/* The tempo lives here, where the chart screen has it, so bar 8 is never four thousand pixels from it. Delete chart is in the menu: a thumb aiming for Play never passes over it. */}
             <div className="editor__tempo" role="group" aria-label="Tempo">
-              <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
+              <button type="button" className="editor__step" aria-label="Slower by 1 bpm, hold for 5 at a time" {...slower}>-</button>
               <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
-              <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
+              <button type="button" className="editor__step" aria-label="Faster by 1 bpm, hold for 5 at a time" {...faster}>+</button>
             </div>
             <button type="button" className="editor__play" aria-label={transport.state.playing ? "Stop" : "Play"} onClick={transport.toggle}>
               {transport.state.playing ? <StopIcon /> : <PlayIcon />}
