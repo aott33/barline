@@ -1,0 +1,108 @@
+# Barline changelog
+
+What changed for a drummer, release by release. Newest first. This is the record
+a bug report is checked against: the menu footer in the app names the version a
+phone is running, and every version here says what it added, changed and fixed.
+
+How it works:
+
+- Every merged change adds a line under **Unreleased**, in plain words, under
+  Added, Changed or Fixed. The dated, id-keyed log at the foot of
+  `docs/backlog.md` is the working history and stays as it is; this file is the
+  release record and never names a backlog id.
+- A release is one commit that moves the Unreleased lines under a new heading
+  with the version and the date, and sets the same version in
+  `apps/web/package.json` (the menu footer reads it). Merging it to main tags the
+  merge `v<version>` and publishes a GitHub release with that section as its
+  notes (`.github/workflows/release.yml`); a version with no heading here fails
+  that job rather than shipping a bare tag.
+- Numbers: 1.0.x is a fix or a small improvement to 1.0; 1.1 is the next named
+  release from `docs/releases.md`, Practice that counts. Early access, everything
+  before 1.0, carries no number by decision.
+
+## Unreleased
+
+Nothing yet.
+
+## 1.0.0, 8 September 2026
+
+The release where the lesson loop closes: a teacher writes a chart at the lesson,
+names it, says what to do with it and sends one link, and the student opens it on
+their phone with the tempo and the loop already set, with no account and no signal.
+
+### Added
+
+- Write a beat on your phone: eighths and sixteenths, 4/4, 3/4, 6/8 and 12/8,
+  repeat marks, the hands on up stems and the feet on their own, ghost notes,
+  flams, cross-stick and which hand plays, and any catalogue beat as the start of
+  your own with Edit a copy.
+- A name for a chart, asked once on the first save, and a line under the title
+  that says whether it is saved.
+- A line from your teacher on a chart, headed How to practice this, in the editor
+  and on the chart screen.
+- Send a chart with one link. It carries the tempo and the loop; the student
+  opens it with no account, taps Keep, and has it in their own charts.
+- Every chart you write says where it is saved: on this device only, saving to
+  your account, or in your account.
+- Once you have opened Barline, it opens again with no signal, and the counting
+  voice still counts.
+- Help me choose: three questions and a short list to practice.
+- Twenty-two new catalogue charts, reviewed by a drum teacher: the money beat as
+  its own chart at level 1, an eight bar phrase with fills in bars 4 and 8, snare
+  fills, a fill around the kit, pad studies, a hi-hat foot groove and more. 47
+  charts at five levels.
+- Beginner charts open with the counts and the drum names showing.
+- The metronome and the count-in land on the beat in 6/8 and 12/8, four clicks a
+  bar rather than twelve.
+- Every library row says its level in a word, and a by-level list reads from
+  either end: Easiest first or Hardest first.
+- A header above the library list says which list it is and how many charts it
+  holds.
+- A public page, What we are building, reached from the menu and the landing
+  page, with a tick on everything that is in the app now.
+- The menu on the landing page too, so a first visit has the same way around as
+  every other screen.
+
+### Changed
+
+- One dock on the chart screen, with Back, Favourite, History, Key and Rewind
+  behind the handle. The practice sheet closes on a pull down, a tap outside it,
+  the handle or Escape.
+- The editor opens one bar at a time with the preview following it, the tempo in
+  the dock, repeats as one line, and Delete chart in the menu.
+- The library is one list with one row of controls: search and New chart on one
+  row, then Catalogue, Mine, Favourites, Practicing and the kinds as chips. The
+  conventions sheet is out of the library.
+- The teacher's buttons sit under the notation, so the first system comes up the
+  phone first.
+- What free means, in writing: you pay to write, reading is free, and everyone
+  who signs in during early access keeps everything Barline does today.
+- Practice, not practise, everywhere.
+
+### Fixed
+
+- A share link of a few thousand empty bars no longer hangs the phone that opens
+  it: a chart is bounded at 200 bars and 64 events in a voice, with caps on its
+  title, notes and bar labels.
+- A pull at the top of the practice sheet no longer reloads the page.
+- A chart that stops validating does not vanish in silence; the library says how
+  many charts it could not read.
+- A sign-in link opens the app even when the account service is slow.
+- A write the account will never accept is dropped and reported once, not retried
+  forever behind a waiting state.
+- A chart service outage no longer holds back settings, favourites and practice
+  history.
+- Asking for a second sign-in code straight after the first says to wait a
+  moment rather than blaming the email address.
+- A rest in the feet's voice no longer sits on the hi-hat foot's line.
+
+## Early access, to 6 September 2026
+
+No version number, by decision. What was live before 1.0: proper drum notation on
+a phone, with the counts and the drum names; loop any bar, slow it down and hear
+the counts out loud; a catalogue of charts at five levels, favourites and a
+practice history per chart; sign in with an emailed code and have your loops,
+tempos, favourites and practice days follow you to your other devices; the first
+cut of the editor and My charts; the landing page, the app bar and the menu; and
+the first security review, which bound a sign-in link to the device that asked
+for it.

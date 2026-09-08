@@ -280,12 +280,13 @@ proper drum notation on a phone.", "Write your own beat on your phone, and name 
 when you save it.", "Sign in and your practice follows you to your other devices."),
 under the release name Early access.
 
-One thing proposed here was not built: a line in the menu footer reading "Early
-access, updated 7 September 2026", so a student reporting a problem could say which
-app they have. The menu footer carries the pricing line instead ("Free while Barline
-is in early access. Nothing is stored on our servers unless you sign in."), and the
-only date in the app is the roadmap page's Last updated stamp. Still worth doing,
-and still not filed as a story.
+One thing proposed here was built later, on 8 September with the release record:
+the menu footer carries the version a phone is running ("Barline 1.0.0", read from
+`apps/web/package.json`), so a student reporting a problem can say which app they
+have. `CHANGELOG.md` at the root is the release record, newest first, in a drummer's
+words, and says how a version is cut: 1.0.x for a fix to 1.0, 1.1 for the next
+named release here. The only date in the app is still the roadmap page's Last
+updated stamp.
 
 ---
 

@@ -855,6 +855,7 @@ input { font: inherit; color: inherit; }
 }
 /* Under the dock, over everything else: a tap anywhere outside the open sheet closes it. Transparent on purpose. */
 .dock__scrim { position: fixed; inset: 0; z-index: 29; background: transparent; }
+.menu__version { margin-top: 6px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .dock__sheet-inner {
   display: grid;
   align-items: start;
