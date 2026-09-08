@@ -36,6 +36,7 @@ const ROUND_TRIP = [
   "2-half-time-snare-on-3",
   "2-kick-doubles-groove",
   "2-open-hihat-and-of-4",
+  "4-linear-funk",
 ];
 
 /** A catalogue chart by the slug of its file, which is the tail of its title-free id in the library. */
@@ -310,6 +311,42 @@ describe("the note value rule", () => {
   it("writes a sixteenth or an eighth from the +, and never past the beat", () => {
     expect(shorthand(chartFromGrid(bar("1/16", { kick: [2] }), META))).toEqual(["1/8 rest", "1/8 kick", "1/4 rest", "1/4 rest", "1/4 rest"]);
     expect(shorthand(chartFromGrid(bar("1/16", { kick: [2, 3] }), META))).toEqual(["1/8 rest", "1/16 kick", "1/16 kick", "1/4 rest", "1/4 rest", "1/4 rest"]);
+  });
+
+  it("keeps a voice the chart wrote at one uniform value uniform", () => {
+    // A linear groove: every attack one short stroke, and the reader follows an
+    // unbroken line of sixteenths between the limbs. Filling to the next note
+    // would give four identical strokes four different values.
+    const chart = bySlug("4-linear-funk");
+    const read = gridFromChart(chart);
+    if (!read.ok) throw new Error(read.message);
+    expect(read.grid.bars.map((b) => b.uniform)).toEqual([["up", "down"], ["up", "down"]]);
+    const feet = (chartFromGrid(read.grid, read.meta).bars[0]!.voices[1]!.events as Event[])
+      .map((e) => e.dur + (e.dots ? "." : "") + (e.rest ? " rest" : " kick"));
+    expect(feet).toEqual([
+      "1/16 kick", "1/16 rest", "1/8 rest", "1/8 rest",
+      "1/16 kick", "1/16 rest", "1/8 rest",
+      "1/16 kick", "1/16 rest", "1/16 rest",
+      "1/16 kick", "1/8 rest",
+    ]);
+  });
+
+  it("forgets the recorded spelling when the bar's unit changes", () => {
+    const read = gridFromChart(bySlug("4-linear-funk"));
+    if (!read.ok) throw new Error(read.message);
+    // Written at sixteenths; at eighths that value means something else.
+    expect(setBarResolution(read.grid, 0, "1/8").bars[0]!.uniform).toBeUndefined();
+    expect(setBarResolution(read.grid, 0, "1/16").bars[0]!.uniform).toEqual(["up", "down"]);
+  });
+
+  it("does not pin a spelling on a chart that never chose one", () => {
+    // Recovered from what the author wrote, so a new chart falls back on the rule.
+    expect(newGrid().bars[0]!.uniform).toBeUndefined();
+    const read = gridFromChart(bySlug("3-bossa-cross-stick"));
+    if (!read.ok) throw new Error(read.message);
+    // The bossa's feet mix a dotted quarter with an eighth, so the flag stays off
+    // and the dotted quarter is written by the rule.
+    expect(read.grid.bars[0]!.uniform).toEqual(["up"]);
   });
 
   it("writes a dotted quarter from a beat to the and of the next one", () => {

@@ -34,6 +34,14 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoic
  * - On an eighth grid the same rule yields eighths, quarters and eighth or
  *   quarter rests only.
  *
+ * - The rule is the default, not the law. Where a voice was written at one
+ *   uniform value, the bar's own unit with no dots, that is what the author
+ *   chose and it is written back, not re-derived: a linear groove prints every
+ *   attack at the subdivision so the reader can follow one unbroken line
+ *   between the limbs. The catalogue is what a publisher would print, and the
+ *   editor reproduces it; the rule fills in only where there is nothing to
+ *   reproduce, which is every chart a drummer starts here.
+ *
  * A chart read in comes back out unchanged (`gridFromChart` then
  * `chartFromGrid` is the identity) for everything the editor can hold, which
  * `roundTrip` checks and the tests pin to the fixtures. Bar fields the editor
@@ -88,6 +96,25 @@ export interface GridBar {
    * chart's notes. A slot the drummer edits goes back to staff order.
    */
   order?: Record<number, RowId[]>;
+  /**
+   * Voices this bar wrote at one uniform value, the bar's own grid unit, with
+   * no dots. Written back that way instead of by the note value rule.
+   *
+   * A linear groove is the case. Every attack is one short stroke and the
+   * reader follows a single unbroken line of sixteenths as it passes between
+   * limbs, so a publisher prints every attack at the subdivision and fills the
+   * rest with rests. The fill-to-the-next-note rule would give four identical
+   * strokes four different values, and would write the same accented backbeat
+   * as a sixteenth on 2 and an eighth on 4 in one bar, for a reason the reader
+   * cannot see from the part.
+   *
+   * This is what the author wrote, recovered rather than re-derived, and it
+   * sits beside `order` and `extra` for the same reason those exist. The
+   * catalogue is what a publisher would print; the editor reproduces it and
+   * falls back on its own rule only where the author left nothing to
+   * reproduce, which is every new chart.
+   */
+  uniform?: Voice["stem"][];
 }
 
 /** The feet. In two-voice writing these are the down voice and nothing else is. */
@@ -429,6 +456,18 @@ export function gridFromChart(chart: Chart): GridResult {
     return { resolution, cells, ...(Object.keys(order).length ? { order } : {}) };
   });
 
+  read.forEach(({ resolution, bar }, index) => {
+    const unit = slotLength(resolution).toString();
+    const uniform = bar.voices
+      .filter((v) => {
+        const events = v.events as Event[];
+        const notes = events.filter((e) => !e.rest);
+        return notes.length > 0 && notes.every((e) => e.dur === unit && !e.dots);
+      })
+      .map((v) => v.stem);
+    if (uniform.length) bars[index]!.uniform = uniform;
+  });
+
   read.forEach(({ bar }, index) => {
     const grid = bars[index]!;
     if (bar.section !== undefined) grid.label = bar.section;
@@ -457,7 +496,7 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
 }
 
 /** Writes one bar's events: the notes by the rule above, then the rests that fill what is left. */
-function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false): Event[] {
+function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): Event[] {
   const unit = slotLength(bar.resolution);
   const length = barLength(ts);
   const slots = slotCount(ts, bar.resolution);
@@ -504,7 +543,7 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
     const pos = unit.mul(slot);
     rests(cursor, pos);
     const next = i + 1 < onsets.length ? unit.mul(onsets[i + 1]!) : length;
-    const end = noteEnd(ts, pos, next);
+    const end = uniform ? pos.add(unit) : noteEnd(ts, pos, next);
     const span = end.sub(pos);
     const w = exactWritten(span) ?? largestWithin(span);
     if (!w) return;
@@ -515,6 +554,8 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
   return events;
 }
 
+const isUniform = (bar: GridBar, stem: Voice["stem"]): boolean => bar.uniform?.includes(stem) ?? false;
+
 /** The grid as a chart the engraver can draw and the transport can play. Every chart this makes passes `validateChart`. */
 export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
   const ts = meta.timeSignature ?? { num: 4, den: 4 };
@@ -524,10 +565,10 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
     // catalogue already writes it this way, and it keeps a round trip comparable.
     const voices: Voice[] = grid.voicing === "hands-feet"
       ? [
-          { stem: "up", events: eventsOf(bar, grid.rows.filter((r) => !isFootRow(r)), barTs, meta) },
-          { stem: "down", events: eventsOf(bar, grid.rows.filter(isFootRow), barTs, meta, true) },
+          { stem: "up", events: eventsOf(bar, grid.rows.filter((r) => !isFootRow(r)), barTs, meta, false, isUniform(bar, "up")) },
+          { stem: "down", events: eventsOf(bar, grid.rows.filter(isFootRow), barTs, meta, true, isUniform(bar, "down")) },
         ]
-      : [{ stem: "up", events: eventsOf(bar, grid.rows, barTs, meta) }];
+      : [{ stem: "up", events: eventsOf(bar, grid.rows, barTs, meta, false, isUniform(bar, "up")) }];
     return bar.label === undefined
       ? { ...(bar.extra ?? {}), voices }
       : { ...(bar.extra ?? {}), section: bar.label, voices };
@@ -664,7 +705,10 @@ export function setBarResolution(grid: Grid, index: number, resolution: Resoluti
       if (widen) order[at * 2] = rows;
       else if (at % 2 === 0) order[at / 2] = rows;
     }
-    return withOrder({ ...bar, resolution, cells }, order);
+    // The recorded spelling was about the old unit, so it does not survive a change
+    // of unit: writing every note at the new one is not what the author chose.
+    const { uniform: _drop, ...rest } = bar;
+    return withOrder({ ...rest, resolution, cells }, order);
   });
 }
 

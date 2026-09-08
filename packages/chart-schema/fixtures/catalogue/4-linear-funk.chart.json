@@ -143,7 +143,7 @@
               ]
             },
             {
-              "dur": "1/8",
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "snare",
@@ -152,6 +152,10 @@
                   ]
                 }
               ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/16",
@@ -175,8 +179,7 @@
           "stem": "down",
           "events": [
             {
-              "dur": "1/4",
-              "dots": 1,
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "kick"
@@ -184,12 +187,8 @@
               ]
             },
             {
-              "dur": "1/8",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/8",
@@ -197,11 +196,35 @@
             },
             {
               "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/16",
@@ -323,7 +346,7 @@
               ]
             },
             {
-              "dur": "1/8",
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "snare",
@@ -332,6 +355,10 @@
                   ]
                 }
               ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/16",
@@ -358,8 +385,7 @@
           "stem": "down",
           "events": [
             {
-              "dur": "1/4",
-              "dots": 1,
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "kick"
@@ -367,12 +393,8 @@
               ]
             },
             {
-              "dur": "1/8",
-              "notes": [
-                {
-                  "drum": "kick"
-                }
-              ]
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/8",
@@ -380,11 +402,35 @@
             },
             {
               "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
             },
             {
               "dur": "1/16",
