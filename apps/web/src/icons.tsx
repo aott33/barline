@@ -68,6 +68,10 @@ export const HomeIcon = () => (
 export const SortIcon = () => (
   <svg {...base} width={16} height={16}><path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3" /></svg>
 );
+/** A speech bubble: report a problem, or an idea. */
+export const ReportIcon = () => (
+  <svg {...base}><path d="M4 5.5h16v10.5H9.5L5 20v-4H4z" /></svg>
+);
 /** A plus: start a new chart. */
 export const PlusIcon = () => (
   <svg {...base}><path d="M12 5v14M5 12h14" /></svg>

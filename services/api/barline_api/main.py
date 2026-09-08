@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from barline_api.chart.validate import schema_path, schema_validator, validate
 from barline_api.charts import router as charts_router
+from barline_api.feedback import router as feedback_router
 from barline_api.limits import BodySizeLimitMiddleware, cap_issues
 from barline_api.settings import describe, settings
 
@@ -60,6 +61,7 @@ app.add_middleware(
 app.add_middleware(BodySizeLimitMiddleware)
 
 app.include_router(charts_router)
+app.include_router(feedback_router)
 
 
 @app.get("/health")

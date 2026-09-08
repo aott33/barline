@@ -274,7 +274,7 @@ client. Open Barline writes the device record (`touchDevice`) so the next
 visit lands in the library, and `#/about` reaches the page from anywhere. On a
 phone that has not installed the app the page and the menu offer the home
 screen hint (`screens/HomeScreenHint.tsx`); Not now is remembered in the
-device record. `screens/Roadmap.tsx` is `#/roadmap`, the public roadmap built
+device record. `screens/ReportScreen.tsx` is `#/report`, Report a problem: one choice, one box, Send, posted to the API's feedback route with the facts `diagnostics.ts` kept (the screen before, the catalogue chart's title, the last error the crash screen caught) and filed as an issue in the repository; no account needed, and a hidden field a person never fills marks a bot. `screens/Roadmap.tsx` is `#/roadmap`, the public roadmap built
 from `docs/releases.md`: three buckets since 1.0 shipped (shipped, building,
 later; there was a next while 1.0 was being written), no dates, and the internal
 work kept off the page.

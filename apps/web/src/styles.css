@@ -672,6 +672,27 @@ input { font: inherit; color: inherit; }
 /* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
 
 .account { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+/* Report a problem: one choice, one box, Send. Shaped like the account screen. */
+.report { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.report__card { display: grid; gap: 14px; }
+.report__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.report__field { display: grid; gap: 6px; }
+.report__label { font-size: 14px; font-weight: 600; color: var(--accent); }
+.report__text {
+  width: 100%;
+  min-height: 140px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text);
+  font: 16px/1.5 var(--font-ui);
+  resize: vertical;
+}
+.report__text:focus { outline: none; border-color: var(--accent); }
+.report__note { margin: 0; font-size: 14px; color: var(--text-muted); }
+.report__error { margin: 0; font-size: 14px; color: var(--danger-text); }
+.report__done { margin: 0; font-size: 16px; }
 .account__card {
   display: grid;
   gap: 12px;

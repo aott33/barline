@@ -3,12 +3,14 @@ import type { Chart } from "@barline/chart-schema";
 import { CHARTS, findChart } from "./charts";
 import { isFirstVisit } from "./firstRun";
 import { readMyChart } from "./myCharts";
-import { LIBRARY_HREF, useRoute } from "./route";
+import { LIBRARY_HREF, REPORT_HREF, useRoute, type Route } from "./route";
 import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
 import { Finder } from "./screens/Finder";
 import { Landing } from "./screens/Landing";
 import { Roadmap } from "./screens/Roadmap";
+import { ReportScreen } from "./screens/ReportScreen";
+import { noteError, noteScreen } from "./diagnostics";
 import { SharedScreen } from "./screens/SharedScreen";
 import { ChartScreen } from "./screens/ChartScreen";
 import { EditorScreen } from "./editor/EditorScreen";
@@ -22,15 +24,17 @@ import { AppBar } from "./nav/AppBar";
  * line, and offers the library; the rest of the app is untouched. Keyed on the
  * route so the next screen gets a fresh start.
  */
-class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  // Kept for the report screen, so "Report this" carries what broke without the person retyping it.
+  componentDidCatch(error: unknown) { noteError(error); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <main className="screen empty">
         <p>This screen could not be shown. The chart may be one Barline cannot draw.</p>
-        <p><a className="btn btn--primary" href={LIBRARY_HREF}>Back to the library</a></p>
+        <p className="empty__actions"><a className="btn btn--primary" href={LIBRARY_HREF}>Back to the library</a><a className="btn" href={REPORT_HREF}>Report this</a></p>
       </main>
     );
   }
@@ -57,17 +61,31 @@ function Routed() {
   }, [settle]);
 
   const key = "id" in route ? `${route.screen}:${route.id}` : route.screen;
-  useEffect(() => { window.scrollTo(0, 0); }, [key, opened]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    // The screen a report is about is the one before the report screen, so that one is not noted.
+    if (route.screen !== "report") noteScreen(...describeRoute(route));
+  }, [key, opened]);
 
   if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "finder") return <Finder charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;
+  if (route.screen === "report") return <ReportScreen />;
   if (route.screen === "shared") return <SharedScreen payload={route.payload} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
   if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} onLeave={settle} />;
   return <Library charts={CHARTS} focus={route.focus} />;
+}
+
+/** A route in words for a report: the screen, and the chart by title when it is a catalogue one. A chart of your own is named as that, never by its contents. */
+export function describeRoute(route: Route): [string, string] {
+  if ("id" in route) {
+    const found = findChart(CHARTS, route.id);
+    return [route.screen, found ? found.title : "one of your own charts"];
+  }
+  return [route.screen === "library" && route.focus === "mine" ? "my charts" : route.screen, ""];
 }
 
 /**
