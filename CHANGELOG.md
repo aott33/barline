@@ -43,7 +43,7 @@ The unslop audit, Add to home screen on Android, and the counting voice on the b
   on Android, Share on an iPhone) instead of telling every phone to tap Share.
 - The counting voice lands on the beat. Every recorded count word carried a few
   hundredths of a second of room tone before the voice, so the spoken count
-  trailed the drum it named; the app now skips that lead when it plays a word.
+  trailed the drum it named. The recordings are trimmed.
 
 ## 1.0.2, 8 September 2026
 
