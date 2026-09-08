@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
-import { listMyCharts, newChartDocument, takeCopied } from "../myCharts";
+import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeCopied } from "../myCharts";
 import { applyRemoteFavourite, isFavourite } from "../settings";
 import { ChartScreen } from "./ChartScreen";
 
@@ -191,7 +191,38 @@ describe("ChartScreen copying", () => {
     cleanup();
     render(<ChartScreen chart={newChartDocument("n2", "Mine")} mine />);
     expect(screen.queryByRole("button", { name: "Edit a copy" })).toBeNull();
-    expect(screen.getByText("Edit this chart")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Edit" })).toBeTruthy();
+  });
+
+  it("puts Delete in the row with Edit and Send on your own chart, asks first, and Keep leaves the chart alone", () => {
+    const ID = "11111111-0000-0000-0000-000000000002";
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
+    const row = document.querySelector<HTMLElement>(".title-block__own")!;
+    expect(within(row).getAllByRole("button").map((b) => b.textContent).concat(within(row).getAllByRole("link").map((a) => a.textContent))).toEqual(["Send", "Delete", "Edit"]);
+    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    // The question takes the row's place: nothing covers the screen, and a mis-tap costs one tap.
+    expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(screen.getByRole("link", { name: "Edit" })).toBeTruthy();
+    expect(readMyChartRecord(localStorage, ID)!.deletedAt).toBeNull();
+    // A catalogue chart has no Delete.
+    cleanup();
+    render(<ChartScreen chart={editable} />);
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  it("deletes the soft way and goes to My charts", () => {
+    const ID = "11111111-0000-0000-0000-000000000003";
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(document.querySelector<HTMLElement>(".chart-actions__confirm")!).getByRole("button", { name: "Delete" }));
+    // The row is kept with deletedAt set, so the deletion reaches the account like any other write.
+    expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
+    expect(listMyCharts(localStorage)).toEqual([]);
+    expect(location.hash).toBe("#/my-charts");
   });
 
   it("copies the chart into My charts under its own title and opens the editor on it", () => {

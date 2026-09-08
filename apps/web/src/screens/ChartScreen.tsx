@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
-import { copyMyChart } from "../myCharts";
+import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, editHref, practiceHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, practiceHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -47,6 +47,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const [notesOpen, setNotesOpen] = useState(beginner);
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
   const [prefs, setPrefs] = useState<GlobalSettings>(() => loadGlobalSettings(storage));
+  /** Delete asked and not yet answered: the row's three buttons give way to the question and Delete or Keep. */
+  const [confirming, setConfirming] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>("none");
   const lastLoop = useRef<LoopRange | null>(settings.loop);
@@ -75,6 +77,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
    * fallback, and the link itself is shown when neither is allowed, so the
    * teacher is never left with nothing to send.
    */
+  /** Soft delete, as the editor did: the chart leaves every list, the deletion travels to the account, and the screen goes to My charts. */
+  const remove = () => {
+    deleteMyChart(storage, chart.id);
+    location.hash = MY_CHARTS_HREF.slice(1);
+  };
+
   const share = async () => {
     const link = `${location.origin}${location.pathname}${sharedHref(await encodeShare({ chart, bpm: settings.bpm, loop: settings.loop ?? undefined }))}`;
     const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
@@ -271,11 +279,23 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           height of a button row. A chart the editor cannot hold says so in the button's place. */}
       {(mine || editable) && (
         <section className="chart-actions" aria-label="Chart actions">
-          {mine && (
+          {mine && !confirming && (
             <span className="title-block__own">
-              <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>
-              <button type="button" className="btn title-block__share" onClick={() => void share()}>Send this chart</button>
+              {/* Three in a row, so three short words: the full phrases were two lines each on a phone. */}
+              <a className="btn title-block__edit" href={editHref(chart.id)}>Edit</a>
+              <button type="button" className="btn title-block__share" onClick={() => void share()}>Send</button>
+              <button type="button" className="btn btn--danger title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
             </span>
+          )}
+          {mine && confirming && (
+            <div className="chart-actions__confirm" role="group" aria-label="Delete this chart">
+              {/* The same question the editor asked, in the row's own place: nothing covers the screen and a mis-tap costs one tap. */}
+              <p className="chart-actions__ask">Delete {chart.title}? It goes from this device and from every device you are signed in on.</p>
+              <span className="title-block__own">
+                <button type="button" className="btn btn--danger" onClick={remove}>Delete</button>
+                <button type="button" className="btn" onClick={() => setConfirming(false)}>Keep</button>
+              </span>
+            </div>
           )}
           {editable?.ok && (
             <span className="title-block__own">

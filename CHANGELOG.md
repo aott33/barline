@@ -24,7 +24,13 @@ How it works:
 
 ## 1.0.8, 8 September 2026
 
-Help me choose fits the phone.
+Help me choose fits the phone, and Delete where you can find it.
+
+### Changed
+
+- Delete is on the chart screen, in the row under your own chart, instead of
+  behind the editor's menu. It still asks first. The row reads Edit, Send,
+  Delete: three short words, since three long ones did not fit a phone.
 
 ### Fixed
 

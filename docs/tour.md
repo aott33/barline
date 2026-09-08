@@ -104,11 +104,11 @@ To try it, open `#/find`, answer the first question and watch the count change w
 
 Open `apps/web/src/share.ts` and `apps/web/src/screens/SharedScreen.tsx`. The chart travels compressed in the URL fragment, `#/s/<payload>` in `route.ts`: deflate-raw, base64url, a version character. Nothing is fetched and nothing is stored, because a fragment never reaches a server. A link is input from anyone, so read the two caps at the top and notice the document goes through the same validator that guards localStorage.
 
-To try it, press Send this chart on one of your own, paste the link into a private window, and see it open signed out at the tempo and loop it was sent with. Keep this chart puts it in My charts on that device.
+To try it, press Send on one of your own, paste the link into a private window, and see it open signed out at the tempo and loop it was sent with. Keep this chart puts it in My charts on that device.
 
 Open `apps/web/src/myCharts.ts`: `barline.charts.v1`, one record per chart, the same `PrivateChartRecord` the sync layer moves, validated on read through the nine rules, deletion soft with `deletedAt` so it syncs like any other write.
 
-To try it, save a chart, find the key in Local Storage, delete the chart from the editor's menu (Delete chart, which asks in the dock first) and see the row stay with `deletedAt` set.
+To try it, save a chart, find the key in Local Storage, delete the chart from the chart screen (Delete, in the row with Edit and Send, which asks first) and see the row stay with `deletedAt` set.
 
 Open `apps/web/src/screens/Roadmap.tsx` and `Landing.tsx`. Both are pages about the app rather than screens of it. The roadmap is built from `docs/releases.md` with no dates on purpose (the comment at the top says why); the landing hero is bar 1 of the teacher's sheet through the same engraver, and its copy is snapshot tested.
 

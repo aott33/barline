@@ -84,42 +84,6 @@ describe("the six-tap path", () => {
   });
 });
 
-describe("deleting a chart", () => {
-  /**
-   * The library's rows are the catalogue's rows now, a heart and a chevron, so
-   * deleting lives here beside Save. It asks in the dock itself, so nothing
-   * covers the screen on a phone and a mis-tap costs one tap.
-   */
-  it("asks first, and Keep leaves the chart alone", () => {
-    createMyChart(localStorage, () => 1000, () => ID);
-    render(<EditorScreen chart={stored()!.chart} mine />);
-    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
-    expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
-    expect(stored()).not.toBeNull();
-    // Nothing was edited in this test, so the chart matches the store and the button says so.
-    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
-  });
-
-  it("deletes the soft way and goes back to the library", () => {
-    createMyChart(localStorage, () => 1000, () => ID);
-    render(<EditorScreen chart={stored()!.chart} mine />);
-    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    expect(stored()).toBeNull();
-    // The row is kept with deletedAt set, so the deletion reaches the account like any other write.
-    expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
-    expect(location.hash).toBe("#/");
-    cleanup();
-    // Nothing of the drummer's own is left, so Mine says so.
-    render(<Library charts={CHARTS} />);
-    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
-    expect(document.querySelector(".empty")!.textContent).toContain("Nothing here yet");
-  });
-});
-
 describe("undo and redo", () => {
   it("takes a tap back and puts it forward again", () => {
     render(<EditorScreen chart={own()} mine />);

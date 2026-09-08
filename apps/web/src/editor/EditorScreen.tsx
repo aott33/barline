@@ -4,7 +4,7 @@ import type { Articulation, Chart } from "@barline/chart-schema";
 import { tempoMarkOf } from "barline-engrave";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { tempoGlyph } from "../charts";
-import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
+import { MY_CHARTS_CAP, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
 import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
@@ -142,7 +142,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const tag = useRef<string | null>(null);
   const [counts, setCounts] = useState(true);
   const [open, setOpen] = useState<OpenCell | null>(null);
-  const [confirming, setConfirming] = useState(false);
   /** The one bar whose grid is open (M3-72): a tap on a bar in the preview or on a collapsed bar's header opens it, and a new bar opens as it is added. */
   const [openBar, setOpenBar] = useState(0);
   const preview = useRef<HTMLElement>(null);
@@ -278,12 +277,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   /** What the header says about this device: a state that stays, rather than a word that fades. */
   const savedLine = asking ? (copied && !asked.current ? "Copied to My charts. Now give it a name." : "Saved. Now give it a name.") : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
-  /** Soft delete, as the row did: the chart leaves every list and the deletion travels to the account. */
-  const remove = () => {
-    deleteMyChart(safeStorage(), id);
-    location.hash = LIBRARY_HREF.slice(1);
-  };
-
   const onLongPress = (bar: number, row: RowId, slot: number) => {
     if (!doc.grid.bars[bar]?.cells[row]?.[slot]?.on) onGrid(toggleCell(doc.grid, bar, row, slot));
     setOpen({ bar, row, slot });
@@ -294,7 +287,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   return (
     <div className="screen editor">
-      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} actions={[{ label: "Delete chart", danger: true, onSelect: () => { setOpen(null); setConfirming(true); } }]} />
+      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
       <header className="editor__head">
         <input
           ref={titleField}
@@ -394,18 +387,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
       )}
 
-      <nav className={"editor__dock" + (confirming ? " editor__dock--confirm" : "")} data-dock aria-label="Editor controls">
-        {confirming ? (
-          <>
-            <p className="editor__confirm">Delete {savedTitle}? It goes from this device and from every device you are signed in on.</p>
-            <button type="button" className="btn btn--danger" onClick={remove}>Delete</button>
-            <button type="button" className="btn" onClick={() => setConfirming(false)}>Keep</button>
-          </>
-        ) : (
+      <nav className="editor__dock" data-dock aria-label="Editor controls">
+        {(
           <>
             <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(undo); }}>Undo</button>
             <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
-            {/* The tempo lives here, where the chart screen has it, so bar 8 is never four thousand pixels from it. Delete chart is in the menu: a thumb aiming for Play never passes over it. */}
+            {/* The tempo lives here, where the chart screen has it, so bar 8 is never four thousand pixels from it. Delete is on the chart screen, in the row with Edit and Send: a thumb aiming for Play never passes over it. */}
             <div className="editor__tempo" role="group" aria-label="Tempo">
               <button type="button" className="editor__step" aria-label="Slower by 1 bpm, hold for 5 at a time" {...slower}>-</button>
               <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
