@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.0.6, 8 September 2026
+
+The home screen icon, and one more line on the roadmap.
+
 ### Changed
 
 - What we are building lists, under 1.1, an update in one tap from the menu
