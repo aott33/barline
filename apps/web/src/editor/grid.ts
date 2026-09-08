@@ -725,7 +725,60 @@ export function addBar(grid: Grid, after: number): Grid {
 /** Removes a bar. The last bar stays: a chart with no bars is not a chart. */
 export function deleteBar(grid: Grid, index: number): Grid {
   if (grid.bars.length <= 1) return grid;
-  return { ...grid, bars: grid.bars.filter((_, i) => i !== index) };
+  const gone = grid.bars[index];
+  const bars = grid.bars.filter((_, i) => i !== index);
+  // A repeat that began on the deleted bar begins on the bar that takes its place, so a
+  // later "repeat to here" is never left without a start (rule 6). With no bar after it,
+  // the start had nothing to close and goes with the bar.
+  if (gone?.extra?.repeatStart && index < bars.length && !bars[index]!.extra?.repeatStart) {
+    bars[index] = withExtra(bars[index]!, { repeatStart: true });
+  }
+  return { ...grid, bars };
+}
+
+// ---- Repeats -------------------------------------------------------------
+
+/** The most times a repeated passage plays, on the drum-coach's ruling; the format's floor is 2. */
+export const REPEAT_MIN = 2;
+export const REPEAT_MAX = 8;
+
+/** A bar with some of its extra fields set, or dropped where the value is undefined; an empty extra is no extra. */
+function withExtra(bar: GridBar, changes: Partial<BarExtra>): GridBar {
+  const extra: Record<string, unknown> = { ...(bar.extra ?? {}) };
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === undefined) delete extra[key];
+    else extra[key] = value;
+  }
+  const { extra: _dropped, ...rest } = bar;
+  return Object.keys(extra).length ? { ...rest, extra: extra as BarExtra } : rest;
+}
+
+/**
+ * The two repeat marks a teacher writes (M3-5, the drum-coach's ruling): "repeat
+ * from here" on one bar and "repeat to here, played N times" on a later one. The
+ * format's `repeatEnd` is the total count and 2 prints as dots alone, which is
+ * what a teacher inks around a two-bar beat; a number appears above 2. Endings
+ * are not offered: "three times then the fill" is written out as four bars.
+ */
+export function setRepeatStart(grid: Grid, index: number, on: boolean): Grid {
+  return mapBar(grid, index, (bar) => withExtra(bar, { repeatStart: on ? true : undefined }));
+}
+
+/**
+ * "Repeat to here", `count` times, or off with null. A passage needs a start:
+ * when no start stands between the previous "repeat to here" and this bar, the
+ * start is written on the bar after that previous end, or on bar 1, so what is
+ * stored always says where the repeat begins (rule 6) and the teacher sees it.
+ */
+export function setRepeatEnd(grid: Grid, index: number, count: number | null): Grid {
+  if (count === null) return mapBar(grid, index, (bar) => withExtra(bar, { repeatEnd: undefined }));
+  const times = Math.min(REPEAT_MAX, Math.max(REPEAT_MIN, Math.round(count)));
+  let next = mapBar(grid, index, (bar) => withExtra(bar, { repeatEnd: times }));
+  let from = 0;
+  for (let i = index - 1; i >= 0; i--) if (next.bars[i]!.extra?.repeatEnd) { from = i + 1; break; }
+  const started = next.bars.slice(from, index + 1).some((bar) => bar.extra?.repeatStart);
+  if (!started) next = setRepeatStart(next, from, true);
+  return next;
 }
 
 /** Swaps the hi-hat row for the ride and back, across every bar: a beginner plays hats or ride, never both. */

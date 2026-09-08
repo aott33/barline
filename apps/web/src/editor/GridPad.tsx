@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import type { Grid, Resolution, RowId } from "./grid";
-import { hatRow, rowLabel } from "./grid";
+import { REPEAT_MAX, REPEAT_MIN, hatRow, rowLabel } from "./grid";
 
 /**
  * The pad a teacher taps: one block per bar, rows top to bottom in staff
@@ -39,12 +39,14 @@ export interface GridPadProps {
   onResolution(bar: number, resolution: Resolution): void;
   onAddBar(after: number): void;
   onDeleteBar(bar: number): void;
+  onRepeatStart(bar: number, on: boolean): void;
+  onRepeatEnd(bar: number, count: number | null): void;
   /** The cell whose marks menu is open, so it can be marked while the menu is up. */
   open: { bar: number; row: RowId; slot: number } | null;
   canAddBar: boolean;
 }
 
-export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, open, canAddBar }: GridPadProps) {
+export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, onRepeatStart, onRepeatEnd, open, canAddBar }: GridPadProps) {
   const hat = hatRow(grid);
   return (
     <div className="pad">
@@ -84,6 +86,33 @@ export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, on
             >
               Delete
             </button>
+          </div>
+          <div className="pad__repeats" role="group" aria-label={`Repeats for bar ${index + 1}`}>
+            <button
+              type="button"
+              className={"pad__repeat" + (bar.extra?.repeatStart ? " is-on" : "")}
+              aria-pressed={!!bar.extra?.repeatStart}
+              aria-label={`Repeat from bar ${index + 1}`}
+              onClick={() => onRepeatStart(index, !bar.extra?.repeatStart)}
+            >
+              Repeat from here
+            </button>
+            <button
+              type="button"
+              className={"pad__repeat" + (bar.extra?.repeatEnd ? " is-on" : "")}
+              aria-pressed={!!bar.extra?.repeatEnd}
+              aria-label={`Repeat to bar ${index + 1}`}
+              onClick={() => onRepeatEnd(index, bar.extra?.repeatEnd ? null : REPEAT_MIN)}
+            >
+              Repeat to here
+            </button>
+            {bar.extra?.repeatEnd && (
+              <span className="pad__times" role="group" aria-label={`Times bar ${index + 1} is played`}>
+                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} fewer times`} disabled={bar.extra.repeatEnd <= REPEAT_MIN} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! - 1)}>-</button>
+                <span aria-live="polite">Play {bar.extra.repeatEnd} times</span>
+                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} more times`} disabled={bar.extra.repeatEnd >= REPEAT_MAX} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! + 1)}>+</button>
+              </span>
+            )}
           </div>
           <div className="pad__scroll">
             <div className="pad__rows">

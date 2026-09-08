@@ -257,6 +257,24 @@ describe("the rest of the screen", () => {
     expect(screen.queryByText(/Now give it a name/)).toBeNull();
   });
 
+  it("writes a repeat around two bars from one tap, and the count from a stepper", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
+    expect((screen.getByRole("button", { name: "Repeat from bar 1" }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Play 2 times")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const chart = stored()!.chart;
+    expect(chart.bars[0]!.repeatStart).toBe(true);
+    expect(chart.bars[1]!.repeatEnd).toBe(4);
+    expect(validateChart(chart)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
+    expect(screen.queryByText(/Play \d times/)).toBeNull();
+  });
+
   it("renames the chart from the title, with no dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);

@@ -15,6 +15,9 @@ import {
   editorRows,
   setBarLabel,
   setBarResolution,
+  setRepeatEnd,
+  setRepeatStart,
+  deleteBar,
   setCellArt,
   swapHatRow,
   toggleCell,
@@ -487,6 +490,65 @@ describe("editing the grid", () => {
     grid = setCellArt(grid, 0, "snare", 2, "accent", true);
     grid = toggleCell(grid, 0, "snare", 2);
     expect(grid.bars[0]!.cells.snare![2]).toEqual({ on: false, art: [] });
+  });
+});
+
+describe("the repeat marks a teacher writes", () => {
+  /** Four bars of a plain grid. */
+  const four = () => addBar(addBar(addBar(newGrid(), 0), 1), 2);
+  const marks = (grid: Grid) => grid.bars.map((b) => `${b.extra?.repeatStart ? "|:" : ""}${b.extra?.repeatEnd ? `:|x${b.extra.repeatEnd}` : ""}`);
+
+  it("repeat to here with no start writes the start on bar 1, and stores the passage the format's way", () => {
+    const grid = setRepeatEnd(four(), 1, 2);
+    expect(marks(grid)).toEqual(["|:", ":|x2", "", ""]);
+    const chart = chartFromGrid(grid, META);
+    expect(chart.bars[0]!.repeatStart).toBe(true);
+    expect(chart.bars[1]!.repeatEnd).toBe(2);
+    expect(validateChart(chart)).toEqual([]);
+    expect(roundTrip(chart)).toMatchObject({ ok: true, same: true });
+  });
+
+  it("a second passage starts after the first one ends, not on bar 1", () => {
+    const grid = setRepeatEnd(setRepeatEnd(four(), 1, 2), 3, 4);
+    expect(marks(grid)).toEqual(["|:", ":|x2", "|:", ":|x4"]);
+    expect(validateChart(chartFromGrid(grid, META))).toEqual([]);
+  });
+
+  it("a start the teacher placed is kept rather than moved", () => {
+    const grid = setRepeatEnd(setRepeatStart(four(), 2, true), 3, 3);
+    expect(marks(grid)).toEqual(["", "", "|:", ":|x3"]);
+  });
+
+  it("a one-bar repeat carries both marks on the bar", () => {
+    const grid = setRepeatEnd(setRepeatStart(four(), 2, true), 2, 4);
+    expect(marks(grid)).toEqual(["", "", "|::|x4", ""]);
+    expect(validateChart(chartFromGrid(grid, META))).toEqual([]);
+  });
+
+  it("keeps the count between 2 and 8, and taking the end off leaves the start where it was", () => {
+    expect(marks(setRepeatEnd(four(), 1, 1))).toEqual(["|:", ":|x2", "", ""]);
+    expect(marks(setRepeatEnd(four(), 1, 20))).toEqual(["|:", ":|x8", "", ""]);
+    const off = setRepeatEnd(setRepeatEnd(four(), 1, 2), 1, null);
+    expect(marks(off)).toEqual(["|:", "", "", ""]);
+    expect(off.bars[1]!.extra).toBeUndefined();
+  });
+
+  it("deleting the bar a repeat starts on moves the start to the bar that takes its place", () => {
+    const grid = deleteBar(setRepeatEnd(setRepeatStart(four(), 1, true), 3, 2), 1);
+    expect(marks(grid)).toEqual(["", "|:", ":|x2"]);
+    expect(validateChart(chartFromGrid(grid, META))).toEqual([]);
+  });
+
+  it("deleting the last bar with a start on it drops the start with the bar", () => {
+    const grid = deleteBar(setRepeatStart(four(), 3, true), 3);
+    expect(marks(grid)).toEqual(["", "", ""]);
+  });
+
+  it("leaves a bar's other extra fields alone", () => {
+    const withText: Grid = { ...four(), bars: four().bars.map((b, i) => (i === 1 ? { ...b, extra: { text: "fill on 4", simile: true } } : b)) };
+    const grid = setRepeatEnd(setRepeatStart(withText, 1, true), 1, 2);
+    expect(grid.bars[1]!.extra).toEqual({ text: "fill on 4", simile: true, repeatStart: true, repeatEnd: 2 });
+    expect(setRepeatEnd(setRepeatStart(grid, 1, false), 1, null).bars[1]!.extra).toEqual({ text: "fill on 4", simile: true });
   });
 });
 

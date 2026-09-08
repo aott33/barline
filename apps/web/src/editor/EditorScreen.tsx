@@ -23,6 +23,8 @@ import {
   rowLabel,
   setBarLabel,
   setBarResolution,
+  setRepeatEnd,
+  setRepeatStart,
   STICKING,
   setCellArt,
   setVoicing,
@@ -315,6 +317,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         onResolution={(bar, res: Resolution) => { setOpen(null); onGrid(setBarResolution(doc.grid, bar, res)); }}
         onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after)); }}
         onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); }}
+        onRepeatStart={(bar, on) => { setOpen(null); onGrid(setRepeatStart(doc.grid, bar, on)); }}
+        onRepeatEnd={(bar, count) => { setOpen(null); onGrid(setRepeatEnd(doc.grid, bar, count)); }}
       />
 
       <section className="editor__notes">
