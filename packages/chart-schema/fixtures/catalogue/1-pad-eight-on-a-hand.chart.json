@@ -1,0 +1,367 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YGPAD8T0NAHAND1ST1CK00",
+  "title": "Eight on a hand, then alternating",
+  "subtitle": "Snare or practice pad only: eight strokes with the right, eight with the left, then right left",
+  "author": "Barline",
+  "tempo": {
+    "bpm": 60
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "feel": "straight",
+    "subdivision": "eighth",
+    "techniques": [
+      "single strokes"
+    ],
+    "difficulty": 1,
+    "kind": "rudiment",
+    "limbs": [
+      "RH",
+      "LH"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Barline"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 1 because it is eighth notes on one drum at 60 with nothing to coordinate: one hand at a time, then the two hands taking turns. This is the first homework a beginner is sent home with, and the only one in the catalogue that needs no kit; a practice pad, a pillow or a book on a table will do. Sticking is written under every note. Count 1 and 2 and 3 and 4 and out loud, one stroke per count, and play every note from the same height and at the same volume. Bar 1 is eight strokes with the right hand, bar 2 is eight with the left, and bars 3 and 4 alternate right left. Listen to the left hand: it will be quieter and less even than the right at first, and the job is to make bar 2 sound exactly like bar 1. In the alternating bars, if you can hear which hand is playing, one of them is too loud. Start each stroke from about six inches above the pad and let the stick come back up to the same height.",
+  "bars": [
+    {
+      "section": "Right hand",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Left hand",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Alternate",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
