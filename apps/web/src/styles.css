@@ -809,6 +809,7 @@ input { font: inherit; color: inherit; }
 
 /* Floating pill toolbar: bottom-left over the chart on phone, top row on desktop. */
 .title-block__edit { margin-top: 4px; }
+.title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
 .toolbar {
   position: fixed;

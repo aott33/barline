@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
-import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
 import { CHART_NOTES_MAX, CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
@@ -132,7 +132,17 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const [problem, setProblem] = useState<string | null>(null);
   /** Set once the chart has been asked to be named, so a second Save press never asks again. */
   const asked = useRef(false);
-  const [asking, setAsking] = useState(false);
+  /**
+   * A chart that was just copied from the catalogue opens asking for a name, the
+   * way a first save does, with the title selected so one tap replaces it: the
+   * coach's ruling is that the copy keeps the original's title rather than
+   * "Copy of", and the teacher renames it to what changed. Taken once, so a
+   * reload opens the chart as an ordinary saved one.
+   */
+  const [copied] = useState(() => takeCopied(id));
+  const [asking, setAsking] = useState(copied);
+  const titleField = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (copied) { titleField.current?.focus(); titleField.current?.select(); } }, [copied]);
   /** Spoken on a save press only, never as the clock ticks, so a screen reader hears the save and not the minutes passing. */
   const [announced, setAnnounced] = useState<string | null>(null);
   const frameSink: FrameSink = useRef(null);
@@ -221,7 +231,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const offerTwoVoices = useMemo(() => wantsTwoVoices(doc.grid), [doc.grid]);
 
   /** What the header says about this device: a state that stays, rather than a word that fades. */
-  const savedLine = asking ? "Saved. Now give it a name." : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
+  const savedLine = asking ? (copied && !asked.current ? "Copied to My charts. Now give it a name." : "Saved. Now give it a name.") : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
   /** Soft delete, as the row did: the chart leaves every list and the deletion travels to the account. */
   const remove = () => {
@@ -242,6 +252,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
       <header className="editor__head">
         <input
+          ref={titleField}
           className="editor__title"
           type="text"
           value={isAutoTitle(doc.meta.title) ? "" : doc.meta.title}

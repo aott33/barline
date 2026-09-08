@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
-import { createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
+import { copyMyChart, createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
 import { EditorScreen } from "./EditorScreen";
 
@@ -237,6 +237,24 @@ describe("the rest of the screen", () => {
     saveMyChart(localStorage, { id: ID, title: chart.title, chart, rightsSource: "original" }, () => 1000);
     render(<EditorScreen chart={stored()!.chart} mine />);
     expect((screen.getByRole("textbox", { name: "How to practice this" }) as HTMLTextAreaElement).value).toBe("Hi-hat first.");
+  });
+
+  it("opens a chart just copied from the catalogue asking for a name, with the title selected, and only once", () => {
+    const source = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    const record = copyMyChart(localStorage, source, () => 1000, () => ID)!;
+    render(<EditorScreen chart={record.chart} mine />);
+    expect(screen.getByText("Copied to My charts. Now give it a name.")).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: "Chart title" }) as HTMLInputElement;
+    expect(field.value).toBe(source.title);
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionEnd! - field.selectionStart!).toBe(source.title.length);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+    // Typing a name answers the nudge, and the second visit is an ordinary saved chart.
+    fireEvent.change(field, { target: { value: "Money beat, my version" } });
+    expect(screen.queryByText(/Now give it a name/)).toBeNull();
+    cleanup();
+    render(<EditorScreen chart={readMyChart(localStorage, ID)!.chart} mine />);
+    expect(screen.queryByText(/Now give it a name/)).toBeNull();
   });
 
   it("renames the chart from the title, with no dialogue", () => {
