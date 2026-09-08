@@ -8,11 +8,14 @@ const chart = () => newChartDocument(ID, "Lesson beat");
 
 describe("a chart in a link", () => {
   it("comes back the same, with the tempo and the loop it travelled with", async () => {
-    const payload = await encodeShare({ chart: chart(), bpm: 70, loop: { a: 1, b: 2 } });
+    const payload = await encodeShare({ chart: chart(), bpm: 70, loop: { a: 0, b: 0 } });
     const back = await decodeShare(payload);
     expect(back!.chart).toEqual(chart());
     expect(back!.bpm).toBe(70);
-    expect(back!.loop).toEqual({ a: 1, b: 2 });
+    expect(back!.loop).toEqual({ a: 0, b: 0 });
+    // A loop past the end of the chart it travels with is not a loop: the one-bar chart cannot loop bars 2 to 3.
+    const past = await decodeShare(await encodeShare({ chart: chart(), loop: { a: 1, b: 2 } }));
+    expect(past!.loop).toBeUndefined();
   });
 
   it("fits in a link a person can send", async () => {

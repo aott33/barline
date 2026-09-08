@@ -157,8 +157,9 @@ export async function decodeShare(payload: string): Promise<SharedChart | null> 
 
   const out: SharedChart = { chart: record.chart };
   if (typeof wire.t === "number" && Number.isFinite(wire.t) && wire.t >= 20 && wire.t <= 400) out.bpm = Math.round(wire.t);
+  // A loop past the end of its own chart is not a loop: "bars 50 to 60" on a two-bar chart said so on the arrival screen.
   const loop = validLoop(wire.l);
-  if (loop) out.loop = loop;
+  if (loop && loop.b < record.chart.bars.length) out.loop = loop;
   return out;
 }
 

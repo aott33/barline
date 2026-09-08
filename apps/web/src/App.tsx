@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { CHARTS, findChart } from "./charts";
 import { isFirstVisit } from "./firstRun";
@@ -16,7 +16,33 @@ import { PracticeScreen } from "./screens/PracticeScreen";
 import { Account } from "./screens/Account";
 import { AppBar } from "./nav/AppBar";
 
+/**
+ * A screen that throws is a blank page without this, and a chart that arrives
+ * by link is anonymous input. The boundary catches the throw, says so in one
+ * line, and offers the library; the rest of the app is untouched. Keyed on the
+ * route so the next screen gets a fresh start.
+ */
+class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="screen empty">
+        <p>This screen could not be shown. The chart may be one Barline cannot draw.</p>
+        <p><a className="btn btn--primary" href={LIBRARY_HREF}>Back to the library</a></p>
+      </main>
+    );
+  }
+}
+
 export function App() {
+  const route = useRoute();
+  const key = "id" in route ? `${route.screen}:${route.id}` : route.screen;
+  return <ScreenBoundary key={key}><Routed /></ScreenBoundary>;
+}
+
+function Routed() {
   const route = useRoute();
   const storage = useMemo(() => safeStorage(), []);
   // Open Barline was tapped on this page: `#/` is the library from now on, even where storage cannot remember it.
