@@ -36,6 +36,8 @@ export interface AccountState {
   sync: SyncStatus;
   /** When the last successful flush finished, milliseconds since the epoch, or null. */
   lastSyncedAt: number | null;
+  /** Whether the drummer's own charts go to the account: signed in on a build that has the API address. Absent means no (M3-21). */
+  chartSync?: boolean;
   /**
    * Set while an account has just signed in and has not yet said what to do
    * with the data saved here: keep it and upload it, or start fresh from the

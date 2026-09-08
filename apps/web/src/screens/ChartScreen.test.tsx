@@ -144,6 +144,12 @@ describe("ChartScreen teaching", () => {
     expect(notes.textContent!.length).toBeGreaterThan(100);
   });
 
+  it("says where one of the drummer's own charts lives in place of an author, signed out", () => {
+    render(<ChartScreen chart={newChartDocument("n0", "Lesson beat")} mine />);
+    expect(document.querySelector(".title-block__meta")!.textContent).toContain("On this device only");
+    expect(document.querySelector(".title-block__meta")!.textContent).not.toContain("Your chart");
+  });
+
   it("shows a teacher's line on one of the drummer's own charts under the same heading", () => {
     render(<ChartScreen chart={{ ...newChartDocument("n1", "Lesson beat"), notes: "Five minutes a day at 70." }} mine />);
     const notes = document.querySelector<HTMLElement>(".chart-notes")!;

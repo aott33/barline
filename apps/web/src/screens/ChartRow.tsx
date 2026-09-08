@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { chartMeta, libraryLine } from "../charts";
+import { CHART_HOME_LINE, type ChartHome } from "./chartHome";
 import { chartHref } from "../route";
 import { relativeTime } from "./syncLine";
 import { loadFavourites, safeStorage, subscribeSettings } from "../settings";
@@ -27,13 +28,13 @@ export function useFavourites(): Set<string> {
  * link and only toggles the favourite. It is a sibling of the link, never
  * inside it, so a tap on it cannot navigate.
  */
-export function ChartRow({ chart, favourite, savedAt }: { chart: Chart; favourite: boolean; savedAt?: number }) {
+export function ChartRow({ chart, favourite, savedAt, home }: { chart: Chart; favourite: boolean; savedAt?: number; home?: ChartHome }) {
   return (
     <li className="list__item">
       <a className="list__link" href={chartHref(chart.id)}>
         <span className="list__body">
           <span className="list__title">{chart.title}</span>
-          <ChartMetaLine chart={chart} savedAt={savedAt} />
+          <ChartMetaLine chart={chart} savedAt={savedAt} home={home} />
         </span>
       </a>
       <FavouriteButton chartId={chart.id} favourite={favourite} className="list__fav" />
@@ -48,8 +49,8 @@ export function ChartRow({ chart, favourite, savedAt }: { chart: Chart; favourit
  * leave that line reading only the tempo, so it reads how many bars, the
  * meter and the tempo instead. One list, one row, two kinds of chart.
  */
-export function ChartMetaLine({ chart, savedAt }: { chart: Chart; savedAt?: number }) {
-  const parts = chart.tags ? libraryLine(chart) : ownLine(chart, savedAt);
+export function ChartMetaLine({ chart, savedAt, home }: { chart: Chart; savedAt?: number; home?: ChartHome }) {
+  const parts = chart.tags ? libraryLine(chart) : ownLine(chart, savedAt, home);
   const difficulty = chart.tags?.difficulty;
   return (
     <span className="list__meta">
@@ -73,10 +74,12 @@ export function ChartMetaLine({ chart, savedAt }: { chart: Chart; savedAt?: numb
  * the editor now carries in the place a teacher goes looking for a chart a week
  * later (M3-57).
  */
-function ownLine(chart: Chart, savedAt?: number): string[] {
+function ownLine(chart: Chart, savedAt?: number, home?: ChartHome): string[] {
   const meta = chartMeta(chart);
   const parts = [`${meta.bars} ${meta.bars === 1 ? "bar" : "bars"}`, meta.ts, `${meta.tempoGlyph} ${meta.bpm}`];
   if (savedAt !== undefined) parts.push(`saved ${relativeTime(savedAt, Date.now())}`);
+  // Where the chart lives, said on the row: a chart on one phone only says so (M3-21).
+  if (home) parts.push(CHART_HOME_LINE[home]);
   return parts;
 }
 

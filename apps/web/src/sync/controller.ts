@@ -211,7 +211,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     const asks = remembered === null ? hasAccountData() : remembered !== user.id;
     const handover = asks ? { previousAccountId: remembered } : null;
     if (!handover) writeDeviceAccount(storage, user.id);
-    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover });
+    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover, chartSync: data.chartSyncEnabled() });
     if (!handover) void flush();
   }
 
@@ -223,7 +223,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     attempt = 0;
     reconciled = false;
     forgetCursor(state.user?.id);
-    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null });
+    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null, chartSync: false });
   }
 
   /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites, practice or charts of its own. */

@@ -18,6 +18,8 @@ import { CalendarIcon, ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } f
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
+import { useAccount } from "../sync/useAccount";
+import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
 
 type Sheet = "none" | "settings" | "help";
@@ -36,6 +38,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
+  const [account] = useAccount();
   /** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
   const beginner = (chart.tags?.difficulty ?? 9) <= 2;
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
@@ -221,7 +224,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
               chart instead. */}
           {subtitle && <p className="title-block__subtitle">{subtitle}</p>}
           <p className="title-block__meta">
-            <span>{mine ? "Your chart" : meta.author}</span>
+            <span>{mine ? CHART_HOME_LINE[chartHome(storage, account, chart.id)] : meta.author}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.bars} {meta.bars === 1 ? "bar" : "bars"}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>

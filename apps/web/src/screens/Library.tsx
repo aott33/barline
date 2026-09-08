@@ -10,6 +10,8 @@ import { ChevronRightIcon, PlusIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
+import { useAccount } from "../sync/useAccount";
+import { chartHome } from "./chartHome";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -91,6 +93,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // When each of the drummer's own charts last saved, for the row's meta line. A catalogue
   // chart is absent from this map and simply says nothing, which is the truth about it.
   const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
+  // Where each of the drummer's own charts lives; read on every render, since the account state moves with each flush.
+  const [account] = useAccount();
   const showingMine = kind === MINE_FILTER;
   const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
@@ -231,7 +235,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
-          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} />)}
+          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} home={savedAt.has(c.id) ? chartHome(safeStorage(), account, c.id) : undefined} />)}
         </ul>
       ) : noMine ? (
         <div className="empty">

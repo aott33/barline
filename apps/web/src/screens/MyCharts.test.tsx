@@ -240,6 +240,8 @@ describe("the library row says when your chart last saved", () => {
     write(ID, "Lesson beat", Date.now() - 60_000);
     render(<Library charts={CHARTS} focus="mine" />);
     expect(rows()[0]!.querySelector(".list__meta")!.textContent).toMatch(/saved /);
+    // Signed out, the row says the chart is on this phone and nowhere else (M3-21).
+    expect(rows()[0]!.querySelector(".list__meta")!.textContent).toContain("On this device only");
     cleanup();
     // A catalogue chart has no saved time to speak of, so it says nothing rather than guessing.
     render(<Library charts={CHARTS} />);
