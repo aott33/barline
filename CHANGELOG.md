@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.3, 8 September 2026
+
+The unslop audit, and Add to home screen on Android.
+
 ### Changed
 
 - The landing page's three points are plain text under the one sentence, not
