@@ -6,7 +6,7 @@ import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
-import { ChevronRightIcon, PlusIcon } from "../icons";
+import { ChevronRightIcon, PlusIcon, SortIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
@@ -203,32 +203,42 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </div>
       )}
       <div className="library__filters">
-        <div className="library__actions">
-          {/* The first run card is offering the same button 60px up, so this row keeps New chart alone under it. */}
-          {!firstRun && <FindLink />}
+        {/* Row A: the two ways to get to a chart share one row, search taking the width, because
+            searching is the every-visit action and writing a chart the rare one. The finder is not
+            here: it has the first run card, the three empty states and its row in the menu, and a
+            row it shared with New chart left New chart alone on a first run. The layout workshop of
+            8 September. */}
+        <div className="library__find">
+          {/* The Clear button lives inside the field's own 44px, so a typed search is one press to
+              undo and the block is no taller for it. It exists on the raw value rather than the
+              trimmed one: a query of only spaces filters nothing and still needs a way out. */}
+          <div className={query ? "library__search is-clearable" : "library__search"}>
+            <input ref={search} className="field" type="search" placeholder="Search name or feel" aria-label="Search charts"
+              value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
+            {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
+          </div>
           <button type="button" className="btn library__new" onClick={newChart}>
             <PlusIcon />
             <span>New chart</span>
           </button>
         </div>
         {note && <p className="library__note" role="alert">{note}</p>}
-        {/* The Clear button lives inside the field's own 44px, so a typed search is one press to
-            undo and the block is no taller for it. It exists on the raw value rather than the
-            trimmed one: a query of only spaces filters nothing and still needs a way out. */}
-        <div className={query ? "library__search is-clearable" : "library__search"}>
-          <input ref={search} className="field" type="search" placeholder="Search by name or feel" aria-label="Search charts"
-            value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
-          {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
-        </div>
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
-      {byLevel && shown.length > 1 && (
-        <div className="library__order">
-          <button type="button" className="library__order-btn" aria-label={`${levelOrder === "hardest" ? "Hardest" : "Easiest"} first. Change to ${levelOrder === "hardest" ? "easiest" : "hardest"} first`}
-            onClick={() => setLevelOrder((o) => (o === "hardest" ? "easiest" : "hardest"))}>
-            {levelOrder === "hardest" ? "Hardest first" : "Easiest first"}
-          </button>
+      {shown.length > 0 && (
+        /* The list's own header: which list this is and how long it is on the left, the same words
+           the announcement says, and the order flip on the right, so the flip has a row to sit in
+           and the space beside it carries a fact. Absent on an empty list, which says its own line. */
+        <div className="library__head">
+          <p className="library__count"><b>{listName}</b><span className="list__sep" aria-hidden="true"> · </span>{countLine(shown.length, query)}</p>
+          {byLevel && shown.length > 1 && (
+            <button type="button" className="library__order-btn" aria-label={`${levelOrder === "hardest" ? "Hardest" : "Easiest"} first. Change to ${levelOrder === "hardest" ? "easiest" : "hardest"} first`}
+              onClick={() => setLevelOrder((o) => (o === "hardest" ? "easiest" : "hardest"))}>
+              <SortIcon />
+              <span>{levelOrder === "hardest" ? "Hardest first" : "Easiest first"}</span>
+            </button>
+          )}
         </div>
       )}
       {showingMine && shown.length > 0 && unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
@@ -293,7 +303,19 @@ function listLine(name: string, query: string, count: number, order: string): st
   const q = query.trim();
   const subject = q ? `${name} matching ${q}` : name;
   if (count === 0) return `${subject}. No charts.`;
-  return `${subject}. ${count === 1 ? "1 chart" : `${count} charts`}, ${order}.`;
+  return `${subject}. ${countWords(count)}, ${order}.`;
+}
+
+/** "47 charts", "1 chart". The one count both the announcement and the list header say. */
+function countWords(count: number): string {
+  return count === 1 ? "1 chart" : `${count} charts`;
+}
+
+/** The header's count: the plain count, or with a search typed, how many match it, which is the feedback the field otherwise lacks. */
+export function countLine(count: number, query: string): string {
+  const words = countWords(count);
+  if (!query.trim()) return words;
+  return count === 1 ? `${words} matches` : `${words} match`;
 }
 
 /**
@@ -342,7 +364,7 @@ function Chip({ value, label, kind, onPick }: { value: string; label: string; ki
   return <button type="button" className="segmented__item" aria-pressed={kind === value} onClick={() => onPick(value)}>{label}</button>;
 }
 
-/** The way into the practice finder: the filter block, the first run card and both empty states. */
+/** The way into the practice finder: the first run card and the empty states. The menu carries its own row. */
 function FindLink() {
   return <a className="btn" href={FINDER_HREF}>Help me choose</a>;
 }

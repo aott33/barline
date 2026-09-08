@@ -33,7 +33,7 @@ const list = () => screen.getByRole("list");
 const rows = () => within(list()).getAllByRole("listitem");
 const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
-const newChart = () => within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" });
+const newChart = () => within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" });
 
 beforeEach(() => { fake.state = base; localStorage.clear(); location.hash = "#/"; });
 afterEach(cleanup);
@@ -156,17 +156,17 @@ describe("the Mine filter", () => {
 });
 
 describe("New chart", () => {
-  it("sits in the filter block beside Help me choose, so it is there whichever chip is pressed", () => {
+  it("sits in the filter block beside the search field, so it is there whichever chip is pressed", () => {
     write(ID, "Lesson beat", 1_000);
     localStorage.setItem("barline.lastchart.v1", JSON.stringify({ chartId: ID, updatedAt: 2_000 }));
     render(<Library charts={CHARTS} />);
-    const row = document.querySelector<HTMLElement>(".library__actions")!;
-    expect(within(row).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+    const row = document.querySelector<HTMLElement>(".library__find")!;
+    expect(within(row).getByRole("searchbox", { name: "Search charts" })).toBeTruthy();
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
-    // Help me choose is first: it is the more useful button for a beginner.
-    expect(row.firstElementChild!.textContent).toBe("Help me choose");
+    // Search is first and takes the width: it is the every-visit action, and New chart the rare one.
+    expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
     fireEvent.click(chip("Grooves"));
-    expect(within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" })).toBeTruthy();
+    expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
   });
 
   it("saves a valid one-bar chart and opens it in the editor", () => {

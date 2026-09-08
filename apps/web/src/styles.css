@@ -373,14 +373,14 @@ input { font: inherit; color: inherit; }
   font-size: 14px;
   line-height: 1.45;
 }
-/* Row A of the filter block: the two ways to start something, side by side, on screen whichever chip is pressed. */
-.library__actions { display: flex; align-items: center; gap: 8px; }
-.library__actions > .btn { flex: 1 1 0; min-width: 0; }
-/* Alone on the row, on a first run, New chart keeps its own width rather than spreading across the screen. */
-.library__actions > .btn:only-child { flex: 0 0 auto; }
+/* Row A of the filter block: the search field and New chart on one row, on screen whichever chip is
+   pressed. Search takes the width; the button keeps its own. */
+.library__find { display: flex; align-items: center; gap: 8px; }
+.library__find > .library__search { flex: 1 1 auto; min-width: 0; }
+.library__find > .btn { flex: 0 0 auto; }
 /* Why New chart did nothing: the device is full, or this browser saves nothing. */
 .library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
-/* Row B of the filter block: the search field, with Clear inside its own 44px so leaving a search
+/* The search field, with Clear inside its own 44px so leaving a search
    costs no height and no second row. The button is only there while something is typed, so the
    placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
    still reads as one box. The focus ring is the global :focus-visible rule. */
@@ -1064,9 +1064,9 @@ input { font: inherit; color: inherit; }
   .roadmap__buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
-  .library__actions, .library__note { grid-column: 1 / -1; }
+  .library__note { grid-column: 1 / -1; }
   .finder { padding-top: 48px; max-width: 620px; }
-  .library__filters { grid-template-columns: minmax(200px, 360px) auto; align-items: center; }
+  .library__filters { grid-template-columns: minmax(280px, 440px) auto; align-items: center; }
   .library__filters .segmented { justify-self: start; }
   .chart-screen { padding-top: 28px; padding-bottom: 24px; }
   .chart-head {
@@ -1561,8 +1561,11 @@ input { font: inherit; color: inherit; }
 .chart-actions .title-block__refusal { margin: 0; text-align: center; }
 .chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; text-align: center; }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.library__order { display: flex; justify-content: flex-end; padding: 0 4px 6px; }
-.library__order-btn { min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-muted); }
+/* The list header: the list's name and count on the left, the order flip on the right. */
+.library__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 4px; }
+.library__count { margin: 0; font-size: 13px; color: var(--text-muted); }
+.library__count b { font-weight: 500; color: var(--text); }
+.library__order-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 36px; padding: 0 10px 0 8px; border-radius: 8px; font-size: 13px; color: var(--text-muted); }
 .library__order-btn:hover { color: var(--text); background: var(--toggle-off); }
 .dock__sheet-tools { display: flex; justify-content: space-around; gap: 2px; padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--hairline); }
 .sheet-tool {

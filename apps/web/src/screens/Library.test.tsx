@@ -160,6 +160,49 @@ describe("Library favourites", () => {
   });
 });
 
+describe("the list header", () => {
+  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
+  const head = () => document.querySelector<HTMLElement>(".library__head");
+  const count = () => head()?.querySelector(".library__count")?.textContent ?? "";
+  const said = () => document.querySelector<HTMLElement>("p.visually-hidden[role='status']")!.textContent ?? "";
+
+  it("names the list and counts it, in the words the announcement uses, and holds the flip", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Library charts={CHARTS} />);
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(count()).toBe(`Catalogue · ${CHARTS.length} charts`);
+      expect(said()).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
+      expect(within(head()!).getByRole("button", { name: /first\. Change to/ })).toBeTruthy();
+      fireEvent.click(chip("Grooves"));
+      act(() => { vi.advanceTimersByTime(400); });
+      const grooves = CHARTS.filter((c) => c.tags?.kind === "groove").length;
+      expect(count()).toBe(`Grooves · ${grooves} charts`);
+      expect(said()).toBe(`Grooves. ${grooves} charts, easiest first.`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says how many charts match a search, and is absent when none do", () => {
+    render(<Library charts={CHARTS} />);
+    const box = screen.getByRole("searchbox", { name: "Search charts" });
+    fireEvent.change(box, { target: { value: "money" } });
+    expect(count()).toMatch(/^Catalogue · \d+ charts? match(es)?$/);
+    fireEvent.change(box, { target: { value: "nothing matches this" } });
+    expect(head()).toBeNull();
+    expect(document.querySelector(".empty")).toBeTruthy();
+  });
+
+  it("carries the name and the count without a flip on Mine and Practicing", () => {
+    recordPass(localStorage, CHARTS[1]!.id, { seconds: 6, bpm: 80, at: Date.UTC(2026, 8, 1, 12) }, () => Date.UTC(2026, 8, 1, 12));
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Practicing"));
+    expect(count()).toBe("Practicing · 1 chart");
+    expect(head()!.querySelector(".library__order-btn")).toBeNull();
+  });
+});
+
 describe("the flip at the head of a by-level list", () => {
   it("reads the order it is in, flips the list, and is absent on Mine and Practicing", () => {
     render(<Library charts={CHARTS} />);
@@ -296,15 +339,18 @@ describe("Library ways into the practice finder", () => {
   const find = () => screen.getAllByRole("link", { name: "Help me choose" });
   const T0 = Date.UTC(2026, 8, 1, 12);
 
-  it("offers Help me choose in the filter block, above the search field and beside New chart", () => {
+  it("keeps the filter block to search and New chart on one row, then the chips; the finder is not in it", () => {
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
     render(<Library charts={CHARTS} />);
     const block = document.querySelector<HTMLElement>(".library__filters")!;
-    const link = within(block).getByRole("link", { name: "Help me choose" });
-    expect(link.getAttribute("href")).toBe("#/find");
-    // Above the search field, so the two buttons are the first thing in the block, in that order.
-    expect(block.firstElementChild).toBe(document.querySelector(".library__actions"));
-    expect(block.firstElementChild!.firstElementChild).toBe(link);
+    // The layout workshop of 8 September: a row shared with New chart left New chart alone on a first
+    // run, so the finder keeps the card, the empty states and the menu, and search takes that row.
+    expect(within(block).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    const row = block.firstElementChild as HTMLElement;
+    expect(row.className).toBe("library__find");
+    expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
+    expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
+    expect(row.nextElementSibling).toBe(screen.getByRole("group", { name: "Which charts" }));
   });
 
   it("offers it in both empty states, beside Show all charts", () => {
@@ -325,17 +371,17 @@ describe("Library ways into the practice finder", () => {
     const card = () => screen.queryByText("New here? Start with the first beat, or answer three questions and get a list to start on.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
-    // One way in at a time: the card is offering the button 60px above the block, so the block does not
-    // offer it as well. New chart keeps that row on its own.
+    // The card is the one way in while it shows; the filter block never offers the finder.
     expect(find().length).toBe(1);
-    expect(within(document.querySelector<HTMLElement>(".library__actions")!).queryByRole("link", { name: "Help me choose" })).toBeNull();
-    expect(within(document.querySelector<HTMLElement>(".library__actions")!).getByRole("button", { name: "New chart" })).toBeTruthy();
+    expect(within(document.querySelector<HTMLElement>(".library__find")!).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
     unmount();
 
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
     const withChart = render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
-    expect(find().length).toBe(1);
+    // With a chart opened and a list on screen, the finder waits in the menu and the empty states.
+    expect(screen.queryByRole("link", { name: "Help me choose" })).toBeNull();
     withChart.unmount();
 
     localStorage.clear();

@@ -64,6 +64,10 @@ export const HomeIcon = () => (
   <svg {...base}><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" /></svg>
 );
 
+/** Two arrows, one up and one down: the order a list is in, and that it can be turned round. */
+export const SortIcon = () => (
+  <svg {...base} width={16} height={16}><path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3" /></svg>
+);
 /** A plus: start a new chart. */
 export const PlusIcon = () => (
   <svg {...base}><path d="M12 5v14M5 12h14" /></svg>
