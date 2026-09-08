@@ -38,8 +38,9 @@ How it works:
 - The bar and the count word on screen move when the sound reaches your ear.
   A phone can take a tenth of a second to get sound out, and the screen now
   allows for what the phone reports.
-- The screen stays on while a chart plays even after the phone lets the wake
-  lock go on its own; the app asks for it again at once.
+- The screen stays on while a chart is open, playing or not, so you can play
+  from it to your own metronome; and when the phone lets the wake lock go on
+  its own, the app asks for it again at once. The toggle is Keep screen on.
 
 ## 1.0.6, 8 September 2026
 

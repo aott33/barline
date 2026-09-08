@@ -117,7 +117,7 @@ export type PlaySide = "left" | "right";
 
 /** Preferences that are not about one chart, as the screens see them. */
 export interface GlobalSettings {
-  /** Ask the browser to keep the screen on while a chart plays. */
+  /** Ask the browser to keep the screen on while a chart is open, playing or not: the chart is the music stand. */
   keepAwake: boolean;
   /** Which end of the dock holds the Play button, so it sits under the near thumb. */
   playSide: PlaySide;

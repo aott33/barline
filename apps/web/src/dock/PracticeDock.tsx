@@ -246,7 +246,7 @@ export function PracticeDock(p: PracticeDockProps) {
           <section className="sheet-section" aria-labelledby="dock-screen-title">
             <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
             <div className="sheet-row">
-              <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
+              <SheetToggle label="Keep screen on" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
               <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
             <p className="sheet-note">Space and Bluetooth page-turner pedals also start and stop playback.</p>

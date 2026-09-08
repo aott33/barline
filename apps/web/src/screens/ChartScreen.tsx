@@ -138,7 +138,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     onFrame: (f) => frameSink.current?.(f),
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
-  useWakeLock(prefs.keepAwake && transport.state.playing);
+  // The chart is the music stand: the screen stays on while it is open, playing or not, since a drummer often plays from it to their own metronome.
+  useWakeLock(prefs.keepAwake);
   // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
   const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
 
