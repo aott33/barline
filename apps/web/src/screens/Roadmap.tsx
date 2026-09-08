@@ -91,6 +91,7 @@ export const BUCKETS: Bucket[] = [
       "An order to work through when you are starting out.",
       "Sign in with Google.",
       "Tap a word like ghost note and read what it means.",
+      "Update in one tap from the menu when a new version is ready.",
     ],
   },
   {
@@ -119,7 +120,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-08";
-export const COPY_FINGERPRINT = "720df358";
+export const COPY_FINGERPRINT = "293d5ef3";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

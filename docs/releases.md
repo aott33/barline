@@ -130,6 +130,7 @@ transport wrapping round, not the drummer playing.
 - M3-48 Tap a word you do not know and read what it means
 
 **Under the hood**
+- M3-96 Update from the menu when a new build is waiting
 - M3-30 CI fails when the schema, the TypeScript types and the Pydantic models drift apart
 - M3-32 Split settings.ts into one file per store
 - M3-33 A small browser suite for the measurements jsdom cannot make
@@ -228,7 +229,8 @@ The two items that are the point are these:
   acoustic kit with the phone as a music stand, and today all of it counts as zero.
 
 Riding along are M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27,
-and the seven under the hood items that are the tidying 1.0 will have earned.
+M3-96 (one tap to move to a new version instead of a cache clear), and the seven
+under the hood items that are the tidying 1.0 will have earned.
 
 1.1 does not include:
 - Streaks, graphs, badges or scores. The practice screen's plain list is the

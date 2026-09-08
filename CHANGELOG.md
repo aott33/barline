@@ -22,6 +22,11 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- What we are building lists, under 1.1, an update in one tap from the menu
+  when a new version is ready.
+
 ### Fixed
 
 - The home screen icon on Android fills its shape, round or squircle, instead
