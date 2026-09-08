@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.0.4, 8 September 2026
+
+Report a problem, from the menu.
+
 ### Added
 
 - Report a problem, in the menu: one choice between something wrong and an
