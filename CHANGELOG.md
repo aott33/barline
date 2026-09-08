@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.2, 8 September 2026
+
+The feedback from the kit.
+
 ### Changed
 
 - The tempo buttons in the dock and in the editor move by 1 on a tap and by 5
