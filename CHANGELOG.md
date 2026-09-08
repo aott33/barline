@@ -11,8 +11,11 @@ How it works:
   `docs/backlog.md` is the working history and stays as it is; this file is the
   release record and never names a backlog id.
 - A release is one commit that moves the Unreleased lines under a new heading
-  with the version and the date, sets the same version in `apps/web/package.json`
-  (the menu footer reads it), and is tagged `v<version>` once it is on main.
+  with the version and the date, and sets the same version in
+  `apps/web/package.json` (the menu footer reads it). Merging it to main tags the
+  merge `v<version>` and publishes a GitHub release with that section as its
+  notes (`.github/workflows/release.yml`); a version with no heading here fails
+  that job rather than shipping a bare tag.
 - Numbers: 1.0.x is a fix or a small improvement to 1.0; 1.1 is the next named
   release from `docs/releases.md`, Practice that counts. Early access, everything
   before 1.0, carries no number by decision.
