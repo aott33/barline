@@ -111,6 +111,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     update({ loop });
   }, [update, ctx]);
   const setBpm = useCallback((bpm: number) => update({ bpm: clampBpm(bpm) }), [update]);
+  // A step from the current value, read inside the state update, so five quick steps from a held button are five.
+  const nudgeBpm = useCallback((by: number) => setSettings((s) => ({ ...s, bpm: clampBpm(s.bpm + by) })), []);
 
   // Tap tempo: the series lives in a ref, the settled bpm in state for the button; both clear after two seconds of silence.
   const taps = useRef<number[]>([]);
@@ -188,7 +190,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         tr.toggle();
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        live.current.setBpm(s.bpm + (e.key === "ArrowUp" ? 1 : -1));
+        live.current.setBpm(s.bpm + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 5 : 1));
       } else if (e.key === "c" || e.key === "C") {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         e.preventDefault();
@@ -318,6 +320,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         tempoGlyph={meta.tempoGlyph}
         tempoUnit={meta.tempoUnit}
         onBpm={setBpm}
+        onNudge={nudgeBpm}
         tapBpm={tapBpm}
         onTap={tap}
         loop={settings.loop}

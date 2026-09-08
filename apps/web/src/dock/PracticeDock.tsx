@@ -4,6 +4,7 @@ import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
+import { useHoldStep } from "./holdStep";
 import { PlayIcon, StopIcon } from "../icons";
 
 export interface PracticeDockProps {
@@ -20,6 +21,8 @@ export interface PracticeDockProps {
   tempoGlyph: string;
   tempoUnit: string;
   onBpm(bpm: number): void;
+  /** Move the tempo by a step from wherever it is now, so a held button never works from a stale value. */
+  onNudge(by: number): void;
   /** The tempo the running tap series has settled on, or null when no series is running. */
   tapBpm: number | null;
   /** One tap of the tap-tempo button (the T key taps too). */
@@ -87,6 +90,9 @@ export function PracticeDock(p: PracticeDockProps) {
   // While something sounds, the Loop button's second line counts the passes; at rest it names the range.
   const showPass = p.playing && p.pass > 0;
   const toggleSheet = () => p.onExpanded(!p.expanded);
+  // Tap for one, hold for five at a time (holdStep.ts): the reviewer's ask from the kit.
+  const slower = useHoldStep(p.onNudge, -1);
+  const faster = useHoldStep(p.onNudge, 1);
 
   // Swipe up on the dock row opens the settings, swipe down closes them, in
   // both orientations, so the portrait grab-bar gesture keeps working where
@@ -196,7 +202,7 @@ export function PracticeDock(p: PracticeDockProps) {
                 {p.tapBpm !== null ? <>Tap <span className="btn__sep" aria-hidden="true">·</span> <span className="btn__num">{p.tapBpm}</span></> : "Tap tempo"}
               </button>
             </div>
-            <p className="sheet-note">Tap on the beat, three times or more, to set the tempo. Keys: T taps, the up and down arrows nudge by 1.</p>
+            <p className="sheet-note">Tap on the beat, three times or more, to set the tempo. The − and + buttons move by 1, or by 5 at a time while held. Keys: T taps, the up and down arrows nudge by 1, with Shift by 5.</p>
           </section>
 
           <section className="sheet-section" aria-labelledby="dock-loop-title">
@@ -269,14 +275,14 @@ export function PracticeDock(p: PracticeDockProps) {
         </button>
 
         <div className="tempo" role="group" aria-label="Tempo">
-          <button type="button" className="tempo__step" aria-label="Slower by 5 bpm" onClick={() => p.onBpm(p.bpm - 5)} disabled={p.bpm <= BPM_MIN}>−</button>
+          <button type="button" className="tempo__step" aria-label="Slower by 1 bpm, hold for 5 at a time" disabled={p.bpm <= BPM_MIN} {...slower}>−</button>
           <button type="button" className="tempo__readout" onClick={toggleSheet} aria-expanded={p.expanded} aria-controls="dock-sheet"
             aria-label={`Tempo ${p.bpm} ${beats} per minute, ${pct} percent of written. ${p.expanded ? "Hide" : "Show"} tempo slider`}>
             <span className="tempo__bpm">{p.tempoGlyph} {p.bpm}</span>
             <span className="tempo__count" ref={p.countRef} aria-hidden="true" />
             <span className="tempo__label">{pct === 100 ? "tempo" : `${pct}%`}</span>
           </button>
-          <button type="button" className="tempo__step" aria-label="Faster by 5 bpm" onClick={() => p.onBpm(p.bpm + 5)} disabled={p.bpm >= BPM_MAX}>+</button>
+          <button type="button" className="tempo__step" aria-label="Faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} {...faster}>+</button>
         </div>
 
         <div className="dock__toggles">

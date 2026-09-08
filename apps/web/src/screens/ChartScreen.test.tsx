@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
 import { listMyCharts, newChartDocument, takeCopied } from "../myCharts";
@@ -26,6 +26,51 @@ describe("ChartScreen app bar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     expect(within(document.querySelector<HTMLElement>(".dock__sheet-tools")!).getByRole("link", { name: "Back to library" })).toBeTruthy();
     expect(document.querySelector(".dock")).toBeTruthy();
+  });
+});
+
+describe("the tempo buttons", () => {
+  const bpm = () => document.querySelector(".tempo__bpm")!.textContent;
+
+  it("move by one on a tap and by five at a time while held, and the release adds nothing", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ChartScreen chart={CHARTS[0]!} />);
+      expect(bpm()).toBe("\u2669 80");
+      const slower = screen.getByRole("button", { name: "Slower by 1 bpm, hold for 5 at a time" });
+      fireEvent.click(slower);
+      expect(bpm()).toBe("\u2669 79");
+      // A hold: nothing for the first 400ms, then five, then five more every 200ms.
+      fireEvent.pointerDown(slower);
+      act(() => { vi.advanceTimersByTime(399); });
+      expect(bpm()).toBe("\u2669 79");
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(bpm()).toBe("\u2669 74");
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(bpm()).toBe("\u2669 64");
+      fireEvent.pointerUp(slower);
+      fireEvent.click(slower); // the browser's click after the release
+      expect(bpm()).toBe("\u2669 64");
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(bpm()).toBe("\u2669 64");
+      // A tap that lifts before the hold begins is one.
+      const faster = screen.getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" });
+      fireEvent.pointerDown(faster);
+      act(() => { vi.advanceTimersByTime(100); });
+      fireEvent.pointerUp(faster);
+      fireEvent.click(faster);
+      expect(bpm()).toBe("\u2669 65");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("nudge by one from the arrow keys, and by five with Shift", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(bpm()).toBe("\u2669 81");
+    fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
+    expect(bpm()).toBe("\u2669 76");
   });
 });
 
@@ -64,10 +109,10 @@ describe("ChartScreen tempo unit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     const slider = screen.getByRole("slider", { name: "Tempo in dotted quarter beats per minute" });
     expect(slider.getAttribute("aria-valuetext")).toBe("64 dotted quarter beats per minute, 100 percent of the written tempo");
-    fireEvent.click(screen.getByRole("button", { name: "Faster by 5 bpm" }));
-    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 69");
+    fireEvent.click(screen.getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" }));
+    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 65");
     expect(screen.getByRole("button", { name: "Written \u2669. 64" })).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[shuffle.id].bpm).toBe(69);
+    expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[shuffle.id].bpm).toBe(65);
   });
   it("keeps the plain quarter for a 4/4 chart", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);

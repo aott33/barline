@@ -75,6 +75,10 @@
 
 html { height: 100%; -webkit-text-size-adjust: 100%; }
 
+/* Lining figures everywhere. The serif's digits are old-style by default, so a tempo of 80 read as 8o at
+   arm's length from the kit; this inherits into the engraved SVG text as well. */
+html { font-variant-numeric: lining-nums; }
+
 body {
   margin: 0;
   min-height: 100%;
@@ -823,7 +827,6 @@ input { font: inherit; color: inherit; }
    rest of the app's prose so a long line on a PC is easy to track back to its left edge. */
 .chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
-.title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
 
@@ -873,7 +876,7 @@ input { font: inherit; color: inherit; }
 }
 /* Under the dock, over everything else: a tap anywhere outside the open sheet closes it. Transparent on purpose. */
 .dock__scrim { position: fixed; inset: 0; z-index: 29; background: transparent; }
-.menu__version { margin-top: 6px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.menu__version { margin-top: 6px; color: var(--text-faint); font-variant-numeric: lining-nums tabular-nums; }
 .dock__sheet-inner {
   display: grid;
   align-items: start;
@@ -927,6 +930,8 @@ input { font: inherit; color: inherit; }
   color: var(--text-muted);
   transition: background-color 120ms ease, color 120ms ease;
 }
+/* Held for five at a time, so a long press must not select text or open a callout. */
+.tempo__step, .editor__step { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tempo__step:hover { background: var(--toggle-hover); color: var(--text); }
 .tempo__step:active:not(:disabled) { background: var(--toggle-press); color: var(--text); }
 .tempo__readout {
@@ -1144,6 +1149,7 @@ input { font: inherit; color: inherit; }
   .sheet, .scrim { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
   .scrim { width: 100%; }
   .sheet { border-radius: 18px; bottom: 24px; border: 1px solid var(--hairline); }
+
 }
 
 /* On a wide screen the three sections are three columns, Shipped, Building now and Later, left to right,
@@ -1591,10 +1597,19 @@ input { font: inherit; color: inherit; }
 .shared__problem { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--danger-text); }
 
 /* Edit and Send sit together under the title, since both act on the chart a drummer owns. */
-.title-block__own { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.chart-actions { display: grid; gap: 8px; justify-items: center; padding: 8px 16px 0; }
-.chart-actions .title-block__refusal { margin: 0; text-align: center; }
-.chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; text-align: center; }
+/* The action row under the notation: a row that spans the content like the search row, not two buttons
+   floating in the middle of the page. On a phone two buttons share it half each; one button keeps its
+   own width (Edit a copy under a catalogue chart should not shout); from 768 up they sit at the left
+   edge at their natural width. */
+.title-block__own { display: flex; align-items: stretch; gap: 8px; }
+.title-block__own > .btn { flex: 1 1 0; min-width: 0; }
+.title-block__own > .btn:only-child { flex: 0 0 auto; }
+@media (min-width: 768px) {
+  .title-block__own > .btn { flex: 0 0 auto; }
+}
+.chart-actions { display: grid; gap: 8px; justify-items: stretch; padding: 8px 0 0; }
+.chart-actions .title-block__refusal { margin: 0; }
+.chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* The list header: the list's name and count on the left, the order flip on the right. */
 .library__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 4px; }

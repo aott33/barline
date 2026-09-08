@@ -22,7 +22,19 @@ How it works:
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The tempo buttons in the dock and in the editor move by 1 on a tap and by 5
+  at a time while held. On a keyboard the arrow keys nudge by 1, or by 5 with
+  Shift.
+- Edit this chart and Send this chart sit in a row under the notation that
+  spans the page, half each on a phone and at the left edge on a PC, instead
+  of floating in the middle.
+
+### Fixed
+
+- Numbers everywhere are lining figures, so a tempo of 80 no longer reads as
+  "8o" at arm's length in the tempo mark, the time signature or a title.
 
 ## 1.0.1, 8 September 2026
 
