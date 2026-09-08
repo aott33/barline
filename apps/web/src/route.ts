@@ -37,6 +37,7 @@ export type Route =
   | { screen: "shared"; payload: string }
   | { screen: "about" }
   | { screen: "roadmap" }
+  | { screen: "report" }
   | { screen: "chart"; id: string }
   | { screen: "practice"; id: string }
   | { screen: "edit"; id: string }
@@ -49,6 +50,8 @@ export const MY_CHARTS_HREF = "#/my-charts";
 export const sharedHref = (payload: string) => `#/s/${payload}`;
 export const ABOUT_HREF = "#/about";
 export const ROADMAP_HREF = "#/roadmap";
+/** Report a problem, or an idea: filed as an issue by the API, no account needed. */
+export const REPORT_HREF = "#/report";
 export const ACCOUNT_HREF = "#/account";
 export const FINDER_HREF = "#/find";
 export const chartHref = (id: string) => `#/chart/${encodeURIComponent(id)}`;
@@ -59,6 +62,7 @@ const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit)?\/?$/;
 const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
 const ROADMAP = /^\/roadmap\/?$/;
+const REPORT = /^\/report\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
 /** `#/s/<payload>`: base64url, so letters, digits, dash and underscore, and never a slash. */
 const SHARED = /^\/s\/([A-Za-z0-9_-]+)\/?$/;
@@ -70,6 +74,7 @@ export function parseRoute(hash: string): Route {
   if (ACCOUNT.test(path)) return { screen: "account" };
   if (ABOUT.test(path)) return { screen: "about" };
   if (ROADMAP.test(path)) return { screen: "roadmap" };
+  if (REPORT.test(path)) return { screen: "report" };
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
   const shared = SHARED.exec(path);
   if (shared) return { screen: "shared", payload: shared[1]! };

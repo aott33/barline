@@ -22,7 +22,12 @@ How it works:
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Report a problem, in the menu: one choice between something wrong and an
+  idea, one box, Send. It goes straight to the person who makes Barline with
+  the app version and the screen you were on, and nothing else about you. No
+  account needed. The crash screen offers it too.
 
 ## 1.0.3, 8 September 2026
 

@@ -12,6 +12,11 @@ describe("parseRoute", () => {
     expect(parseRoute("#/chart/a/b")).toEqual({ screen: "library" });
   });
 
+  it("parses #/report as the report screen", () => {
+    expect(parseRoute("#/report")).toEqual({ screen: "report" });
+    expect(parseRoute("#/report/")).toEqual({ screen: "report" });
+  });
+
   it("parses #/my-charts as the library opened on My charts", () => {
     expect(MY_CHARTS_HREF).toBe("#/my-charts");
     expect(parseRoute(MY_CHARTS_HREF)).toEqual({ screen: "library", focus: "mine" });

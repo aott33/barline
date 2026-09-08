@@ -19,6 +19,12 @@ Variables:
   for such a project. When both are possible the JWKS is preferred.
 - BARLINE_ALLOWED_ORIGINS: comma-separated browser origins allowed by CORS.
   Defaults to the production app alone.
+- GITHUB_FEEDBACK_TOKEN: secret. A fine-grained GitHub token limited to the
+  repository below with issues read and write, and nothing else. Lets the
+  API file a report from the app as an issue. Lives only in the API's Vercel
+  project environment, like the service role key.
+- GITHUB_FEEDBACK_REPO: owner/name of the repository reports are filed in.
+  Defaults to the main repository.
 """
 
 from __future__ import annotations
@@ -27,6 +33,7 @@ import os
 from dataclasses import dataclass
 
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
+DEFAULT_FEEDBACK_REPO = "aott33/barline"
 
 
 @dataclass(frozen=True)
@@ -35,6 +42,13 @@ class Settings:
     service_role_key: str | None
     jwt_secret: str | None
     allowed_origins: tuple[str, ...]
+    github_token: str | None
+    github_repo: str
+
+    @property
+    def feedback_configured(self) -> bool:
+        """Reports from the app can be filed: the GitHub token is set."""
+        return self.github_token is not None
 
     @property
     def jwt_issuer(self) -> str | None:
@@ -74,6 +88,8 @@ def settings() -> Settings:
         service_role_key=_value("SUPABASE_SERVICE_ROLE_KEY"),
         jwt_secret=_value("SUPABASE_JWT_SECRET"),
         allowed_origins=origins,
+        github_token=_value("GITHUB_FEEDBACK_TOKEN"),
+        github_repo=_value("GITHUB_FEEDBACK_REPO") or DEFAULT_FEEDBACK_REPO,
     )
 
 
@@ -82,5 +98,6 @@ def describe(s: Settings) -> str:
     return (
         f"auth {'on' if s.auth_configured else 'off (SUPABASE_URL unset)'}, "
         f"chart storage {'on' if s.storage_configured else 'off (SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY unset)'}, "
-        f"token secret {'set' if s.jwt_secret else 'unset (signing keys from the project JWKS)'}"
+        f"token secret {'set' if s.jwt_secret else 'unset (signing keys from the project JWKS)'}, "
+        f"reports {'on' if s.feedback_configured else 'off (GITHUB_FEEDBACK_TOKEN unset)'}"
     )

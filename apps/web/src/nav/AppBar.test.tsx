@@ -155,6 +155,21 @@ describe("Menu contents", () => {
     expect(screen.getByText(/^Barline \d+\.\d+\.\d+$/)).toBeTruthy();
   });
 
+  it("offers Report a problem, after the roadmap, and marks it when it is the page you are on", () => {
+    const { unmount } = render(<AppBar here="library" />);
+    open();
+    const rows = within(dialog()).getByRole("list");
+    const row = within(rows).getByRole("link", { name: "Report a problem" });
+    expect(row.getAttribute("href")).toBe("#/report");
+    expect(row.getAttribute("aria-current")).toBeNull();
+    const labels = within(rows).getAllByRole("link").map((a) => a.textContent);
+    expect(labels.indexOf("Report a problem")).toBe(labels.indexOf("What we are building") + 1);
+    unmount();
+    render(<AppBar here="report" />);
+    open();
+    expect(within(dialog()).getByRole("link", { name: "Report a problem" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("offers the roadmap, and marks it when it is the page you are on", () => {
     const { unmount } = render(<AppBar here="library" />);
     open();
