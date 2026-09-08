@@ -22,6 +22,15 @@ How it works:
 
 ## Unreleased
 
+## 1.0.5, 8 September 2026
+
+Two words on the report screen.
+
+### Changed
+
+- The two choices at the top of Report a problem are Problem and Idea, half the
+  width each, instead of one long label and one short one.
+
 ## 1.0.4, 8 September 2026
 
 Report a problem, from the menu.

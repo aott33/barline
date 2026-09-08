@@ -16,9 +16,9 @@ describe("ReportScreen", () => {
     render(<ReportScreen send={vi.fn()} />);
     expect(screen.getByRole("heading", { level: 1, name: "Report a problem" })).toBeTruthy();
     expect(screen.getByText(REPORT_LEAD)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Something went wrong" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Problem" }).getAttribute("aria-pressed")).toBe("true");
     expect(send().hasAttribute("disabled")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "An idea" }));
+    fireEvent.click(screen.getByRole("button", { name: "Idea" }));
     expect(screen.getByRole("textbox", { name: "What would you like?" })).toBeTruthy();
     expect(document.title).toBe("Report a problem · Barline");
   });

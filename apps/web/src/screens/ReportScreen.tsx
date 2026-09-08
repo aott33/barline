@@ -58,9 +58,9 @@ export function ReportScreen({ send = sendReport }: { send?: (r: Report) => Prom
         <form className="report__card" onSubmit={submit} aria-labelledby="report-title">
           <h1 id="report-title" className="report__title">Report a problem</h1>
           <p className="muted">{REPORT_LEAD}</p>
-          <div className="segmented segmented--fill" role="group" aria-label="What kind">
-            <button type="button" className="segmented__item" aria-pressed={kind === "bug"} onClick={() => setKind("bug")}>Something went wrong</button>
-            <button type="button" className="segmented__item" aria-pressed={kind === "idea"} onClick={() => setKind("idea")}>An idea</button>
+          <div className="segmented segmented--fill segmented--halves" role="group" aria-label="What kind">
+            <button type="button" className="segmented__item" aria-pressed={kind === "bug"} onClick={() => setKind("bug")}>Problem</button>
+            <button type="button" className="segmented__item" aria-pressed={kind === "idea"} onClick={() => setKind("idea")}>Idea</button>
           </div>
           <div className="report__field">
             <label className="report__label" htmlFor="report-text">{kind === "bug" ? "What happened?" : "What would you like?"}</label>

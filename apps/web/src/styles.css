@@ -212,6 +212,8 @@ input { font: inherit; color: inherit; }
 /* A segmented control that fills its row and shares the width between its items. */
 .segmented--fill { display: flex; flex-wrap: wrap; width: 100%; overflow: visible; }
 .segmented--fill .segmented__item { flex: 1 1 auto; padding: 0 10px; }
+/* Two choices of equal weight take half each, whatever their words measure. */
+.segmented--halves .segmented__item { flex: 1 1 0; }
 
 .field {
   display: block;

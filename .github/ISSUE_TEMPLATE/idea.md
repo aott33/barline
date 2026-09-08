@@ -1,5 +1,5 @@
 ---
-name: An idea
+name: Idea
 about: Something you wish the app did
 labels: idea
 ---

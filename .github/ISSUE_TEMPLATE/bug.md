@@ -1,5 +1,5 @@
 ---
-name: Something went wrong
+name: Problem
 about: A bug in the app
 labels: bug
 ---
