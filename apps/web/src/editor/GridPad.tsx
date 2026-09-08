@@ -3,7 +3,7 @@ import type { PointerEvent as RPointerEvent } from "react";
 import type { Grid, Resolution, RowId } from "./grid";
 import type { TimeSignature } from "@barline/chart-schema";
 import { beatGroups, isCompound } from "barline-engrave";
-import { REPEAT_MAX, REPEAT_MIN, hatRow, repeatAllowed, rowLabel, slotLength } from "./grid";
+import { hatRow, rowLabel, slotLength } from "./grid";
 
 /**
  * The pad a teacher taps: one block per bar, rows top to bottom in staff
@@ -58,26 +58,36 @@ export interface GridPadProps {
   onResolution(bar: number, resolution: Resolution): void;
   onAddBar(after: number): void;
   onDeleteBar(bar: number): void;
-  onRepeatStart(bar: number, on: boolean): void;
-  onRepeatEnd(bar: number, count: number | null): void;
+  /** The one bar whose grid is open; the others show their header line and open on a tap (M3-72). */
+  openBar: number;
+  onOpenBar(bar: number): void;
   /** The cell whose marks menu is open, so it can be marked while the menu is up. */
   open: { bar: number; row: RowId; slot: number } | null;
   canAddBar: boolean;
 }
 
-export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, onRepeatStart, onRepeatEnd, open, canAddBar }: GridPadProps) {
+export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, openBar, onOpenBar, open, canAddBar }: GridPadProps) {
   const hat = hatRow(grid);
   return (
     <div className="pad">
       {grid.bars.map((bar, index) => (
-        <section key={index} className="pad__bar" aria-label={`Bar ${index + 1}`}>
+        <section key={index} className={"pad__bar" + (index === openBar ? " is-open" : "")} aria-label={`Bar ${index + 1}`}>
+          {index !== openBar ? (
+            // Collapsed to its header line: the bar's number and label, and one tap opens its grid.
+            <button type="button" className="pad__barhead pad__barhead--closed" aria-expanded={false} aria-label={`Open bar ${index + 1}${bar.label ? `, ${bar.label}` : ""}`} onClick={() => onOpenBar(index)}>
+              <span className="pad__barno">Bar {index + 1}</span>
+              {/* The label, then the bar's own text and whether it repeats the bar before, so the bar with the fill can be found from the list. */}
+              <span className="pad__barlabel">{[bar.label, bar.extra?.text, bar.extra?.simile ? `as bar ${index}` : undefined].filter(Boolean).join(" · ")}</span>
+              <span className="pad__barres">{bar.resolution === "1/8" ? "8ths" : "16ths"}</span>
+            </button>
+          ) : (
           <div className="pad__barhead">
             <span className="pad__barno">Bar {index + 1}</span>
             <input
               className="pad__label"
               type="text"
               value={bar.label ?? ""}
-              placeholder="Label"
+              placeholder={bar.extra?.text ?? "Label"}
               aria-label={`Label for bar ${index + 1}`}
               maxLength={40}
               onChange={(e) => onLabel(index, e.target.value)}
@@ -106,39 +116,8 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               Delete
             </button>
           </div>
-          {/* Only where a sign can go or is: a bar inside a passage can carry nothing, and two greyed
-              buttons under six of eight bars read as broken rather than as "already inside the repeat". */}
-          {(bar.extra?.repeatStart || bar.extra?.repeatEnd || repeatAllowed(grid, index).start || repeatAllowed(grid, index).end) && (
-          <div className="pad__repeats" role="group" aria-label={`Repeats for bar ${index + 1}`}>
-            <button
-              type="button"
-              className={"pad__repeat" + (bar.extra?.repeatStart ? " is-on" : "")}
-              aria-pressed={!!bar.extra?.repeatStart}
-              aria-label={`Repeat from bar ${index + 1}`}
-              disabled={!repeatAllowed(grid, index).start}
-              onClick={() => onRepeatStart(index, !bar.extra?.repeatStart)}
-            >
-              Repeat from here
-            </button>
-            <button
-              type="button"
-              className={"pad__repeat" + (bar.extra?.repeatEnd ? " is-on" : "")}
-              aria-pressed={!!bar.extra?.repeatEnd}
-              aria-label={`Repeat to bar ${index + 1}`}
-              disabled={!repeatAllowed(grid, index).end}
-              onClick={() => onRepeatEnd(index, bar.extra?.repeatEnd ? null : REPEAT_MIN)}
-            >
-              Repeat to here
-            </button>
-            {bar.extra?.repeatEnd && (
-              <span className="pad__times" role="group" aria-label={`Times bar ${index + 1} is played`}>
-                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} fewer times`} disabled={bar.extra.repeatEnd <= REPEAT_MIN} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! - 1)}>-</button>
-                <span aria-live="polite">Play {bar.extra.repeatEnd} times</span>
-                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} more times`} disabled={bar.extra.repeatEnd >= REPEAT_MAX} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! + 1)}>+</button>
-              </span>
-            )}
-          </div>
           )}
+          {index === openBar && (
           <div className="pad__scroll">
             <div className="pad__rows">
               <div className="pad__row pad__row--counts">
@@ -175,6 +154,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               ))}
             </div>
           </div>
+          )}
         </section>
       ))}
       <div className="pad__add">

@@ -83,7 +83,7 @@ The rule: nothing under `apps/web/src/playback/` imports the sync module, and no
 ## The web app shell
 
 - Routing: a hash router in `route.ts`. `#/` is the library, or the landing page on a first visit (`App.tsx` asks `firstRun.ts`, described below); `#/about` is the landing page from anywhere, `#/roadmap` the public roadmap, `#/find` the practice finder (the four routes of the old wizard, `#/find/level`, `#/find/focus`, `#/find/genre` and `#/find/results`, are aliases for it and the screen replaces the hash on arrival), `#/my-charts` the library with its Mine filter pressed, `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history, `#/chart/<id>/edit` the editor for one of your own charts, `#/s/<payload>` a chart that arrived in a link, `#/account` the account screen. A chart id is looked up in the catalogue first and then in the drummer's own charts, so both open on the same screen with the same tools. `main.tsx` completes a sign-in link before the router runs so tokens never reach it.
-- Screens in `screens/`: `Library` (the Continue card, then one filter block and one list: Help me choose and New chart, search, and one chip row reading Catalogue, Mine, Favourites, Practicing and then the kinds). There is no order control: each list carries the one order that is right for it, the catalogue and the kinds by level, Practicing by the latest practice day, Mine by the newest change, and a polite live region names the list, the count and the order when it changes. `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts, notation help, Share and Edit or Edit a copy), `PracticeScreen` (days, passes, tempo range), `Finder` (the three questions and their results), `Landing` and `Roadmap` (the two pages about the app), `SharedScreen` (a chart that arrived in a link), `HomeScreenHint` (the add to home screen offer) and `Account`. The bar at the top of every screen and the menu behind it are `nav/AppBar.tsx` and `nav/Menu.tsx`; the control strip under a chart is `dock/PracticeDock.tsx`; the key for one chart is `key/NotationHelp.tsx`. The editor is its own folder, `editor/`, described below; it is also where a chart of your own is renamed and deleted. The drummer's own charts are not a screen or a section of one: `MyCharts.ts` is the store as a hook, and Mine is the filter value that swaps the list's source, the way Favourites and Practicing do.
+- Screens in `screens/`: `Library` (the Continue card, then one filter block and one list: Help me choose and New chart, search, and one chip row reading Catalogue, Mine, Favourites, Practicing and then the kinds). Each list carries the one order that is right for it, the catalogue, the kinds and Favourites by level (the first chart, then easiest, slowest, shortest, title), Practicing by the latest practice day, Mine by the newest change; the only choice a person makes about order is which end of a by-level list to start from, a text button at the head of that list reading Easiest first or Hardest first, which forgets on reload. Every catalogue row says its level in a word with the dots beside it, every row of your own says where the chart lives (`screens/chartHome.ts`: on this device only, saving to your account, or in your account, read from the account state and the outbox), and a polite live region names the list, the count and the order when it changes. `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts, notation help, Share and Edit or Edit a copy), `PracticeScreen` (days, passes, tempo range), `Finder` (the three questions and their results), `Landing` and `Roadmap` (the two pages about the app), `SharedScreen` (a chart that arrived in a link), `HomeScreenHint` (the add to home screen offer) and `Account`. The bar at the top of every screen and the menu behind it are `nav/AppBar.tsx` and `nav/Menu.tsx`; the control strip under a chart is `dock/PracticeDock.tsx`; the key for one chart is `key/NotationHelp.tsx`. The editor is its own folder, `editor/`, described below; it is also where a chart of your own is renamed and deleted. The drummer's own charts are not a screen or a section of one: `MyCharts.ts` is the store as a hook, and Mine is the filter value that swaps the list's source, the way Favourites and Practicing do.
 - The catalogue is `charts.ts`: every `*.chart.json` under `packages/chart-schema/fixtures` is picked up at build time with `import.meta.glob`, and the library is the ones that carry tags (`inLibrary`). Tags are what every filter and the finder read, so a fixture without them is reference material rather than practice material; that is how the conventions sheet stays out and the teacher's sheet stays in.
 - Settings live in `settings.ts` as small validated stores over localStorage. Account records, which sync: `barline.settings.v2` (per chart: bpm, loop, count mode, count-in, counts, bar numbers), `barline.prefs.v2` (guide level), `barline.lastchart.v1`, `barline.favourites.v1`, `barline.practice.v1`. The device record, which never leaves the device: `barline.device.v1` (drum labels, play side, keep awake, the device id, the last account, Not now on the home screen hint, and the finder's answers and pad toggle). Every read goes through a validator that drops bad fields one by one and never throws, and the same validators check rows arriving from the account.
 - The charts a drummer writes live in `myCharts.ts` over `barline.charts.v1`, one entry per chart id, on the same pattern: validated on read (the shape and the engraver's nine rules), stamped only on a content change, deleted softly by `deletedAt`, capped at 200 like the account, and working signed out.
@@ -127,13 +127,22 @@ React in it, and the screen around it.
   on a cymbal row, ghost and flam on a drum row, cross-stick on the snare
   only. Sticking is R or L (`STICKING`) on any row; it is what lets the pad
   and paradiddle sheets open at all.
-- Repeats: `setRepeatStart` and `setRepeatEnd` write the two marks a teacher
-  uses, repeat from here and repeat to here played N times, with the count
-  held between `REPEAT_MIN` (2) and `REPEAT_MAX` (8). `passages` reads them
-  back and `repeatAllowed` keeps them from nesting or overlapping; an end
-  always gets a start, so what is stored always passes rule 6. `deleteBar`
-  moves a start to the next bar of its passage and an end back to the previous
-  one, and a one-bar passage goes with its bar. Endings are not offered.
+- Repeats: a passage is one line on the screen, "Repeat bars 1 to 8, play 2
+  times", with steppers on the two bar numbers and the count. `passages` reads
+  the marks off the bars, `setPassage` rewrites one passage clamped inside the
+  chart and outside its neighbours (or removes it) and `addPassage` adds one
+  over the bars not yet in a passage; the count is held between `REPEAT_MIN`
+  (2) and `REPEAT_MAX` (8). `setRepeatStart`, `setRepeatEnd` and
+  `repeatAllowed` remain as the per-bar model underneath, and an end always
+  gets a start, so what is stored always passes rule 6. `deleteBar` moves a
+  start to the next bar of its passage and an end back to the previous one,
+  and a one-bar passage goes with its bar. Endings are not offered.
+- One bar at a time: the screen keeps one bar's grid open (`openBar` in
+  `EditorScreen.tsx`); the others collapse to their header line and open on a
+  tap, a tap on a bar in the preview opens it too, and a new bar opens as it is
+  added. The preview keeps to a phone's worth of height and scrolls to the open
+  bar. The tempo stepper is in the dock beside Play, and Delete chart is a
+  screen action in the menu (`AppBar` `actions`), with its confirm in the dock.
 - Bars: `MAX_BARS` (8) is as far as Add bar will go; the model itself has no
   cap of its own beyond rule 9.
 - Refusals: `gridFromChart` answers a `GridRefusal` carrying a `RefusalReason`
@@ -290,10 +299,14 @@ inside, and returns to the Menu button on close.
 
 ## The practice dock and tap tempo
 
-`dock/PracticeDock.tsx` is the control strip under a chart: Play and Stop
+`dock/PracticeDock.tsx` is the one control strip under a chart: Play and Stop
 with the count-in and the pass number, the tempo dial in the chart's own
-unit, tap tempo, the loop controls, the count mode, keep awake, the play side
-and the guide level. `dock/tapTempo.ts` is pure over a list of tap times in
+unit, and the Loop, Metronome and Count-in toggles in the row; behind the
+handle, the sheet opens with the chart's tools at its top in portrait (Back,
+Favourite, History, the notation Key and Rewind, passed in as `sheetTools`),
+then tap tempo, the loop controls, the metronome mode, keep awake, the play
+side and the guide level. The compact landscape layout carries the tools as
+icons in the row instead (`tools`). There is no floating toolbar. `dock/tapTempo.ts` is pure over a list of tap times in
 seconds: a gap over `TAP_MAX_GAP` (2 s) starts a new series, from
 `TAP_MIN_TAPS` (3) taps the tempo is 60 over the mean gap of the last
 `TAP_WINDOW` (4) taps, rounded and clamped to the app's range; the T key taps

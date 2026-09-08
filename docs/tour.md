@@ -108,7 +108,7 @@ pnpm --filter @barline/web exec vitest run src/editor/grid.test.ts
 
 **Open** `apps/web/src/myCharts.ts`: `barline.charts.v1`, one record per chart, the same `PrivateChartRecord` the sync layer moves, validated on read through the nine rules, deletion soft with `deletedAt` so it syncs like any other write.
 
-**Try:** save a chart, find the key in Local Storage, delete the chart from the editor's dock (the bin, which asks first) and see the row stay with `deletedAt` set.
+**Try:** save a chart, find the key in Local Storage, delete the chart from the editor's menu (Delete chart, which asks in the dock first) and see the row stay with `deletedAt` set.
 
 **Open** `apps/web/src/screens/Roadmap.tsx` and `Landing.tsx`. Both are pages about the app rather than screens of it. The roadmap is built from `docs/releases.md` with no dates on purpose (the comment at the top says why); the landing hero is bar 1 of the teacher's sheet through the same engraver, and its copy is snapshot tested.
 

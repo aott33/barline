@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
@@ -10,6 +10,8 @@ import { ChevronRightIcon, PlusIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
+import { useAccount } from "../sync/useAccount";
+import { chartHome } from "./chartHome";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -91,10 +93,20 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // When each of the drummer's own charts last saved, for the row's meta line. A catalogue
   // chart is absent from this map and simply says nothing, which is the truth about it.
   const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
+  // Where each of the drummer's own charts lives; read on every render, since the account state moves with each flush.
+  const [account] = useAccount();
   const showingMine = kind === MINE_FILTER;
   const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
   const openable = useMemo(() => [...mineCharts, ...charts], [mineCharts, charts]);
+  /**
+   * Each list carries the one order that is right for it (the catalogue, the kinds and Favourites
+   * by level, Practicing by the latest practice day, Mine by the newest change), and the only choice
+   * a person makes about order is which end of a by-level list to start from: a button at the head
+   * of that list that reads the order it is in and forgets on reload. The product owner's rule.
+   */
+  const [levelOrder, setLevelOrder] = useState<LevelOrder>("easiest");
+  const byLevel = !showingPracticed && !showingMine;
   const shown = useMemo(() => {
     // The catalogue and Mine are the two sources; Favourites and Practicing are cuts across both of
     // them. Each of the three swaps the array rather than narrowing it, so the kind they pass on is
@@ -106,8 +118,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
     }
     // Mine arrives newest change first, from the store; the catalogue arrives by level, from CHARTS.
     const source = showingMine ? mineCharts : kind === FAVOURITES_FILTER ? openable : charts;
-    return filterCharts(source, query, showingMine ? "all" : kind, favourites);
-  }, [charts, mineCharts, openable, showingMine, showingPracticed, query, kind, favourites, latest]);
+    const cut = filterCharts(source, query, showingMine ? "all" : kind, favourites);
+    return showingMine ? cut : sortCharts(cut, levelOrder);
+  }, [charts, mineCharts, openable, showingMine, showingPracticed, query, kind, favourites, latest, levelOrder]);
   // The Continue card follows the last chart opened, whether it came from the catalogue or from Mine.
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
@@ -119,7 +132,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const noPracticed = showingPracticed && latest.size === 0;
   // What this list is called and how it is ordered, for the announcement and for the list's own name.
   const listName = chipLabel(kind);
-  const order = showingPracticed ? "most recent first" : showingMine ? "newest change first" : "by level";
+  const order = showingPracticed ? "most recent first" : showingMine ? "newest change first" : levelOrder === "hardest" ? "hardest first" : "easiest first";
   // First run: nothing opened and nothing practiced on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
   /**
@@ -210,11 +223,19 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
+      {byLevel && shown.length > 1 && (
+        <div className="library__order">
+          <button type="button" className="library__order-btn" aria-label={`${levelOrder === "hardest" ? "Hardest" : "Easiest"} first. Change to ${levelOrder === "hardest" ? "easiest" : "hardest"} first`}
+            onClick={() => setLevelOrder((o) => (o === "hardest" ? "easiest" : "hardest"))}>
+            {levelOrder === "hardest" ? "Hardest first" : "Easiest first"}
+          </button>
+        </div>
+      )}
       {showingMine && shown.length > 0 && unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
-          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} />)}
+          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} home={savedAt.has(c.id) ? chartHome(safeStorage(), account, c.id) : undefined} />)}
         </ul>
       ) : noMine ? (
         <div className="empty">

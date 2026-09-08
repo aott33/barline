@@ -112,7 +112,8 @@ describe("App routing for the charts a drummer writes", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Lesson beat" })).toBeTruthy();
     expect(document.title).toBe("Lesson beat · Barline");
     // The chart screen says whose it is, and the dock and the practice link are there as on any chart.
-    expect(screen.getByText("Your chart")).toBeTruthy();
+    // Signed out, the meta line says where the chart lives rather than whose it is (M3-21).
+    expect(screen.getByText("On this device only")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Practice history" })[0]!.getAttribute("href")).toBe(`#/chart/${ID}/practice`);
     expect(document.querySelector("svg.chart-svg")).toBeTruthy();
   });

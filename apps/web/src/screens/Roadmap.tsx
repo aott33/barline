@@ -70,6 +70,7 @@ export const BUCKETS: Bucket[] = [
       `${COUNT_TOKEN} charts to play, at five levels.`,
       "Sign in and your practice follows you to your other devices.",
       "Signed out, everything still works.",
+      "Every chart you write says where it is saved.",
     ],
   },
   {
@@ -78,7 +79,6 @@ export const BUCKETS: Bucket[] = [
     release: "1.0 Hand it over",
     done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     items: [
-      "Every chart says where it is saved.",
       "Hosting that cannot pause while a student is signed in.",
     ],
   },
@@ -123,7 +123,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-08";
-export const COPY_FINGERPRINT = "0b1162a3";
+export const COPY_FINGERPRINT = "f5707da7";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

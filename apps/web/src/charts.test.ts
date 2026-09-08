@@ -7,7 +7,7 @@ describe("what reaches the library", () => {
     expect(CHARTS.every((c) => c.tags && Object.keys(c.tags).length > 0)).toBe(true);
     expect(CHARTS.some((c) => c.title === "Conventions sheet")).toBe(false);
     // The teacher's own lesson sheet is tagged and stays: it is the reference for beginner notation.
-    expect(CHARTS.some((c) => c.title.startsWith("Beats ("))).toBe(true);
+    expect(CHARTS.some((c) => c.title === "The money beat and five kick variations")).toBe(true);
   });
 });
 
@@ -26,6 +26,16 @@ describe("the one order and the first chart", () => {
         if (ta === tb) expect(a.bars.length <= b.bars.length, `${a.title} before ${b.title}`).toBe(true);
       }
     }
+  });
+
+  it("reads from the hardest end when asked, with the first chart still at the head of its own level", () => {
+    const hardest = sortCharts([...CHARTS], "hardest");
+    expect(hardest[0]!.tags?.difficulty).toBe(5);
+    const levels = hardest.map((c) => c.tags?.difficulty ?? 9);
+    for (let i = 1; i < levels.length; i++) expect(levels[i - 1]! >= levels[i]!).toBe(true);
+    const firstOfLevelOne = hardest.find((c) => c.tags?.difficulty === 1)!;
+    expect(firstOfLevelOne.id).toBe(FIRST_CHART_ID);
+    expect(sortCharts([...CHARTS], "easiest").map((c) => c.id)).toEqual(CHARTS.map((c) => c.id));
   });
 
   it("is the order the finder uses too, so a list is never sorted two ways", () => {
@@ -62,7 +72,7 @@ describe("library data", () => {
     const ghostChart = findChart(CHARTS, "01J9Y5W0P4X8K3M2R7Q6V1T0ZC")!;
     expect(chartMeta(teacherChart)).toEqual({ bpm: 80, tempoGlyph: "♩", tempoUnit: "quarter", ts: "4/4", bars: 6, author: "Teacher" });
     expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Barline" });
-    expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84"]);
+    expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84", "Level 3"]);
   });
   it("shows a compound-meter chart's tempo in its written unit: dotted quarter 64, not quarter 96", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;

@@ -93,6 +93,7 @@ describe("deleting a chart", () => {
   it("asks first, and Keep leaves the chart alone", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
     expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Keep" }));
@@ -104,6 +105,7 @@ describe("deleting a chart", () => {
   it("deletes the soft way and goes back to the library", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(stored()).toBeNull();
@@ -257,23 +259,44 @@ describe("the rest of the screen", () => {
     expect(screen.queryByText(/Now give it a name/)).toBeNull();
   });
 
-  it("writes a repeat around two bars from one tap, and the count from a stepper", () => {
+  it("writes a repeat as one line: over the whole chart from one tap, with the count and the ends on steppers", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);
     fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
-    expect((screen.getByRole("button", { name: "Repeat from bar 1" }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Play 2 times")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
-    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a repeat" }));
+    expect(screen.getByText("Repeat bars")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Passage 1 times: one more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Passage 1 to bar: one less" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const chart = stored()!.chart;
     expect(chart.bars[0]!.repeatStart).toBe(true);
-    expect(chart.bars[1]!.repeatEnd).toBe(4);
+    expect(chart.bars[1]!.repeatEnd).toBe(3);
+    expect(chart.bars[2]!.repeatEnd).toBeUndefined();
     expect(validateChart(chart)).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
-    expect(screen.queryByText(/Play \d times/)).toBeNull();
+    // Bar 3 is free again, so a second passage can be added; removing the first leaves the second.
+    fireEvent.click(screen.getByRole("button", { name: "Add another repeat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove passage 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stored()!.chart.bars.map((b) => b.repeatStart ?? false)).toEqual([false, false, true]);
   });
+
+  it("opens one bar at a time: a new bar opens as it is added, a tap on a collapsed bar opens it, and the rest show their header line", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 1, beat/ })).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 2, beat/ })).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: /^Hi-hat, bar 1, beat/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 1" }));
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 1, beat/ })).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: /^Hi-hat, bar 2, beat/ })).toBeNull();
+    // The tempo is in the dock now, and Delete chart is not.
+    const dock = document.querySelector<HTMLElement>(".editor__dock")!;
+    expect(within(dock).getByRole("button", { name: "Faster by 5 bpm" })).toBeTruthy();
+    expect(within(dock).queryByRole("button", { name: "Delete chart" })).toBeNull();
+  });
+
 
   it("switches the whole chart to 6/8: six cells counted 1 to 6, a dotted quarter tempo, and a chart that validates", () => {
     createMyChart(localStorage, () => 1000, () => ID);
@@ -306,16 +329,6 @@ describe("the rest of the screen", () => {
     expect(screen.queryByText(/were dropped/)).toBeNull();
   });
 
-  it("shows the repeat row only where a sign can go or is, so a bar inside a passage carries no greyed buttons", () => {
-    createMyChart(localStorage, () => 1000, () => ID);
-    render(<EditorScreen chart={stored()!.chart} mine />);
-    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 3" }));
-    expect(screen.getByRole("group", { name: "Repeats for bar 1" })).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Repeats for bar 2" })).toBeNull();
-    expect(screen.getByRole("group", { name: "Repeats for bar 3" })).toBeTruthy();
-  });
 
   it("renames the chart from the title, with no dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);

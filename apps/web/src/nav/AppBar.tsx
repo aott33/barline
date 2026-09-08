@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { LIBRARY_HREF } from "../route";
 import { useAccount, type AccountState } from "../sync/useAccount";
 import { ChevronLeftIcon, MenuIcon } from "../icons";
-import { Menu, type MenuHere } from "./Menu";
+import { Menu, type MenuAction, type MenuHere } from "./Menu";
 
 export interface AppBarProps {
   /**
@@ -10,6 +10,8 @@ export interface AppBarProps {
    * library, where the wordmark takes the left instead.
    */
   back?: { href: string; label: string };
+  /** Actions the screen puts in the menu, under the app's own rows. */
+  actions?: MenuAction[];
   /**
    * Sticky by default. The chart screen passes false so the bar scrolls away
    * with the title block and the notation keeps the height; the floating pill
@@ -31,7 +33,7 @@ export function syncMark(account: AccountState): "synced" | "not synced" | null 
  * link elsewhere, and the Menu button on the right. The button owns the
  * menu's open state and takes focus back when it closes.
  */
-export function AppBar({ back, sticky = true, here }: AppBarProps) {
+export function AppBar({ back, sticky = true, here, actions }: AppBarProps) {
   const [account] = useAccount();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -52,7 +54,7 @@ export function AppBar({ back, sticky = true, here }: AppBarProps) {
         <span>Menu</span>
         {mark && <span className={"appbar__menu-mark" + (mark === "synced" ? " is-synced" : "")} title={mark === "synced" ? "Synced" : "Not synced"} aria-hidden="true" />}
       </button>
-      {open && <Menu account={account} here={here} onClose={close} />}
+      {open && <Menu account={account} here={here} actions={actions} onClose={close} />}
     </header>
   );
 }

@@ -80,7 +80,7 @@ transport wrapping round, not the drummer playing.
 - M3-6 Share a chart with one link (shipped 7 September)
 - M3-16 A share link carries the tempo and the loop (shipped 7 September)
 - M3-51 Save a chart that arrived by link into your own charts (shipped 7 September)
-- M3-21 My charts says where a chart lives
+- M3-21 My charts says where a chart lives (shipped 8 September)
 
 **Charts to play**
 - M3-23 The money beat, level 1, on its own (shipped 8 September)

@@ -1,4 +1,4 @@
-import type { Chart, Note } from "@barline/chart-schema";
+import type { TimeSignature, Chart, Note } from "@barline/chart-schema";
 import { DEFAULT_TS, barContexts, barLength, beatGroups, buildTimeline, countLabels, type TimelineBar } from "barline-engrave";
 import type { Kit } from "./kit";
 import { velocityFor } from "./kit";
@@ -93,6 +93,16 @@ export const HIDDEN_LOOKAHEAD = 1.5;
 export const TICK_MS = 25;
 /** Delay between play() and the first sound, so the first events are not in the past. */
 export const START_LEAD = 0.05;
+
+/** Where each count-in click falls, as local time before bar one: the beat groups of one bar, or of two when a bar has fewer than three. */
+export function countInTimes(ts: TimeSignature, barSeconds: number): number[] {
+  const groups = beatGroups(ts);
+  const total = barLength(ts).toNumber();
+  const bars = groups.length < 3 ? 2 : 1;
+  const out: number[] = [];
+  for (let b = 0; b < bars; b++) for (const g of groups) out.push(-(bars - b) * barSeconds + (g.start.toNumber() / total) * barSeconds);
+  return out;
+}
 
 const IDLE: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1, pass: 0 };
 
@@ -225,7 +235,8 @@ export function createTransport(deps: TransportDeps): Transport {
   let timer: Handle = null;
   let frameHandle: Handle = null;
   let phase: "count" | "run" = "run";
-  let countNum = 0, countIdx = 0, countSpacing = 0;
+  /** The count-in as local times before the first bar, one per click, uneven where the beat groups are. */
+  let countNum = 0, countIdx = 0, countTimes: number[] = [];
   let barIdx = 0, itemIdx = 0, loopOffset = 0;
   // The pass the scheduler is working through; the state follows it as the bar cues play.
   let pass = 0;
@@ -243,7 +254,7 @@ export function createTransport(deps: TransportDeps): Transport {
   };
 
   const localOf = (): number => {
-    if (phase === "count") return -(countNum - countIdx) * countSpacing;
+    if (phase === "count") return countTimes[countIdx] ?? 0;
     const pb = program.bars[barIdx]!;
     return loopOffset + pb.start + pb.items[itemIdx]!.pos;
   };
@@ -361,14 +372,17 @@ export function createTransport(deps: TransportDeps): Transport {
     if (!program.bars.length || !(program.duration > 0)) return;
     const first = program.bars[0]!;
     const ts = contexts[first.bar]?.ts ?? DEFAULT_TS;
-    countNum = countIn ? Math.max(1, ts.num) : 0;
-    countSpacing = countNum ? first.barLength / ts.num : 0;
+    // One bar of beats in the chart's own unit, and two bars when a bar has fewer than three,
+    // so a count-in is never just two clicks: 4/4 four, 3/4 three, 12/8 four, 6/8 four across
+    // two bars, 7/8 three uneven. The drum-coach's ruling; the eighths are never clicked in.
+    countTimes = countIn ? countInTimes(ts, first.barLength) : [];
+    countNum = countTimes.length;
     phase = countNum ? "count" : "run";
     countIdx = 0;
     barIdx = 0; itemIdx = 0; loopOffset = 0;
     pass = 1;
     lastAudio = now() + START_LEAD;
-    lastLocal = countNum ? -countNum * countSpacing : 0;
+    lastLocal = countNum ? countTimes[0]! : 0;
     cues = [];
     currentBar = null;
     lastFrameNull = false;

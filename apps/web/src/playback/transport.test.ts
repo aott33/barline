@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import teacherJson from "@barline/chart-schema/fixtures/teacher-beats.chart.json";
 import ghostJson from "@barline/chart-schema/fixtures/example-ghost-groove.chart.json";
-import { createTransport, HIDDEN_LOOKAHEAD, LOOKAHEAD, START_LEAD, MAX_SPOKEN_BEAT } from "./transport";
+import { createTransport, HIDDEN_LOOKAHEAD, LOOKAHEAD, START_LEAD, MAX_SPOKEN_BEAT, countInTimes } from "./transport";
 import type { PlayheadFrame, TransportState, VisibilitySource } from "./transport";
 import type { Kit } from "./kit";
 import { createNoopKit } from "./noopKit";
@@ -250,6 +250,29 @@ describe("transport", () => {
     expect(counts).toEqual([4, 3, 2, 1, 0]);
     // Count-in ticks are not the metronome: no further clicks in "off" mode.
     expect(kit.clicks().length).toBe(4);
+  });
+
+  it("counts in and clicks on the beat groups in compound and odd meters, never on the eighths", () => {
+    // 12/8 at dotted quarter 64: four beats a bar (M3-65), a four-click count-in of one bar.
+    expect(countInTimes({ num: 12, den: 8 }, 3.75)).toEqual([-3.75, -2.8125, -1.875, -0.9375]);
+    // 6/8: two beats a bar, so the count-in is two bars (1 2 1 2), never two clicks alone.
+    expect(countInTimes({ num: 6, den: 8 }, 1.5)).toEqual([-3, -2.25, -1.5, -0.75]);
+    // 2/4 the same way; 3/4 is one bar of three; 7/8 as 2+2+3 is three uneven clicks.
+    expect(countInTimes({ num: 2, den: 4 }, 1.5)).toEqual([-3, -2.25, -1.5, -0.75]);
+    expect(countInTimes({ num: 3, den: 4 }, 3)).toEqual([-3, -2, -1]);
+    const seven = countInTimes({ num: 7, den: 8, beaming: [2, 2, 3] }, 3.5);
+    expect(seven.map((s) => Number(s.toFixed(3)))).toEqual([-3.5, -2.5, -1.5]);
+  });
+
+  it("clicks four times a bar in 12/8, on the dotted quarters", () => {
+    const twelve: Chart = { ...teacher, timeSignature: { num: 12, den: 8 }, tempo: { bpm: 64, unit: "1/4", dots: 1 }, bars: [{ voices: [{ stem: "up", events: Array.from({ length: 12 }, () => ({ dur: "1/8" as const, notes: [{ drum: "hihat" }] })) }] }] };
+    const { clock, kit, transport } = setup(twelve);
+    transport.setCountMode("click");
+    transport.play();
+    clock.advance(3.7);
+    const clicks = kit.clicks().filter((c) => c.time < clock.now());
+    expect(clicks.length).toBe(4);
+    expect(clicks.map((c) => c.accent)).toEqual([true, false, false, false]);
   });
 
   it("clicks on every beat with an accent on beat one when enabled", () => {

@@ -17,6 +17,9 @@ import {
   setBarResolution,
   setRepeatEnd,
   setRepeatStart,
+  setPassage,
+  addPassage,
+  passages,
   deleteBar,
   setTimeSignature,
   repeatAllowed,
@@ -716,6 +719,42 @@ describe("meters other than 4/4", () => {
         }
       }
     }
+  });
+});
+
+describe("a passage as one line", () => {
+  const four = () => addBar(addBar(addBar(newGrid(), 0), 1), 2);
+  const marks = (grid: Grid) => grid.bars.map((b) => `${b.extra?.repeatStart ? "|:" : ""}${b.extra?.repeatEnd ? `:|x${b.extra.repeatEnd}` : ""}`);
+
+  it("adds a repeat over the whole chart, and another over the bars left after it", () => {
+    const one = addPassage(four());
+    expect(marks(one)).toEqual(["|:", "", "", ":|x2"]);
+    expect(passages(one)).toEqual([{ start: 0, end: 3, count: 2 }]);
+    const shorter = setPassage(one, 0, { start: 0, end: 1, count: 4 });
+    expect(marks(shorter)).toEqual(["|:", ":|x4", "", ""]);
+    const two = addPassage(shorter);
+    expect(marks(two)).toEqual(["|:", ":|x4", "|:", ":|x2"]);
+    expect(marks(addPassage(two))).toEqual(marks(two));
+  });
+
+  it("moves a passage's ends with the steppers, clamped inside the chart and outside its neighbours", () => {
+    const two = addPassage(setPassage(addPassage(four()), 0, { start: 0, end: 1, count: 2 }));
+    // The second passage cannot reach back into the first, nor past the last bar.
+    expect(marks(setPassage(two, 1, { start: 0, end: 9, count: 2 }))).toEqual(["|:", ":|x2", "|:", ":|x2"]);
+    // The first cannot reach forward into the second; its end follows a start moved past it.
+    expect(marks(setPassage(two, 0, { start: 0, end: 3, count: 2 }))).toEqual(["|:", ":|x2", "|:", ":|x2"]);
+    expect(marks(setPassage(two, 0, { start: 1, end: 0, count: 2 }))).toEqual(["", "|::|x2", "|:", ":|x2"]);
+    expect(marks(setPassage(two, 1, { start: 2, end: 3, count: 20 }))).toEqual(["|:", ":|x2", "|:", ":|x8"]);
+    expect(validateChart(chartFromGrid(setPassage(two, 1, { start: 3, end: 3, count: 3 }), META))).toEqual([]);
+  });
+
+  it("removes a passage and leaves the others and the bar's other fields alone", () => {
+    const two = addPassage(setPassage(addPassage(four()), 0, { start: 0, end: 1, count: 2 }));
+    const withText: Grid = { ...two, bars: two.bars.map((b, i) => (i === 3 ? { ...b, extra: { ...(b.extra ?? {}), text: "fill" } } : b)) };
+    const gone = setPassage(withText, 1, null);
+    expect(marks(gone)).toEqual(["|:", ":|x2", "", ""]);
+    expect(gone.bars[3]!.extra).toEqual({ text: "fill" });
+    expect(setPassage(gone, 5, null)).toBe(gone);
   });
 });
 

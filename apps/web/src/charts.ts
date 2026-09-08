@@ -38,10 +38,16 @@ const quarterTempo = (c: Chart): number => barContexts(c)[0]?.bpm ?? c.tempo?.bp
  * the drum-coach asked for bar count before title so a two-bar groove comes
  * before a four-bar fill at the same tempo.
  */
-export function sortCharts(charts: Chart[]): Chart[] {
+export type LevelOrder = "easiest" | "hardest";
+
+export function sortCharts(charts: Chart[], order: LevelOrder = "easiest"): Chart[] {
+  // Hardest first negates the level comparison and nothing else: the ties inside a level stay
+  // slowest, shortest, title, and the first chart keeps the head of its own level's group, which
+  // is then the last group. A list whose first row contradicts its heading is worse than no pin.
+  const sign = order === "hardest" ? -1 : 1;
   return [...charts].sort((a, b) =>
-    Number(b.id === FIRST_CHART_ID) - Number(a.id === FIRST_CHART_ID)
-    || (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9)
+    sign * ((a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9))
+    || Number(b.id === FIRST_CHART_ID) - Number(a.id === FIRST_CHART_ID)
     || quarterTempo(a) - quarterTempo(b)
     || a.bars.length - b.bars.length
     || a.title.localeCompare(b.title));
@@ -174,5 +180,7 @@ export function libraryLine(chart: Chart): string[] {
   if (t.subdivision) parts.push(SUBDIVISION_LABEL[t.subdivision] ?? capitalize(t.subdivision));
   const meta = chartMeta(chart);
   parts.push(`${meta.tempoGlyph} ${meta.bpm}`);
+  // The word a teacher says ("level 2 work"); the taxonomy's labels belong in a legend or the finder.
+  if (t.difficulty) parts.push(`Level ${t.difficulty}`);
   return parts;
 }

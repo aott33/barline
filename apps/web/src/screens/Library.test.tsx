@@ -160,6 +160,31 @@ describe("Library favourites", () => {
   });
 });
 
+describe("the flip at the head of a by-level list", () => {
+  it("reads the order it is in, flips the list, and is absent on Mine and Practicing", () => {
+    render(<Library charts={CHARTS} />);
+    const flip = () => screen.getByRole("button", { name: /first\. Change to/ });
+    expect(flip().textContent).toBe("Easiest first");
+    const rows = () => Array.from(document.querySelectorAll(".list .row__title, .list li")).map((el) => el.textContent ?? "");
+    expect(rows()[0]).toContain("The money beat");
+    fireEvent.click(flip());
+    expect(flip().textContent).toBe("Hardest first");
+    expect(rows()[0]).toContain("Four-bar phrase with hi-hat foot ostinato");
+    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Practicing" }));
+    expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
+  });
+
+  it("says the level in a word on every catalogue row, with the dots beside it for the eye only", () => {
+    render(<Library charts={CHARTS} />);
+    const first = document.querySelector(".list li")!;
+    expect(first.textContent).toContain("Level 1");
+    expect(first.querySelector(".dots")!.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.queryByRole("img", { name: /Difficulty/ })).toBeNull();
+  });
+});
+
 describe("Library order and the Practicing chip", () => {
   const list = () => screen.getByRole("list");
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
@@ -219,14 +244,14 @@ describe("Library order and the Practicing chip", () => {
       expect(said().getAttribute("aria-live")).toBe("polite");
       expect(said().getAttribute("aria-atomic")).toBe("true");
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, by level.`);
+      expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
       fireEvent.click(chip("Practicing"));
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
       fireEvent.click(chip("Grooves"));
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toMatch(/^Grooves matching swing\. (No charts\.|\d+ charts?, by level\.)$/);
+      expect(said().textContent).toMatch(/^Grooves matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
     } finally {
       vi.useRealTimers();
     }

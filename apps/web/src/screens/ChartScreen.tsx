@@ -18,6 +18,8 @@ import { CalendarIcon, ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } f
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
+import { useAccount } from "../sync/useAccount";
+import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
 
 type Sheet = "none" | "settings" | "help";
@@ -36,6 +38,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
+  const [account] = useAccount();
   /** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
   const beginner = (chart.tags?.difficulty ?? 9) <= 2;
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
@@ -205,7 +208,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     ? `Looping ${loopLabel(settings.loop)}. Drag a handle to trim the loop to beats.`
     : selected !== null
       ? `Bar ${selected + 1} selected. Tap another bar to end the loop, or the same bar to loop it alone.`
-      : "Tap a bar to start a loop.";
+      : "";
 
   return (
     <div className="screen chart-screen">
@@ -221,7 +224,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
               chart instead. */}
           {subtitle && <p className="title-block__subtitle">{subtitle}</p>}
           <p className="title-block__meta">
-            <span>{mine ? "Your chart" : meta.author}</span>
+            <span>{mine ? CHART_HOME_LINE[chartHome(storage, account, chart.id)] : meta.author}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.bars} {meta.bars === 1 ? "bar" : "bars"}</span>
             <span className="title-block__sep" aria-hidden="true">·</span>
@@ -229,19 +232,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
-          <p className="title-block__hint" aria-live="polite">{status}</p>
+          {status && <p className="title-block__hint" aria-live="polite">{status}</p>}
           {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
         </div>
-        <nav className="toolbar" data-toolbar aria-label="Chart tools">
-          <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
-          <FavouriteButton chartId={chart.id} favourite={favourite} className="toolbar__btn" label />
-          <a className="toolbar__btn" href={practiceHref(chart.id)} aria-label="Practice history"><CalendarIcon /><span>History</span></a>
-          <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
-            onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>
-          <button type="button" className="toolbar__btn" aria-label="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
-            onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /><span>Settings</span></button>
-          <button type="button" className="toolbar__btn" aria-label="Jump to start" onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
-        </nav>
       </header>
 
       <section className="chart-surface" aria-label="Chart">
@@ -293,7 +286,20 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         </section>
       )}
 
+      {/* One dock in portrait (M3-73): the tools that were a floating pill above the transport, costing forty percent
+          of a phone with the dock, sit behind the handle at the top of the sheet, with their words. Settings is
+          not among them because the sheet is the settings. Landscape keeps its own row of icons. */}
       <PracticeDock
+        sheetTools={
+          <>
+            <a className="sheet-tool" href={LIBRARY_HREF} aria-label="Back to library" tabIndex={sheet === "settings" ? 0 : -1}><ChevronLeftIcon /><span>Back</span></a>
+            <FavouriteButton chartId={chart.id} favourite={favourite} className="sheet-tool" label tabIndex={sheet === "settings" ? 0 : -1} />
+            <a className="sheet-tool" href={practiceHref(chart.id)} aria-label="Practice history" tabIndex={sheet === "settings" ? 0 : -1}><CalendarIcon /><span>History</span></a>
+            <button type="button" className="sheet-tool" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={false} tabIndex={sheet === "settings" ? 0 : -1}
+              onClick={() => setSheet("help")}><HelpIcon /><span>Key</span></button>
+            <button type="button" className="sheet-tool" aria-label="Jump to start" tabIndex={sheet === "settings" ? 0 : -1} onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
+          </>
+        }
         playing={transport.state.playing}
         countIn={transport.state.countIn}
         pass={transport.state.pass}
@@ -334,7 +340,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
             <a className="dock__tool" href={practiceHref(chart.id)} aria-label="Practice history" title="Practice history"><CalendarIcon /></a>
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
-              onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /></button>
+              onClick={() => setSheet(sheet === "help" ? "none" : "help")}><span className="dock__tool-word">Key</span></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
               onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /></button>
             <button type="button" className="dock__tool" aria-label="Jump to start" title="Jump to start" onClick={jumpToStart}><SkipStartIcon /></button>
