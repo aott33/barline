@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DEVICE_KEY, dismissHomeScreenHint, isHomeScreenHintDismissed, readDeviceId } from "../settings";
 import { COARSE_POINTER, HomeScreenHint, NARROW_VIEWPORT, STANDALONE } from "./HomeScreenHint";
+import { captureInstallPrompt, installLine, isApplePhone, resetInstallPrompt } from "../install";
 
-const TEXT = "Add Barline to your home screen: tap Share, then Add to Home Screen.";
+/** jsdom is not an iPhone, so the default text says where Android browsers keep the option. */
+const TEXT = "Add Barline to your home screen: open the browser menu, then tap Add to Home screen or Install app.";
+const TEXT_IOS = "Add Barline to your home screen: tap Share, then Add to Home Screen.";
 
 /** A matchMedia fake: each query answers from `on`, and can be flipped later through the change listeners. */
 function fakeMedia(on: Record<string, boolean>) {
@@ -20,16 +23,36 @@ function fakeMedia(on: Record<string, boolean>) {
 
 const phone = () => fakeMedia({ [COARSE_POINTER]: true, [NARROW_VIEWPORT]: true, [STANDALONE]: false });
 
-beforeEach(() => { localStorage.clear(); delete (navigator as { standalone?: boolean }).standalone; });
+beforeEach(() => { localStorage.clear(); resetInstallPrompt(); delete (navigator as { standalone?: boolean }).standalone; });
 afterEach(cleanup);
 
 describe("HomeScreenHint", () => {
-  it("shows the iOS text on a phone viewport that has no install event", () => {
+  it("says where the option lives on a phone that gives no install event: the browser menu here, Share on an iPhone", () => {
     phone();
     render(<HomeScreenHint storage={localStorage} />);
     expect(screen.getByText(TEXT)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add to home screen" })).toBeNull();
+    // The wording follows the platform: Share is an iPhone thing; Android keeps it in the browser menu.
+    expect(isApplePhone("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", 5)).toBe(true);
+    expect(isApplePhone("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe(true); // an iPad reporting as a Mac
+    expect(isApplePhone("Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128", 5)).toBe(false);
+    expect(installLine(true)).toBe("Tap Share, then Add to Home Screen.");
+    expect(`Add Barline to your home screen: ${installLine(true).charAt(0).toLowerCase()}${installLine(true).slice(1)}`).toBe(TEXT_IOS);
+  });
+
+  it("catches an install event that fired before the hint mounted, which is how Chrome usually fires it on a return visit", () => {
+    phone();
+    captureInstallPrompt();
+    const prompt = vi.fn(() => Promise.resolve());
+    const ev = new Event("beforeinstallprompt", { cancelable: true });
+    Object.assign(ev, { prompt });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    render(<HomeScreenHint storage={localStorage} />);
+    expect(screen.queryByText(TEXT)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add to home screen" }));
+    expect(prompt).toHaveBeenCalledTimes(1);
   });
 
   it("stays away from a fine pointer, a wide viewport and the installed app", () => {

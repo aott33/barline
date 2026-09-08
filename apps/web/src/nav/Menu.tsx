@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, ROADMAP_HREF } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
+import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
 import { ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon } from "../icons";
 
@@ -9,7 +10,7 @@ import { ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, 
 export type MenuHere = "library" | "finder" | "myCharts" | "about" | "roadmap";
 
 /** The iOS wording, for a phone with no install event of its own. */
-export const SHARE_LINE = "Tap Share, then Add to Home Screen.";
+
 
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
@@ -164,7 +165,7 @@ function HomeScreenRow() {
         <span className="menu__item-label">Add to home screen</span>
         <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
-      {!canPrompt && showing && <p className="menu__note">{SHARE_LINE}</p>}
+      {!canPrompt && showing && <p className="menu__note">{installLine()}</p>}
     </li>
   );
 }

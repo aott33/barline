@@ -1,4 +1,7 @@
 import { createRoot } from "react-dom/client";
+import { captureInstallPrompt } from "./install";
+// Before anything else: the browser's install event can arrive before the app has drawn a screen.
+captureInstallPrompt();
 import "./styles.css";
 import { App } from "./App";
 import { LINK_EXPIRED_MESSAGE, LINK_NOT_REQUESTED_MESSAGE, hasLinkSignIn, leaveSigninNotice, linkError, withoutSignInParams } from "./sync/auth";

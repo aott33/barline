@@ -11,7 +11,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 }));
 
 import { AppBar } from "./AppBar";
-import { SHARE_LINE } from "./Menu";
+import { installLine } from "../install";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -221,9 +221,9 @@ describe("Menu add to home screen row", () => {
     open();
     const row = screen.getByRole("button", { name: "Add to home screen" });
     expect(row.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(SHARE_LINE)).toBeNull();
+    expect(screen.queryByText(installLine())).toBeNull();
     fireEvent.click(row);
-    expect(screen.getByText(SHARE_LINE)).toBeTruthy();
+    expect(screen.getByText(installLine())).toBeTruthy();
   });
 
   it("opens the browser's own prompt where there is one", () => {
@@ -236,6 +236,6 @@ describe("Menu add to home screen row", () => {
     act(() => { window.dispatchEvent(ev); });
     fireEvent.click(screen.getByRole("button", { name: "Add to home screen" }));
     expect(prompt).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(SHARE_LINE)).toBeNull();
+    expect(screen.queryByText(installLine())).toBeNull();
   });
 });

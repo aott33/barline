@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { dismissHomeScreenHint, isHomeScreenHintDismissed, type StorageLike } from "../settings";
-
-/** Chrome's install event; not in the DOM typings. */
-interface BeforeInstallPromptEvent extends Event { prompt(): Promise<unknown> }
+import { captureInstallPrompt, installLine, installPrompt, onInstallPrompt, type BeforeInstallPromptEvent } from "../install";
 
 /** The hint is for phones (a coarse pointer under 600px wide) that have not installed the app. */
 export const COARSE_POINTER = "(pointer: coarse)";
@@ -36,21 +34,20 @@ export function hintEligible(): boolean {
  */
 export function useHomeScreenOffer(): { eligible: boolean; canPrompt: boolean; install(): void } {
   const [eligible, setEligible] = useState(false);
-  const [installer, setInstaller] = useState<BeforeInstallPromptEvent | null>(null);
+  // The event caught at startup (install.ts), or one that arrives while this is open.
+  const [installer, setInstaller] = useState<BeforeInstallPromptEvent | null>(() => installPrompt());
 
   useEffect(() => {
+    captureInstallPrompt();
+    setInstaller(installPrompt());
     const update = () => setEligible(hintEligible());
     update();
     const lists = [COARSE_POINTER, NARROW_VIEWPORT, STANDALONE].map(query).filter((q): q is MediaQueryList => q !== null && typeof q.addEventListener === "function");
     for (const q of lists) q.addEventListener("change", update);
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstaller(e as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    const stop = onInstallPrompt(setInstaller);
     return () => {
       for (const q of lists) q.removeEventListener("change", update);
-      window.removeEventListener("beforeinstallprompt", onPrompt);
+      stop();
     };
   }, []);
 
@@ -76,7 +73,7 @@ export function HomeScreenHint({ storage }: { storage: StorageLike | null }) {
     <aside className="landing__hint" aria-label="Add to home screen">
       {canPrompt
         ? <button type="button" className="btn" onClick={install}>Add to home screen</button>
-        : <p>Add Barline to your home screen: tap Share, then Add to Home Screen.</p>}
+        : <p>Add Barline to your home screen: {installLine().charAt(0).toLowerCase() + installLine().slice(1)}</p>}
       <button type="button" className="btn btn--quiet" onClick={notNow}>Not now</button>
     </aside>
   );
