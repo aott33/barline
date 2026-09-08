@@ -306,8 +306,14 @@ unit, and the Loop, Metronome and Count-in toggles in the row; behind the
 handle, the sheet opens with the chart's tools at its top in portrait (Back,
 Favourite, History, the notation Key and Rewind, passed in as `sheetTools`),
 then tap tempo, the loop controls, the metronome mode, keep awake, the play
-side and the guide level. The compact landscape layout carries the tools as
-icons in the row instead (`tools`). There is no floating toolbar. `dock/tapTempo.ts` is pure over a list of tap times in
+side and the guide level. The sheet closes the way a phone's bottom sheets do:
+a tap on the handle, a pull down from the top of the sheet (claimed from the
+browser with a non-passive touch listener, so it is never pull-to-refresh; a
+pull through the settings stays a scroll, and one that starts on the tempo
+slider is left alone), a tap anywhere outside it (a transparent scrim under the
+dock, so the tap sets no loop and Play stays reachable) or Escape. The compact
+landscape layout carries the tools as icons in the row instead (`tools`). There
+is no floating toolbar. `dock/tapTempo.ts` is pure over a list of tap times in
 seconds: a gap over `TAP_MAX_GAP` (2 s) starts a new series, from
 `TAP_MIN_TAPS` (3) taps the tempo is 60 over the mean gap of the last
 `TAP_WINDOW` (4) taps, rounded and clamped to the app's range; the T key taps
