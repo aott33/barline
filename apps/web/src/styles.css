@@ -793,8 +793,7 @@ input { font: inherit; color: inherit; }
    notation nothing by sitting after it; on the two-bar charts most of the catalogue is made of, it lands
    in the space between the last system and the dock and needs no scroll. */
 /* The teacher's paragraph. The card is as wide as the chart, so on a PC it lines up with the notation
-   and the dock; the text inside keeps a readable measure, about seventy characters, rather than
-   running the width of the card. The heading is the button that folds it. */
+   and the dock, and the text runs the width of the card. The heading is the button that folds it. */
 .chart-notes {
   display: grid;
   gap: 8px;
@@ -819,13 +818,10 @@ input { font: inherit; color: inherit; }
 }
 .chart-notes__chevron { display: inline-flex; color: var(--text-muted); transition: transform 160ms ease; }
 .chart-notes.is-open .chart-notes__chevron { transform: rotate(90deg); }
-.chart-notes__body { max-width: 68ch; margin: 0 0 4px; font-size: 15px; line-height: 1.55; color: var(--text); }
-/* On a wide screen the paragraph fills the card in two columns, so the card is full and a line still
-   stays about seventy characters, the width prose reads best at. A short paragraph stays one column
-   (it has not enough lines to split), which the balance keeps honest. */
-@media (min-width: 768px) {
-  .chart-notes__body { max-width: none; column-count: 2; column-gap: 32px; column-fill: balance; }
-}
+/* The paragraph runs the width of the card at every size, the owner's call over a capped measure or
+   two columns: one block of text under one heading. The line spacing is a touch more open than the
+   rest of the app's prose so a long line on a PC is easy to track back to its left edge. */
+.chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
 .title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
