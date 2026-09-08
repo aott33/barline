@@ -41,9 +41,9 @@
   "notes": "Rated 3 because none of the three parts line up in an obvious way. The right hand keeps flat, even eighths on the hi-hat with no accents at all. The kick rolls in a long short pattern on 1, the and of 2, 3 and the and of 4, written as a dotted quarter and an eighth, twice. The left hand plays cross-stick on the and of 2, where it meets a kick, and on beat 4, where it stands alone. Keep the volume flat and even: this pattern falls apart the moment the hi-hat starts accenting the downbeats. Build it up as kick alone, then hi-hat and kick, then add the cross-stick.",
   "bars": [
     {
-      "section": "Groove",
-      "repeatStart": true,
       "dynamic": "mp",
+      "repeatStart": true,
+      "section": "Groove",
       "voices": [
         {
           "stem": "up",
@@ -168,8 +168,8 @@
       ]
     },
     {
-      "simile": true,
       "repeatEnd": 4,
+      "simile": true,
       "voices": [
         {
           "stem": "up",

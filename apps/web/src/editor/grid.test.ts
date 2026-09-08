@@ -10,6 +10,9 @@ import {
   gridFromChart,
   newGrid,
   roundTrip,
+  setVoicing,
+  wantsTwoVoices,
+  editorRows,
   setBarLabel,
   setBarResolution,
   setCellArt,
@@ -33,6 +36,7 @@ const ROUND_TRIP = [
   "2-half-time-snare-on-3",
   "2-kick-doubles-groove",
   "2-open-hihat-and-of-4",
+  "4-linear-funk",
 ];
 
 /** A catalogue chart by the slug of its file, which is the tail of its title-free id in the library. */
@@ -144,14 +148,57 @@ describe("refusing what the editor cannot edit", () => {
   };
   const oneBar = (events: Event[]): Chart => ({ ...(META as Chart), bars: [{ voices: [{ stem: "up", events }] }] });
 
-  it("refuses two voices, and says so", () => {
+  it("refuses a down voice that is not the feet, rather than moving the drum", () => {
+    // `stem` belongs to the voice, not the drum, and the chart model lets an author
+    // put a floor tom ostinato on down stems. Coercing it into the up voice on save
+    // would move a drum somebody put there on purpose.
     const chart: Chart = {
       ...(META as Chart),
-      bars: [{ voices: [{ stem: "up", events: [{ dur: "1/1", rest: true }] }, { stem: "down", events: [{ dur: "1/1", rest: true }] }] }],
+      bars: [{ voices: [
+        { stem: "up", events: [{ dur: "1/1", rest: true }] },
+        { stem: "down", events: [{ dur: "1/4", notes: [{ drum: "floor" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }] },
+      ] }],
     };
     const out = refusal(chart);
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("floor");
+  });
+
+  const twoVoiceBar = (up: Event[], down: Event[], upStem: "up" | "down" = "up") =>
+    ({ ...(META as Chart), bars: [{ voices: [{ stem: upStem, events: up }, { stem: "down" as const, events: down }] }] } as Chart);
+  const whole: Event[] = [{ dur: "1/1", rest: true }];
+
+  it("refuses two voices that are not one stem up and one stem down", () => {
+    const out = refusal(twoVoiceBar(whole, whole, "down"));
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("one stem up and one stem down");
+  });
+
+  it("refuses a foot written on up stems while a down voice exists", () => {
+    // The hands' beam would claim the kick, which is the lie two voices remove.
+    const out = refusal(twoVoiceBar([{ dur: "1/4", notes: [{ drum: "kick" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }], whole));
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("kick");
+  });
+
+  it("refuses a third voice rather than dropping it", () => {
+    const chart: Chart = { ...(META as Chart), bars: [{ voices: [
+      { stem: "up", events: whole }, { stem: "down", events: whole }, { stem: "up", events: whole },
+    ] }] } as Chart;
+    const out = refusal(chart);
     expect(out?.reason).toBe("voices");
-    expect(out?.message).toBe(`${EDITOR_REFUSAL}: it has two voices.`);
+    expect(out?.message).toContain("more than two voices");
+  });
+
+  it("refuses a chart that writes some bars in one voice and some in two", () => {
+    const one = { voices: [{ stem: "up" as const, events: [{ dur: "1/1", rest: true }] }] };
+    const two = { voices: [
+      { stem: "up" as const, events: [{ dur: "1/1", rest: true }] },
+      { stem: "down" as const, events: [{ dur: "1/1", rest: true }] },
+    ] };
+    const out = refusal({ ...(META as Chart), bars: [one, two] } as Chart);
+    expect(out?.reason).toBe("voicing");
+    expect(out?.message).toContain("some bars are written in one voice and some in two");
   });
 
   it("refuses a stem-down voice", () => {
@@ -177,10 +224,34 @@ describe("refusing what the editor cannot edit", () => {
     expect(refusal(oneBar([{ dur: "1/1", notes: [{ drum: "snare" }], tremolo: 3 }]))?.reason).toBe("tremolo");
   });
 
-  it("refuses sticking", () => {
-    const out = refusal(oneBar([{ dur: "1/1", notes: [{ drum: "snare", sticking: "R" }] }]));
-    expect(out?.reason).toBe("sticking");
-    expect(out?.message).toContain("sticking");
+  it("opens sticking rather than refusing it, and hands it back unchanged", () => {
+    const chart = oneBar([
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+    ]);
+    const read = gridFromChart(chart);
+    expect("reason" in read).toBe(false);
+    if ("reason" in read) return;
+    expect(read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L", "R", "L"]);
+    const trip = roundTrip(chart);
+    expect(trip.ok && trip.same).toBe(true);
+  });
+
+  it("keeps sticking through a change of resolution, which is where a copy would drop it", () => {
+    // Every cell copy goes through one helper for this reason: eighths to sixteenths
+    // and back rebuilds every cell, and a copy that forgot a field would lose the hand.
+    const chart = oneBar([
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] },
+      { dur: "1/4", notes: [{ drum: "snare", sticking: "L" }] },
+      { dur: "1/2", rest: true },
+    ]);
+    const read = gridFromChart(chart);
+    if ("reason" in read) throw new Error("refused");
+    const finer = setBarResolution(read.grid, 0, "1/16");
+    const back = setBarResolution(finer, 0, "1/8");
+    expect(back.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L"]);
   });
 
   it("refuses a mark outside the set it keeps, naming the mark", () => {
@@ -240,6 +311,68 @@ describe("the note value rule", () => {
   it("writes a sixteenth or an eighth from the +, and never past the beat", () => {
     expect(shorthand(chartFromGrid(bar("1/16", { kick: [2] }), META))).toEqual(["1/8 rest", "1/8 kick", "1/4 rest", "1/4 rest", "1/4 rest"]);
     expect(shorthand(chartFromGrid(bar("1/16", { kick: [2, 3] }), META))).toEqual(["1/8 rest", "1/16 kick", "1/16 kick", "1/4 rest", "1/4 rest", "1/4 rest"]);
+  });
+
+  it("keeps a voice the chart wrote at one uniform value uniform", () => {
+    // A linear groove: every attack one short stroke, and the reader follows an
+    // unbroken line of sixteenths between the limbs. Filling to the next note
+    // would give four identical strokes four different values.
+    const chart = bySlug("4-linear-funk");
+    const read = gridFromChart(chart);
+    if (!read.ok) throw new Error(read.message);
+    expect(read.grid.bars.map((b) => b.uniform)).toEqual([["up", "down"], ["up", "down"]]);
+    const feet = (chartFromGrid(read.grid, read.meta).bars[0]!.voices[1]!.events as Event[])
+      .map((e) => e.dur + (e.dots ? "." : "") + (e.rest ? " rest" : " kick"));
+    expect(feet).toEqual([
+      "1/16 kick", "1/16 rest", "1/8 rest", "1/8 rest",
+      "1/16 kick", "1/16 rest", "1/8 rest",
+      "1/16 kick", "1/16 rest", "1/16 rest",
+      "1/16 kick", "1/8 rest",
+    ]);
+  });
+
+  it("forgets the recorded spelling when the bar's unit changes", () => {
+    const read = gridFromChart(bySlug("4-linear-funk"));
+    if (!read.ok) throw new Error(read.message);
+    // Written at sixteenths; at eighths that value means something else.
+    expect(setBarResolution(read.grid, 0, "1/8").bars[0]!.uniform).toBeUndefined();
+    expect(setBarResolution(read.grid, 0, "1/16").bars[0]!.uniform).toEqual(["up", "down"]);
+  });
+
+  it("does not pin a spelling on a chart that never chose one", () => {
+    // Recovered from what the author wrote, so a new chart falls back on the rule.
+    expect(newGrid().bars[0]!.uniform).toBeUndefined();
+    const read = gridFromChart(bySlug("3-bossa-cross-stick"));
+    if (!read.ok) throw new Error(read.message);
+    // The bossa's feet mix a dotted quarter with an eighth, so the flag stays off
+    // and the dotted quarter is written by the rule.
+    expect(read.grid.bars[0]!.uniform).toEqual(["up"]);
+  });
+
+  it("writes a dotted quarter from a beat to the and of the next one", () => {
+    // The long short bass figure, drawn as one gesture in two symbols rather than
+    // as note, gap, note. It stays inside its own half bar and beat 3 keeps its attack.
+    expect(shorthand(chartFromGrid(bar("1/8", { kick: [0, 3, 4, 7] }), META)))
+      .toEqual(["1/4. kick", "1/8 kick", "1/4. kick", "1/8 kick"]);
+  });
+
+  it("takes the extra step only to meet a note, never to fill a gap", () => {
+    // A kick on 1 with nothing until beat 3 is a quarter and a quarter rest.
+    // Writing it as a dotted quarter and an eighth rest would claim a length
+    // nothing asked for, and would move every chart that has ever been saved.
+    expect(shorthand(chartFromGrid(bar("1/8", { kick: [0, 4] }), META)))
+      .toEqual(["1/4 kick", "1/4 rest", "1/4 kick", "1/4 rest"]);
+  });
+
+  it("refuses the dotted quarter from beat 2, which would swallow beat 3", () => {
+    expect(shorthand(chartFromGrid(bar("1/8", { kick: [2, 5] }), META)))
+      .toEqual(["1/4 rest", "1/4 kick", "1/8 rest", "1/8 kick", "1/4 rest"]);
+  });
+
+  it("gives rests no such step: they stop at the beat", () => {
+    // Deliberately stricter than notes, and what a publisher prints.
+    expect(shorthand(chartFromGrid(bar("1/16", { snare: [3] }), META)))
+      .toEqual(["1/8. rest", "1/16 snare", "1/4 rest", "1/4 rest", "1/4 rest"]);
   });
 
   it("writes a quarter from the beat when the beat is otherwise empty", () => {
@@ -354,5 +487,159 @@ describe("editing the grid", () => {
     grid = setCellArt(grid, 0, "snare", 2, "accent", true);
     grid = toggleCell(grid, 0, "snare", 2);
     expect(grid.bars[0]!.cells.snare![2]).toEqual({ on: false, art: [] });
+  });
+});
+
+describe("the rudiment sheets the editor used to turn away", () => {
+  /**
+   * Sticking was the single biggest one-feature win in the catalogue: five charts
+   * were blocked by it and by nothing else, and they are exactly the pad and
+   * paradiddle sheets a teacher hands out in month two. Measured, not guessed:
+   * every other blocker either appears with a second one or opens a single chart.
+   */
+  const STICKING_SHEETS = [
+    "1-one-beat-snare-fill-on-beat-4",
+    "2-flam-study-flams-on-the-beats-singles-between",
+    "2-single-stroke-roll-quarters-eighths-sixteenths",
+    "3-pad-double-strokes",
+    "4-paradiddle-accents-through-four-inversions",
+  ];
+
+  for (const name of STICKING_SHEETS) {
+    it(`opens ${name} and hands it back unchanged`, () => {
+      const chart = CATALOGUE[name];
+      expect(chart, `${name} is missing from the catalogue`).toBeTruthy();
+      const trip = roundTrip(chart!);
+      expect(trip.ok, `refused: ${trip.ok ? "" : trip.refusal.message}`).toBe(true);
+      expect(trip.ok && trip.same).toBe(true);
+    });
+  }
+
+  it("keeps which hand plays each note, not just the fact that some hand did", () => {
+    const read = gridFromChart(CATALOGUE["3-pad-double-strokes"]!);
+    if ("reason" in read) throw new Error(read.message);
+    const hands = read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking);
+    expect(hands.length).toBeGreaterThan(0);
+    expect(hands.every((h) => h === "R" || h === "L")).toBe(true);
+    // A double stroke sheet is RRLL, so both hands are written and they are not alternating singles.
+    expect(new Set(hands).size).toBe(2);
+  });
+});
+
+describe("hands on up stems, feet on down stems", () => {
+  /**
+   * The largest unlock in the catalogue. Ruled by the notation expert: one choice
+   * per chart rather than per bar, set by the teacher rather than inferred from
+   * the notes, and off by default so the beginner style and the teacher-beats
+   * reference are untouched.
+   */
+  const TWO_VOICE = ["3-bossa-cross-stick", "3-paradiddle-kick-1-3", "4-linear-funk", "3-sixteenth-hihat-open-hats", "4-snare-displacement-groove"];
+
+  for (const name of TWO_VOICE) {
+    it(`opens ${name} and hands it back unchanged`, () => {
+      const trip = roundTrip(CATALOGUE[name]!);
+      expect(trip.ok, trip.ok ? "" : trip.refusal.message).toBe(true);
+      expect(trip.ok && trip.same).toBe(true);
+    });
+  }
+
+  it("reads the voicing off the chart, and a one-voice chart stays one voice", () => {
+    const two = gridFromChart(CATALOGUE["3-paradiddle-kick-1-3"]!);
+    if ("reason" in two) throw new Error(two.message);
+    expect(two.grid.voicing).toBe("hands-feet");
+    const one = gridFromChart(teacherBeats as Chart);
+    if ("reason" in one) throw new Error(one.message);
+    expect(one.grid.voicing).toBe("one");
+  });
+
+  it("writes the feet as their own voice, with their own rests", () => {
+    // The expert's worked answer: a kick on 1 and 3, in 4/4, as a down voice.
+    const grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    const chart = chartFromGrid(grid, META);
+    const [up, down] = chart.bars[0]!.voices;
+    expect(up!.stem).toBe("up");
+    expect(down!.stem).toBe("down");
+    expect(shorthand(chart, 0)).toEqual(["1/1 rest"]);
+    const feet = (down!.events as Event[]).map((e) => e.dur + (e.rest ? " rest" : " kick"));
+    expect(feet).toEqual(["1/4 kick", "1/4 rest", "1/4 kick", "1/4 rest"]);
+  });
+
+  it("gives the feet a half rest for an empty half bar, and leaves the hands alone", () => {
+    // What a drummer writes and what the conventions sheet prints, and it never
+    // straddles the middle of the bar: beats 1 and 2, or 3 and 4, never 2 and 3.
+    const grid = setVoicing(bar("1/16", { kick: [3, 4], snare: [4] }), "hands-feet");
+    const chart = chartFromGrid(grid, META);
+    const feet = (chart.bars[0]!.voices[1]!.events as Event[]).map((e) => e.dur + (e.dots ? "." : "") + (e.rest ? " rest" : " kick"));
+    expect(feet).toEqual(["1/8. rest", "1/16 kick", "1/4 kick", "1/2 rest"]);
+    // The hands keep one quarter rest per empty beat: consolidating there would
+    // respell every single-voice chart whose second half is empty.
+    expect(shorthand(chart)).toEqual(["1/4 rest", "1/4 snare", "1/4 rest", "1/4 rest"]);
+  });
+
+  it("a voice with nothing in it is a whole rest, not a missing voice", () => {
+    // A voice that is present must be complete for the bar. A whole rest under a
+    // full groove is what a publisher prints for a bar where the feet are out.
+    const grid = setVoicing(bar("1/8", { snare: [2, 6] }), "hands-feet");
+    const down = chartFromGrid(grid, META).bars[0]!.voices.find((v) => v.stem === "down")!;
+    expect(down.events).toEqual([{ dur: "1/1", rest: true }]);
+  });
+
+  it("turning it on and off again moves no cells", () => {
+    const start = bar("1/16", { kick: [0, 6], snare: [4, 12], hihat: [0, 2, 4, 6, 8, 10, 12, 14] });
+    const back = setVoicing(setVoicing(start, "hands-feet"), "one");
+    expect(chartFromGrid(back, META)).toEqual(chartFromGrid(start, META));
+  });
+
+  it("offers two voices exactly when the single voice would start lying", () => {
+    // A slot where a foot plays and no hand does: the single voice beams that kick
+    // in with the hands, so the beam says a hand played it.
+    expect(wantsTwoVoices(bar("1/8", { kick: [0], hihat: [0, 2, 4, 6] }))).toBe(false);
+    expect(wantsTwoVoices(bar("1/8", { kick: [1], hihat: [0, 2, 4, 6] }))).toBe(true);
+    // Never once it is already on: the switch is the teacher's, not the notes'.
+    expect(wantsTwoVoices(setVoicing(bar("1/8", { kick: [1] }), "hands-feet"))).toBe(false);
+  });
+
+  it("gives the hi-hat foot a row only once the feet have their own stems", () => {
+    expect(editorRows("one")).not.toContain("hhfoot");
+    expect(editorRows("hands-feet")).toContain("hhfoot");
+  });
+
+  it("gives a new row an empty lane in every bar, so there is something to tap", () => {
+    const grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    expect(grid.rows).toContain("hhfoot");
+    // A row without a lane is a row the pad cannot draw.
+    for (const b of grid.bars) expect(b.cells["hhfoot"]).toHaveLength(b.cells.kick!.length);
+    expect(grid.bars[0]!.cells["hhfoot"]!.every((c) => !c.on)).toBe(true);
+  });
+
+  it("survives every edit, since a dropped voicing puts the feet back on the hands' stems", () => {
+    const start = setVoicing(bar("1/8", { kick: [0, 4], snare: [4] }), "hands-feet");
+    const ops: [string, (g: Grid) => Grid][] = [
+      ["swapHatRow", swapHatRow],
+      ["toggleCell", (g) => toggleCell(g, 0, "snare", 2)],
+      ["setCellArt", (g) => setCellArt(g, 0, "snare", 4, "accent", true)],
+      ["setBarResolution", (g) => setBarResolution(g, 0, "1/16")],
+      ["setBarLabel", (g) => setBarLabel(g, 0, "Groove")],
+      ["addBar", (g) => addBar(g, 0)],
+    ];
+    for (const [name, op] of ops) expect(op(start).voicing, name).toBe("hands-feet");
+  });
+
+  it("does not hand a ride chart its hi-hat row back", () => {
+    // Both rows present is a dead eighth row and a permanent no-op swap.
+    const ride = toggleCell(swapHatRow(newGrid()), 0, "kick", 0);
+    const on = setVoicing(ride, "hands-feet");
+    expect(on.rows).not.toContain("hihat");
+    expect(on.rows).toContain("ride");
+    expect(setVoicing(on, "one").rows).not.toContain("hihat");
+  });
+
+  it("keeps a written foot part when the feet go back onto one stem", () => {
+    let grid = setVoicing(bar("1/8", { kick: [0, 4] }), "hands-feet");
+    grid = toggleCell(grid, 0, "hhfoot", 2);
+    const back = setVoicing(grid, "one");
+    // Dropping the row here would throw away notes the teacher wrote.
+    expect(back.rows).toContain("hhfoot");
+    expect(back.bars[0]!.cells["hhfoot"]![2]!.on).toBe(true);
   });
 });

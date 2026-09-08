@@ -19,10 +19,15 @@ import {
   deleteBar,
   gridFromChart,
   paletteFor,
+  type Sticking,
   rowLabel,
   setBarLabel,
   setBarResolution,
+  STICKING,
   setCellArt,
+  setVoicing,
+  wantsTwoVoices,
+  setCellSticking,
   swapHatRow,
   toggleCell,
   type Grid,
@@ -188,6 +193,15 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     );
   };
 
+  const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
+  /**
+   * Offered, never thrown. The single voice starts telling a lie the moment a
+   * foot plays where no hand does, because the beam says a hand played it. What
+   * is stored has to be what the teacher chose rather than what the notes imply,
+   * so this is a line beside the control and not an automatic switch.
+   */
+  const offerTwoVoices = useMemo(() => wantsTwoVoices(doc.grid), [doc.grid]);
+
   /** What the header says about this device: a state that stays, rather than a word that fades. */
   const savedLine = asking ? "Saved. Now give it a name." : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
@@ -233,7 +247,16 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>
             Counts {counts ? "on" : "off"}
           </button>
+          <button type="button" className={"btn editor__voicing" + (twoVoices ? " is-on" : "")} aria-pressed={twoVoices}
+            onClick={() => onGrid(setVoicing(doc.grid, twoVoices ? "one" : "hands-feet"))}>
+            Feet on their own stems
+          </button>
         </div>
+        {offerTwoVoices && (
+          <p className="editor__offer" role="status">
+            A foot plays where no hand does. Feet on their own stems writes that the way a teacher would.
+          </p>
+        )}
       </header>
 
       <section className="editor__preview" aria-label="Preview">
@@ -271,6 +294,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(doc.grid.bars[open.bar]!.resolution, open.slot)}`}
           art={cell.art}
           onSet={(mark, on) => onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on))}
+          sticking={cell.sticking}
+          onSticking={(hand) => onGrid(setCellSticking(doc.grid, open.bar, open.row, open.slot, hand))}
           onClose={() => setOpen(null)}
         />
       )}
@@ -302,8 +327,16 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   );
 }
 
-/** The marks for one cell: three in the palette, and a line naming any the chart already carries that the palette does not offer. */
-function MarkMenu({ row, where, art, onSet, onClose }: { row: RowId; where: string; art: Articulation[]; onSet(mark: Articulation, on: boolean): void; onClose(): void }) {
+/**
+ * The marks for one cell: the palette for that row, which hand plays it, and a
+ * line naming anything the chart already carries that the palette does not
+ * offer. Sticking is its own row because it is one choice rather than a mark:
+ * a note is played with a hand or with neither, never with both.
+ */
+function MarkMenu({ row, where, art, onSet, sticking, onSticking, onClose }: {
+  row: RowId; where: string; art: Articulation[]; onSet(mark: Articulation, on: boolean): void;
+  sticking?: Sticking; onSticking(hand: Sticking): void; onClose(): void;
+}) {
   const offered = paletteFor(row);
   const kept = art.filter((a) => !offered.includes(a));
   return (
@@ -314,6 +347,14 @@ function MarkMenu({ row, where, art, onSet, onClose }: { row: RowId; where: stri
           <button key={mark} type="button" className={"btn marks__btn" + (art.includes(mark) ? " is-on" : "")} aria-pressed={art.includes(mark)}
             onClick={() => onSet(mark, !art.includes(mark))}>
             {ART_LABEL[mark] ?? mark}
+          </button>
+        ))}
+      </div>
+      <div className="marks__row" role="group" aria-label="Which hand">
+        {STICKING.map((hand) => (
+          <button key={hand} type="button" className={"btn marks__btn" + (sticking === hand ? " is-on" : "")} aria-pressed={sticking === hand}
+            onClick={() => onSticking(hand)}>
+            {hand === "R" ? "Right hand" : "Left hand"}
           </button>
         ))}
       </div>

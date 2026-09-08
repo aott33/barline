@@ -73,7 +73,8 @@ transport wrapping round, not the drummer playing.
 - M3-10 What Save does in the editor
 - M3-14 A teacher's line of instruction on a chart
 - M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (opening your own chart already works and left the title on 7 September)
-- M3-17 Triplets and the beginner marks in the editor
+- M3-17 The beginner marks and sticking in the editor (re-scoped on measurement 7 September; triplets split out as M3-59, two voices as M3-60)
+- M3-60 Two voices in the editor: hands on up stems, feet on their own (shipped 7 September, the largest single unlock in the catalogue)
 
 **Hand it to someone**
 - M3-6 Share a chart with one link
@@ -138,6 +139,7 @@ transport wrapping round, not the drummer playing.
 - M3-52 One entitlement flag on an account (Under the hood), then M3-53 Take payment. Both follow the M3-47 decision and neither is 1.0. There is nothing to gate until 1.0 exists, and the free number is still open.
 - M3-7 Photo import spike (Write a beat). Condition before it starts, from the product review: the teacher says that retyping sheets is what slows them down, and there is a cost cap and a go line. It cannot deliver anything to a student, so it does not compete with a release that can.
 - M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
+- M3-59 Triplets in the editor (Write a beat). Split out of M3-17 on measurement: 8 charts carry a tuplet and exactly one, the shuffle, is blocked by nothing else, so it is worth less than its place in the old item suggested. Still wanted, because the shuffle and the 12/8 blues are month-two material. Moved off the public page's 1.0 list on 7 September, since leaving it there promised a release it is no longer in.
 
 ### Cut
 

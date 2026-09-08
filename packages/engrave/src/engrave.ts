@@ -588,7 +588,11 @@ function engraveVoice(
   // staff around the bottom line (quarter rest centred on it, half rest
   // sitting on it, whole rest hanging from the 2nd line). A ledger is drawn
   // only if a rest line ever falls outside the staff.
-  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1.5 * SP : top + 4.5 * SP;
+  // 4 * SP is the bottom line. It used to be 4.5, which is exactly hhfoot's own
+  // staffPosition, so a down voice mixing hi-hat foot notes with rests printed the
+  // rests in that drum's space and a reader scanning the foot line read "x, rest, x"
+  // as belonging to the drum rather than to the voice.
+  const restY = o.single ? top + 2 * SP : dir === "up" ? top + 1.5 * SP : top + 4 * SP;
   const wholeLine = o.single ? top + SP : dir === "up" ? top : top + 3 * SP;
   const halfLine = o.single ? top + 2 * SP : dir === "up" ? top + SP : top + 4 * SP;
   const ledger = (x: number, ly: number) => { if (ly < top || ly > top + 4 * SP) line(S, x - 9, ly, x + 9, ly, 1); };

@@ -9,6 +9,7 @@ import { Library } from "./screens/Library";
 import { Finder } from "./screens/Finder";
 import { Landing } from "./screens/Landing";
 import { Roadmap } from "./screens/Roadmap";
+import { SharedScreen } from "./screens/SharedScreen";
 import { ChartScreen } from "./screens/ChartScreen";
 import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
@@ -34,6 +35,7 @@ export function App() {
   if (route.screen === "finder") return <Finder charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;
+  if (route.screen === "shared") return <SharedScreen payload={route.payload} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
   if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} />;
   return <Library charts={CHARTS} focus={route.focus} />;

@@ -43,8 +43,8 @@
   "notes": "Rated 4 because nothing lands together: the kick sits alone on 1, the and of 2, the and of 3 and the e of 4, and the hands fill the other sixteenths with hi-hat, ghost notes and two accented snares. Bar 2 is the harder bar because the last hi-hat opens and has to be closed by the foot on beat 1 while the kick plays. Sing the whole bar as one line of sixteenths before you split it between limbs, and keep the ghost notes at a whisper.",
   "bars": [
     {
-      "section": "Groove",
       "repeatStart": true,
+      "section": "Groove",
       "voices": [
         {
           "stem": "up",
@@ -187,8 +187,11 @@
               ]
             },
             {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
               "dur": "1/8",
-              "dots": 1,
               "rest": true
             },
             {
@@ -390,8 +393,11 @@
               ]
             },
             {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
               "dur": "1/8",
-              "dots": 1,
               "rest": true
             },
             {

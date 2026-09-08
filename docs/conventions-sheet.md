@@ -80,6 +80,7 @@ Rhythm (bars 13 to 21)
 - Bar 17: the counts row prints "1 trip let 2 trip let" over the quarter-note triplet. How do you count quarter-note triplets with a student?
 - Bar 18: the counts row prints "1 +" over a sextuplet. What do you say when you count sextuplets?
 - Bar 19: dotted rests rather than two rests. Would you write a quarter rest and an eighth rest instead?
+- The kick on 1 held to the "and" of 2, written as a dotted quarter rather than a quarter and an eighth rest: is that what you write? The notation expert ruled for the dotted quarter on 7 September, on the grounds that it stays inside its own half bar and draws the long short bass figure as one gesture, and the app now writes it that way. The answer decides whether it stays.
 - Bar 20: a tie between two crash notes to mean let the cymbal ring, and a tie from the last crash across the barline into bar 21. A tie whose next bar does not strike the cymbal is drawn to the barline and stops. Do you use ties, or write "let ring" (bar 35), or a tie into nothing?
 
 Two voices and rests (bars 22 to 24)

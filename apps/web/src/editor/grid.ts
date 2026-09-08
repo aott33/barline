@@ -1,6 +1,6 @@
 import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { F, Frac, KEY, barContexts, barLength, beatGroups, placeVoice } from "barline-engrave";
+import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice } from "barline-engrave";
 
 /**
  * The editor's grid model: the pure half of the chart editor.
@@ -17,17 +17,30 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, placeVoice } from "ba
  * - Take the bar's onsets as exact rationals. A note runs to the next onset,
  *   but never past the end of its own beat, and never past the next half-beat
  *   boundary unless it starts on the beat or on the half beat.
+ * - A note that starts ON a beat may reach one step further, to the half beat
+ *   after the next beat, as long as it stays inside its own half bar: a kick on
+ *   1 held to the "and" of 2 is a dotted quarter, which is the shape of the
+ *   long short bass figure on the page. The same figure from beat 2 would
+ *   swallow beat 3 and is refused. Rests never get this step.
  * - So on a sixteenth grid, from the beat you may write 1/16, 1/8, a dotted
- *   1/8 or 1/4; from the "e" or the "a" only 1/16; from the "+" only 1/16 or
- *   1/8. A hit on the beat followed by a hit on the "a" is a dotted eighth. A
- *   hit on the "e" followed by nothing until beat 2 is a sixteenth plus an
- *   eighth rest, not a dotted eighth.
+ *   1/8, 1/4 or a dotted 1/4; from the "e" or the "a" only 1/16; from the "+"
+ *   only 1/16 or 1/8. A hit on the beat followed by a hit on the "a" is a
+ *   dotted eighth. A hit on the "e" followed by nothing until beat 2 is a
+ *   sixteenth plus an eighth rest, not a dotted eighth.
  * - Each remaining stretch is filled with the fewest rests obeying the same
  *   boundaries, largest first, left to right: an empty beat is one quarter
  *   rest, never a half rest joining two beats; a wholly empty bar is a single
  *   whole rest.
  * - On an eighth grid the same rule yields eighths, quarters and eighth or
  *   quarter rests only.
+ *
+ * - The rule is the default, not the law. Where a voice was written at one
+ *   uniform value, the bar's own unit with no dots, that is what the author
+ *   chose and it is written back, not re-derived: a linear groove prints every
+ *   attack at the subdivision so the reader can follow one unbroken line
+ *   between the limbs. The catalogue is what a publisher would print, and the
+ *   editor reproduces it; the rule fills in only where there is nothing to
+ *   reproduce, which is every chart a drummer starts here.
  *
  * A chart read in comes back out unchanged (`gridFromChart` then
  * `chartFromGrid` is the identity) for everything the editor can hold, which
@@ -44,12 +57,27 @@ export type Resolution = "1/8" | "1/16";
 /** A row of the grid: a drum id. */
 export type RowId = string;
 
-/** One cell: whether the row is struck on that slot, and the marks on it. */
+/** One cell: whether the row is struck on that slot, the marks on it, and which hand played it. */
 export interface GridCell {
   on: boolean;
   /** Marks kept in the order the chart wrote them, so a chart comes back the way it went in. */
   art: Articulation[];
+  /**
+   * The hand, written under the staff. Absent on most notes, because most
+   * charts do not say. It is the whole point of a rudiment sheet though: five
+   * of the catalogue's charts are pad and paradiddle exercises that the editor
+   * refused outright until it could hold this.
+   */
+  sticking?: Sticking;
 }
+
+/** Which hand, in the chart format's own words. */
+export type Sticking = "R" | "L";
+/** Offered on every row, because a foot pattern is written with the hands on a pad chart too, and R and L never sit together. */
+export const STICKING: Sticking[] = ["R", "L"];
+
+/** A cell copied whole. Every field, so adding one to `GridCell` can never leak out of a copy that forgot it. */
+const copyCell = (c: GridCell): GridCell => ({ on: c.on, art: [...c.art], ...(c.sticking ? { sticking: c.sticking } : {}) });
 
 /** Bar fields the editor does not offer, carried through a round trip untouched. */
 export type BarExtra = Omit<Bar, "voices" | "section">;
@@ -68,19 +96,58 @@ export interface GridBar {
    * chart's notes. A slot the drummer edits goes back to staff order.
    */
   order?: Record<number, RowId[]>;
+  /**
+   * Voices this bar wrote at one uniform value, the bar's own grid unit, with
+   * no dots. Written back that way instead of by the note value rule.
+   *
+   * A linear groove is the case. Every attack is one short stroke and the
+   * reader follows a single unbroken line of sixteenths as it passes between
+   * limbs, so a publisher prints every attack at the subdivision and fills the
+   * rest with rests. The fill-to-the-next-note rule would give four identical
+   * strokes four different values, and would write the same accented backbeat
+   * as a sixteenth on 2 and an eighth on 4 in one bar, for a reason the reader
+   * cannot see from the part.
+   *
+   * This is what the author wrote, recovered rather than re-derived, and it
+   * sits beside `order` and `extra` for the same reason those exist. The
+   * catalogue is what a publisher would print; the editor reproduces it and
+   * falls back on its own rule only where the author left nothing to
+   * reproduce, which is every new chart.
+   */
+  uniform?: Voice["stem"][];
 }
 
-/** Rows top to bottom, and the bars. */
+/** The feet. In two-voice writing these are the down voice and nothing else is. */
+export const FOOT_ROWS: RowId[] = ["kick", "hhfoot"];
+export const isFootRow = (row: RowId): boolean => FOOT_ROWS.includes(row);
+
+/**
+ * How the chart is written: one voice with everything on up stems, which is
+ * the beginner teaching style, or hands on up stems with the feet on their own
+ * down stems.
+ *
+ * One choice for the whole chart, not per bar, on the notation expert's ruling.
+ * Multi-voice writing on one staff is a reading convention declared for a part,
+ * not a property of a bar, and the engraver decides rest heights per bar, so a
+ * chart that mixed them would make rests jump between neighbouring bars of one
+ * system. The format keeps `bar.voices` per bar because an import and the
+ * conventions sheet need it; the editor simply refuses to author a mix.
+ */
+export type Voicing = "one" | "hands-feet";
+
+/** Rows top to bottom, the bars, and how the chart is written. */
 export interface Grid {
   rows: RowId[];
   bars: GridBar[];
+  /** Absent means "one", so a grid written before this existed still reads. */
+  voicing?: Voicing;
 }
 
 /** Everything in a chart that is not its bars: the title, the tempo, the meter, the rights. */
 export type GridMeta = Omit<Chart, "bars">;
 
 /** Why a chart cannot be opened in the editor. */
-export type RefusalReason = "bars" | "voices" | "stem" | "tuplet" | "tie" | "tremolo" | "sticking" | "articulation" | "meter" | "resolution";
+export type RefusalReason = "bars" | "voices" | "voicing" | "stem" | "tuplet" | "tie" | "tremolo" | "sticking" | "articulation" | "meter" | "resolution";
 
 /** The one line a drummer sees when a chart is outside the editor's subset. */
 export const EDITOR_REFUSAL = "This chart uses notation the editor cannot edit yet";
@@ -108,11 +175,77 @@ export type HatRow = (typeof HAT_ROWS)[number];
  */
 export const EDITOR_ROWS: RowId[] = ["crash", "hihat", "tom1", "snare", "floor", "kick"];
 
+/**
+ * The rows a teacher can tap, which is six in the beginner style and seven once
+ * the feet are on their own stems. The hi-hat foot only appears with two voices,
+ * because writing a foot part is the other half of what two voices are for, and
+ * because six rows is the portrait limit for the single-voice screen a beginner
+ * sees. Reading is unaffected: a chart's own drums are added to the rows anyway.
+ */
+export const editorRows = (voicing: Voicing): RowId[] => (voicing === "hands-feet" ? [...EDITOR_ROWS, "hhfoot"] : EDITOR_ROWS);
+
+/**
+ * Turns hands-and-feet writing on or off. It moves no notes: the feet rows are
+ * the same rows either way and only the written chart changes, so it is
+ * reversible and lossless, and belongs in the undo history like any other edit.
+ *
+ * The one row that comes and goes is the hi-hat foot, which the beginner screen
+ * does not show. Switching back drops it only while it is empty, so a teacher
+ * who wrote a foot part and changed their mind still has it.
+ */
+export function setVoicing(grid: Grid, voicing: Voicing): Grid {
+  if ((grid.voicing ?? "one") === voicing) return grid;
+  const keepFoot = voicing === "hands-feet" || grid.bars.some((bar) => bar.cells["hhfoot"]?.some((c) => c.on));
+  // Only the hi-hat foot comes and goes. Unioning the whole editor row list would
+  // hand a ride chart a hi-hat row back, which kills the ride swap and leaves a
+  // dead row; and reordering rows here would undo an order the chart itself set.
+  // The foot is the lowest thing on the staff, so the end of the list is its place.
+  const rows = keepFoot
+    ? grid.rows.includes("hhfoot") ? grid.rows : [...grid.rows, "hhfoot"]
+    : grid.rows.filter((r) => r !== "hhfoot");
+  return { ...grid, voicing, rows, bars: grid.bars.map((bar) => withRows(bar, rows)) };
+}
+
+/** Gives a bar an empty lane for every row it does not have one for, and forgets the lanes no row asks for. */
+function withRows(bar: GridBar, rows: RowId[]): GridBar {
+  const slots = Object.values(bar.cells)[0]?.length ?? 0;
+  const cells: Record<RowId, GridCell[]> = {};
+  for (const row of rows) cells[row] = bar.cells[row]?.map(copyCell) ?? Array.from({ length: slots }, () => ({ on: false, art: [] }));
+  return { ...bar, cells };
+}
+
+/**
+ * Whether the single voice is now telling a lie: a slot where a foot plays and
+ * no hand does. The single voice beams that foot in with the hands, so the beam
+ * says a hand played it. That is the moment to offer two voices, and the only
+ * moment: the switch is never thrown for the teacher, because what is stored has
+ * to be what the author chose rather than what the notes imply.
+ */
+export function wantsTwoVoices(grid: Grid): boolean {
+  if ((grid.voicing ?? "one") === "hands-feet") return false;
+  return grid.bars.some((bar) =>
+    Object.values(bar.cells)[0]?.some((_, slot) =>
+      grid.rows.some((r) => isFootRow(r) && bar.cells[r]?.[slot]?.on) &&
+      !grid.rows.some((r) => !isFootRow(r) && bar.cells[r]?.[slot]?.on)) ?? false);
+}
+
 /** The marks the editor keeps: three are in the palette, the rest are preserved where a chart already carries them. */
 export const KEPT_ART: Articulation[] = ["accent", "ghost", "flam", "crossStick", "open", "closed"];
-/** The palette in version one. Open and closed are offered on a cymbal row only. */
-export const PALETTE_ART: Articulation[] = ["accent", "open", "closed"];
+/**
+ * The palette: what a long press offers, filtered by row. Ghost, flam and
+ * cross-stick were already kept on the way in and out, so a chart that had them
+ * came back with them; what was missing was any way for a teacher to write one,
+ * which is most of month two.
+ *
+ * Rows are constrained by what the notation means rather than by taste. Open and
+ * closed belong to a cymbal. Cross-stick is an x head on the snare line, so it
+ * is the snare and nothing else. Ghost and flam are for drums: a ghosted or
+ * flammed cymbal is not something a teacher writes for a beginner.
+ */
+export const PALETTE_ART: Articulation[] = ["accent", "ghost", "flam", "crossStick", "open", "closed"];
 const HAT_ONLY_ART: Articulation[] = ["open", "closed"];
+const DRUM_ONLY_ART: Articulation[] = ["ghost", "flam"];
+const SNARE_ONLY_ART: Articulation[] = ["crossStick"];
 
 /** Marks that cannot both sit on one note. */
 const EXCLUSIVE: Articulation[][] = [["accent", "ghost"], ["open", "closed"]];
@@ -125,8 +258,14 @@ export const rowLabel = (row: RowId): string => ROW_LABEL[row] ?? KEY[row]?.labe
 /** Whether a row takes the open and closed marks: the cymbals do, the drums do not. */
 export const isCymbalRow = (row: RowId): boolean => (KEY[row]?.notehead ?? "normal") === "x";
 
-/** The marks the long press offers for a row. */
-export const paletteFor = (row: RowId): Articulation[] => PALETTE_ART.filter((a) => !HAT_ONLY_ART.includes(a) || isCymbalRow(row));
+/** The marks the long press offers for a row, which is the palette minus whatever that row cannot mean. */
+export const paletteFor = (row: RowId): Articulation[] =>
+  PALETTE_ART.filter((a) => {
+    if (HAT_ONLY_ART.includes(a)) return isCymbalRow(row);
+    if (SNARE_ONLY_ART.includes(a)) return row === "snare";
+    if (DRUM_ONLY_ART.includes(a)) return !isCymbalRow(row);
+    return true;
+  });
 
 const staffPosition = (row: RowId, meta?: { kit?: Chart["kit"] }): number => meta?.kit?.[row]?.staffPosition ?? KEY[row]?.staffPosition ?? 1.5;
 
@@ -181,6 +320,46 @@ function limitFrom(ts: TimeSignature, pos: Frac): Frac {
   return pos.lt(half) ? half : group.end;
 }
 
+/**
+ * Where a note starting at `pos` ends, given the next onset (or the end of the
+ * bar). A note may reach one step further than a rest: a note that starts on a
+ * beat may run to the half beat after the next beat, so a kick on 1 held to the
+ * "and" of 2 is a dotted quarter rather than a quarter, an eighth rest and an
+ * eighth. That is the shape of the long short bass figure on the page.
+ *
+ * The extra step is only ever taken to MEET a note. A gap that ends anywhere
+ * else keeps the ordinary limit, so a kick on 1 with nothing until beat 3 is
+ * still a quarter and a quarter rest, not a dotted quarter and an eighth rest.
+ *
+ * The condition is the middle of the bar, not the beat. A dotted quarter from
+ * beat 1 or from beat 3 stays inside its own half bar and every beat still has
+ * a visible attack; the same figure from beat 2 would swallow beat 3, so it is
+ * refused. A bar with an odd number of beats has no middle to protect.
+ *
+ * Rests keep the stricter rule, which is deliberate and is what a publisher
+ * prints: a dotted eighth rest inside a beat is ordinary, a dotted quarter rest
+ * across a beat is not.
+ *
+ * Simple meters only. In a compound meter the beat is already a dotted value,
+ * so half of the next one is not a value anybody writes.
+ */
+function noteEnd(ts: TimeSignature, pos: Frac, next: Frac): Frac {
+  const limit = limitFrom(ts, pos);
+  if (next.lte(limit)) return next;
+  if (isCompound(ts)) return limit;
+  const groups = beatGroups(ts);
+  const at = groups.findIndex((g) => pos.eq(g.start));
+  const after = at < 0 ? undefined : groups[at + 1];
+  if (!after) return limit;
+  const reach = after.start.add(after.end.sub(after.start).div(2));
+  if (!next.eq(reach)) return limit;
+  const length = barLength(ts);
+  const mid = length.div(F(2, 1));
+  if (groups.length % 2 === 0 && pos.lt(mid) && mid.lt(reach)) return limit;
+  return reach;
+}
+
+
 // ---- Chart to grid -------------------------------------------------------
 
 const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
@@ -202,26 +381,49 @@ export function gridFromChart(chart: Chart): GridResult {
   if (!chart.bars.length) return refuse("bars", "it has no bars");
   const ctx = barContexts(chart);
   const used = new Set<RowId>();
+  /** Settled by the first bar, then every other bar has to agree with it. */
+  let voicing: Voicing | null = null;
   const read: { ts: TimeSignature; resolution: Resolution; placed: ReturnType<typeof placeVoice>; bar: Bar }[] = [];
 
   for (const [index, bar] of chart.bars.entries()) {
     const ts = ctx[index]!.ts;
     if (ts.num !== 4 || ts.den !== 4) return refuse("meter", "it is not in 4/4", index);
-    if (bar.voices.length !== 1) return refuse("voices", bar.voices.length > 1 ? "it has two voices" : "a bar has no voice", index);
-    const voice = bar.voices[0]!;
-    if (voice.stem !== "up") return refuse("stem", "it has a stem-down voice", index);
+    if (!bar.voices.length) return refuse("voices", "a bar has no voice", index);
+    if (bar.voices.length > 2) return refuse("voices", "it has more than two voices", index);
+    // Voicing is one choice for a chart, so a chart that changes its mind between
+    // bars is refused rather than silently rewritten into one style or the other.
+    const barVoicing: Voicing = bar.voices.length === 2 ? "hands-feet" : "one";
+    if (voicing === null) voicing = barVoicing;
+    else if (voicing !== barVoicing) return refuse("voicing", "some bars are written in one voice and some in two", index);
 
-    for (const item of voice.events) {
+    if (barVoicing === "one" && bar.voices[0]!.stem !== "up") return refuse("stem", "it has a stem-down voice", index);
+    if (barVoicing === "hands-feet") {
+      const up = bar.voices.find((v) => v.stem === "up");
+      const down = bar.voices.find((v) => v.stem === "down");
+      if (!up || !down) return refuse("voicing", "its two voices do not have one stem up and one stem down", index);
+      // `stem` belongs to the voice rather than to the drum, and the chart model lets
+      // an author put, say, a floor tom ostinato in the down voice. Coercing that into
+      // the up voice on save would move a drum the author put somewhere on purpose,
+      // so a chart that is not hands over feet is refused instead.
+      const drumsIn = (v: Voice) => new Set((v.events as Event[]).flatMap((e) => ("notes" in e ? e.notes ?? [] : []).map((n) => n.drum)));
+      // A drum in both voices needs no check of its own: it is either a foot, which
+      // the up-voice line catches, or it is not, which the down-voice line catches.
+      const upDrums = drumsIn(up);
+      const downDrums = drumsIn(down);
+      for (const d of downDrums) if (!isFootRow(d)) return refuse("voicing", `its down voice is not only the feet: it has the ${d}`, index);
+      for (const d of upDrums) if (isFootRow(d)) return refuse("voicing", `it writes the ${d} on up stems while a down voice exists`, index);
+    }
+
+    for (const item of bar.voices.flatMap((v) => v.events as Event[])) {
       if (isTuplet(item)) return refuse("tuplet", "it has triplets or another tuplet", index);
       if (item.tie) return refuse("tie", "it has tied notes", index);
       if (item.tremolo) return refuse("tremolo", "it has tremolo marks", index);
       for (const note of item.notes ?? []) {
-        if (note.sticking) return refuse("sticking", "it has sticking written under the staff", index);
         for (const art of note.art ?? []) if (!KEPT_ART.includes(art)) return refuse("articulation", `it uses the ${art} mark`, index);
       }
     }
 
-    const placed = placeVoice(voice).filter((p) => !p.rest && p.notes.length > 0);
+    const placed = bar.voices.flatMap((v) => placeVoice(v)).filter((p) => !p.rest && p.notes.length > 0);
     let resolution: Resolution = "1/8";
     for (const p of placed) {
       // The slot number is the onset over the slot length; a whole number means the onset lands on the grid.
@@ -233,7 +435,7 @@ export function gridFromChart(chart: Chart): GridResult {
   }
 
   // The hi-hat row shows the ride when the chart plays a ride and no hats.
-  const base = EDITOR_ROWS.map((row) => (row === "hihat" && used.has("ride") && !used.has("hihat") ? "ride" : row));
+  const base = editorRows(voicing ?? "one").map((row) => (row === "hihat" && used.has("ride") && !used.has("hihat") ? "ride" : row));
   const rows = inStaffOrder([...base, ...used], chart);
 
   const bars: GridBar[] = read.map(({ ts, resolution, placed }) => {
@@ -244,12 +446,26 @@ export function gridFromChart(chart: Chart): GridResult {
     const order: Record<number, RowId[]> = {};
     for (const p of placed) {
       const slot = p.pos.div(unit).toNumber();
-      for (const note of p.notes) cells[note.drum]![slot] = { on: true, art: [...(note.art ?? [])] };
+      for (const note of p.notes) {
+        cells[note.drum]![slot] = { on: true, art: [...(note.art ?? [])], ...(note.sticking ? { sticking: note.sticking } : {}) };
+      }
       const drums = p.notes.map((n) => n.drum);
       const staff = inStaffOrder(drums, chart);
       if (drums.length > 1 && drums.some((d, i) => d !== staff[i])) order[slot] = drums;
     }
     return { resolution, cells, ...(Object.keys(order).length ? { order } : {}) };
+  });
+
+  read.forEach(({ resolution, bar }, index) => {
+    const unit = slotLength(resolution).toString();
+    const uniform = bar.voices
+      .filter((v) => {
+        const events = v.events as Event[];
+        const notes = events.filter((e) => !e.rest);
+        return notes.length > 0 && notes.every((e) => e.dur === unit && !e.dots);
+      })
+      .map((v) => v.stem);
+    if (uniform.length) bars[index]!.uniform = uniform;
   });
 
   read.forEach(({ bar }, index) => {
@@ -260,7 +476,7 @@ export function gridFromChart(chart: Chart): GridResult {
   });
 
   const { bars: _bars, ...meta } = chart;
-  return { ok: true, grid: { rows, bars }, meta };
+  return { ok: true, grid: { rows, bars, voicing: voicing ?? "one" }, meta };
 }
 
 // ---- Grid to chart -------------------------------------------------------
@@ -271,21 +487,40 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
   const remembered = bar.order?.[slot]?.filter((row) => on.includes(row)) ?? [];
   const drums = [...remembered, ...inStaffOrder(on.filter((row) => !remembered.includes(row)), meta)];
   return drums.map((drum) => {
-    const art = bar.cells[drum]![slot]!.art;
-    return art.length ? { drum, art: [...art] } : { drum };
+    const cell = bar.cells[drum]![slot]!;
+    const note: Note = { drum };
+    if (cell.art.length) note.art = [...cell.art];
+    if (cell.sticking) note.sticking = cell.sticking;
+    return note;
   });
 }
 
 /** Writes one bar's events: the notes by the rule above, then the rests that fill what is left. */
-function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta): Event[] {
+function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): Event[] {
   const unit = slotLength(bar.resolution);
   const length = barLength(ts);
   const slots = slotCount(ts, bar.resolution);
   const onsets = Array.from({ length: slots }, (_, i) => i).filter((slot) => rows.some((row) => bar.cells[row]?.[slot]?.on));
   const events: Event[] = [];
 
-  /** Fewest rests from `at` to `to`, largest first, obeying the same boundaries. */
+  /**
+   * Fewest rests from `at` to `to`, largest first, obeying the same boundaries.
+   *
+   * In the feet voice a wholly empty half bar is one half rest, which is what a
+   * drummer writes and what the conventions sheet prints. It never straddles the
+   * middle of the bar: beats 1 and 2, or beats 3 and 4, never 2 and 3.
+   *
+   * The hands keep the module's own rule of one quarter rest per empty beat.
+   * Consolidating there would respell every single-voice chart whose second half
+   * is empty, so a chart saved before this change would reopen as changed and be
+   * rewritten on the next save. The feet are new writing, so nothing moves.
+   */
   const rests = (at: Frac, to: Frac) => {
+    const mid = length.div(F(2, 1));
+    if (halfRests && ((at.eq(Frac.zero) && to.eq(mid)) || (at.eq(mid) && to.eq(length)))) {
+      const w = exactWritten(to.sub(at));
+      if (w) { events.push({ ...written(w), rest: true }); return; }
+    }
     let pos = at;
     while (pos.lt(to)) {
       const room = (limitFrom(ts, pos).lt(to) ? limitFrom(ts, pos) : to).sub(pos);
@@ -308,8 +543,7 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
     const pos = unit.mul(slot);
     rests(cursor, pos);
     const next = i + 1 < onsets.length ? unit.mul(onsets[i + 1]!) : length;
-    const limit = limitFrom(ts, pos);
-    const end = next.lt(limit) ? next : limit;
+    const end = uniform ? pos.add(unit) : noteEnd(ts, pos, next);
     const span = end.sub(pos);
     const w = exactWritten(span) ?? largestWithin(span);
     if (!w) return;
@@ -320,15 +554,24 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
   return events;
 }
 
+const isUniform = (bar: GridBar, stem: Voice["stem"]): boolean => bar.uniform?.includes(stem) ?? false;
+
 /** The grid as a chart the engraver can draw and the transport can play. Every chart this makes passes `validateChart`. */
 export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
   const ts = meta.timeSignature ?? { num: 4, den: 4 };
   const bars: Bar[] = grid.bars.map((bar) => {
     const barTs = bar.extra?.timeSignature ?? ts;
-    const voice: Voice = { stem: "up", events: eventsOf(bar, grid.rows, barTs, meta) };
+    // Always [up, down]. Nothing enforces the order in the format, the whole
+    // catalogue already writes it this way, and it keeps a round trip comparable.
+    const voices: Voice[] = grid.voicing === "hands-feet"
+      ? [
+          { stem: "up", events: eventsOf(bar, grid.rows.filter((r) => !isFootRow(r)), barTs, meta, false, isUniform(bar, "up")) },
+          { stem: "down", events: eventsOf(bar, grid.rows.filter(isFootRow), barTs, meta, true, isUniform(bar, "down")) },
+        ]
+      : [{ stem: "up", events: eventsOf(bar, grid.rows, barTs, meta, false, isUniform(bar, "up")) }];
     return bar.label === undefined
-      ? { ...(bar.extra ?? {}), voices: [voice] }
-      : { ...(bar.extra ?? {}), section: bar.label, voices: [voice] };
+      ? { ...(bar.extra ?? {}), voices }
+      : { ...(bar.extra ?? {}), section: bar.label, voices };
   });
   return { ...meta, bars };
 }
@@ -367,7 +610,7 @@ export const MAX_BARS = 8;
 
 const cloneCells = (cells: Record<RowId, GridCell[]>): Record<RowId, GridCell[]> => {
   const out: Record<RowId, GridCell[]> = {};
-  for (const [row, slots] of Object.entries(cells)) out[row] = slots.map((c) => ({ on: c.on, art: [...c.art] }));
+  for (const [row, slots] of Object.entries(cells)) out[row] = slots.map(copyCell);
   return out;
 };
 
@@ -392,7 +635,7 @@ export function emptyBar(rows: RowId[], resolution: Resolution, hat: HatRow, ts:
 }
 
 /** A new chart's grid: one bar of 4/4 eighths with the hi-hat row already filled. */
-export const newGrid = (): Grid => ({ rows: [...EDITOR_ROWS], bars: [emptyBar(EDITOR_ROWS, "1/8", "hihat")] });
+export const newGrid = (): Grid => ({ rows: [...EDITOR_ROWS], bars: [emptyBar(EDITOR_ROWS, "1/8", "hihat")], voicing: "one" });
 
 /** Turns one cell on or off. An edited slot goes back to staff order, so a remembered order never outlives the notes it described. */
 export function toggleCell(grid: Grid, index: number, row: RowId, slot: number): Grid {
@@ -415,7 +658,26 @@ export function setCellArt(grid: Grid, index: number, row: RowId, slot: number, 
     if (!cell || !cell.on) return bar;
     const blocked = new Set(on ? EXCLUSIVE.filter((pair) => pair.includes(art)).flat() : []);
     const kept = cell.art.filter((a) => a !== art && !blocked.has(a));
-    cells[row]![slot] = { on: true, art: on ? [...kept, art] : kept };
+    // Spread the cell rather than rebuilding it, so the hand survives a change of mark.
+    cells[row]![slot] = { ...cell, on: true, art: on ? [...kept, art] : kept };
+    return { ...bar, cells };
+  });
+}
+
+/**
+ * Writes which hand plays a note, or takes it off. R and L are one choice, not
+ * two marks, so setting one replaces the other and setting the one already there
+ * clears it: a second tap on R means "actually, no hand written", which is what
+ * a teacher means when they tap it again.
+ */
+export function setCellSticking(grid: Grid, index: number, row: RowId, slot: number, sticking: Sticking): Grid {
+  return mapBar(grid, index, (bar) => {
+    const cells = cloneCells(bar.cells);
+    const cell = cells[row]?.[slot];
+    if (!cell || !cell.on) return bar;
+    const next: GridCell = { on: true, art: [...cell.art] };
+    if (cell.sticking !== sticking) next.sticking = sticking;
+    cells[row]![slot] = next;
     return { ...bar, cells };
   });
 }
@@ -434,8 +696,8 @@ export function setBarResolution(grid: Grid, index: number, resolution: Resoluti
     const cells: Record<RowId, GridCell[]> = {};
     for (const [row, slots] of Object.entries(bar.cells)) {
       cells[row] = widen
-        ? slots.flatMap((cell) => [{ on: cell.on, art: [...cell.art] }, { on: false, art: [] as Articulation[] }])
-        : slots.filter((_, i) => i % 2 === 0).map((cell) => ({ on: cell.on, art: [...cell.art] }));
+        ? slots.flatMap((cell) => [copyCell(cell), { on: false, art: [] as Articulation[] }])
+        : slots.filter((_, i) => i % 2 === 0).map(copyCell);
     }
     const order: Record<number, RowId[]> = {};
     for (const [slot, rows] of Object.entries(bar.order ?? {})) {
@@ -443,7 +705,10 @@ export function setBarResolution(grid: Grid, index: number, resolution: Resoluti
       if (widen) order[at * 2] = rows;
       else if (at % 2 === 0) order[at / 2] = rows;
     }
-    return withOrder({ ...bar, resolution, cells }, order);
+    // The recorded spelling was about the old unit, so it does not survive a change
+    // of unit: writing every note at the new one is not what the author chose.
+    const { uniform: _drop, ...rest } = bar;
+    return withOrder({ ...rest, resolution, cells }, order);
   });
 }
 
@@ -482,5 +747,7 @@ export function swapHatRow(grid: Grid): Grid {
     for (const [slot, list] of Object.entries(bar.order ?? {})) order[Number(slot)] = list.map((row) => (row === from ? to : row));
     return withOrder({ ...bar, cells }, order);
   });
-  return { rows, bars };
+  // Spread, never a fresh literal: a literal drops every field the Grid grows later,
+  // and dropping `voicing` would put the feet back on the hands' stems on one tap.
+  return { ...grid, rows, bars };
 }

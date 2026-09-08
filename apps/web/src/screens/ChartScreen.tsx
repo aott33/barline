@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
-import { LIBRARY_HREF, editHref, practiceHref } from "../route";
+import { LIBRARY_HREF, editHref, practiceHref, sharedHref } from "../route";
+import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
 import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
@@ -37,6 +38,34 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>("none");
   const lastLoop = useRef<LoopRange | null>(settings.loop);
+  const [sent, setSent] = useState<string | null>(null);
+
+  /**
+   * The chart, the tempo and the loop as one link (M3-6, M3-16). The whole chart
+   * is in the link, so a student needs no account and nothing is stored anywhere
+   * to make this work. The share sheet is offered where the phone has one,
+   * because that is how a teacher actually sends things; the clipboard is the
+   * fallback, and the link itself is shown when neither is allowed, so the
+   * teacher is never left with nothing to send.
+   */
+  const share = async () => {
+    const link = `${location.origin}${location.pathname}${sharedHref(await encodeShare({ chart, bpm: settings.bpm, loop: settings.loop ?? undefined }))}`;
+    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
+    if (typeof nav.share === "function") {
+      try {
+        await nav.share({ title: chart.title, url: link });
+        return;
+      } catch {
+        /* the sheet was dismissed, or the phone refused it: fall through to the clipboard */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setSent("Link copied. Paste it to your student.");
+    } catch {
+      setSent(link);
+    }
+  };
   const frameSink: FrameSink = useRef(null);
   // The count readout is written straight into the DOM on every beat, like the playhead, to keep React out of the hot path.
   const countEl = useRef<HTMLSpanElement>(null);
@@ -180,8 +209,14 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
-          {mine && <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>}
+          {mine && (
+            <span className="title-block__own">
+              <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>
+              <button type="button" className="btn title-block__share" onClick={() => void share()}>Send this chart</button>
+            </span>
+          )}
           <p className="title-block__hint" aria-live="polite">{status}</p>
+          {sent && <p className="title-block__sent" role="status">{sent}</p>}
         </div>
         <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>

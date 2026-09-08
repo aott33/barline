@@ -40,9 +40,9 @@
   "notes": "Rated 3 for the syncopated kick on the and of 2 against a steady ride, plus the sixteenth kick pair on the and and the a of beat 4 that has to fit inside one eighth of the ride. Bar 2 is the harder bar: the kick also plays 3 and the and of 3, so the foot is busy right up to the double. Say beat 4 out loud as 4, and, a and play the two kicks at the same stroke height so the second one does not get lost. Practice beat 4 on its own at 90 before you loop the whole bar. It is written at 120 because that is about as fast as most players can still put two separate strokes in that gap; take it up towards 140 only once the pair comes out even every time.",
   "bars": [
     {
-      "section": "Groove",
-      "repeatStart": true,
       "dynamic": "f",
+      "repeatStart": true,
+      "section": "Groove",
       "voices": [
         {
           "stem": "up",
@@ -124,15 +124,12 @@
           "events": [
             {
               "dur": "1/4",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
             },
             {
               "dur": "1/8",
@@ -144,15 +141,12 @@
             },
             {
               "dur": "1/4",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
             },
             {
               "dur": "1/16",
@@ -257,15 +251,12 @@
           "events": [
             {
               "dur": "1/4",
+              "dots": 1,
               "notes": [
                 {
                   "drum": "kick"
                 }
               ]
-            },
-            {
-              "dur": "1/8",
-              "rest": true
             },
             {
               "dur": "1/8",

@@ -26,7 +26,9 @@ china -1.5, crash -1 (ledger line), splash -1, hihat -0.5, ride 0, tom1 0.5, tom
 ## Rests
 
 - Whole-bar silence in a voice is a whole rest centred in the bar. Otherwise rests are written at their positions: quarter, eighth, sixteenth, dotted as needed.
-- Dotted notes rather than ties inside a beat. Ties only for sustained cymbals across a beat or barline.
+- Dotted notes rather than ties or a note plus a rest, whenever the dotted value stays inside its own half bar and does not obscure the middle of the bar. A dotted quarter from beat 1 or beat 3 of 4/4 is ordinary; from beat 2 it would swallow beat 3, so that one is a note plus a rest. This holds for the feet voice as much as for the hands.
+- Rests are stricter than notes: a dotted rest inside a beat is ordinary, a dotted rest reaching across a beat is not.
+- Ties only for sustained cymbals across a beat or barline.
 
 ## Articulations
 
