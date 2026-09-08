@@ -8,11 +8,9 @@ on 7 September 2026 and accepted by the owner the same day.
 Section 7 is the one to read before touching the public page: it says which items
 appear, which are reworded, and which must never appear at all.
 
----
-
 ## 1. The ruling on V1
 
-**The reviewer is right, and I would sharpen it.** A version number that a drummer
+The reviewer is right, and I would sharpen it. A version number that a drummer
 cannot feel is just a build number. "We did a security review and added a second
 sign-in button" is not something a teacher would notice on a Tuesday; "you write
 the beat at the lesson and the student has it before they get home" is. So V1 is
@@ -30,7 +28,7 @@ waits for the release that is about not losing your work.
 The owner's V0 to V1 framing is right about one thing and I am keeping it: what is
 live now is not 1.0, and should not be called it.
 
-**The versions, in full. Three named releases and one horizon list.**
+The versions, in full: three named releases and one horizon list.
 
 | Name | What it is | State |
 |---|---|---|
@@ -43,7 +41,7 @@ Four buckets is as few as this work honestly needs. Two would force the practice
 work into 1.0 and make 1.0 never ship; five would mean naming a release for
 plumbing.
 
-**Update, 8 September 2026: 1.0 shipped, on the owner's call.** Every item on its
+Update, 8 September 2026: 1.0 shipped, on the owner's call. Every item on its
 list is done or was moved off it on measurement, and its done condition is true in
 the app. The one gate still open, the hosting tier (M3-42), the owner released from
 the list: the tier moves to Pro in November after a couple of months of one
@@ -52,8 +50,6 @@ class's. The public page now has three buckets, Shipped, Building now and Later,
 because nothing is filed after 1.1 until 1.1 ships, and a Next heading with nothing
 under it would be a promise. The hosting line came off the page with the release:
 it was an internal note, and what a server does is not a thing a drummer can do.
-
----
 
 ## 2. Categories
 
@@ -65,8 +61,6 @@ Six, in a drummer's words. Every item carries exactly one.
 4. **Practice that counts** (history and the week)
 5. **Reading it at the kit** (what the page shows, and whether it opens with no signal)
 6. **Under the hood** (security, hosting, tests, tidying; mostly not for the public page, see section 6)
-
----
 
 ## 3. Every open item assigned
 
@@ -165,29 +159,27 @@ wording passes inside M2-21, M2-24 and M2-27 are folded into the copy pass that
 comes with M3-13 and M3-14 rather than carried as three fragments nobody will
 schedule.
 
----
-
 ## 4. The three releases in detail
 
 ### Early access (shipped)
 
-**What a drummer can do:** read proper drum notation on a phone, loop the bar they
+A drummer can read proper drum notation on a phone, loop the bar they
 cannot play, slow it down, count out loud with it, find something to practice by
 answering three questions, write their own beat, and sign in so their loops,
 tempos, favourites and practice days follow them to the next device. 47 charts
 in the library, 45 of them the catalogue, plus the teacher's lesson sheet and the
 ghost note example.
 
-**Not included, and this is the whole reason 1.0 exists:** there is no way to give
+What early access does not include is the whole reason 1.0 exists: there is no way to give
 a chart to another person.
 
 ### 1.0 Hand it over (shipped 8 September 2026)
 
-**One line:** your teacher writes the beat at the lesson, names it, writes what to
+In one line, your teacher writes the beat at the lesson, names it, writes what to
 do with it, and sends you a link that opens with the right tempo and the right
 bars looped, on your phone, in a garage with no signal.
 
-**The three items that are the point:**
+The three items that are the point are these:
 - **M3-6 Share a chart with one link.** Without this there is no release. A
   catalogue chart already opens from a link in a fresh browser; a chart a teacher
   wrote does not leave their account.
@@ -197,16 +189,16 @@ bars looped, on your phone, in a garage with no signal.
   unwritable: no shuffle, no one drop, no first ghost note, no waltz. A teacher
   using the app for half of what they teach and paper for the rest soon uses paper.
 
-**Riding along:** M3-10, M3-14, M3-5, M3-16, M3-21, the four catalogue items, the
+Riding along are M3-10, M3-14, M3-5, M3-16, M3-21, the four catalogue items, the
 two reading items, and the ten under the hood items. Every one of them is here
 because a stranger is about to open a chart cold: the beginner defaults (M3-18),
 the app opening with no signal (M3-44), a shelf deep enough to hold a beginner for
 more than a week (M3-26), and a chart that never disappears without a word (M3-36).
 
-**Start with:** M3-13 and M3-10 together (one decision, one small change), then
+Start with M3-13 and M3-10 together (one decision, one small change), then
 M3-6, then M3-5 and M3-17.
 
-**1.0 does NOT include:**
+1.0 does not include:
 - Google sign in, or any second sign in method. The six digit code works.
 - A teacher account, a class list, a student roster or any view of another person's
   practice. Sharing is a link, not a relationship.
@@ -215,7 +207,7 @@ M3-6, then M3-5 and M3-17.
 - Payment of any kind, or a free tier limit applied to anybody.
 - Path routes, pre-rendered pages or anything aimed at search engines.
 
-**Known risks:** 1.0 is the biggest release on this page and everything after it is
+Two risks are worth naming. 1.0 is the biggest release on this page and everything after it is
 smaller, which is what makes it 1.0. The editor pair (M3-5 and M3-17) is the part
 most likely to run long, and it is the only place I would cut: if 1.0 slips, M3-17
 moves to 1.1 and 1.0 ships with a teacher able to hand over first month material
@@ -225,20 +217,20 @@ before it ships.
 
 ### 1.1 Practice that counts (building now)
 
-**One line:** you can see your whole week on one screen, and count the practice you
+In one line, you can see your whole week on one screen, and count the practice you
 did with the phone on the music stand and Play never pressed.
 
-**The two items that are the point:**
+The two items that are the point are these:
 - **M3-20 Your practice across every chart, one screen.** A teacher reconstructing a
   student's week by opening charts one at a time is spending lesson time on
   admin. The rows already exist and are already summed across devices.
 - **M3-19 I practiced this today, one tap.** Most beginner practice happens on an
   acoustic kit with the phone as a music stand, and today all of it counts as zero.
 
-**Riding along:** M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27,
+Riding along are M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27,
 and the seven under the hood items that are the tidying 1.0 will have earned.
 
-**1.1 does NOT include:**
+1.1 does not include:
 - Streaks, graphs, badges or scores. The practice screen's plain list is the
   standard and it stays. One challenge to this is open: M3-50 proposes a year of
   practice as a grid of squares, which is a streak device by any other name. The
@@ -249,7 +241,7 @@ and the seven under the hood items that are the tidying 1.0 will have earned.
   mechanism with M3-27 and can follow it later.
 - Any e-kit input or hit scoring.
 
-**Known risks:** M3-19 and the pass counter can disagree, so the week view has to
+One risk is worth naming. M3-19 and the pass counter can disagree, so the week view has to
 show a hand logged day and a played day without one contradicting the other. That
 is a wording decision for the drum-coach before the screen is built. M2-32 must not
 start before M3-40 is answered.
@@ -262,15 +254,13 @@ teaching review: recording a pass from the phone, a printable PDF, a second samp
 kit, and grouping charts by student or lesson. The practice timer moved out of this
 list into 1.1 on 7 September 2026. None of these should be filed as stories until 1.1 ships.
 
----
-
 ## 5. What is already true but unnamed
 
 The live app has no version label anywhere, and the honest retrospective label is
 one word, not a series: **Early access**. Everything from the first engraved staff
 to the finder is one continuous thing that only one small group of people has used.
 
-**Do not retrofit version numbers to the past.** Carving M1, M2 and M3 into 0.1,
+Do not retrofit version numbers to the past. Carving M1, M2 and M3 into 0.1,
 0.2 and 0.3 would be invented tidiness: a version number is a promise made to the
 people who were there, and for those builds nobody was. The dated changelog at the
 foot of `docs/backlog.md` is already the honest history, written in sentences a
@@ -287,8 +277,6 @@ have. `CHANGELOG.md` at the root is the release record, newest first, in a drumm
 words, and says how a version is cut: 1.0.x for a fix to 1.0, 1.1 for the next
 named release here. The only date in the app is still the roadmap page's Last
 updated stamp.
-
----
 
 ## 6. The gates
 
@@ -345,11 +333,9 @@ here because a gate that is not named gets skipped.
   thing still outstanding before Google: a real sign-in test on a preview, which
   no test in the repo can stand in for.
 
-**Decisions that block nothing and should still be written down:** who the first
+Two decisions block nothing and should still be written down: who the first
 users are and roughly how many (it is what settles M2-39), and the `profiles`
 table being dropped on purpose. Decider on both: the owner.
-
----
 
 ## 7. What should not be on a public page at all
 
@@ -400,24 +386,22 @@ important one on that list: a public card saying "add a size cap to the
 unauthenticated validate endpoint" is a description of how to attack the service.
 It ships silently.
 
-**No line for the category at all.** The first draft carried one sentence saying
+There is no line for the category at all. The first draft carried one sentence saying
 some of the work is plumbing and does not get cards; it was deleted on 7 September
 rather than shortened, because the right way to keep internal work off a public
 page is to leave it off, not to write about leaving it off. A test fails if the
 words plumbing or tidying come back, and another fails if any of the ids or the
 wording above reaches the page.
 
----
-
 ## 8. Dates
 
-**No dates on the page.** A small team shipping fast will beat its own estimate
+There are no dates on the page. A small team shipping fast will beat its own estimate
 half the time and miss it badly the other half, and a public roadmap is read as a
 promise by exactly the people you least want to disappoint, which here is one
 teacher and their students. The page says outright that the order and the list can
 change, which is the same admission a date would quietly break.
 
-**What replaces them, so the page does not read as vague:**
+What replaces them, so the page does not read as vague, is four things:
 
 1. **Order, stated as fact.** Three sections since 1.0 shipped, four while it was
    being written: Shipped, Building now, Later, not promised. A visitor learns the sequence, which is the thing they actually want

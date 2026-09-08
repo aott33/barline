@@ -22,7 +22,11 @@ How it works:
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The landing page's three points are plain text under the one sentence, not
+  three boxes in a row, and the roadmap's Building now card has no bar down its
+  left edge.
 
 ## 1.0.2, 8 September 2026
 

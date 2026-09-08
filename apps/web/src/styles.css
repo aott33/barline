@@ -527,8 +527,11 @@ input { font: inherit; color: inherit; }
 .landing__controls { display: flex; gap: 8px; }
 .landing__lead { font-size: 18px; line-height: 1.4; }
 .landing__open { padding: 0 24px; font-size: 16px; }
-.landing__points { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.landing__point { display: grid; gap: 4px; align-content: start; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+/* The three points are plain text under the one sentence, not three boxes in a row: a hero over a
+   row of equal cards is the page shape everyone now recognises as a template, and the hero above is
+   already the product. One column at every width, at a reading measure. */
+.landing__points { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; max-width: 62ch; }
+.landing__point { display: grid; gap: 2px; align-content: start; }
 .landing__point h2 { font-size: 16px; font-weight: 600; line-height: 1.3; }
 .landing__point p { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .landing__pricing { font-size: 14px; }
@@ -562,7 +565,6 @@ input { font: inherit; color: inherit; }
   border: 1px solid var(--hairline);
 }
 /* The release being written now is the only one drawn in the accent. */
-.roadmap__bucket--building { border-left: 3px solid var(--accent); padding-left: 14px; }
 .roadmap__bucket-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
 .roadmap__release { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
 .roadmap__bucket--building .roadmap__release { color: var(--accent); }
@@ -1093,7 +1095,6 @@ input { font: inherit; color: inherit; }
   /* Three sections in two columns: Shipped is the long one and takes the left column; Building now and
      Later stack on the right, so the right side fills from the top rather than leaving a hole. */
   .roadmap__bucket--shipped { grid-row: 1 / 3; }
-  .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
 
   .finder { padding-top: 48px; max-width: 620px; }

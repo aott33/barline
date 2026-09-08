@@ -14,8 +14,6 @@ Checks run on the tree at `f053ee1`:
 
 So the build is honest. What follows is what has accumulated around it.
 
----
-
 ## Ranked findings
 
 ### 1. The API being down stops all sync, not just chart sync
@@ -44,8 +42,6 @@ the API is present and broken.
 chart failure sets the chart error line and lets the rest of the flush continue.
 
 `- [ ] M3-11 An API outage stops chart sync only, not the rest of sync | todo | frontend dev then tech-lead`
-
----
 
 ### 2. A permanent database refusal is a poison pill that blocks the queue forever
 
@@ -79,8 +75,6 @@ already does this), and add a per-entry attempt count so anything that has faile
 N times is dropped and reported rather than retried forever.
 
 `- [ ] M3-12 A write the account will never accept is dropped and reported, not retried forever | todo | frontend dev then tech-lead`
-
----
 
 ### 3. There is no JSON Schema validation anywhere in TypeScript
 
@@ -119,8 +113,6 @@ ground rule to name the asymmetry, rather than leaving the reader to infer it.
 
 `- [ ] M3-13 The client checks a chart against the schema, not a five-line shape guess | todo | tech-lead then frontend dev`
 
----
-
 ### 4. Nothing in CI checks the contract is in step
 
 **What it is.** Six artefacts move together by hand: the schema, the TypeScript
@@ -150,8 +142,6 @@ turn a rule people follow into a rule the build follows.
 
 `- [ ] M3-14 CI fails when the schema, the TypeScript types and the Pydantic models drift apart | todo | tech-lead`
 
----
-
 ### 5. A slow Supabase turns a sign-in link into a blank page
 
 **What it is.** `apps/web/src/main.tsx:20-41` awaits `completeLinkSignIn` before
@@ -173,8 +163,6 @@ precisely the path a new account takes.
 and let the account screen finish the job.
 
 `- [ ] M3-15 A sign-in link renders the app even when the account service is slow | todo | frontend dev`
-
----
 
 ### 6. `settings.ts` is 1215 lines doing seven jobs
 
@@ -230,8 +218,6 @@ Two smaller shape notes, not worth their own stories yet:
   `TAP_MIN_TAPS`, most of `editor/grid.ts`'s types). Not dead code, but it means a
   module's `export` list no longer tells you its API.
 
----
-
 ### 7. Every layout claim is asserted against a fabricated layout
 
 **What it is.** jsdom computes no layout and the tests never load `styles.css`
@@ -268,8 +254,6 @@ deliberately small so it stays fast and nobody is tempted to move unit tests int
 
 `- [ ] M3-17 A small browser suite for the measurements jsdom cannot make | todo | frontend dev then tech-lead`
 
----
-
 ### 8. Two charts have a golden render; thirty-eight do not
 
 **What it is.** There are 40 fixtures (37 catalogue, plus teacher-beats,
@@ -300,8 +284,6 @@ is therefore the one worth pinning.
 
 `- [ ] M3-18 Every fixture engraves at three widths, and the conventions sheet gets a golden render | todo | engraver dev`
 
----
-
 ### 9. The Supabase adapter is only ever tested against a hand-written fake of the client
 
 **What it is.** `supabaseBackend.test.ts:10-47` mocks `@supabase/supabase-js` with
@@ -328,8 +310,6 @@ already in the `supabase.yml` workflow.
 
 `- [ ] M3-19 The adapter's error mapping is tested against real PostgREST replies | todo | frontend dev then tech-lead`
 
----
-
 ### 10. A chart of your own that fails validation disappears without a word
 
 **What it is.** `localChart` (`apps/web/src/myCharts.ts:59-62`) runs every stored
@@ -355,8 +335,6 @@ charts ("One chart could not be read"), with the id in the console.
 
 `- [ ] M3-20 A stored chart that no longer validates says so instead of vanishing | todo | frontend dev`
 
----
-
 ### 11. Python has a linter; TypeScript has none
 
 **What it is.** `ci.yml` runs `ruff check` on the Python side and typecheck plus
@@ -378,8 +356,6 @@ agents, a linter is a cheap second reader.
 `no-floating-promises`. Expect a first pass of fixes; timebox it.
 
 `- [ ] M3-21 ESLint on the TypeScript side, with the React hooks rules | todo | tech-lead`
-
----
 
 ## The seams, one by one
 
@@ -426,8 +402,6 @@ the pull's validators and apply functions rather than a parallel path
 env examples carrying placeholders only; a scan for JWT-shaped and key-shaped
 strings across the repo found nothing.
 
----
-
 ## The contract, right now
 
 In step. Verified three ways, all repeatable:
@@ -455,8 +429,6 @@ mentioned so it is not a surprise later.
 
 What is *not* in step is the enforcement, not the content: see findings 3 and 4.
 
----
-
 ## Operational risk: which bad days the app survives
 
 | bad day | survives? | how I know |
@@ -480,8 +452,6 @@ refused on a restore into a database whose clock disagrees, and it is one of the
 two ways to trigger finding 2. Worth a comment in the migration at least.
 
 `- [ ] M3-22 A startup check that the deployed database is at the migration the code expects | todo | backend dev`
-
----
 
 ## Scope for the next security review
 
@@ -543,8 +513,6 @@ developer-supplied trigger args, `%L` on values), and the absence of any secret 
 the repository.
 
 `- [ ] M3-23 Security review, second pass: the API origin, the validate endpoint, and PKCE before Google sign in | todo | tech-lead then owner, before M2-32`
-
----
 
 ## Two notes for whoever keeps the standing docs
 

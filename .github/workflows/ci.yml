@@ -12,6 +12,16 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm --filter @barline/web build
+  unslop:
+    # The three scanners under scripts/unslop, at high severity: the cues people use to spot AI-made work.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/unslop/devibe_scan.py --severity high apps/web/src
+      - run: python3 scripts/unslop/unslop_text_scan.py --severity high docs
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high apps/web/src
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high packages/engrave/src
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high services/api
   py:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: services/api } }

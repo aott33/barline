@@ -24,7 +24,7 @@ Written for the owner before the page was built, and kept as the copy of record 
 2. Hero: bar 1 of `packages/chart-schema/fixtures/teacher-beats.chart.json` with counts and labels, dark notation as on the chart screen. Live: Play and Stop, loop on bar 1, click off.
 3. The sentence.
 4. Open Barline.
-5. The three points.
+5. The three points, as plain text under the sentence. (8 September 2026: they were three boxes in a row, which is the hero-plus-three-cards page shape people recognise as a template on sight; the hero above is already the product, so the points need no boxes.)
 6. Pricing, muted. ~~then the user count~~ (cut, M2-39).
 7. Home screen hint, phones only, not installed.
 8. Footer, with the two links.
