@@ -820,6 +820,12 @@ input { font: inherit; color: inherit; }
 .chart-notes__chevron { display: inline-flex; color: var(--text-muted); transition: transform 160ms ease; }
 .chart-notes.is-open .chart-notes__chevron { transform: rotate(90deg); }
 .chart-notes__body { max-width: 68ch; margin: 0 0 4px; font-size: 15px; line-height: 1.55; color: var(--text); }
+/* On a wide screen the paragraph fills the card in two columns, so the card is full and a line still
+   stays about seventy characters, the width prose reads best at. A short paragraph stays one column
+   (it has not enough lines to split), which the balance keeps honest. */
+@media (min-width: 768px) {
+  .chart-notes__body { max-width: none; column-count: 2; column-gap: 32px; column-fill: balance; }
+}
 
 .title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
