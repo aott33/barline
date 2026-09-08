@@ -72,7 +72,7 @@ transport wrapping round, not the drummer playing.
 - M3-13 Ask for a chart title once, on the first save
 - M3-10 What Save does in the editor
 - M3-14 A teacher's line of instruction on a chart (shipped 8 September)
-- M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (opening your own chart already works and left the title on 7 September)
+- M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (shipped 8 September; opening your own chart already worked and left the title on 7 September)
 - M3-17 The beginner marks and sticking in the editor (re-scoped on measurement 7 September; triplets split out as M3-59, two voices as M3-60)
 - M3-60 Two voices in the editor: hands on up stems, feet on their own (shipped 7 September, the largest single unlock in the catalogue)
 
