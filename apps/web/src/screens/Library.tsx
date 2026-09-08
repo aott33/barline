@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PlusIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
@@ -22,7 +22,7 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   // chart's written tempo, so at the default the two are the same number twice on one card; once
   // the slider has moved they are two different facts, and the one you were practicing at is the
   // one this card is for.
-  const loop = s.loop ? loopLabel(s.loop) : "whole chart";
+  const loop = s.loop ? loopLabel(s.loop) : "the whole chart";
   const summary = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
   return { chart, summary };
 }
@@ -71,6 +71,9 @@ function useLatestPractice(): Map<string, LastPractice> {
  * Mine. It says where to look first, and Mine is the one chip the hash can name,
  * so it is the one chip the hash has to keep up with: see `pickKind`.
  */
+/** The one line for charts on this device that could not be read: nothing is lost, the entries stay and the account copy survives. */
+const unreadableLine = (n: number) => `${n} ${n === 1 ? "chart" : "charts"} on this device could not be read and ${n === 1 ? "is" : "are"} not shown. Nothing was deleted; a copy in your account is unaffected.`;
+
 export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
@@ -109,6 +112,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
   const noMine = showingMine && mineCharts.length === 0;
+  // Said on the Mine list, where a chart that stopped validating went missing from (M3-36).
+  const unreadable = useMemo(() => (showingMine ? countUnreadableCharts(safeStorage()) : 0), [showingMine, mineCharts]);
   // Guarded on the history rather than on the list, so a search that matches nothing inside
   // Practicing falls through to the search empty state, the way Favourites does.
   const noPracticed = showingPracticed && latest.size === 0;
@@ -177,8 +182,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       )}
       {firstRun && (
         <div className="library__first-run">
-          <p>New here? Answer three questions and get a short list to practice.</p>
-          <FindLink />
+          <p>New here? Start with the first beat, or answer three questions and get a list to start on.</p>
+          <div className="library__first-actions">
+            <a className="btn btn--primary" href={chartHref(FIRST_CHART_ID)}>Start with the first beat</a>
+            <FindLink />
+          </div>
         </div>
       )}
       <div className="library__filters">
@@ -202,6 +210,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
+      {showingMine && shown.length > 0 && unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
@@ -209,7 +218,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </ul>
       ) : noMine ? (
         <div className="empty">
-          <p>Nothing here yet. Write your own beat and it lives in the library with the rest.</p>
+          {unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
+          <p>Nothing here yet. Write your own beat, or keep a chart your teacher sent, and it lives in the library with the rest.</p>
           <div className="empty__actions">
             <button type="button" className="btn btn--primary" onClick={newChart}>New chart</button>
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import type { Chart } from "@barline/chart-schema";
 import { engrave, bounds, gapMin, type BarBox } from "../src/engrave";
 import { SP, type Shape, type Shapes } from "../src/glyphs";
@@ -182,6 +182,36 @@ describe("layout: labels and rows", () => {
     expect(section.x).toBeGreaterThan(nums[0]!.x + 5);
     expect(texts(engrave(c, { width: 860, counts: true }).shapes).filter((t) => t.k === "number").length).toBe(0);
   });
+});
+
+describe("every fixture engraves at three widths", () => {
+  /**
+   * M3-34. Two fixtures had golden renders and both were 4/4, so most of the
+   * engraver's output was unguarded against a change. Every fixture, the
+   * catalogue included, now engraves at a phone, a tablet and a desktop width
+   * without throwing, with honest gaps, and with every system inside the page.
+   * Not snapshots: forty-eight of those would be a review burden, not a guard.
+   */
+  const dir = new URL("../../chart-schema/fixtures/", import.meta.url);
+  const names = [
+    ...readdirSync(dir).filter((f) => f.endsWith(".chart.json")),
+    ...readdirSync(new URL("catalogue/", dir)).filter((f) => f.endsWith(".chart.json")).map((f) => `catalogue/${f}`),
+  ];
+  it("walks every fixture", () => { expect(names.length).toBeGreaterThanOrEqual(48); });
+  for (const name of names) {
+    it(`${name} at 390, 760 and 1200`, () => {
+      const c = fixture(name);
+      for (const width of [390, 760, 1200]) {
+        const e = engrave(c, { width, counts: true, labels: true, barNumbers: true });
+        expectHonestGaps(c, e);
+        expect(e.height).toBeGreaterThan(0);
+        for (const b of e.boxes) {
+          expect(b.x, `${name} at ${width}: a bar starts off the page`).toBeGreaterThanOrEqual(0);
+          expect(b.y + b.h, `${name} at ${width}: a system runs past the page`).toBeLessThanOrEqual(e.height + 0.5);
+        }
+      }
+    });
+  }
 });
 
 describe("layout: bars per system", () => {

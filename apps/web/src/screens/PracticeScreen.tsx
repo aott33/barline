@@ -40,8 +40,7 @@ export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart:
           </>
         ) : (
           <div className="practice__empty">
-            <p>Nothing recorded yet. Set a loop and press Play.</p>
-            <p className="muted">Press Play. A pass counts each time the chart or the loop plays through to the end.</p>
+            <p>Nothing recorded yet. Press Play: a pass counts each time the chart or a loop plays through to the end.</p>
           </div>
         )}
       </section>

@@ -26,12 +26,12 @@ Keep the total description text small; Claude Code warns above 15,000 tokens of 
 3. `@tech-lead` reviews. For engraver or fixture changes, `@notation-expert` also reviews. For catalogue content or practice features, `@drum-coach` also reviews.
 4. Merge when the reviewers say merge and CI is green.
 
-Domain agents have `memory: project`, so their notes accumulate in `.claude/agent-memory/<name>/` and are committed. Ask them to save what they learned at the end of a task.
+Three agents keep notes: drum-coach, notation-expert and tech-lead declare `memory: project` and have a committed `.claude/agent-memory/<name>/MEMORY.md`. product-owner declares `memory: project` too but has no folder yet, and catalogue-author has no memory key at all; it runs with `isolation: worktree` instead. Ask the three with memory to save what they learned at the end of a task. The notation-expert's rulings on compound meter and on repeats in the editor live in its memory file and are implemented in `apps/web/src/editor/grid.ts`, so read the file before changing the grid to chart rule.
 
 ## Skills
 
 - `barline-notation`: the conventions summary, preloaded into notation-expert, drum-coach and catalogue-author.
-- `barline-chart-format`: how to write and validate a chart file, with the eight rules.
+- `barline-chart-format`: how to write and validate a chart file, with the nine rules.
 
 Both are also available to the main session and any other agent through the Skill tool.
 

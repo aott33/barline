@@ -751,7 +751,7 @@ input { font: inherit; color: inherit; }
 }
 /* The one-line description the chart already carries. It is the title's second line, not teaching:
    `filterCharts` searches it beside the title and the author, and that is where a reader looks for it. */
-.title-block__subtitle { color: var(--text); font-size: 14px; line-height: 1.35; text-wrap: balance; }
+.title-block__subtitle { color: var(--text); font-size: 14px; line-height: 1.35; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .title-block__sep { color: var(--text-faint); }
 /* Status line: quieter than the meta by size and spacing, not by dropping below 4.5:1 contrast. */
 /* Two lines are reserved so the chart does not jump when the status wraps, for example while a loop handle is dragged. */
@@ -1292,8 +1292,10 @@ input { font: inherit; color: inherit; }
   font: 400 22px/1.2 var(--font-title);
   letter-spacing: -0.01em;
 }
-.editor__title:hover { border-bottom-color: var(--hairline); }
+.editor__title { border-bottom-color: var(--hairline); }
+.editor__title:hover { border-bottom-color: var(--text-muted); }
 .editor__meter { min-height: var(--target); padding: 0 10px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 14px; }
+.editor__notice { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 .editor__notes { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 4px; }
 .editor__notes-title { font-size: 14px; font-weight: 600; color: var(--accent); }
 .editor__notes-field {
@@ -1583,7 +1585,12 @@ input { font: inherit; color: inherit; }
 .shared__problem { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--danger-text); }
 
 /* Edit and Send sit together under the title, since both act on the chart a drummer owns. */
-.title-block__own { display: flex; gap: 8px; flex-wrap: wrap; }
+.title-block__own { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.chart-actions { display: grid; gap: 8px; justify-items: center; padding: 8px 16px 0; }
+.chart-actions .title-block__refusal { margin: 0; text-align: center; }
+.chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; text-align: center; }
+.library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.library__unreadable { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
 /* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
 .title-block__sent { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
 

@@ -1,5 +1,7 @@
 # Accounts and sync: architecture note
 
+> This is the decision record written before any of the account code existed. It is kept as the reasoning behind the ground rules. Where it differs from `docs/architecture.md` and `docs/sync-model.md`, those two describe the code as it is today and this note is superseded.
+
 Tech-lead review of the plan in `docs/m2-accounts-brief.md`, recorded before any code. Decisions the owner has made: the app stays local-first and fully usable signed out; sign-in is optional and syncs; the stack is Supabase (Postgres, email auth, row-level security) alongside the existing FastAPI service; the web app stays on Vercel.
 
 ## Verdict
@@ -16,7 +18,7 @@ Supabase fits. Slices 1 to 4 are user-owned rows read and written by the same us
 
 ## FastAPI
 
-Not needed for slices 1 to 4. Keep it building and tested; do not host it until slice 5. Prerequisite to do in slice 1: a `BARLINE_SCHEMA_PATH` override with the current relative path as fallback, a startup check that loads the schema, and a Dockerfile built from the repo root that copies the schema beside the service, exercised by CI. The alternative for slice 5 is an Edge Function running the TypeScript validator, which would avoid hosting a second runtime; decide then. The product spec's hosting section (AWS) is superseded and should be updated in slice 1.
+Not needed for slices 1 to 4, so the decision was to keep it building and tested and not to host it until private charts needed a validated write path. That day came with M3: the service is hosted now, as Vercel Python functions in a second Vercel project, chosen over an Edge Function because the Python side already held the generated models, the validator and the token design (`docs/architecture.md`, The API). What slice 1 did do: a `BARLINE_SCHEMA_PATH` override with the monorepo path as fallback, a startup check that loads the schema, and a Dockerfile built from the repo root that copies the schema beside the service, exercised by CI. The product spec's hosting section was updated to match.
 
 ## What syncs
 
@@ -95,7 +97,7 @@ The pull cursor: `practice_days` is read with `synced_at` greater than the newes
 ```sql
 alter table public.chart_settings enable row level security;
 alter table public.chart_settings force row level security;
-revoke all on public.chart_settings from anon;
+revoke all on public.chart_settings from public, anon;
 grant select, insert, update, delete on public.chart_settings to authenticated;
 create policy own_select on public.chart_settings for select using (auth.uid() = user_id);
 create policy own_insert on public.chart_settings for insert with check (auth.uid() = user_id);
@@ -103,7 +105,7 @@ create policy own_update on public.chart_settings for update using (auth.uid() =
 create policy own_delete on public.chart_settings for delete using (auth.uid() = user_id);
 ```
 
-Account deletion is a security-definer function that deletes the auth user for `auth.uid()`; the foreign keys cascade. The client then signs out, clears its queue and keeps local data. A client-side "download my data" dumps the five tables to JSON.
+Account deletion is a security-definer function that deletes the auth user for `auth.uid()`; the foreign keys cascade. The client then signs out, clears its queue and keeps local data. A client-side "download my data" dumps the account's rows to JSON: the five tables above as one snapshot, and, since M3, the sixth table, `charts`, exported beside it.
 
 ## Sync rules
 
@@ -115,7 +117,7 @@ Account deletion is a security-definer function that deletes the auth user for `
 
 ## Security basics
 
-Public values (`VITE_SUPABASE_URL`, the publishable key) live in Vercel and CI variables and in `.env.example` with placeholders. Secrets (secret key, database password, SMTP credentials, CLI token) live only in GitHub Actions secrets and the Supabase dashboard, never in Vercel and never in the bundle. `.gitignore` gets `.env*` with `!.env.example` before the first local env file exists. Restrict auth redirect URLs to production and localhost; keep rate limits on. Later billing columns are written only by a webhook, with column-level revoke so the client cannot promote itself.
+Public values (`VITE_SUPABASE_URL`, the publishable key `VITE_SUPABASE_ANON_KEY` and, since M3, `VITE_BARLINE_API_URL`) live in the web project's Vercel environment and in `apps/web/.env.example` with placeholders. Secrets (the service role key, the database password, SMTP credentials, the CLI token) never reach the web project or the bundle: the service role key lives only in the API's own Vercel project, and the rest only in GitHub Actions secrets and the Supabase dashboard. `.gitignore` gets `.env*` with `!.env.example` before the first local env file exists. Restrict auth redirect URLs to production and localhost; keep rate limits on. Later billing columns are written only by a webhook, with column-level revoke so the client cannot promote itself.
 
 ## Testing
 

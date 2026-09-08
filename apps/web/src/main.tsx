@@ -17,6 +17,9 @@ import { ACCOUNT_HREF, LIBRARY_HREF } from "./route";
  * and offers a new code. Whatever happens, the app renders, and the tokens
  * are stripped from the address bar either way.
  */
+/** How long a sign-in link may hold the first paint. Six seconds is longer than a healthy exchange and shorter than a person giving up. */
+export const SIGN_IN_WAIT_MS = 6000;
+
 async function start(): Promise<void> {
   if (hasLinkSignIn(location.href)) {
     let toAccount = linkError(location.href) !== null;
@@ -24,10 +27,15 @@ async function start(): Promise<void> {
       leaveSigninNotice(LINK_EXPIRED_MESSAGE);
     } else {
       try {
-        if ((await completeLinkSignIn(location.href)) === "not_requested") {
+        // The exchange has no timeout of its own, and until it answers nothing rendered: a slow account
+        // service was a blank page (M3-31). Past the wait the app renders anyway and the exchange finishes
+        // in the background, where the account controller picks the session up as it would any sign-in.
+        const outcome = await Promise.race([completeLinkSignIn(location.href), new Promise<"slow">((resolve) => setTimeout(() => resolve("slow"), SIGN_IN_WAIT_MS))]);
+        if (outcome === "not_requested") {
           leaveSigninNotice(LINK_NOT_REQUESTED_MESSAGE);
           toAccount = true;
         }
+        if (outcome === "slow") toAccount = true;
       } catch {
         /* an expired or used link: the account screen shows signed out */
       }

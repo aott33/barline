@@ -1,6 +1,7 @@
 import { isTuplet, type Chart, type VoiceItem } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
 import { barContexts } from "barline-engrave";
+import { sortCharts } from "./charts";
 
 /**
  * The practice finder's matching rules. The questions and their answers come
@@ -75,11 +76,8 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
 }
 
 /** A chart's opening tempo in quarter notes per minute, so a dotted quarter 64 sorts as the 96 it plays at. */
-const quarterTempo = (c: Chart): number => barContexts(c)[0]?.bpm ?? c.tempo?.bpm ?? 100;
-
-/** The finder's order: easiest first, then slowest, then by title. */
-const finderOrder = (charts: readonly Chart[]): Chart[] =>
-  [...charts].sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || quarterTempo(a) - quarterTempo(b) || a.title.localeCompare(b.title));
+/** The finder's order is the library's: the first chart, then easiest, slowest, shortest, title. */
+const finderOrder = (charts: readonly Chart[]): Chart[] => sortCharts([...charts]);
 
 /**
  * The charts that pass every answer, easiest and slowest first (the finder's
@@ -116,7 +114,7 @@ export function chartDrums(chart: Chart): Set<string> {
  * reading study is fine on a pad and is not a rudiment. Cross-stick and
  * rimshot are articulations on the snare, so they pass.
  */
-export const PAD_ANSWER: FinderAnswer = { label: "Pad only, hands", limbsWithin: ["RH", "LH"], drumsWithin: ["snare"] };
+export const PAD_ANSWER: FinderAnswer = { label: "Pad only, no kit", limbsWithin: ["RH", "LH"], drumsWithin: ["snare"] };
 
 /** What the learner tapped, as it is stored on the device: question id to the labels chosen on it. */
 export type FinderChoices = Readonly<Record<string, readonly string[]>>;

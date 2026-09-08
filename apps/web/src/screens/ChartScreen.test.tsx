@@ -75,7 +75,7 @@ describe("ChartScreen favourite", () => {
     expect(links.every((a) => a.getAttribute("href") === `#/chart/${chart.id}/practice`)).toBe(true);
     const toolbar = document.querySelector<HTMLElement>(".toolbar")!;
     const order = Array.from(toolbar.children).map((el) => el.textContent);
-    expect(order.indexOf("Practice")).toBe(order.indexOf("Favourite") + 1);
+    expect(order.indexOf("History")).toBe(order.indexOf("Favourite") + 1);
   });
 });
 
@@ -152,12 +152,13 @@ describe("ChartScreen teaching", () => {
     render(<ChartScreen chart={withNotes} />);
     const screenEl = document.querySelector<HTMLElement>(".chart-screen")!;
     const order = Array.from(screenEl.children).map((el) => el.className.split(" ")[0]);
-    expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-surface") + 1);
+    expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-surface") + 2);
     expect(order.indexOf("chart-notes")).toBeLessThan(order.indexOf("dock"));
-    // Nothing new sits between the title and the staff except the subtitle line and the button
-    // row a drummer's own chart already has, which a catalogue chart the editor can hold now shares (Edit a copy).
+    // Nothing sits between the title and the staff except the subtitle line: the teacher's buttons
+    // moved under the notation, beside the paragraph the teacher reads anyway.
     const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
-    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__own", "title-block__hint"]);
+    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__hint"]);
+    expect(order.indexOf("chart-actions")).toBe(order.indexOf("chart-surface") + 1);
   });
 
   it("shows the subtitle as the title's second line, not inside the notes", () => {

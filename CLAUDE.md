@@ -1,10 +1,10 @@
 # Barline
 
-Drum practice app with charts that are actually correct. Monorepo: TypeScript engraver and web app, Python API. Read `docs/barline-product-spec.md` before proposing features and `docs/barline-chart-model.md` before touching anything that reads or writes a chart.
+Drum practice app with charts that are actually correct. Monorepo: TypeScript engraver and web app, Python API, and the account database under `supabase` (four migrations, four pgTAP suites, `config.toml` for the local stack). Read `docs/barline-product-spec.md` before proposing features and `docs/barline-chart-model.md` before touching anything that reads or writes a chart.
 
 ## Ground rules
 
-- The chart JSON Schema (`packages/chart-schema/schema/barline-chart.schema.json`) is the contract. Never change the format without updating the schema, the TS types, the generated Pydantic models, both validators, and the chart model doc, in one PR.
+- The chart JSON Schema (`packages/chart-schema/schema/barline-chart.schema.json`) is the contract. Never change the format without updating the schema, the TS types, the generated Pydantic models, both validators, the chart model doc, the two skills under `.claude/skills` and the fixtures, in one PR.
 - Positions and durations are exact rationals. No floats in musical time, ever.
 - Notation follows the conventions in `.claude/skills/barline-notation/SKILL.md`. When in doubt, the `notation-expert` agent decides; when the question is "would a teacher write it this way", the `drum-coach` agent decides.
 - `packages/chart-schema/fixtures/teacher-beats.chart.json` and its render `docs/renders/teacher-beats.png` are the reference for beginner notation. A change that makes that render worse is wrong.
@@ -17,7 +17,7 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 - No secrets in the repo. Public `VITE_` values only in `.env.example` with placeholders. Server-only secrets (the Supabase service role key, model API keys) live in the API's Vercel project environment and GitHub Actions secrets, never in the web project's environment and never in a `VITE_` variable.
 - The service role key is used only by the API, which sets `user_id` from the verified token and never trusts the request body for ownership.
 - The database schema changes only through migrations in `supabase/migrations`. The dashboard is read-only for schema.
-- Every table gets RLS enabled and forced, four verb policies with both clauses, and revoke from anon, in the migration that creates it. The schema guard test enforces it. No data before RLS.
+- Every table gets RLS enabled and forced, one policy per verb with both clauses, and a revoke from public and anon, in the migration that creates it. A table the client writes grants the four verbs to `authenticated` with own-row policies; a table only the API writes (`charts`) revokes from `authenticated` as well, grants it select and delete only, and gives insert and update to `service_role` with policies that name it. The schema guard test enforces both patterns. No data before RLS.
 - Signed out is the complete product. Nothing under `apps/web/src/playback/` imports sync (tested).
 - Every synced record carries `updatedAt`; append-only rows carry a client-generated id.
 - The Supabase client is used in one adapter file, `apps/web/src/sync/supabaseBackend.ts`, loaded lazily. Everything else depends on `SyncBackend` and is tested with the fake.

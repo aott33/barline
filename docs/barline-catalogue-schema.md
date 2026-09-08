@@ -2,6 +2,17 @@
 
 Companion to the chart model. This covers how charts are stored, found and governed, and the controlled vocabulary the practice finder runs on. The taxonomy itself ships as `taxonomy.json` so the client, the service and the authoring editor read one file.
 
+## What shipped (8 September 2026)
+
+This document was written before anything was built, and about half of it is still design. Read this section first; it says which half.
+
+- The catalogue is fixture files, not a database. Every `*.chart.json` under `packages/chart-schema/fixtures` is compiled into the web app at build time by `import.meta.glob` in `apps/web/src/charts.ts`, and a fixture is in the library when it carries tags (`inLibrary`); the conventions sheet, which has none, stays out. 45 charts in the catalogue folder, 47 in the library. There is no catalogue table, no denormalised columns, no trigger writing them and no publishing constraint in SQL for catalogue content.
+- The database is six account tables, every one keyed by `user_id`: `preferences`, `chart_settings`, `favourites`, `practice_days`, `last_chart` and `charts`, the last being a drummer's own private charts, written only through the API. They live in `supabase/migrations` and `supabase/tests/database/0001_schema_guard.test.sql` counts them. `charts` does carry rights columns and a check that an imported chart is never published; that is the one line of the publishing rule below that exists.
+- Search is client side over the bundled array. `filterCharts` in `charts.ts` is a case-insensitive substring match on title, subtitle, author, genre and techniques, plus one chip per `kind` and the Favourites, Mine and Practiced filters. There is no sort control: the library sorts by difficulty then title, and the finder by difficulty, tempo in quarters, then title. No full text search, no collections.
+- The Taxonomy and Practice finder sections are correct and are what `taxonomy.json`, `apps/web/src/finder.ts` and `apps/web/src/screens/Finder.tsx` implement. The difficulty rubric is the one the drum-coach rates against.
+
+The Entities, Search and Collections sections are the forward design for a hosted catalogue and are not built. They are kept because the rights and difficulty rules in them are the ones the fixtures follow, and because a hosted catalogue, if it ever comes, should start from them rather than from nothing.
+
 ## Principles
 
 1. The chart document is the source of truth for notation; the catalogue stores denormalised columns for search and never edits the document.
@@ -9,7 +20,7 @@ Companion to the chart model. This covers how charts are stored, found and gover
 3. Difficulty follows a written rubric so two authors rate the same chart the same way.
 4. Rights columns are queryable so publishing rules are enforced in SQL, not in someone's memory.
 
-## Entities
+## Entities (forward design for a hosted catalogue, not built)
 
 ```
 users            id, email, created_at, plan (free | pro), plan_until
@@ -37,6 +48,8 @@ Denormalised columns on `charts` are written by a trigger or the service on ever
 Publishing rule, enforced as a check constraint: `published_at IS NULL OR (rights_status = 'published' AND rights_source <> 'imported')`.
 
 Imported charts are visible only through `library` rows for the importing user. They never appear in catalogue queries.
+
+Of all of the above, what exists today is the `charts` table for private charts in `supabase/migrations/0004_charts.sql`: a client-generated id, owner, title, the document as jsonb, rights columns and `deleted_at`, with the check that an imported chart is never published. The rest of the entity list is not built.
 
 ## Taxonomy
 
@@ -99,10 +112,12 @@ Level filters, focus filters, genre ranks. An empty result is never shown: answe
 
 The mapping lives in `taxonomy.json` under `finder`, so tuning it is a content change, not a release. The screen is `apps/web/src/screens/Finder.tsx` and the rules are `apps/web/src/finder.ts`.
 
-## Search
+## Search (forward design, not built)
 
 Postgres full text on title, notes, section names and tag labels, plus the denormalised filters. Sort options: relevance, difficulty, tempo, newest. Default sort for the finder is difficulty ascending then tempo ascending, which puts the easiest, slowest chart first.
 
-## Collections
+Only the last sentence is built: the finder's order in `finder.ts` is difficulty, then tempo in quarters, then title. Search today is `filterCharts` in `charts.ts`, a substring match over the bundled charts, and there is no sort control anywhere in the app.
 
-Curated ordered sets, the catalogue's front door: "First month on the kit", "Kick placement", "Ghost note bootcamp". Free tier sees the first collection fully and the first chart of every other collection.
+## Collections (forward design, not built)
+
+Curated ordered sets, the catalogue's front door: "First month on the kit", "Kick placement", "Ghost note bootcamp". ~~Free tier sees the first collection fully and the first chart of every other collection.~~ Superseded 7 September 2026: reading is free for everyone, the whole catalogue, on every tier (`docs/pricing-and-the-free-tier.md`). The nearest thing planned is M3-27, an ordered first month with a next at the end of each chart, in 1.1.

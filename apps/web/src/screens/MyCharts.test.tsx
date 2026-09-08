@@ -53,7 +53,7 @@ describe("the Mine filter", () => {
     fireEvent.click(chip("Mine"));
     expect(screen.queryByRole("list")).toBeNull();
     const empty = document.querySelector<HTMLElement>(".empty")!;
-    expect(empty.textContent).toContain("Nothing here yet. Write your own beat and it lives in the library with the rest.");
+    expect(empty.textContent).toContain("Nothing here yet. Write your own beat, or keep a chart your teacher sent, and it lives in the library with the rest.");
     expect(within(empty).getByRole("button", { name: "New chart" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");

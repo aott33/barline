@@ -102,8 +102,19 @@ describe("createPassRecorder driven by the real transport on a fake clock", () =
 });
 
 describe("usePracticeRecorder", () => {
+
   const idle: TransportState = { playing: false, countIn: 0, seq: -1, bar: -1, pass: 0 };
   const at = (pass: number, bar = 0): TransportState => ({ playing: true, countIn: 0, seq: bar, bar, pass });
+
+  it("says when a pass could not be kept, which a full device used to swallow", () => {
+    const storage = fakeStorage();
+    storage.setItem = () => { throw new Error("QuotaExceededError"); };
+    const { result, rerender } = renderHook(({ state, bpm }) => usePracticeRecorder("c1", state, bpm, storage), { initialProps: { state: idle, bpm: 80 } });
+    expect(result.current).toBe(false);
+    rerender({ state: at(1), bpm: 80 });
+    rerender({ state: at(2), bpm: 80 });
+    expect(result.current).toBe(true);
+  });
 
   it("writes each completed pass into today's row for the chart, and nothing for a pass cut short", () => {
     const storage = fakeStorage();

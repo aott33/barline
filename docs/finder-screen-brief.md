@@ -6,6 +6,15 @@ This brief is the screen on top of it, plus the two engine fixes and the content
 fixes the drum coach asked for. One story, one pull request, no database
 migration, no chart schema change.
 
+Status, 8 September 2026: everything in this brief has shipped. The screen
+shipped as M3-8; the one-screen accordion, the two-tap answer and the fold
+shipped on 7 September in three commits (8ad9348, 1c6e107 and 4602169) that were
+never given backlog ids; the content changes and the retag are in; and the
+catalogue slice at the end shipped in batches 3 and 4. "One story, one pull
+request" above is history: it took four. The numbers quoted in the rulings were
+measured at 23 charts, and today's counts, at 45 catalogue charts and 47 in the
+library, are given beside them where they matter.
+
 The shape came from the product owner on the screen and the drum coach on what a
 teacher asks. Where they disagreed, the ruling and the reason are recorded here.
 
@@ -21,7 +30,8 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
    between the questions and the results, which the few people on a pad will
    find and nobody else has to answer.
 3. **Genre ranks, it does not exclude.** With 23 charts, a hard genre filter
-   leaves 98 of the 144 answer combinations empty. Genre matches come first,
+   leaves 98 of the 144 answer combinations empty (re-measured at 47 charts on
+   8 September 2026: 34 of 144, so the ruling still holds). Genre matches come first,
    then a divider, then the rest at the same level. Nobody was ever harmed by
    being shown a good beat in the wrong style.
 4. **The catalogue charts the coach asked for are the next slice**, not this
@@ -95,7 +105,11 @@ of at least 44px, and the level answers carry a hint line under the label.
 
 Exactly one question is open at a time, and an answered one folds to a single
 row: the question's short name (`Level`, `Focus`, `Music`), the answer, and
-`Change`. An unanswered folded question reads `Any` and `Choose`, because an
+`Change`. One loose end: `finder.ts` documents an optional `short` field on a
+question for that name and says it belongs in `taxonomy.json` beside `text`,
+but `taxonomy.json` does not carry it, so `Finder.tsx` uses its own hardcoded
+`SHORT_NAMES` fallback. Either add the field to the three questions or drop the
+claim from the comment. An unanswered folded question reads `Any` and `Choose`, because an
 unanswered question filters nothing. So what the person sees is one heading,
 its four to six options and two one-line rows, which is the volume a wizard
 step had, with the list under it rather than a screen away.
@@ -300,7 +314,8 @@ screen each. They stay as aliases for anyone who bookmarked one: anything under
 arrival so Back does not bounce between the two. Nothing is lost, because the
 old routes never carried the answers either, so a shared `#/find/results` link
 always showed the recipient a different list from the sender's. The answers stay
-off the URL: the catalogue is 23 charts and a taxonomy label in a hash query is
+off the URL: the catalogue was 23 charts when this was decided (47 in the
+library on 8 September 2026) and a taxonomy label in a hash query is
 a new encoding to version every time an answer is renamed. A teacher wanting to
 send a student a pre-filled link is the one thing that would change that call.
 
@@ -344,16 +359,20 @@ double counts the level question:
 
 `Keeping a steady beat` pinned difficulty 1 to 2 on top of the level question,
 so it returned nothing for anyone past two years; without the pin it goes from
-5, 1, 0, 0 across the four bands to 9, 8, 7, 4. `Reading music` filtered on
+5, 1, 0, 0 across the four bands to 9, 8, 7, 4 (measured at 23 charts; at
+today's 47 it is 18, 19, 13, 4). `Reading music` filtered on
 `kind: ["exercise"]`, which exactly one chart carries, and that chart is
 mis-tagged; filtering on single voice notation is the right rule anyway and
-returns 11.
+returns 11 (at 23 charts; 29 of today's 47, and 27, 17, 2, 1 across the bands).
 
 Add to `plainTerms`:
 `"fill": "a short break where you leave the beat and play across the drums"`.
 
 Retag `packages/chart-schema/fixtures/catalogue/1-ride-beat-hihat-foot.chart.json`
-from `"kind": "exercise"` to `"kind": "groove"`. It is a groove.
+from `"kind": "exercise"` to `"kind": "groove"`. It is a groove. Done; and the
+teacher's lesson sheet was retagged the same way under M3-25 on 8 September
+2026, so no chart in the catalogue is `kind: exercise` now and the library's
+Exercises chip went with it.
 
 ## Engine changes, in `finder.ts`
 
@@ -389,8 +408,14 @@ With the pad toggle on: `Hands only, playable on a pad. Easiest first.`
 ## Story
 
 - [x] M3-8 Practice finder screen: three questions on the built matching engine | done | frontend dev then drum-coach on the copy
-- [ ] M3-12 Practice finder on one screen: the questions in an accordion above the results, where selecting an answer and moving on are two separate taps | todo | frontend dev
-- [ ] M3-13 Practice finder: asking for the list folds every question, so the results get the screen and the form above them is three rows | todo | frontend dev
+- [x] M3-12 Practice finder on one screen: the questions in an accordion above the results, where selecting an answer and moving on are two separate taps | done 7 September 2026, commits 8ad9348 and 1c6e107 | frontend dev
+- [x] M3-13 Practice finder: asking for the list folds every question, so the results get the screen and the form above them is three rows | done 7 September 2026, commit 4602169 | frontend dev
+
+The two ids above are this brief's own and collide with the backlog's M3-12 (a
+reference document is not a chart for a student) and M3-13 (ask for a chart
+title once). The two finder stories were never given backlog ids; they shipped
+under the three commits named, and the backlog's M3-12 and M3-13 are different
+work. Read the ids here as local to this brief.
 
 Acceptance:
 - `#/find` parses to `{ screen: "finder" }`; the four routes the wizard used
@@ -474,6 +499,17 @@ Out of scope: removable chips on the results, saving a finder pass as a library
 view, and the new catalogue charts.
 
 ## The next slice
+
+Done. Shipped in catalogue batch 3 (7 September 2026: six charts for the genres
+the library had none of, and the teacher's pass over the fourteen new charts)
+and batch 4 (8 September 2026, M3-23 to M3-26: the money beat on its own, an
+eight-bar phrase with fills, the level 1 and 2 fills, the pad ladder and the
+retag of the teacher's sheet). Measured on 8 September: `Fills and breaks` is 5,
+4, 2, 1 across the four bands, `Making it sound less stiff` 2, 7, 10, 6, `Faster
+hands` 5, 6, 3, 1, and no level and focus pair is empty. The coach's remaining
+wish list is M3-63 in the backlog.
+
+As written:
 
 The drum coach measured the catalogue against the finder and found the holes:
 no jazz, no latin and no reggae; nothing with accents or ghost notes at level 1

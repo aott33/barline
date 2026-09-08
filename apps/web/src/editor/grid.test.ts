@@ -133,7 +133,7 @@ describe("chart to grid to chart", () => {
     expect(chartFromGrid(read.grid, read.meta)).toEqual(chart);
   });
 
-  it("every chart it writes passes the eight rules", () => {
+  it("every chart it writes passes the nine rules", () => {
     for (const slug of ROUND_TRIP) {
       const read = gridFromChart(bySlug(slug));
       expect(read.ok).toBe(true);
@@ -416,7 +416,7 @@ describe("the note value rule", () => {
     expect(shorthand(chartFromGrid(grid, META))[0]).toBe("1/4 crash+hihat+snare+kick");
   });
 
-  it("makes a chart the eight rules pass, whatever is tapped in", () => {
+  it("makes a chart the nine rules pass, whatever is tapped in", () => {
     const cases: Record<string, number[]>[] = [{ kick: [0, 3] }, { kick: [1] }, { snare: [5, 7], kick: [0, 10] }, {}];
     for (const hits of cases) {
       expect(validateChart(chartFromGrid(bar("1/16", hits), META))).toEqual([]);
@@ -704,7 +704,7 @@ describe("meters other than 4/4", () => {
     expect(twelve.meta.tempo).toEqual({ bpm: 40, unit: "1/4", dots: 1 });
   });
 
-  it("every chart written in every accepted meter passes the eight rules, with marks and two voices too", () => {
+  it("every chart written in every accepted meter passes the nine rules, with marks and two voices too", () => {
     for (const m of Object.keys(TS)) {
       for (const res of ["1/8", "1/16"] as const) {
         const slots = barIn(m, res, {}).bars[0]!.cells.hihat!.length;

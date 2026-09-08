@@ -33,7 +33,7 @@ Barline is a drum practice app that renders proper drum-set notation, the way a 
    GitHub Actions: ci (TypeScript, Python), db (pgTAP), api-image (Docker)
 ```
 
-The browser talks to Supabase directly over its REST layer for everything it owns outright: settings, favourites, practice, and reading its own private charts. The one thing it cannot write directly is a private chart, because a chart has to pass the schema and the eight rules before any device is asked to render it: those writes go to the FastAPI service, deployed as Vercel Python functions, which verifies the Supabase token, validates, and writes the row as the service role with the owner taken from the token.
+The browser talks to Supabase directly over its REST layer for everything it owns outright: settings, favourites, practice, and reading its own private charts. The one thing it cannot write directly is a private chart, because a chart has to pass the schema and the nine rules before any device is asked to render it: those writes go to the FastAPI service, deployed as Vercel Python functions, which verifies the Supabase token, validates, and writes the row as the service role with the owner taken from the token.
 
 ## Monorepo layout
 
@@ -49,9 +49,9 @@ pnpm workspaces for TypeScript, uv for Python. One line per package:
 
 ## The chart format is the contract
 
-`packages/chart-schema/schema/barline-chart.schema.json` says what a chart is. The TypeScript types in `packages/chart-schema/src/index.ts` are maintained by hand beside it; the Pydantic models in `services/api/barline_api/chart/models.py` are generated from it with `datamodel-codegen` (command in `README.md`). A change to the format touches the schema, both type sets, both validators, the fixtures and the chart model doc in one pull request; `docs/contributing.md` has the checklist.
+`packages/chart-schema/schema/barline-chart.schema.json` says what a chart is. The TypeScript types in `packages/chart-schema/src/index.ts` are maintained by hand beside it; the Pydantic models in `services/api/barline_api/chart/models.py` are generated from it with `datamodel-codegen` (command in `README.md`). A change to the format touches the schema, both type sets, both validators, the fixtures, the chart model doc and the two skills under `.claude/skills` in one pull request; `docs/contributing.md` has the checklist.
 
-Eight semantic rules the schema cannot express are implemented twice, in `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`, and both suites walk the same fixtures folder: every voice sums to its bar; tuplet inner sums match; no drum twice in one event; articulations fit the instrument; endings run 1, 2, 3; a `repeatEnd` has a start; unknown drums are declared in `kit`; an imported chart is never published.
+Nine semantic rules the schema cannot express on its own are implemented twice, in `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`, and both suites walk the same fixtures folder: every voice sums to its bar; tuplet inner sums match; no drum twice in one event; articulations fit the instrument; endings run 1, 2, 3; a `repeatEnd` has a start; unknown drums are declared in `kit`; an imported chart is never published; and a chart stays inside its bounds, at most 200 bars, 64 events in a voice counting tuplet members, and a title of 120, an author of 120, a subtitle of 200, notes of 2000 and a section or text of 40 characters. The schema carries the same bounds; rule 9 repeats them because the engraver's cost per bar is worse than quadratic, a chart arrives by link, by file and from the account as well as from the editor, and the client applies the rules without running the schema.
 
 Time is exact. Durations are strings naming a fraction of a whole note; positions are never stored and are computed by summing written lengths with rational arithmetic (`Frac` in TypeScript, `Fraction` in Python). No floats appear in musical time, because a triplet is 1/12 and a float is not, and because two renderers and a playback engine must agree to the last onset. Layout is never stored either: no coordinates, beams, counts or spacing in the file, so one chart renders on a phone, a laptop and later a PDF.
 
@@ -82,74 +82,222 @@ The rule: nothing under `apps/web/src/playback/` imports the sync module, and no
 
 ## The web app shell
 
-- Routing: a hash router in `route.ts`. `#/` is the library, `#/my-charts` the library with its Mine filter pressed, `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history, `#/chart/<id>/edit` the editor for one of your own charts, `#/account` the account screen. A chart id is looked up in the catalogue first and then in the drummer's own charts, so both open on the same screen with the same tools. A landing page for first visits is described in `docs/landing-page-brief.md`. `main.tsx` completes a sign-in link before the router runs so tokens never reach it.
-- Screens in `screens/`: `Library` (the Continue card, then one filter block and one list: Help me choose and New chart, search, and one chip row reading Catalogue, Mine, Favourites, Practicing and then the kinds). There is no order control: each list carries the one order that is right for it, the catalogue and the kinds by level, Practicing by the latest practice day, Mine by the newest change, and a polite live region names the list, the count and the order when it changes. `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts), `PracticeScreen` (days, passes, tempo range) and `Account`. The editor is its own folder, `editor/`, described below; it is also where a chart of your own is renamed and deleted. The drummer's own charts are not a screen or a section of one: `MyCharts.ts` is the store as a hook, and Mine is the filter value that swaps the list's source, the way Favourites and Practicing do.
-- The catalogue is `charts.ts`: every `*.chart.json` under `packages/chart-schema/fixtures`, picked up at build time with `import.meta.glob`.
-- Settings live in `settings.ts` as small validated stores over localStorage. Account records, which sync: `barline.settings.v2` (per chart: bpm, loop, count mode, count-in, counts, bar numbers), `barline.prefs.v2` (guide level), `barline.lastchart.v1`, `barline.favourites.v1`, `barline.practice.v1`. The device record, which never leaves the device: `barline.device.v1` (drum labels, play side, keep awake, the device id, the last account). Every read goes through a validator that drops bad fields one by one and never throws, and the same validators check rows arriving from the account.
-- The charts a drummer writes live in `myCharts.ts` over `barline.charts.v1`, one entry per chart id, on the same pattern: validated on read (the shape and the engraver's eight rules), stamped only on a content change, deleted softly by `deletedAt`, capped at 200 like the account, and working signed out.
+- Routing: a hash router in `route.ts`. `#/` is the library, or the landing page on a first visit (`App.tsx` asks `firstRun.ts`, described below); `#/about` is the landing page from anywhere, `#/roadmap` the public roadmap, `#/find` the practice finder (the four routes of the old wizard, `#/find/level`, `#/find/focus`, `#/find/genre` and `#/find/results`, are aliases for it and the screen replaces the hash on arrival), `#/my-charts` the library with its Mine filter pressed, `#/chart/<id>` a chart, `#/chart/<id>/practice` its practice history, `#/chart/<id>/edit` the editor for one of your own charts, `#/s/<payload>` a chart that arrived in a link, `#/account` the account screen. A chart id is looked up in the catalogue first and then in the drummer's own charts, so both open on the same screen with the same tools. `main.tsx` completes a sign-in link before the router runs so tokens never reach it.
+- Screens in `screens/`: `Library` (the Continue card, then one filter block and one list: Help me choose and New chart, search, and one chip row reading Catalogue, Mine, Favourites, Practicing and then the kinds). There is no order control: each list carries the one order that is right for it, the catalogue and the kinds by level, Practicing by the latest practice day, Mine by the newest change, and a polite live region names the list, the count and the order when it changes. `ChartScreen` (the engraved chart, loop handles, the practice dock, keyboard shortcuts, notation help, Share and Edit or Edit a copy), `PracticeScreen` (days, passes, tempo range), `Finder` (the three questions and their results), `Landing` and `Roadmap` (the two pages about the app), `SharedScreen` (a chart that arrived in a link), `HomeScreenHint` (the add to home screen offer) and `Account`. The bar at the top of every screen and the menu behind it are `nav/AppBar.tsx` and `nav/Menu.tsx`; the control strip under a chart is `dock/PracticeDock.tsx`; the key for one chart is `key/NotationHelp.tsx`. The editor is its own folder, `editor/`, described below; it is also where a chart of your own is renamed and deleted. The drummer's own charts are not a screen or a section of one: `MyCharts.ts` is the store as a hook, and Mine is the filter value that swaps the list's source, the way Favourites and Practicing do.
+- The catalogue is `charts.ts`: every `*.chart.json` under `packages/chart-schema/fixtures` is picked up at build time with `import.meta.glob`, and the library is the ones that carry tags (`inLibrary`). Tags are what every filter and the finder read, so a fixture without them is reference material rather than practice material; that is how the conventions sheet stays out and the teacher's sheet stays in.
+- Settings live in `settings.ts` as small validated stores over localStorage. Account records, which sync: `barline.settings.v2` (per chart: bpm, loop, count mode, count-in, counts, bar numbers), `barline.prefs.v2` (guide level), `barline.lastchart.v1`, `barline.favourites.v1`, `barline.practice.v1`. The device record, which never leaves the device: `barline.device.v1` (drum labels, play side, keep awake, the device id, the last account, Not now on the home screen hint, and the finder's answers and pad toggle). Every read goes through a validator that drops bad fields one by one and never throws, and the same validators check rows arriving from the account.
+- The charts a drummer writes live in `myCharts.ts` over `barline.charts.v1`, one entry per chart id, on the same pattern: validated on read (the shape and the engraver's nine rules), stamped only on a content change, deleted softly by `deletedAt`, capped at 200 like the account, and working signed out.
 - Every save fires a `SettingsChange` event with a `source` of `local`, `remote` or `import`. Screens re-read on remote changes (a chart screen waits until playback stops); the sync queue sends local and import changes.
 
 ## The editor
 
-The chart editor (`apps/web/src/editor/`, story M3-4) is a grid of taps that
-writes a chart. It splits in two: a pure model with no React in it, and the
-screen around it.
+The chart editor (`apps/web/src/editor/`, stories M3-4, M3-5, M3-17 and M3-60)
+is a grid of taps that writes a chart. It splits in two: a pure model with no
+React in it, and the screen around it.
 
 - `grid.ts` is the model. A `Grid` is `rows` (drum ids, top to bottom in staff
-  order) and `bars`, each bar `{ resolution: "1/8" | "1/16", label?, cells }`
-  with one cell per row per slot, a cell being `{ on, art }`. `GridMeta` is
-  everything in a chart that is not its bars. `gridFromChart(chart)` reads a
-  chart in or says why it cannot; `chartFromGrid(grid, meta)` writes one back.
-  Every position and length inside is a `Frac` from the engraver, so nothing
-  in musical time is a float.
+  order), `bars`, and a `voicing`: `one` for the beginner style, everything on
+  up stems, or `hands-feet` for the hands on up stems and the feet (`kick` and
+  `hhfoot`) on their own down stems. The choice is one per chart, never per
+  bar, on the notation expert's ruling, and a chart that mixes the two is
+  refused. Each `GridBar` carries `resolution` (`1/8` or `1/16`), an optional
+  `label` (the chart's `bar.section`), `cells` (one `GridCell` per row per
+  slot, holding `on`, the marks in `art` and an optional `sticking`), `extra`
+  (the bar fields the editor has no control for, carried through), `order`
+  (a note order a chart wrote that is not staff order, kept by slot) and
+  `uniform` (the voices the bar wrote at one plain value, written back that
+  way). `GridMeta` is everything in a chart that is not its bars.
+  `gridFromChart(chart)` reads a chart in or says why it cannot;
+  `chartFromGrid(grid, meta)` writes one back. Every position and length
+  inside is a `Frac` from the engraver, so nothing in musical time is a float.
 - The rows a beginner needs are crash, hi-hat, high tom, snare, floor tom and
-  kick, which is six rows in portrait at a 36px cell. The hi-hat row switches
-  between hi-hat and ride, since a beginner plays one or the other. A chart
-  that already carries another drum (a hi-hat foot, say) gets an extra row in
-  staff order, so reading one in never drops a note.
+  kick (`EDITOR_ROWS`), six rows in portrait at a 36px cell. The hi-hat row
+  switches between hi-hat and ride, since a beginner plays one or the other,
+  and hands-feet writing adds the hi-hat foot as a seventh row (`editorRows`).
+  A chart that already carries another drum gets an extra row in staff order,
+  so reading one in never drops a note.
+- Meters: `METER_OPTIONS` offers 4/4, 3/4, 6/8 and 12/8, in that order, on the
+  drum-coach's ruling, and `ACCEPTED_METERS` also reads 2/4, so a chart that
+  arrives in it opens although the control never offers it. One meter for the
+  whole chart: `setTimeSignature` re-slots every bar and moves the tempo
+  between the plain and the dotted quarter, keeping the number. 5/4 and 7/8
+  are refused until there is a control for their grouping.
+- Marks and hands: a long press offers `PALETTE_ART` (accent, ghost, flam,
+  cross-stick, open, closed) filtered per row by `paletteFor`: open and closed
+  on a cymbal row, ghost and flam on a drum row, cross-stick on the snare
+  only. Sticking is R or L (`STICKING`) on any row; it is what lets the pad
+  and paradiddle sheets open at all.
+- Repeats: `setRepeatStart` and `setRepeatEnd` write the two marks a teacher
+  uses, repeat from here and repeat to here played N times, with the count
+  held between `REPEAT_MIN` (2) and `REPEAT_MAX` (8). `passages` reads them
+  back and `repeatAllowed` keeps them from nesting or overlapping; an end
+  always gets a start, so what is stored always passes rule 6. `deleteBar`
+  moves a start to the next bar of its passage and an end back to the previous
+  one, and a one-bar passage goes with its bar. Endings are not offered.
+- Bars: `MAX_BARS` (8) is as far as Add bar will go; the model itself has no
+  cap of its own beyond rule 9.
+- Refusals: `gridFromChart` answers a `GridRefusal` carrying a `RefusalReason`
+  (`bars`, `voices`, `voicing`, `stem`, `tuplet`, `tie`, `tremolo`,
+  `sticking`, `articulation`, `meter`, `resolution` or `ending`) and one
+  line, "This chart uses notation the editor cannot edit yet", naming the
+  reason. What is still refused today: no bars, more than two voices, a down
+  voice that is not only the feet, a foot on up stems beside a down voice, a
+  stem-down single voice, a chart that mixes one voice and two, tuplets,
+  ties, tremolo, a mark outside the kept set, a meter outside the accepted
+  five or a change of meter inside the chart, notes finer than sixteenths,
+  and first and second endings.
 - `EditorScreen.tsx` holds the document (the grid and the chart's own fields)
   in an undo stack fifty deep (`history.ts`), rebuilds the chart on every tap,
   and draws it with the same `ChartView` the chart screen uses. Play is the
   same transport. Save goes through `saveMyChart`, so the editor writes
-  exactly what the store validates: the shape and the engraver's eight rules.
+  exactly what the store validates: the shape and the engraver's nine rules.
+  Under the grid sits one notes field, "How to practice this", which is the
+  chart's `notes` capped at `CHART_NOTES_MAX` (200) characters on writing; an
+  empty line drops the key. A catalogue chart is never edited in place: the
+  chart screen offers Edit a copy, `copyMyChart` saves one through
+  `copyChartDocument` (the title, the bars with their labels, text, simile and
+  repeats, the tempo and the meter kept; the notes, tags, subtitle and author
+  dropped; the rights the drummer's own, still `imported` if the source was),
+  and the editor, told by `takeCopied` that the chart was just copied, opens
+  asking for a name with the title selected so one tap replaces it.
 - `GridPad.tsx` is the pad: a block per bar, cells never under 36px, a bar of
   sixteenths scrolling sideways rather than shrinking, a tap to toggle and a
-  400ms long press for the marks menu. Undo, Redo, Play and Save are pinned in
-  the bottom third, under the thumb.
-- The subset the first cut edits is single voice, stems up, 4/4, eighths or
-  sixteenths. Accent, open hi-hat and closed hi-hat are in the palette; a
-  ghost, a flam or a cross-stick already in a chart is kept on the way in and
-  on the way out but is not offered. A chart with two voices, tuplets,
-  sticking, tremolo, ties, another meter or a mark outside that set opens
-  read-only with one line: "This chart uses notation the editor cannot edit
-  yet", naming the reason.
+  400ms long press (`LONG_PRESS_MS`) for the marks menu. Undo, Redo, Play and
+  Save are pinned in the bottom third, under the thumb.
 
 ### The grid to chart rule
 
 This is the whole of how a grid of taps becomes written durations. The
-notation expert settled it; the tests in `grid.test.ts` are the table.
+notation expert settled it, and the rulings are recorded in
+`.claude/agent-memory/notation-expert/MEMORY.md`; the top comment of `grid.ts`
+states the rule and the tests in `grid.test.ts` are the table.
 
 Take the bar's onsets as exact rationals. A note runs to the next onset, but
 never past the end of its own beat, and never past the next half-beat boundary
-unless it starts on the beat or on the half beat. So on a sixteenth grid, from
-the beat you may write a sixteenth, an eighth, a dotted eighth or a quarter;
-from the "e" or the "a" only a sixteenth; from the "+" only a sixteenth or an
-eighth. A hit on the beat followed by a hit on the "a" is a dotted eighth. A
-hit on the "e" followed by nothing until beat 2 is a sixteenth plus an eighth
-rest, not a dotted eighth.
+unless it starts on the beat or on the half beat. A note that starts on a beat
+may reach one step further, to the half beat after the next beat, when a note
+is there to meet it and the reach stays inside its own half bar (`noteEnd`):
+a kick on 1 held to the "and" of 2 is a dotted quarter, which is the shape of
+the long short bass figure on the page, while the same figure from beat 2
+would swallow beat 3 and is refused. Rests never get that step. So on a
+sixteenth grid, from the beat you may write a sixteenth, an eighth, a dotted
+eighth, a quarter or a dotted quarter; from the "e" or the "a" only a
+sixteenth; from the "+" only a sixteenth or an eighth. A hit on the beat
+followed by a hit on the "a" is a dotted eighth. A hit on the "e" followed by
+nothing until beat 2 is a sixteenth plus an eighth rest, not a dotted eighth.
+
+In a compound meter the beat has no half. Its boundaries are its three eighth
+divisions: from a division a note runs to the next onset or to the end of the
+beat, from anywhere else only to the next division, except that the midpoint
+of the beat may run to the beat's end as a dotted eighth, the dotted eighth
+pair. A rest in compound meter is never a dotted eighth and never crosses a
+beat.
 
 What is left over is filled with the fewest rests obeying the same boundaries,
 largest first, left to right: an empty beat is one quarter rest, never a half
-rest joining two beats; a wholly empty bar is a single whole rest. On an
+rest joining two beats; in the feet voice a wholly empty half of a four-beat
+simple bar is one half rest; a wholly empty bar is a single rest of the bar's
+length, which the engraver draws as a centred whole rest in any meter. On an
 eighth grid the same rule yields eighths, quarters and eighth or quarter rests
 only.
 
+The rule is the default, not the law. Where a voice was written at one
+uniform value, the bar's own unit with no dots, that is what the author chose
+and `uniform` writes it back rather than re-deriving it: a linear groove
+prints every attack at the subdivision so the reader follows one unbroken
+line between the limbs. The rule fills in only where there is nothing to
+reproduce, which is every chart a drummer starts here.
+
 Reading a chart in and writing it back out is the identity for everything the
-editor can hold. The round trip is pinned to `teacher-beats.chart.json` and
-nine catalogue charts, and every chart the editor produces passes
-`validateChart`. Bar fields the editor has no control for (the text above a
-bar, `simile`, the repeat marks, an ending) travel through untouched, and a
-note order a chart wrote that is not staff order is kept as it was.
+editor can hold. `grid.test.ts` pins the round trip to
+`teacher-beats.chart.json` and some twenty catalogue charts: the ten in
+`ROUND_TRIP`, the five sticking sheets, the five two-voice charts, and the 3/4
+and 12/8 charts. Every chart the editor produces passes `validateChart`. Bar
+fields the editor has no control for (the text above a bar, a dynamic, a bar's
+own tempo) travel through `extra` untouched, and a note order a chart wrote
+that is not staff order is kept as it was. Repeats have controls now, and a
+simile mark is cleared by `revealed` on the bar that is edited and on the
+simile run after it, since the editor never writes simile.
+
+## Sharing by link
+
+A chart is given to someone as a link (`share.ts`, `screens/SharedScreen.tsx`,
+stories M3-6, M3-16 and M3-51). The chart travels in the URL fragment,
+deflated and base64url-encoded, with the tempo and the loop it was practised
+at, so nothing is fetched and nothing is stored: a fragment never reaches a
+server, a chart handed to a student does not pass through ours, and there is
+no share table, no share id to expire and nothing to take down. A link is
+input from anyone, so decoding is bounded: at most `SHARE_MAX_CHARS`
+(100,000) encoded characters before decoding, at most `SHARE_MAX_BYTES`
+(262,144) out of decompression, and the document goes through
+`validatePrivateChartRecord`, the same validator that guards localStorage and
+the account, the nine rules included. `#/s/<payload>` opens `SharedScreen`,
+which is a doorway rather than a second chart screen: it shows the chart, and
+Keep this chart saves it into My charts on the device with the tempo and loop
+as its settings and opens it in the ordinary chart screen. Nothing here needs
+an account.
+
+## The practice finder
+
+`finder.ts` is the matching engine and `screens/Finder.tsx` the screen
+(`#/find`, stories M2-15 and M3-8). The three questions, level, focus and
+genre, and their answers come from `taxonomy.json` under `finder`, so tuning
+an answer is a content change. Each answer is a set of filters over a chart's
+tags (difficulty, kind, techniques, limbs, notation style) or over the
+document itself (`drumsWithin` reads the drums a chart actually sounds); a
+chart is a result when it passes every filter of every answer given. Genre is
+the one soft filter: `rankCharts` puts the genre matches first and shows the
+rest under them, and a chart with no genre, a pad rudiment say, suits any
+genre answer. The pad toggle is `PAD_ANSWER`, hands only and the snare only.
+The screen is one page: one question open at a time, an answered question
+folded to a row, and the results under them, so changing an answer is one tap
+from the list. The answers and the pad toggle are remembered in the device
+record (`settings.ts`) and never synced.
+
+## The landing page, the roadmap and the first visit
+
+`screens/Landing.tsx` is the landing page: the first bar of the teacher's
+sheet as the hero, what the app does, Open Barline, and structured data for
+search engines. `firstRun.ts` decides who sees it at `#/`: a device with no
+`barline.*` key in storage and no stored session (`isFirstVisit`); both
+checks read localStorage only, so first paint never loads the Supabase
+client. Open Barline writes the device record (`touchDevice`) so the next
+visit lands in the library, and `#/about` reaches the page from anywhere. On a
+phone that has not installed the app the page and the menu offer the home
+screen hint (`screens/HomeScreenHint.tsx`); Not now is remembered in the
+device record. `screens/Roadmap.tsx` is `#/roadmap`, the public roadmap built
+from `docs/releases.md`: four buckets (shipped, building, next, later), no
+dates, and the internal work kept off the page.
+
+## Notation help
+
+`key/` draws the key for one chart. `legend.ts` finds the drums, the marks and
+the structural signs the chart uses and lays each set out on a staff with the
+engraver's own glyphs (`drumKeyRow`, `marksExcerpt`, `signsExcerpt`);
+`NotationHelp.tsx` is the bottom sheet on the chart screen that shows them,
+so a learner reads what a ghost note or a repeat sign means beside the chart
+that uses it, and never a sign the chart does not.
+
+## Navigation
+
+`nav/AppBar.tsx` is the one row at the top of every screen: the wordmark on
+the library, a Back link elsewhere, and the Menu button, which carries a mark
+saying whether the account is synced. `nav/Menu.tsx` is the slide-in menu:
+the account card, the places to go (the library, the finder, My charts,
+about, the roadmap, the account), the home screen offer and the early access
+line. It is a dialog above every other layer: focus moves in on open, stays
+inside, and returns to the Menu button on close.
+
+## The practice dock and tap tempo
+
+`dock/PracticeDock.tsx` is the control strip under a chart: Play and Stop
+with the count-in and the pass number, the tempo dial in the chart's own
+unit, tap tempo, the loop controls, the count mode, keep awake, the play side
+and the guide level. `dock/tapTempo.ts` is pure over a list of tap times in
+seconds: a gap over `TAP_MAX_GAP` (2 s) starts a new series, from
+`TAP_MIN_TAPS` (3) taps the tempo is 60 over the mean gap of the last
+`TAP_WINDOW` (4) taps, rounded and clamped to the app's range; the T key taps
+too.
 
 ## Accounts and sync
 
@@ -164,25 +312,26 @@ note order a chart wrote that is not staff order is kept as it was.
 - Private charts are written through the API (`pushChart`, `deleteChart`, with the session's access token) and read from the database (`listCharts`); a chart the API refuses is dropped and reported once, with its own line. Without `VITE_BARLINE_API_URL` chart sync is off: nothing is queued and no chart call is made.
 - A shared device: the device record remembers the last account, and a different account signing in is asked once whether to keep the data here and upload it or start fresh; no backend call is made until it answers.
 - Download my data writes `barline-data.json`, signed in or out; Import my data reads one back through the same validators and apply rules as a pull (`sync/dataFile.ts`).
-- Sign-in is a six-digit code typed into the app; the link in the same email is the fallback and completes only on the device that asked for the code, which closes login CSRF.
+- Sign-in is a six-digit code typed into the app; the link in the same email is the fallback and completes only on the device that asked for the code, which closes login CSRF. `sync/auth.ts` is the `AuthBackend` seam (request a code, check it, refresh, sign out, delete the account, and the access token for the API) with the pending sign-in record (`barline.signin.v1`, good for ten minutes) that the link rule reads, and the one-line notices the account screen shows once.
+- `sync/useAccount.ts` is the account as screens see it: one hook over one controller, a status (`unavailable`, `signed_out`, `sending`, `code_sent`, `verifying`, `signed_in`), a sync state (`off`, `idle`, `syncing`, `offline`, `error`), the handover question and the actions. Screens never import the Supabase client or the engine. `screens/useRemoteSettings.ts` re-reads settings the engine wrote from the account: at once when the chart is stopped, and after playback stops when it is playing, so a loop or a tempo never moves under a running transport.
 
 ## Database
 
-Six tables in `public`: `preferences`, `last_chart`, `chart_settings`, `favourites`, `practice_days` and `charts`. Each carries `user_id` referencing `auth.users` with cascade, the client's `updated_at` and the server's `synced_at`. The pattern every table follows, in its creating migration: enable and force row-level security, revoke all from `public` and `anon`, grant the verbs to `authenticated`, one policy per verb with `using` and `with check` on `auth.uid() = user_id`. Triggers: `set_user_id` fills a missing owner, `set_sync_times` stamps `synced_at` and clamps `updated_at`, `enforce_row_caps` (0003) refuses inserts past 2000 chart settings, 2000 favourites, 20000 practice days or 200 charts per account while letting upserts through. `delete_my_account()` is a security-definer function that deletes the auth row and lets the cascades run. Migration 0003 also bounds every row (id lengths, loop bytes, seconds and passes per day, the day range).
+Six tables in `public`: `preferences`, `last_chart`, `chart_settings`, `favourites`, `practice_days` and `charts`. Each carries `user_id` referencing `auth.users` with cascade, the client's `updated_at` and the server's `synced_at`. The pattern the five tables the client writes follow, in their creating migration: enable and force row-level security, revoke all from `public` and `anon`, grant the verbs to `authenticated`, one policy per verb with `using` and `with check` on `auth.uid() = user_id`. Triggers: `set_user_id` fills a missing owner on those five (`charts` has no such trigger, because the API sets `user_id` from the verified token), `set_sync_times` stamps `synced_at` and clamps `updated_at` on all six, and `enforce_row_caps`, the function 0003 defines, refuses inserts past 2000 chart settings, 2000 favourites or 20000 practice days per account while letting upserts through; 0004 attaches the same function to `charts` at 200. `delete_my_account()` is a security-definer function that deletes the auth row and lets the cascades run. Migration 0003 also bounds every row (id lengths, loop bytes, seconds and passes per day, the day range).
 
-`charts` (migration 0004) is the one table the client does not write. A row is a client-generated uuid, the owner, a title of 1 to 120 characters, the chart document as jsonb (at most 64 KB), `rights_source` (`original` or `imported`), `rights_status` (`private`, and a separate constraint says an imported chart can never be `published`, so the rule outlives the day publishing arrives), `deleted_at` for soft deletion, and the two stamps. `authenticated` gets select and delete with own-row policies and no insert or update privilege at all; insert and update are granted to `service_role`, which the API uses. The service role bypasses row-level security by design, so the API sets `user_id` from the verified token and filters every update by it, and never reads an owner from the request body.
+`charts` (migration 0004) is the one table the client does not write. A row is a client-generated uuid, the owner, a title of 1 to 120 characters, the chart document as jsonb (at most 64 KB), `rights_source` (`original` or `imported`), `rights_status` (`private`, and a separate constraint says an imported chart can never be `published`, so the rule outlives the day publishing arrives), `deleted_at` for soft deletion, and the two stamps. Its grants are the other pattern: revoke all from `public`, `anon` and `authenticated`, then `authenticated` gets select and delete with own-row policies and no insert or update privilege at all, and insert and update are granted to `service_role`, which the API uses, with policies that name it so the schema guard's one policy per verb still holds. The service role bypasses row-level security by design, so the API sets `user_id` from the verified token and filters every update by it, and never reads an owner from the request body.
 
-Migrations are plain SQL under `supabase/migrations`; the dashboard is read-only for schema. Today the owner applies them by `supabase db push` after `supabase link`, or by pasting a file into the SQL editor and running `supabase migration repair --status applied <n>` so the CLI does not run it twice; `docs/accounts-setup.md` has the order for each migration. The pgTAP tests in `supabase/tests/database` (a schema guard that fails on any table without RLS or a policy per verb, a two-user walk through every table, and the limits) run under `supabase test db` with Docker, or against any PostgreSQL 16 with pgTAP as `supabase/README.md` and `docs/tour.md` describe.
+Migrations are plain SQL under `supabase/migrations`; the dashboard is read-only for schema. Today the owner applies them by `supabase db push` after `supabase link`, or by pasting a file into the SQL editor and running `supabase migration repair --status applied <n>` so the CLI does not run it twice; `docs/accounts-setup.md` has the order for each migration. The four pgTAP suites in `supabase/tests/database` (a schema guard that fails on any table without RLS or a policy per verb and pins `charts` as the one table `authenticated` cannot write, a two-user walk through every table, the limits, and the private charts table) run under `supabase test db` with Docker, or against any PostgreSQL 17 with pgTAP, the major version `supabase/config.toml` pins to match the hosted project, as `supabase/README.md` and `docs/tour.md` describe.
 
 ## The API
 
-`services/api` is FastAPI. `POST /charts/validate` and `GET /health` need no token. `PUT /charts/{id}` and `DELETE /charts/{id}` need a Supabase access token as a bearer: `barline_api/auth.py` verifies it against the project's published signing keys (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, fetched once and cached, refetched when an unknown key id arrives so rotation needs no deploy), checks the issuer, the audience `authenticated` and the expiry, and takes the user id from `sub`; a project still on a shared HS256 secret sets `SUPABASE_JWT_SECRET` and tokens signed that way are checked against it. `PUT` runs the schema and the eight rules and answers 422 with the rule numbers and bar indexes, refuses a body whose rights status is not `private`, then updates the row filtered by id and owner or inserts a new one (never an upsert, so an id another account holds fails on the primary key). `DELETE` sets `deleted_at` on the owner's row and answers 404 for anyone else's. Both go through `barline_api/storage.py`, the only place the service role key is used, sent as a header and never logged. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` those two endpoints answer 503 and everything else keeps working. CORS allows the app's origin only (`BARLINE_ALLOWED_ORIGINS`).
+`services/api` is FastAPI. `POST /charts/validate` and `GET /health` need no token. `PUT /charts/{id}` and `DELETE /charts/{id}` need a Supabase access token as a bearer: `barline_api/auth.py` verifies it against the project's published signing keys (`{SUPABASE_URL}/auth/v1/.well-known/jwks.json`, fetched once and cached, refetched when an unknown key id arrives so rotation needs no deploy), checks the issuer, the audience `authenticated` and the expiry, and takes the user id from `sub`; a project still on a shared HS256 secret sets `SUPABASE_JWT_SECRET` and tokens signed that way are checked against it. `PUT` runs the schema and the nine rules and answers 422 with the rule numbers and bar indexes, refuses a body whose rights status is not `private`, then updates the row filtered by id and owner or inserts a new one (never an upsert, so an id another account holds fails on the primary key). `DELETE` sets `deleted_at` on the owner's row and answers 404 for anyone else's. Both go through `barline_api/storage.py`, the only place the service role key is used, sent as a header and never logged. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` those two endpoints answer 503 and everything else keeps working. CORS allows the app's origin only (`BARLINE_ALLOWED_ORIGINS`). `barline_api/limits.py` bounds what a request may cost before it costs it: a body over `MAX_BODY_BYTES` (65536, the same 64 KB the `charts` table allows) is answered 413 before it is parsed, by Content-Length when one is declared and by counting the stream when it is not, and a validation reply carries at most `MAX_ISSUES` (50) issues with an `omitted` count for the rest, so a short list never reads as a nearly valid chart.
 
 Deployment is a second Vercel project with root directory `services/api`: `api/index.py` exposes the app, `vercel.json` rewrites every path to it and runs `scripts/bundle_schema.py` as the build command, which copies the schema into the package so the function finds it without the monorepo (`docs/accounts-setup.md` has the steps). The Dockerfile still builds the same service with `BARLINE_SCHEMA_PATH`.
 
 ## Security headers
 
-`apps/web/vercel.json` sets a Content-Security-Policy (`default-src 'self'`, scripts self only, `connect-src` self plus the Supabase project URL, no frames, no workers, no objects), `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, a `Permissions-Policy` that allows only the screen wake lock, and HSTS with subdomains. If the Supabase project ever moves, `connect-src` must change with it; the API origin joins `connect-src` when My charts syncs (M3-3).
+`apps/web/vercel.json` sets a Content-Security-Policy (`default-src 'self'`, scripts self only, `connect-src` self plus the Supabase project URL and the API origin `https://api.barline.io`, `worker-src 'self'` for the service worker, no frames, no objects), `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options: DENY`, a `Permissions-Policy` that allows only the screen wake lock, and HSTS with subdomains. If either origin ever moves, `connect-src` must change with it, and the API origin there must match `VITE_BARLINE_API_URL` exactly or chart writes are blocked in the browser before they leave.
 
 ## Continuous integration
 
@@ -222,9 +371,9 @@ Two Vercel projects build `main`. The web app has root directory `apps/web`; `ve
 From `docs/backlog.md` and the product spec roadmap:
 
 - The kit is a synthesised placeholder; sampled kits, the mixer and tempo ramp are M4.
-- The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables and no authoring editor yet (M3-4).
-- Private charts have their table and their validated write path (M3-1, M3-2) and the client seam (`listCharts`, `pushChart`, `deleteChart` on `SyncBackend`); My charts in the library and the sync wiring are M3-3, sharing by link M3-6.
-- Sign in with Google (M2-32) and teacher's picks (M2-37) are open; the practice finder has its matching rules and its screen (M2-15, M3-8), and the charts the drum coach found missing for it (jazz, latin, reggae, beginner accents and ghost notes, a level 1 fill, more hands-only charts) are their own slice.
+- The catalogue is bundled into the web app from the fixtures folder; there are no catalogue tables. The editor writes a drummer's own charts and edits a catalogue chart only as a copy.
+- Private charts, My charts, the editor, sharing by link and the practice finder are all in early access. Left for 1.0: M3-18 (beginner charts open the way the reference render looks), M3-21 (My charts says where a chart lives) and the under-the-hood items `docs/releases.md` lists, the security review gate among them.
+- The editor refuses tuplets (M3-59), endings, ties, tremolo, 5/4 and 7/8; a chart written with them opens read-only with the reason. Sign in with Google (M2-32) is 1.1, behind the auth flow decision. The charts the drum coach still wants after batch 4 are M3-63.
 - A pull fetches at most 1000 rows per table and refuses a truncated snapshot rather than guess.
 - Offline works only as far as the browser cache; downloads, billing and the free tier limits are M4. Own-audio sync (M5) and native shells (M6) come after public v1.
 - Nested tuplets, cross-staff notation and per-note stem direction are outside chart model 1.0.

@@ -1,5 +1,6 @@
 import type { Chart } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
+import schema from "@barline/chart-schema/schema";
 import { validateRemoteChartSettings, validateRemoteFavourite, validateRemoteLastChart, validateRemotePracticeDay, validateRemotePreferences, type ChartSettingsRecord, type PreferencesRecord } from "../settings";
 import type { FavouriteRecord, LastChartRecord, PracticeDayRecord, PrivateChartRecord } from "./backend";
 
@@ -49,8 +50,92 @@ export const CHART_TITLE_MAX = 120;
 export function looksLikeChart(value: unknown): value is Chart {
   if (!isRecord(value)) return false;
   if (value.schemaVersion !== "1.0" || !isId(value.id) || !isId(value.title) || !Array.isArray(value.bars)) return false;
-  return value.bars.every((bar) =>
+  const shaped = value.bars.every((bar) =>
     isRecord(bar) && Array.isArray(bar.voices) && bar.voices.every((voice) => isRecord(voice) && Array.isArray(voice.events) && voice.events.every(isRecord)));
+  return shaped && withinBounds(value as unknown as Chart);
+}
+
+/*
+ * The schema's own numbers, read from the schema so they cannot drift. The
+ * client does not run a JSON Schema validator (M3-29), and the nine rules bound
+ * bars and events but not a meter, a tuplet ratio, a tempo or a duration. A
+ * link is anonymous input: a bar of thirty million beats balanced by a tuplet
+ * passed every rule in no time and then ran the engraver for three minutes
+ * before it overflowed the stack (the general review's first finding). These
+ * are the bounds the API would refuse; the client refuses them too.
+ */
+type Defs = {
+  duration: { enum: string[] };
+  timeSignature: { properties: { num: { minimum: number; maximum: number }; den: { enum: number[] } } };
+  tempo: { properties: { bpm: { maximum: number }; dots: { maximum: number } } };
+  tuplet: { properties: { tuplet: { properties: { actual: { minimum: number; maximum: number }; normal: { minimum: number; maximum: number } } } } };
+  event: { properties: { dots: { maximum: number } } };
+  note: { properties: { art: { items: { enum: string[] } }; velocity: { minimum: number; maximum: number } } };
+  bar: { properties: { dynamic: { enum: string[] }; repeatEnd: { minimum: number }; ending: { minimum: number } } };
+  voice: { properties: { stem: { enum: string[] } } };
+};
+const DEFS = (schema as unknown as { $defs: Defs }).$defs;
+const DURATIONS = new Set(DEFS.duration.enum);
+const ARTS = new Set(DEFS.note.properties.art.items.enum);
+const DYNAMICS = new Set(DEFS.bar.properties.dynamic.enum);
+const STEMS = new Set(DEFS.voice.properties.stem.enum);
+const DENS = new Set(DEFS.timeSignature.properties.den.enum);
+const { minimum: NUM_MIN, maximum: NUM_MAX } = DEFS.timeSignature.properties.num;
+const BPM_MAX = DEFS.tempo.properties.bpm.maximum;
+const TEMPO_DOTS_MAX = DEFS.tempo.properties.dots.maximum;
+const EVENT_DOTS_MAX = DEFS.event.properties.dots.maximum;
+const { actual: ACTUAL, normal: NORMAL } = DEFS.tuplet.properties.tuplet.properties;
+const { minimum: VEL_MIN, maximum: VEL_MAX } = DEFS.note.properties.velocity;
+
+const intIn = (v: unknown, min: number, max: number): boolean => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+const optional = (v: unknown, ok: (x: unknown) => boolean): boolean => v === undefined || ok(v);
+
+function tempoOk(t: unknown): boolean {
+  if (!isRecord(t)) return false;
+  return typeof t.bpm === "number" && Number.isFinite(t.bpm) && t.bpm > 0 && t.bpm <= BPM_MAX
+    && optional(t.unit, (u) => typeof u === "string" && DURATIONS.has(u))
+    && optional(t.dots, (d) => intIn(d, 0, TEMPO_DOTS_MAX));
+}
+function timeSignatureOk(ts: unknown): boolean {
+  if (!isRecord(ts)) return false;
+  return intIn(ts.num, NUM_MIN, NUM_MAX) && typeof ts.den === "number" && DENS.has(ts.den)
+    && optional(ts.beaming, (b) => Array.isArray(b) && b.length <= NUM_MAX && b.every((n) => intIn(n, 1, NUM_MAX)));
+}
+function eventOk(e: Record<string, unknown>): boolean {
+  if (typeof e.dur !== "string" || !DURATIONS.has(e.dur)) return false;
+  if (!optional(e.dots, (d) => intIn(d, 0, EVENT_DOTS_MAX))) return false;
+  if (e.notes !== undefined) {
+    if (!Array.isArray(e.notes)) return false;
+    for (const n of e.notes) {
+      if (!isRecord(n) || typeof n.drum !== "string" || !/^[a-z][a-zA-Z0-9]*$/.test(n.drum)) return false;
+      if (!optional(n.art, (a) => Array.isArray(a) && a.every((x) => typeof x === "string" && ARTS.has(x)))) return false;
+      if (!optional(n.sticking, (s) => s === "R" || s === "L")) return false;
+      if (!optional(n.velocity, (v) => intIn(v, VEL_MIN, VEL_MAX))) return false;
+    }
+  }
+  return true;
+}
+function withinBounds(chart: Chart): boolean {
+  const c = chart as unknown as Record<string, unknown>;
+  if (!optional(c.tempo, tempoOk) || !optional(c.timeSignature, timeSignatureOk)) return false;
+  for (const bar of chart.bars as unknown as Record<string, unknown>[]) {
+    if (!optional(bar.tempo, tempoOk) || !optional(bar.timeSignature, timeSignatureOk)) return false;
+    if (!optional(bar.dynamic, (d) => typeof d === "string" && DYNAMICS.has(d))) return false;
+    if (!optional(bar.repeatEnd, (n) => intIn(n, DEFS.bar.properties.repeatEnd.minimum, 1_000))) return false;
+    if (!optional(bar.ending, (n) => intIn(n, DEFS.bar.properties.ending.minimum, 100))) return false;
+    for (const voice of bar.voices as Record<string, unknown>[]) {
+      if (typeof voice.stem !== "string" || !STEMS.has(voice.stem)) return false;
+      for (const item of voice.events as Record<string, unknown>[]) {
+        if (isRecord(item.tuplet)) {
+          const t = item.tuplet;
+          if (!intIn(t.actual, ACTUAL.minimum, ACTUAL.maximum) || !intIn(t.normal, NORMAL.minimum, NORMAL.maximum)) return false;
+          if (typeof t.base !== "string" || !DURATIONS.has(t.base)) return false;
+          if (!Array.isArray(item.events) || !item.events.every((e) => isRecord(e) && !("tuplet" in e) && eventOk(e))) return false;
+        } else if (!eventOk(item)) return false;
+      }
+    }
+  }
+  return true;
 }
 
 /**

@@ -252,8 +252,15 @@ export const clampBpm = (n: number) => Math.min(BPM_MAX, Math.max(BPM_MIN, Math.
 export const clampLevel = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
 /** Defaults: counts off; drum labels only on wide viewports; bar numbers on; count-in on; nothing on the beat. */
-export function defaultSettings(chartBpm: number, wide: boolean): ChartSettings {
-  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: false, labels: wide, barNumbers: true };
+/**
+ * What a chart opens with before the drummer has touched anything. Counts and
+ * drum labels are on for a beginner chart (level 1 or 2) at every width, which
+ * is what the reference render for beginner notation shows and what the
+ * teaching review asked for (M3-18); otherwise labels follow the width and
+ * counts start off.
+ */
+export function defaultSettings(chartBpm: number, wide: boolean, beginner = false): ChartSettings {
+  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: beginner, labels: wide || beginner, barNumbers: true };
 }
 
 /** localStorage when it exists and is usable; null otherwise (private mode, SSR, tests). */
@@ -1141,8 +1148,9 @@ function writePracticeDay(storage: StorageLike, store: PracticeStore, record: Pr
  * passes the loop played through to the end. Notifies subscribers with kind
  * "practice", naming the row. Never throws.
  */
-export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): void {
-  if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return;
+/** Whether the pass was kept. False on a device that is full or has no storage, so a screen can say so rather than let practice vanish in silence. */
+export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): boolean {
+  if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return false;
   try {
     const day = localDay(pass.at);
     const device = deviceId(storage);
@@ -1155,8 +1163,10 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
       : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
     writePracticeDay(storage, store, next);
     notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
+    return true;
   } catch {
-    /* quota exceeded, disabled storage: the pass simply is not remembered */
+    /* quota exceeded, disabled storage: the pass is not remembered, and the caller is told */
+    return false;
   }
 }
 

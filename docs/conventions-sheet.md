@@ -17,7 +17,7 @@ Open the SVG in a browser and print it landscape, or rasterise it with the scree
 
 The committed render is `docs/renders/conventions-sheet.png`, made from the command above at 1100 wide with counts and labels and rasterised at 2x. Regenerate it whenever a change in `packages/engrave` moves anything on the sheet, and look at it before committing.
 
-Both test suites walk the fixtures folder, so the sheet is validated against the schema and the eight semantic rules on every run of `pnpm test` and `uv run pytest -q`.
+Both test suites walk the fixtures folder, so the sheet is validated against the schema and the nine semantic rules on every run of `pnpm test` and `uv run pytest -q`.
 
 ## What is on the sheet
 

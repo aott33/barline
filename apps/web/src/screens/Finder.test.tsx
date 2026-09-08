@@ -455,7 +455,7 @@ describe("Finder results", () => {
 
   it("holds the pad toggle: hands only, the paradiddle under a kick is not offered, and it is remembered", () => {
     const { unmount } = render(<Finder charts={CHARTS} />);
-    const pad = () => screen.getByRole("button", { name: "Pad only, hands" });
+    const pad = () => screen.getByRole("button", { name: "Pad only, no kit" });
     expect(pad().getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(pad());
     expect(pad().getAttribute("aria-pressed")).toBe("true");
@@ -507,7 +507,7 @@ describe("Finder results", () => {
     fireEvent.click(screen.getByRole("button", { name: "A basic beat" }));
     fireEvent.click(row("Music, Any, Choose"));
     fireEvent.click(screen.getByRole("button", { name: "Latin and reggae" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pad only, hands" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pad only, no kit" }));
     unmount();
 
     render(<Finder charts={CHARTS} />);

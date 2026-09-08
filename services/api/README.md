@@ -3,7 +3,7 @@
 FastAPI. Validation of chart documents (no token), Supabase token
 verification, and the validated write path for private charts (the
 `charts` table from `supabase/migrations/0004_charts.sql`). The Pydantic
-models are generated from the chart schema; the eight semantic rules live in
+models are generated from the chart schema; the nine semantic rules live in
 `barline_api/chart/validate.py` beside the TypeScript copy.
 
 ## Run locally

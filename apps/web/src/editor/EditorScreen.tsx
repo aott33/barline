@@ -67,6 +67,9 @@ import { canRedo, canUndo, push, redo, startHistory, undo, type History } from "
 /** The document the editor holds: the grid, and everything about the chart that is not its bars. */
 interface Doc { grid: Grid; meta: GridMeta }
 
+/** How many cells are struck across the grid, which is what a meter change can lose. */
+const struck = (grid: Grid): number => grid.bars.reduce((n, bar) => n + Object.values(bar.cells).reduce((m, cells) => m + cells.filter((c) => c.on).length, 0), 0);
+
 /**
  * The teacher's line for the whole chart, which the format carries as
  * `chart.notes` and the chart screen shows under the notation as "How to
@@ -99,7 +102,7 @@ const ART_LABEL: Record<string, string> = { accent: "Accent", open: "Open hi-hat
 
 export interface EditorScreenProps {
   chart: Chart;
-  /** One of the drummer's own charts. A catalogue chart is refused: Make a copy is the next story. */
+  /** One of the drummer's own charts. A catalogue chart is refused here and offered as a copy on its own screen. */
   mine: boolean;
 }
 
@@ -110,7 +113,7 @@ export interface EditorScreenProps {
 export function EditorScreen({ chart, mine }: EditorScreenProps) {
   const read = useMemo(() => gridFromChart(chart), [chart]);
   useEffect(() => { document.title = `Editing ${chart.title} · Barline`; }, [chart.title]);
-  if (!mine) return <Refused chart={chart} line="This is a catalogue chart, so it stays as it is. Making a copy of one to edit is coming next." />;
+  if (!mine) return <Refused chart={chart} line="This is a catalogue chart, so it stays as it is. Open it and tap Edit a copy to start your own." />;
   if (!read.ok) return <Refused chart={chart} line={read.message} />;
   return <Editor key={chart.id} chart={chart} grid={read.grid} meta={read.meta} />;
 }
@@ -152,7 +155,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const [copied] = useState(() => takeCopied(id));
   const [asking, setAsking] = useState(copied);
   const titleField = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (copied) { titleField.current?.focus(); titleField.current?.select(); } }, [copied]);
+  // Selecting scrolls a long title to its tail, which reads as cut off; the start is what a teacher recognises.
+  useEffect(() => { if (copied) { const f = titleField.current; if (f) { f.focus(); f.select(); f.scrollLeft = 0; } } }, [copied]);
   /** Spoken on a save press only, never as the clock ticks, so a screen reader hears the save and not the minutes passing. */
   const [announced, setAnnounced] = useState<string | null>(null);
   const frameSink: FrameSink = useRef(null);
@@ -173,6 +177,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     setAsking(false);
     setProblem(null);
     setAnnounced(null);
+    setNotice(null);
   }, []);
   const onGrid = useCallback((next: Grid, run?: string) => apply({ grid: next, meta: doc.meta }, run), [apply, doc.meta]);
   const onMeta = useCallback((next: GridMeta, run?: string) => apply({ grid: doc.grid, meta: next }, run), [apply, doc.grid]);
@@ -233,11 +238,17 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
   const ts = doc.meta.timeSignature ?? { num: 4, den: 4 };
+  /** A line under the saved line for something the last change did that the teacher should know, cleared by the next change. */
+  const [notice, setNotice] = useState<string | null>(null);
   const onMeter = (label: string) => {
     const pick = METER_OPTIONS.find((m) => meterLabel(m) === label);
     if (!pick || sameMeter(pick, ts)) return;
     setOpen(null);
-    apply(setTimeSignature(doc.grid, doc.meta, pick));
+    const next = setTimeSignature(doc.grid, doc.meta, pick);
+    apply(next);
+    // A shorter bar drops the notes past its end, silently otherwise: say so, and say the way back.
+    const lost = struck(doc.grid) - struck(next.grid);
+    setNotice(lost > 0 ? `${label}: ${lost} ${lost === 1 ? "note" : "notes"} past the end of the shorter bar ${lost === 1 ? "was" : "were"} dropped. Undo to get ${lost === 1 ? "it" : "them"} back.` : null);
   };
   /**
    * Offered, never thrown. The single voice starts telling a lie the moment a
@@ -283,6 +294,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
         <p id="editor-saved" className={"editor__saved" + (asking ? " editor__saved--ask" : "")}>{savedLine}</p>
         {problem && <p className="editor__problem" role="alert">{problem}</p>}
+        {notice && <p className="editor__notice" role="status">{notice}</p>}
         <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announced}</p>
         <div className="editor__row">
           <div className="editor__tempo" role="group" aria-label="Tempo">
@@ -377,8 +389,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           </>
         ) : (
           <>
-            <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(undo); }}>Undo</button>
-            <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setHistory(redo); }}>Redo</button>
+            <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(undo); }}>Undo</button>
+            <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
             {/* Between Redo and Play: in the dock with Save, as a chart's own actions should be, but never under the thumb that is aiming for Save. */}
             <button type="button" className="editor__tool" aria-label="Delete chart" title="Delete chart" onClick={() => { setOpen(null); setConfirming(true); }}>
               <TrashIcon />

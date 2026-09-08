@@ -17,6 +17,7 @@ Process for each chart:
 3. Beginner charts (difficulty 1 to 2): single voice, stems up, eighths beamed across the half bar, no rests unless nothing is played on a beat. Difficulty 3 and up: two voices when kick and hands diverge.
 4. Fill in `tags` from `packages/chart-schema/taxonomy.json` only (no invented values), `rights` as `{ "source": "original", "status": "private", "author": "Barline" }`, and `playback.countInBars: 1`.
 5. Validate: `cd packages/engrave && pnpm test`, and `cd services/api && uv run pytest -q`. Then render with `pnpm render` and read the SVG back to confirm beaming, voices and articulations look right.
-6. Hand the file to drum-coach for review and apply the feedback.
+6. A new chart is expected to open in the editor and round-trip: `roundTrip` in `apps/web/src/editor/grid.ts` reads it into the grid and writes it back unchanged, and `apps/web/src/editor/grid.test.ts` pins catalogue charts to that (the census is `roundTrip` over every fixture). The barline-chart-format skill lists what the editor refuses. If the chart hits one of those refusals (a tuplet, a tie, an ending, a mark the editor does not keep), say which one and why the chart needs it.
+7. Hand the file to drum-coach for review and apply the feedback.
 
 Do not touch engraver code. If the format cannot express something you need, stop and report it rather than approximating.

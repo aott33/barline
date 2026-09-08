@@ -12,6 +12,26 @@ function record(over: Record<string, unknown> = {}) {
   return { id: chart.id, title: "Lesson beat", chart, rightsSource: "original", updatedAt: 1_700_000_000_000, deletedAt: null, ...over };
 }
 
+describe("the schema's bounds on the client", () => {
+  const withBars = (bars: unknown[]) => record({ chart: { ...record().chart, bars } as never });
+  it("refuses the meter that ran the engraver for three minutes, and every other number the schema bounds", () => {
+    const bar = record().chart.bars[0]!;
+    // A bar of thirty million beats balanced by a tuplet passed every rule and then hung the tab.
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, timeSignature: { num: 3e7, den: 4 } } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, timeSignature: { num: 4, den: 3 as never } } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, tempo: { bpm: 0 } } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, tempo: { bpm: -80 } } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, tempo: { bpm: 401 } } }))).toBeNull();
+    expect(validatePrivateChartRecord(withBars([{ ...bar, voices: [{ stem: "sideways", events: bar.voices[0]!.events }] }]))).toBeNull();
+    expect(validatePrivateChartRecord(withBars([{ ...bar, voices: [{ stem: "up", events: [{ dur: "1/3", notes: [{ drum: "snare" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }] }] }]))).toBeNull();
+    expect(validatePrivateChartRecord(withBars([{ ...bar, voices: [{ stem: "up", events: [{ dur: "1/1", notes: [{ drum: "snare", art: ["nonsense"] }] }] }] }]))).toBeNull();
+    expect(validatePrivateChartRecord(withBars([{ ...bar, voices: [{ stem: "up", events: [{ tuplet: { actual: 7_500_000, normal: 5_000_000, base: "1/4" }, events: [] }] }] }]))).toBeNull();
+    expect(validatePrivateChartRecord(withBars([{ ...bar, dynamic: "loud" }]))).toBeNull();
+    // And the same chart with the numbers the schema allows is fine.
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, timeSignature: { num: 32, den: 32 }, tempo: { bpm: 400, unit: "1/4", dots: 1 }, bars: [{ voices: [{ stem: "up", events: [{ dur: "1/1", notes: [{ drum: "snare" }] }] }] }] } }))).not.toBeNull();
+  });
+});
+
 describe("validatePrivateChartRecord", () => {
   it("accepts a valid record and fills a missing deletedAt with null", () => {
     const r = validatePrivateChartRecord(record());
@@ -60,9 +80,11 @@ describe("validatePrivateChartRecord", () => {
     expect(validatePrivateChartRecord(record({ chart: { schemaVersion: "1.0", id: record().id, title: "t", bars: [{ voices: "no" }] } }))).toBeNull();
   });
 
-  it("looksLikeChart is the shape check alone", () => {
+  it("looksLikeChart is the shape check and the schema's bounds, never the rules", () => {
     expect(looksLikeChart(fixture("teacher-beats.chart.json"))).toBe(true);
-    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ events: [] }] }] })).toBe(true);
+    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ stem: "up", events: [] }] }] })).toBe(true);
+    // A voice without a stem is outside the schema, whatever its events.
+    expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ events: [] }] }] })).toBe(false);
     expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "t", bars: [{ voices: [{ events: [1] }] }] })).toBe(false);
     expect(looksLikeChart({ schemaVersion: "1.0", id: "x", title: "", bars: [] })).toBe(false);
     expect(looksLikeChart([])).toBe(false);

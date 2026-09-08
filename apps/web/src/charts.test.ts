@@ -1,5 +1,6 @@
+import { barContexts } from "barline-engrave";
 import { describe, it, expect } from "vitest";
-import { CHARTS, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, tempoGlyph, tempoUnitWords } from "./charts";
+import { CHARTS, FIRST_CHART_ID, chartMeta, filterCharts, findChart, kindLabel, kindsOf, libraryLine, sortCharts, tempoGlyph, tempoUnitWords } from "./charts";
 
 describe("what reaches the library", () => {
   it("leaves out a fixture with no tags, which is a reference document and not practice material", () => {
@@ -7,6 +8,28 @@ describe("what reaches the library", () => {
     expect(CHARTS.some((c) => c.title === "Conventions sheet")).toBe(false);
     // The teacher's own lesson sheet is tagged and stays: it is the reference for beginner notation.
     expect(CHARTS.some((c) => c.title.startsWith("Beats ("))).toBe(true);
+  });
+});
+
+describe("the one order and the first chart", () => {
+  it("puts the first beat everyone learns at the head of the library, then easiest, slowest, shortest", () => {
+    expect(CHARTS[0]!.id).toBe(FIRST_CHART_ID);
+    expect(CHARTS[0]!.title.startsWith("The money beat")).toBe(true);
+    const rest = CHARTS.slice(1);
+    for (let i = 1; i < rest.length; i++) {
+      const a = rest[i - 1]!, b = rest[i]!;
+      const da = a.tags?.difficulty ?? 9, db = b.tags?.difficulty ?? 9;
+      expect(da <= db, `${a.title} before ${b.title}`).toBe(true);
+      if (da === db) {
+        const ta = barContexts(a)[0]!.bpm, tb = barContexts(b)[0]!.bpm;
+        expect(ta <= tb, `${a.title} before ${b.title}`).toBe(true);
+        if (ta === tb) expect(a.bars.length <= b.bars.length, `${a.title} before ${b.title}`).toBe(true);
+      }
+    }
+  });
+
+  it("is the order the finder uses too, so a list is never sorted two ways", () => {
+    expect(sortCharts([...CHARTS].reverse()).map((c) => c.id)).toEqual(CHARTS.map((c) => c.id));
   });
 });
 

@@ -2,8 +2,10 @@
 
 How account data moves between devices. The decisions come from
 `docs/m2-accounts-architecture.md`; this note is the short version the code
-follows. Slice 1 built the storage side; the queue and the sign-in flow are
-slice 2.
+follows. Every slice is in: slice 1 built the storage side, slice 2 the queue
+and the sign-in flow, slices 3 and 4 favourites and practice days, and M3
+added the drummer's own charts through the API. Where this note and the
+decision record differ, this note describes the code.
 
 ## What syncs
 
@@ -28,8 +30,11 @@ slice 2.
   the API, read from the database, latest write wins per chart, deletion sent
   as `deletedAt`. See Private charts below.
 - Device only, never synced: drum labels (the default depends on the viewport),
-  play side, keep awake, and the device id. The id names this device's
-  practice rows and travels only inside them.
+  play side, keep awake, the device id, the id of the account that last signed
+  in here (so a different account can be asked about the data on the device),
+  Not now on the home screen hint, and the practice finder's answers and pad
+  toggle. The device id names this device's practice rows and travels only
+  inside them; the rest never leaves.
 
 Signed out, all of this still works and nothing leaves the device.
 
@@ -200,7 +205,7 @@ record per chart, latest write wins on `updatedAt`, with three differences.
 
 - Writes go through the API, not the database. `pushChart` sends the record
   to `PUT /charts/{id}` on the Barline API with the session's access token as
-  a bearer; the API verifies the token, runs the schema and the eight rules,
+  a bearer; the API verifies the token, runs the schema and the nine rules,
   and writes the row as the service role with the owner taken from the
   token. A chart that fails there comes back as 422 naming the rules and
   bars; the device validated before queueing, so a 422 is a bug and is
@@ -210,7 +215,7 @@ record per chart, latest write wins on `updatedAt`, with three differences.
 - Reads come straight from Supabase under row-level security (`listCharts`),
   with a cursor on `synced_at` less the same one-minute overlap as the
   practice pull. Every row goes through `validatePrivateChartRecord`, which
-  checks the shape and runs the chart through the same eight rules; a row
+  checks the shape and runs the chart through the same nine rules; a row
   that fails is dropped, never applied.
 - Deletion is soft. `deleteChart` calls `DELETE /charts/{id}`, which sets
   `deleted_at` on the owner's row and leaves it there, so every device sees
@@ -235,7 +240,7 @@ before it leaves; see `docs/accounts-setup.md`.
 On the device the charts live in `barline.charts.v1` (`apps/web/src/myCharts.ts`),
 one entry per id holding the record without its id, which is the key. Every
 read runs `validatePrivateChartRecord`, so an entry whose document does not
-pass the eight rules is dropped rather than shown or pushed. `updatedAt` moves
+pass the nine rules is dropped rather than shown or pushed. `updatedAt` moves
 only when the content changes (title, rights source, deletion or the document
 itself, compared with the key order ignored, since a chart that went through
 the database comes back with its jsonb keys reordered). A save on a device

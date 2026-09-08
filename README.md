@@ -22,7 +22,7 @@ Monorepo: a TypeScript notation engraver and web app, a Python API service, and 
 ```
 packages/chart-schema   JSON Schema for the chart format, TS types, tag taxonomy, fixtures and the catalogue
 packages/engrave        barline-engrave: chart in, shapes or SVG out; playback timeline; validator. MIT, no framework
-apps/web                Vite + React app: library, chart viewer, practice dock, playback, accounts and sync
+apps/web                Vite + React app: landing and roadmap pages, library, practice finder, chart viewer with notation help, practice dock, playback, the chart editor, sharing by link, accounts and sync
 services/api            FastAPI service: validation, token checks and the private chart write path; Vercel Python functions
 supabase                account database: migrations, pgTAP policy tests, local stack config
 docs/                   specs, briefs, review notes, rendered fixtures, the original prototype
@@ -78,8 +78,8 @@ Nine semantic rules (voice sums, tuplet sums, articulation fit, repeat structure
 - `teacher-beats.chart.json`: six beginner beats from a teacher's lesson sheet. Single-voice teaching style, half-bar beaming, counts. The engraver has to reproduce `docs/renders/teacher-beats.png` from it.
 - `example-ghost-groove.chart.json`: two voices, ghost notes, open hi-hat, triplet fill with flam and sticking, buzz roll, x3 repeat with a simile bar, choke.
 - `conventions-sheet.chart.json`: every notehead, articulation, rhythm and structure on one page for the teacher to mark up (`docs/conventions-sheet.md`).
-- `catalogue/`: the original charts the app ships with, levels 1 to 5, reviewed by the drum-coach agent.
+- `catalogue/`: the original charts the app ships with, reviewed by the drum-coach agent: 45 files, 10 at level 1, 17 at level 2, 11 at level 3, 6 at level 4 and 1 at level 5. With the three reference fixtures above that is 48 files. The library shows 47: every fixture that carries tags, so the teacher's sheet sits beside the ten level 1 charts and the ghost groove at level 3, and the conventions sheet, which has no tags, stays out.
 
 ## Status
 
-M0 and M1 done: specs, schema, taxonomy, engraver with tests, Python validator, chart viewer with playback. M2 done in the main: the catalogue, library, favourites, practice history, accounts and sync are live. M3 in progress: the private charts table, the API's token checks and validated write path are in; My charts in the library, the phone editor and sharing by link are next. `docs/backlog.md` has the detail.
+M0 and M1 done: specs, schema, taxonomy, engraver with tests, Python validator, chart viewer with playback. M2 done: the catalogue, library, favourites, practice history, accounts and sync. M3 is what early access runs on today: private charts with their table and validated write path, My charts in the library, the phone editor (eighths and sixteenths, four meters, repeats, two voices, sticking and the beginner marks, and Edit a copy of a catalogue chart), sharing by link with the tempo and loop, the practice finder, the landing and roadmap pages and notation help. Left for 1.0: M3-18 (beginner charts open the way the reference render looks), M3-21 (My charts says where a chart lives) and the under-the-hood items listed in `docs/releases.md`. `docs/backlog.md` has the detail.

@@ -12,6 +12,12 @@ const defaults = defaultSettings(84, false);
 const bars: BarMeter = Array.from({ length: 6 }, () => ({ ts: { num: 4, den: 4 } }));
 
 describe("defaultSettings", () => {
+  it("opens a beginner chart with the counts and the drum names showing at any width, the way the reference render looks", () => {
+    expect(defaultSettings(80, false, true)).toMatchObject({ counts: true, labels: true });
+    expect(defaultSettings(80, true, true)).toMatchObject({ counts: true, labels: true });
+    expect(defaultSettings(80, false, false)).toMatchObject({ counts: false, labels: false });
+    expect(defaultSettings(80, true)).toMatchObject({ counts: false, labels: true });
+  });
   it("turns drum labels on only for wide viewports and clamps the tempo", () => {
     expect(defaultSettings(84, false).labels).toBe(false);
     expect(defaultSettings(84, true).labels).toBe(true);
