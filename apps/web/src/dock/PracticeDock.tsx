@@ -148,7 +148,7 @@ export function PracticeDock(p: PracticeDockProps) {
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-count-title">
             <div className="sheet-section__head">
-              <h2 id="dock-count-title" className="sheet-section__title">Count</h2>
+              <h2 id="dock-count-title" className="sheet-section__title">Metronome</h2>
               <span className="sheet-section__value">{COUNT_MODE_NAME[p.countMode]}</span>
             </div>
             <div className="segmented segmented--fill" role="group" aria-label="What sounds on the beat">
@@ -221,8 +221,8 @@ export function PracticeDock(p: PracticeDockProps) {
             <span className="toggle__state">{showPass ? `pass ${p.pass}` : p.loop ? loopShort(p.loop) : "off"}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countMode !== "off"} onClick={() => p.onCountMode(nextCountMode(p.countMode))}
-            aria-label={`Count: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>
-            <span>Count</span>
+            aria-label={`Metronome: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>
+            <span>Metronome</span>
             <span className="toggle__state">{COUNT_MODE_SHORT[p.countMode]}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countInOn} onClick={() => p.onCountIn(!p.countInOn)} aria-label={`Count-in ${p.countInOn ? "on" : "off"}`}>

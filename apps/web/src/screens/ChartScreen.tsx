@@ -334,7 +334,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
             <a className="dock__tool" href={practiceHref(chart.id)} aria-label="Practice history" title="Practice history"><CalendarIcon /></a>
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
-              onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /></button>
+              onClick={() => setSheet(sheet === "help" ? "none" : "help")}><span className="dock__tool-word">Key</span></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
               onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /></button>
             <button type="button" className="dock__tool" aria-label="Jump to start" title="Jump to start" onClick={jumpToStart}><SkipStartIcon /></button>

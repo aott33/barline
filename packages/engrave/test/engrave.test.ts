@@ -109,7 +109,9 @@ describe("playback", () => {
   it("times the 12/8 shuffle at dotted quarter 64: a bar of twelve eighths takes 3.75 s", () => {
     const t = buildTimeline(fixture("catalogue/3-twelve-eight-blues-shuffle.chart.json"));
     expect(t.bars[0]!.length).toBeCloseTo(3.75, 5);
-    expect(t.bars[0]!.beats[1]! - t.bars[0]!.beats[0]!).toBeCloseTo(0.3125, 5);
+    // The beats are the four dotted quarters, not the twelve eighths (M3-65): 3.75 / 4.
+    expect(t.bars[0]!.beats).toHaveLength(4);
+    expect(t.bars[0]!.beats[1]! - t.bars[0]!.beats[0]!).toBeCloseTo(0.9375, 5);
   });
   it("times the teacher's beats at 80 bpm", () => {
     const t = buildTimeline(fixture("teacher-beats.chart.json"));

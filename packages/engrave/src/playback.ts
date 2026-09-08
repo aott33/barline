@@ -1,6 +1,6 @@
 import type { Chart, Note } from "@barline/chart-schema";
 import { Frac, F } from "./rational";
-import { barContexts, barLength, placeVoice } from "./rhythm";
+import { barContexts, barLength, placeVoice, beatGroups } from "./rhythm";
 
 /**
  * Expand repeat signs and endings into the sequence of bar indices played.
@@ -42,9 +42,10 @@ export function buildTimeline(chart: Chart): Timeline {
     const { ts, bpm } = ctx[bi]!;
     const secPerWhole = (60 / bpm) * 4;
     const len = barLength(ts);
-    const beatUnit = F(1, ts.den);
-    const beats: number[] = [];
-    for (let k = 0; k < ts.num; k++) beats.push(t + beatUnit.mul(k).toNumber() * secPerWhole);
+    // A beat is a beat group, not a written unit: the dotted quarter in 6/8 and 12/8, the
+    // long and short groups of 7/8. The click and the spoken beats follow this list, on the
+    // drum-coach's ruling, and the counts mode keeps every syllable from countLabels.
+    const beats: number[] = beatGroups(ts).map((g) => t + g.start.toNumber() * secPerWhole);
     chart.bars[bi]!.voices.forEach((v) => placeVoice(v).forEach((p) => {
       if (p.rest || !p.notes.length) return;
       events.push({ seq, bar: bi, pos: p.pos, time: t + p.pos.toNumber() * secPerWhole, notes: p.notes });

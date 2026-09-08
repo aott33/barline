@@ -80,7 +80,7 @@ function ownLine(chart: Chart, savedAt?: number): string[] {
 
 function Dots({ n }: { n: number }) {
   return (
-    <span className="dots" role="img" aria-label={`Difficulty ${n} of 5`}>
+    <span className="dots" aria-hidden="true">
       {[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= n ? "on" : undefined} />)}
     </span>
   );
