@@ -30,7 +30,7 @@ const chartFor = (id: string, title = NEW_CHART_TITLE) => newChartDocument(id, t
 const at = (n: number) => () => n;
 
 describe("the new chart a drummer starts from", () => {
-  it("is one bar of 4/4 with hi-hat eighths and passes the eight rules", () => {
+  it("is one bar of 4/4 with hi-hat eighths and passes the nine rules", () => {
     const chart = newChartDocument(ID);
     expect(chart.title).toBe("New chart");
     expect(chart.bars).toHaveLength(1);
@@ -74,7 +74,7 @@ describe("saveMyChart", () => {
     expect(readMyChart(storage, ID)!.updatedAt).toBe(9_000);
   });
 
-  it("refuses a document that does not pass the eight rules, and a device that is full", () => {
+  it("refuses a document that does not pass the nine rules, and a device that is full", () => {
     const storage = fakeStorage();
     const short = chartFor(ID);
     short.bars[0]!.voices[0]!.events = short.bars[0]!.voices[0]!.events.slice(0, 3); // three eighths do not fill a 4/4 bar

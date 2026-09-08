@@ -45,7 +45,7 @@ describe("a link is input from anyone", () => {
 
   it("refuses a document the engraver's rules reject", async () => {
     // Valid JSON, valid base64, and still not a chart: the same validator that guards
-    // localStorage runs the eight rules, so this never reaches the screen.
+    // localStorage runs the nine rules, so this never reaches the screen.
     const bad = { c: { ...chart(), bars: [{ voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "nothing" }] }] }] }] } };
     const bytes = new TextEncoder().encode(JSON.stringify(bad));
     let s = "";

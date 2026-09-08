@@ -14,8 +14,8 @@ import { LIBRARY_HREF } from "../route";
  * badly the other half; what replaces a date is the stated order plus one
  * testable done condition per release, in a sentence a visitor can check by
  * trying the app. And the internal work stays off the page: tests, tidying and
- * anything that would describe a weakness out loud get the one plumbing line at
- * the foot and nothing else.
+ * anything that would describe a weakness out loud get no card and no line
+ * explaining their absence, which the tests pin.
  *
  * The four buckets are sections down the page, not columns. At 390 wide four
  * columns can only be a horizontal scroller or four crushed strips, and this is
@@ -60,8 +60,13 @@ export const BUCKETS: Bucket[] = [
       "Read proper drum notation on a phone.",
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practice.",
-      "Write your own beat on your phone.",
+      "Write your own beat on your phone, and name it when you save it.",
       "Ghost notes, flams, cross-stick, which hand plays, and the feet on their own stems.",
+      "3/4, 6/8 and 12/8, repeat marks, and any catalogue beat as the start of your own.",
+      "A line from your teacher on the chart.",
+      "Send a chart with one link, at the right tempo and with the right bars looped, and keep one that was sent to you with no account.",
+      "Once you have opened it, it works in a garage with no signal.",
+      "The first beat everyone learns as its own chart, an eight bar phrase with fills, and more charts at the first level.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
       "Sign in and your practice follows you to your other devices.",
       "Signed out, everything still works.",
@@ -73,15 +78,9 @@ export const BUCKETS: Bucket[] = [
     release: "1.0 Hand it over",
     done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     items: [
-      "Send a chart with one link, at the right tempo and with the right bars looped.",
-      "Name a chart when you save it.",
-      "A line from your teacher on the chart.",
-      "Other time signatures, repeats, and editing a chart you already have.",
       "Beginner charts open with the counts and the drum names showing.",
-      "Once you have opened it, it works in a garage with no signal.",
-      "The first beat everyone learns, as its own chart.",
-      "An eight bar phrase with a fill in bars 4 and 8.",
-      "More charts at the first level, especially fills.",
+      "Every chart says where it is saved.",
+      "Hosting that cannot pause while a student is signed in.",
     ],
   },
   {
@@ -96,7 +95,6 @@ export const BUCKETS: Bucket[] = [
       "Your last eight weeks as squares, and how far your tempo moved.",
       "An order to work through when you are starting out.",
       "Sign in with Google.",
-      "Every chart says where it is saved.",
       "Tap a word like ghost note and read what it means.",
     ],
   },
@@ -125,8 +123,8 @@ export const BUCKETS: Bucket[] = [
  * it is to set both. A build date would move on every deploy and say nothing;
  * this moves when, and only when, the page says something new.
  */
-export const LAST_UPDATED = "2026-09-07";
-export const COPY_FINGERPRINT = "6bca03ac";
+export const LAST_UPDATED = "2026-09-08";
+export const COPY_FINGERPRINT = "b2f9cfba";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

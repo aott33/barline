@@ -17,7 +17,7 @@ import { validatePrivateChartRecord } from "./sync/records";
  * A link is input from anyone, so everything here treats it that way: a length
  * cap before decoding, a bound on what decompression may produce, and the
  * document run through the same validator that guards localStorage, which
- * itself runs the engraver's eight rules.
+ * itself runs the engraver's nine rules.
  */
 
 /** The most encoded characters a link may carry. Far above a real chart, far below anything worth parsing. */

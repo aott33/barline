@@ -99,7 +99,7 @@ const ART_LABEL: Record<string, string> = { accent: "Accent", open: "Open hi-hat
 
 export interface EditorScreenProps {
   chart: Chart;
-  /** One of the drummer's own charts. A catalogue chart is refused: Make a copy is the next story. */
+  /** One of the drummer's own charts. A catalogue chart is refused here and offered as a copy on its own screen. */
   mine: boolean;
 }
 
@@ -110,7 +110,7 @@ export interface EditorScreenProps {
 export function EditorScreen({ chart, mine }: EditorScreenProps) {
   const read = useMemo(() => gridFromChart(chart), [chart]);
   useEffect(() => { document.title = `Editing ${chart.title} · Barline`; }, [chart.title]);
-  if (!mine) return <Refused chart={chart} line="This is a catalogue chart, so it stays as it is. Making a copy of one to edit is coming next." />;
+  if (!mine) return <Refused chart={chart} line="This is a catalogue chart, so it stays as it is. Open it and tap Edit a copy to start your own." />;
   if (!read.ok) return <Refused chart={chart} line={read.message} />;
   return <Editor key={chart.id} chart={chart} grid={read.grid} meta={read.meta} />;
 }

@@ -41,6 +41,18 @@
 - Landscape on a phone is the best reading of a chart the app has; the dock covers the bottom system at 390 tall.
 - Difficulty on a library card is five dots with no number or word. A teacher scanning for level 2 work is counting pips.
 
+## UI from the music stand (8 September 2026 review of the built app, phone 390 wide)
+- Screenshots to judge: the tall captures come in downscaled; crop them at full resolution with Pillow from a venv in the scratchpad (`python3 -m venv cropvenv && pip install pillow`) before reading the grid or a repeat row.
+- Chart screen at 390x844: header (title, three-line subtitle, meta, Edit a copy, hint) pushes the first system to about 350 css px down, so a student opens the chart and sees one system. The dock is two rows (nav pill of six plus transport, --dock-h 100px plus toolbar) and covers the bottom quarter; padding-bottom clears it, so the last system does scroll free. First change I asked for: Edit a copy out of the header (Menu or beside How to practice this) and the hint folded into the Loop button.
+- Landscape 844x390 shows the whole eight bars in two systems above the dock. The title row (100 px) is the only thing worth removing while playing. The Notation toggle is a question-mark icon there, which reads as help.
+- Editor at 390: the preview (six systems, about 1100 css px for eight bars) sits between the controls and bar 1's grid; each bar's block is about 600 css px, so an eight-bar chart is about 4500 css px of scroll. Tempo lives at the top only; the editor dock is Undo, Redo, bin (confirms), Play, Saved.
+- Repeat row under every bar, greyed on bars inside the passage: judged not acceptable at eight bars (400 css px of disabled buttons; moving the end from 8 to 4 means unsetting on bar 8 first). Asked for one chart-level line by the meter control, or the row only on bars where a button is live.
+- Switching meter (grid.ts setTimeSignature) keeps the leading slots and drops the rest silently: 4/4 to 6/8 cuts cells 7 and 8 of every bar, bar 8's fill loses its last two notes, and the status line only says "Changes not saved". Switching back pads with empties; only Undo restores. The bpm number is kept across the unit change, so a 4/4 at 80 becomes dotted quarter = 80, which is a fast six, not the ballad.
+- The 6/8 grid reads as six even cells with 1 and 4 bold and no gap; the preview beams 3+3 with counts 1 to 6 and the dotted-quarter tempo glyph. Fine as a first cut; a gap after cell 3 would match the beam break.
+- Finder sort (finder.ts:82) is difficulty, quarter tempo, then title. At level 1 the tie at 80 is alphabetical, so the eight-bar phrase and the kick variations come before the money beat, and the half-bar fill before the one-beat fill. Until M3-27, tie-break by bar count before title (2-bar grooves, then 4-bar fills, then the 6- and 8-bar sheets).
+- Practice screen empty state has two sentences that disagree ("Set a loop and press Play" then "Press Play. A pass counts..."); a loop is not needed to record.
+- 1-ride-beat-hihat-foot is rated 1 with four limbs (ride, snare, kick, hi-hat foot on 2 and 4). By my calibration a fourth limb is the new thing and that is a 2; not re-rated during the UI review, flagged for a catalogue pass.
+
 ## Finder notes
 - matchesAnswer ANDs every filter inside one answer. "My feet" is (kick doubles | hi-hat foot | four on the floor) AND (RF | LF), so limbs RF alone does not surface a chart: dropping a technique tag really does remove a chart from an answer. Same for "Faster hands", which is kind rudiment AND one of single strokes / double strokes / paradiddle.
 - Genre only ranks, and a chart with no genre matches every genre answer, so pad rudiments always come back.

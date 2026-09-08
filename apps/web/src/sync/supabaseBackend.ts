@@ -504,7 +504,7 @@ export function favouriteFromRow(row: FavouriteRow): FavouriteRecord | null {
   return validateFavouriteRecord({ chartId: row.chart_id, favourite: row.favourite, updatedAt: fromIso(row.updated_at) });
 }
 
-/** A `charts` row to a record: the document goes through the chart types and the eight rules; a row that fails is dropped. */
+/** A `charts` row to a record: the document goes through the chart types and the nine rules; a row that fails is dropped. */
 export function privateChartFromRow(row: ChartRow): PrivateChartRecord | null {
   return validatePrivateChartRecord({
     id: row.id, title: row.title, chart: row.chart, rightsSource: row.rights_source,
