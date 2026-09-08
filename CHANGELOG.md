@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.0.7, 8 September 2026
+
+The counting voice on the beat, a Drums level, and the screen that stays on.
+
 ### Added
 
 - A Drums level beside the click and voice level in the practice sheet. Drums
