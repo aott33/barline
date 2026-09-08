@@ -20,7 +20,6 @@ import {
   deleteBar,
   setTimeSignature,
   repeatAllowed,
-  setCellArt as setArt,
   setCellArt,
   swapHatRow,
   toggleCell,
@@ -555,6 +554,22 @@ describe("the repeat marks a teacher writes", () => {
     expect(marks(setRepeatEnd(grid, 1, 2))).toEqual(marks(grid));
   });
 
+  it("a start the teacher has not closed claims the bars after it: no second start after it, no end before it", () => {
+    const open = setRepeatStart(four(), 1, true);
+    expect(repeatAllowed(open, 2)).toEqual({ start: false, end: true });
+    expect(repeatAllowed(open, 0)).toEqual({ start: true, end: false });
+    expect(marks(setRepeatStart(open, 2, true))).toEqual(["", "|:", "", ""]);
+    expect(marks(setRepeatEnd(open, 0, 2))).toEqual(["", "|:", "", ""]);
+    const later = setRepeatStart(four(), 3, true);
+    expect(marks(setRepeatEnd(later, 1, 2))).toEqual(["", "", "", "|:"]);
+  });
+
+  it("deleting the start bar of a two-bar passage puts both marks on the bar left, and the chart still validates", () => {
+    const grid = deleteBar(setRepeatEnd(setRepeatStart(four(), 1, true), 2, 2), 1);
+    expect(marks(grid)).toEqual(["", "|::|x2", ""]);
+    expect(validateChart(chartFromGrid(grid, META))).toEqual([]);
+  });
+
   it("deleting a start bar moves the start forward, deleting an end bar moves the end back, and a one-bar passage drops both", () => {
     const forward = deleteBar(setRepeatEnd(setRepeatStart(four(), 1, true), 3, 2), 1);
     expect(marks(forward)).toEqual(["", "|:", ":|x2"]);
@@ -678,6 +693,17 @@ describe("meters other than 4/4", () => {
     expect(back.grid.bars[0]!.cells.snare!.length).toBe(8);
   });
 
+  it("a meter change drops a bar-level meter the chart arrived with, and converts a tempo in another unit", () => {
+    const read = gridFromChart({ ...(META as Chart), tempo: { bpm: 120, unit: "1/8" }, bars: [{ timeSignature: { num: 4, den: 4 }, voices: [{ stem: "up", events: [{ dur: "1/1", rest: true }] }] }] });
+    if (!read.ok) throw new Error(read.message);
+    const three = setTimeSignature(read.grid, read.meta, TS["3/4"]!);
+    expect(three.grid.bars[0]!.extra).toBeUndefined();
+    expect(validateChart(chartFromGrid(three.grid, three.meta))).toEqual([]);
+    expect(three.meta.tempo).toEqual({ bpm: 60 });
+    const twelve = setTimeSignature(read.grid, read.meta, TS["12/8"]!);
+    expect(twelve.meta.tempo).toEqual({ bpm: 40, unit: "1/4", dots: 1 });
+  });
+
   it("every chart written in every accepted meter passes the eight rules, with marks and two voices too", () => {
     for (const m of Object.keys(TS)) {
       for (const res of ["1/8", "1/16"] as const) {
@@ -685,7 +711,7 @@ describe("meters other than 4/4", () => {
         for (let a = 0; a < slots; a++) for (let b = a; b < slots; b++) {
           const hands = barIn(m, res, { snare: [a, b === a ? a : b], hihat: [b] });
           expect(validateChart(chartFromGrid(hands, metaIn(m))), `${m} ${res} ${a} ${b}`).toEqual([]);
-          const feet = setArt(barIn(m, res, { kick: [a, b === a ? a : b], hihat: [a] }, "hands-feet"), 0, "hihat", a, "accent", true);
+          const feet = setCellArt(barIn(m, res, { kick: [a, b === a ? a : b], hihat: [a] }, "hands-feet"), 0, "hihat", a, "accent", true);
           expect(validateChart(chartFromGrid(feet, metaIn(m))), `${m} ${res} feet ${a} ${b}`).toEqual([]);
         }
       }

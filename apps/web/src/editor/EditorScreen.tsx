@@ -5,7 +5,7 @@ import { ChartView, type FrameSink } from "../chart/ChartView";
 import { tempoGlyph } from "../charts";
 import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
-import { CHART_NOTES_MAX, CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
+import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
 import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
@@ -78,6 +78,8 @@ interface Doc { grid: Grid; meta: GridMeta }
  * with nothing written gets no card, exactly as one written before this field.
  */
 const NOTES_PLACEHOLDER = "Count out loud. Five minutes a day, hi-hat first, then add the kick.";
+/** The most characters the field takes: a line read once at setup, two lines growing to three on a phone. A cap on writing, not on reading: a catalogue paragraph arrives by link untouched. */
+export const CHART_NOTES_MAX = 200;
 
 function withNotes(meta: GridMeta, notes: string): GridMeta {
   if (notes) return { ...meta, notes };
@@ -289,6 +291,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
             <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
           </div>
           <select className="editor__meter" aria-label="Time signature" value={meterLabel(ts)} onChange={(e) => onMeter(e.target.value)}>
+            {/* A meter the editor reads but does not offer (2/4) shows as itself rather than as the first option. */}
+            {!METER_OPTIONS.some((m) => sameMeter(m, ts)) && <option value={meterLabel(ts)} disabled>{meterLabel(ts)}</option>}
             {METER_OPTIONS.map((m) => <option key={meterLabel(m)} value={meterLabel(m)}>{meterLabel(m)}</option>)}
           </select>
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>

@@ -241,7 +241,7 @@ describe("the rest of the screen", () => {
 
   it("opens a chart just copied from the catalogue asking for a name, with the title selected, and only once", () => {
     const source = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
-    const record = copyMyChart(localStorage, source, () => 1000, () => ID)!;
+    const record = copyMyChart(localStorage, source, () => 1000, () => ID).record!;
     render(<EditorScreen chart={record.chart} mine />);
     expect(screen.getByText("Copied to My charts. Now give it a name.")).toBeTruthy();
     const field = screen.getByRole("textbox", { name: "Chart title" }) as HTMLInputElement;

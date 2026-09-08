@@ -30,7 +30,7 @@ export function slotName(ts: TimeSignature, resolution: Resolution, slot: number
 }
 
 /** The count over a slot, as a teacher writes it above the staff: the engraver's own spelling. */
-export function slotCount(ts: TimeSignature, resolution: Resolution, slot: number): string {
+export function slotCountLabel(ts: TimeSignature, resolution: Resolution, slot: number): string {
   if (isCompound(ts)) {
     const per = resolution === "1/8" ? 1 : 2;
     return slot % per ? "+" : String(Math.floor(slot / per) + 1);
@@ -141,7 +141,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
                 <span className="pad__rowname" aria-hidden="true" />
                 {bar.cells[grid.rows[0]!]!.map((_, slot) => (
                   <span key={slot} className={"pad__count" + (isBeatSlot(ts, bar.resolution, slot) ? " is-beat" : "")} aria-hidden="true">
-                    {slotCount(ts, bar.resolution, slot)}
+                    {slotCountLabel(ts, bar.resolution, slot)}
                   </span>
                 ))}
               </div>

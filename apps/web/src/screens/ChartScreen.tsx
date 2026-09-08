@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
-import { MY_CHARTS_CAP, copyMyChart, countMyCharts } from "../myCharts";
+import { copyMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
 import { LIBRARY_HREF, editHref, practiceHref, sharedHref } from "../route";
@@ -50,8 +50,11 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
    */
   const editable = useMemo(() => (mine ? null : gridFromChart(chart)), [chart, mine]);
   const editCopy = () => {
-    const record = copyMyChart(safeStorage(), chart);
-    if (!record) { setSent(countMyCharts(safeStorage()) >= MY_CHARTS_CAP ? MY_CHARTS_FULL : MY_CHARTS_NO_STORAGE); return; }
+    const { result, record } = copyMyChart(safeStorage(), chart);
+    if (!record) {
+      setSent(result === "full" ? MY_CHARTS_FULL : result === "no_room" ? "This device is out of room, so the copy could not be kept." : MY_CHARTS_NO_STORAGE);
+      return;
+    }
     location.hash = editHref(record.id).slice(1);
   };
 
@@ -235,7 +238,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
               <button type="button" className="btn title-block__edit" onClick={editCopy}>Edit a copy</button>
             </span>
           )}
-          {editable && !editable.ok && <p className="title-block__refusal">{editable.message}</p>}
+          {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
           <p className="title-block__hint" aria-live="polite">{status}</p>
           {sent && <p className="title-block__sent" role="status">{sent}</p>}
         </div>

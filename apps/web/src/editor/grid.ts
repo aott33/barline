@@ -1,6 +1,6 @@
 import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice } from "barline-engrave";
+import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice, quarterBpm, tempoMarkOf } from "barline-engrave";
 
 /**
  * The editor's grid model: the pure half of the chart editor.
@@ -155,6 +155,8 @@ export const EDITOR_REFUSAL = "This chart uses notation the editor cannot edit y
 export interface GridRefusal {
   ok: false;
   reason: RefusalReason;
+  /** The reason as a clause, for a screen that wants its own sentence around it. */
+  why: string;
   /** The refusal line, naming the reason where naming it is cheap. */
   message: string;
   /** Which bar the reason was found in, where it was found in one. */
@@ -389,7 +391,7 @@ function noteEnd(ts: TimeSignature, pos: Frac, next: Frac): Frac {
 
 // ---- Chart to grid -------------------------------------------------------
 
-const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
+const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, why, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
 
 const BAR_EXTRA_KEYS = ["timeSignature", "tempo", "text", "dynamic", "repeatStart", "repeatEnd", "ending", "simile"] as const;
 
@@ -783,7 +785,8 @@ export function deleteBar(grid: Grid, index: number): Grid {
   // moves back to the previous bar of its passage, a one-bar passage goes with the bar.
   // The result always passes rule 6; the validator never gets an orphan to catch.
   const start = gone.extra?.repeatStart, end = gone.extra?.repeatEnd;
-  if (start && !end && index < bars.length && !bars[index]!.extra?.repeatEnd) bars[index] = withExtra(bars[index]!, { repeatStart: true });
+  // The next bar takes the start even when it is the passage's end: a one-bar passage carries both marks.
+  if (start && !end && index < bars.length) bars[index] = withExtra(bars[index]!, { repeatStart: true });
   if (end && !start && index > 0 && !bars[index - 1]!.extra?.repeatEnd) bars[index - 1] = withExtra(bars[index - 1]!, { repeatEnd: end });
   return { ...grid, bars };
 }
@@ -832,10 +835,14 @@ export function passages(grid: Grid): Passage[] {
 /** Whether a bar may take each sign: never strictly inside another passage, so passages never nest. */
 export function repeatAllowed(grid: Grid, index: number): { start: boolean; end: boolean } {
   const bar = grid.bars[index];
-  const closed = passages(grid).filter((p): p is Passage & { end: number } => p.end !== null);
+  const all = passages(grid);
+  const closed = all.filter((p): p is Passage & { end: number } => p.end !== null);
+  // A start the teacher has placed and not yet closed claims every bar after it for its
+  // end, so no second start may follow it and no end may sit before it.
+  const open = all.find((p) => p.end === null);
   return {
-    start: !!bar?.extra?.repeatStart || !closed.some((p) => p.start < index && index <= p.end),
-    end: !!bar?.extra?.repeatEnd || !closed.some((p) => p.start <= index && index < p.end),
+    start: !!bar?.extra?.repeatStart || (!closed.some((p) => p.start < index && index <= p.end) && !(open && index > open.start)),
+    end: !!bar?.extra?.repeatEnd || (!closed.some((p) => p.start <= index && index < p.end) && !(open && index < open.start)),
   };
 }
 
@@ -911,10 +918,16 @@ export function setTimeSignature(grid: Grid, meta: GridMeta, ts: TimeSignature):
     const order: Record<number, RowId[]> = {};
     for (const [slot, rows] of Object.entries(bar.order ?? {})) if (Number(slot) < slots) order[Number(slot)] = rows;
     const { uniform: _drop, ...rest } = bar;
-    return withOrder({ ...rest, cells }, order);
+    // One meter for the chart: a bar-level meter a chart arrived with would otherwise be written back under the new slot count.
+    return withOrder(withExtra({ ...rest, cells }, { timeSignature: undefined }), order);
   });
-  const { unit: _u, dots: _d, ...plain } = meta.tempo ?? { bpm: 80 };
-  const tempo = isCompound(ts) ? { ...plain, unit: "1/4" as const, dots: 1 } : plain;
+  // The number is kept between the plain quarter and the dotted quarter, which is what a
+  // teacher means by "the same tempo"; any other unit is converted so the speed survives.
+  const mark = tempoMarkOf(meta.tempo);
+  const plainUnit = mark.unit === "1/4" && mark.dots <= 1;
+  const { unit: _u, dots: _d, ...plain } = meta.tempo ?? { bpm: mark.bpm };
+  const bpm = plainUnit ? plain.bpm : Math.max(1, Math.round(quarterBpm(mark) / (isCompound(ts) ? 1.5 : 1)));
+  const tempo = isCompound(ts) ? { ...plain, bpm, unit: "1/4" as const, dots: 1 } : { ...plain, bpm };
   return { grid: { ...grid, bars }, meta: { ...meta, timeSignature: { num: ts.num, den: ts.den }, tempo } };
 }
 

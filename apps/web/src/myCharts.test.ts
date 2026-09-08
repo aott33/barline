@@ -233,7 +233,8 @@ describe("a catalogue chart as the start of a copy", () => {
 
   it("saves the copy as the drummer's own and flags it once for the editor", () => {
     const storage = fakeStorage();
-    const record = copyMyChart(storage, source(), at(5_000), () => ID)!;
+    const { result, record } = copyMyChart(storage, source(), at(5_000), () => ID);
+    expect(result).toBe("saved");
     expect(record).toMatchObject({ id: ID, title: "Money beat", rightsSource: "original", updatedAt: 5_000, deletedAt: null });
     expect(takeCopied(ID)).toBe(true);
     expect(takeCopied(ID)).toBe(false);
@@ -242,8 +243,15 @@ describe("a catalogue chart as the start of a copy", () => {
   it("returns null and flags nothing when the device is full", () => {
     const storage = fakeStorage();
     for (let i = 0; i < MY_CHARTS_CAP; i++) createMyChart(storage, at(1_000), () => `id-${i}`);
-    expect(copyMyChart(storage, source(), at(5_000), () => ID)).toBeNull();
+    expect(copyMyChart(storage, source(), at(5_000), () => ID)).toEqual({ result: "full", record: null });
     expect(takeCopied(ID)).toBe(false);
+  });
+
+  it("a copy of an imported chart stays imported, so it can never be published as the drummer's own", () => {
+    const imported = { ...source(), rights: { source: "imported" as const, status: "private" as const } };
+    expect(copyChartDocument(imported, ID).rights).toEqual({ source: "imported", status: "private" });
+    const storage = fakeStorage();
+    expect(copyMyChart(storage, imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
   });
 });
 

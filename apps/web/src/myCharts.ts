@@ -314,15 +314,18 @@ export function newChartDocument(id: string, title: string = NEW_CHART_TITLE): C
  * and the author. Rights are the drummer's own private chart. Key order is
  * kept so the copy reads like the chart it came from.
  */
+/** A copy of something imported is still imported, so it can never be published as the drummer's own; everything else is theirs. */
+const copiedSource = (source: Chart): "original" | "imported" => (source.rights?.source === "imported" ? "imported" : "original");
+
 const NOT_COPIED = new Set(["author", "subtitle", "notes", "tags", "x", "createdAt", "updatedAt"]);
 
 export function copyChartDocument(source: Chart, id: string): Chart {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
     if (NOT_COPIED.has(key)) continue;
-    out[key] = key === "id" ? id : key === "rights" ? { source: "original", status: "private" } : JSON.parse(JSON.stringify(value));
+    out[key] = key === "id" ? id : key === "rights" ? { source: copiedSource(source), status: "private" } : JSON.parse(JSON.stringify(value));
   }
-  if (!("rights" in out)) out.rights = { source: "original", status: "private" };
+  if (!("rights" in out)) out.rights = { source: copiedSource(source), status: "private" };
   return out as unknown as Chart;
 }
 
@@ -330,14 +333,14 @@ export function copyChartDocument(source: Chart, id: string): Chart {
 const justCopied = new Set<string>();
 export const takeCopied = (id: string): boolean => justCopied.delete(id);
 
-/** Copies a catalogue chart into My charts and saves it. Null when the device is full or has no storage; the screen says which. */
-export function copyMyChart(storage: StorageLike | null | undefined, source: Chart, now: Clock = Date.now, makeId: () => string = newChartId): PrivateChartRecord | null {
+/** Copies a catalogue chart into My charts and saves it. The record when it saved, and otherwise the save's own answer so the screen can say which. */
+export function copyMyChart(storage: StorageLike | null | undefined, source: Chart, now: Clock = Date.now, makeId: () => string = newChartId): { result: SaveResult; record: PrivateChartRecord | null } {
   const id = makeId();
   const chart = copyChartDocument(source, id);
-  const result = saveMyChart(storage, { id, title: chart.title, chart, rightsSource: "original" }, now);
-  if (result !== "saved") return null;
+  const result = saveMyChart(storage, { id, title: chart.title, chart, rightsSource: copiedSource(source) }, now);
+  if (result !== "saved") return { result, record: null };
   justCopied.add(id);
-  return readMyChartRecord(storage, id);
+  return { result, record: readMyChartRecord(storage, id) };
 }
 
 /**
