@@ -29,6 +29,33 @@ describe("ChartScreen app bar", () => {
   });
 });
 
+describe("the teacher's paragraph folds", () => {
+  const body = () => document.querySelector<HTMLElement>("#chart-notes-body")!;
+  const toggle = () => screen.getByRole("button", { name: "How to practice this" });
+
+  it("is open on a beginner chart, the same rule as the counts and the drum names", () => {
+    const beginner = CHARTS.find((c) => (c.tags?.difficulty ?? 9) <= 2 && c.notes)!;
+    render(<ChartScreen chart={beginner} />);
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(body().hidden).toBe(false);
+    expect(body().textContent).toBe(beginner.notes!.trim());
+  });
+
+  it("is folded to its heading on a level 3 or harder chart, and opens on a tap", () => {
+    const harder = CHARTS.find((c) => (c.tags?.difficulty ?? 0) >= 3 && c.notes)!;
+    render(<ChartScreen chart={harder} />);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(body().hidden).toBe(true);
+    // The heading is still a heading, so the section keeps its name for a screen reader.
+    expect(screen.getByRole("heading", { level: 2, name: "How to practice this" })).toBeTruthy();
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(body().hidden).toBe(false);
+    fireEvent.click(toggle());
+    expect(body().hidden).toBe(true);
+  });
+});
+
 describe("ChartScreen tempo unit", () => {
   it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
