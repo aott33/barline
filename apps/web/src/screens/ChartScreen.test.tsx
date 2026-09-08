@@ -194,3 +194,63 @@ describe("ChartScreen teaching", () => {
     expect(document.querySelector(".title-block__subtitle")).toBeNull();
   });
 });
+
+describe("closing the practice sheet", () => {
+  const grab = () => screen.getByRole("button", { name: /practice settings/ });
+  const sheet = () => document.querySelector<HTMLElement>("#dock-sheet")!;
+  const open = () => { fireEvent.click(screen.getByRole("button", { name: "Show practice settings" })); expect(grab().getAttribute("aria-expanded")).toBe("true"); };
+  const touch = (y: number) => ({ touches: [{ clientX: 100, clientY: y }] });
+
+  it("closes on a tap anywhere outside it, and does nothing else with that tap", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    expect(screen.queryByTestId("dock-scrim")).toBeNull();
+    open();
+    // The scrim sits under the dock and over the chart, so the tap never reaches a bar.
+    fireEvent.click(screen.getByTestId("dock-scrim"));
+    expect(grab().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("dock-scrim")).toBeNull();
+  });
+
+  it("closes on a pull down from the top of the sheet, and claims that pull from the browser", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    open();
+    const el = sheet();
+    fireEvent.touchStart(el, touch(300));
+    const move = new TouchEvent("touchmove", { cancelable: true, bubbles: true });
+    Object.defineProperty(move, "touches", { value: [{ clientX: 100, clientY: 360 }] });
+    el.dispatchEvent(move);
+    expect(move.defaultPrevented).toBe(true); // not pull-to-refresh
+    fireEvent.touchEnd(el);
+    expect(grab().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("stays open under a short wobble, a scroll through the settings, or a pull that starts on the slider", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    open();
+    const el = sheet();
+    fireEvent.touchStart(el, touch(300));
+    fireEvent.touchMove(el, touch(320));
+    fireEvent.touchEnd(el);
+    expect(grab().getAttribute("aria-expanded")).toBe("true");
+
+    // Scrolled into the settings: a pull scrolls back up, it does not close.
+    el.scrollTop = 40;
+    fireEvent.touchStart(el, touch(300));
+    fireEvent.touchMove(el, touch(400));
+    fireEvent.touchEnd(el);
+    expect(grab().getAttribute("aria-expanded")).toBe("true");
+    el.scrollTop = 0;
+
+    const slider = within(el).getByRole("slider", { name: /beats per minute/ });
+    fireEvent.touchStart(slider, touch(300));
+    fireEvent.touchMove(slider, touch(400));
+    fireEvent.touchEnd(slider);
+    expect(grab().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("tells a drummer to close it before tapping a bar for a loop", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    open();
+    expect(within(sheet()).getByText(/^Close this sheet, then tap a bar to start a loop/)).toBeTruthy();
+  });
+});

@@ -843,6 +843,8 @@ input { font: inherit; color: inherit; }
   max-height: 0;
   overflow: hidden;
   visibility: hidden;
+  /* A pull at the top of the sheet is the close gesture, never the browser's pull-to-refresh. */
+  overscroll-behavior: contain;
   transition: max-height 240ms ease, visibility 0s linear 240ms;
 }
 .dock__sheet.is-open {
@@ -851,6 +853,8 @@ input { font: inherit; color: inherit; }
   visibility: visible;
   transition: max-height 240ms ease;
 }
+/* Under the dock, over everything else: a tap anywhere outside the open sheet closes it. Transparent on purpose. */
+.dock__scrim { position: fixed; inset: 0; z-index: 29; background: transparent; }
 .dock__sheet-inner {
   display: grid;
   align-items: start;
@@ -1535,7 +1539,7 @@ input { font: inherit; color: inherit; }
     --ink-header: #1A1A1A;
   }
   body { background: #FFFFFF; color: #1A1A1A; }
-  .dock, .toolbar, .sheet, .scrim, .appbar, .menu, .editor__dock, .marks { display: none !important; }
+  .dock, .dock__scrim, .toolbar, .sheet, .scrim, .appbar, .menu, .editor__dock, .marks { display: none !important; }
   .title-block__hint { display: none !important; }
   .chart-screen { padding-bottom: 0; }
   .chart-surface { overflow: visible; }

@@ -1,5 +1,5 @@
 import type { PointerEvent as RPointerEvent } from "react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
@@ -55,6 +55,9 @@ export interface PracticeDockProps {
   sheetTools?: ReactNode;
 }
 
+/** How far a finger pulls the sheet down before letting go closes it. Under that, a wobble. */
+const SHEET_PULL_PX = 40;
+
 /** Plain words for each count mode: the dock button's second line and the sheet's segmented control. */
 export const COUNT_MODE_NAME: Record<CountMode, string> = { off: "Off", click: "Click", beats: "Beats", counts: "As written" };
 /** Shorter names for the dock button, where "As written" wraps to three lines on a phone. */
@@ -105,7 +108,66 @@ export function PracticeDock(p: PracticeDockProps) {
   };
   const onDockPointerCancel = () => { swipe.current = null; };
 
+  /**
+   * A swipe down on the sheet itself closes it too, the way every bottom sheet
+   * on a phone does, but only when the sheet is scrolled to the top: a pull
+   * through the settings stays a scroll. Touch events rather than pointer
+   * events, because the browser turns a pan into a scroll and cancels the
+   * pointer, and because the one pull the browser must not see is the one at
+   * the top, which it would otherwise take as pull-to-refresh and reload the
+   * page. So a downward pull at the top is claimed here with preventDefault,
+   * which needs a non-passive listener, which needs a ref. A touch that starts
+   * on a slider or a field is left alone, so the tempo slider can be dragged
+   * without the sheet reading it as a pull.
+   */
+  const sheetEl = useRef<HTMLDivElement>(null);
+  const onExpanded = useRef(p.onExpanded);
+  onExpanded.current = p.onExpanded;
+  useEffect(() => {
+    const el = sheetEl.current;
+    if (!el) return;
+    let start: { y: number } | null = null;
+    let pulled = false;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const onControl = (e.target as Element | null)?.closest?.("input, select, textarea");
+      start = t && !onControl && el.scrollTop <= 0 ? { y: t.clientY } : null;
+      pulled = false;
+    };
+    const onMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!start || !t) return;
+      const dy = t.clientY - start.y;
+      // Moving up is a scroll through the settings: hand the gesture back to the browser for good.
+      if (dy < 0) { start = null; pulled = false; return; }
+      if (el.scrollTop > 0) return;
+      if (e.cancelable) e.preventDefault();
+      pulled = dy > SHEET_PULL_PX;
+    };
+    const onEnd = () => {
+      if (pulled) onExpanded.current(false);
+      start = null;
+      pulled = false;
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+
   return (
+    <>
+      {/* Tapping anywhere outside the open sheet closes it and does nothing else, so a stray tap on
+          the chart never moves a loop. Transparent rather than dimmed: the chart above the sheet
+          is what a drummer reads while choosing a tempo (the coach's ruling). The dock row stays
+          above it, so Play is never behind it. */}
+      {p.expanded && <div className="dock__scrim" data-testid="dock-scrim" aria-hidden="true" onClick={() => p.onExpanded(false)} />}
     <div className={"dock" + (p.playSide === "right" ? " dock--play-right" : "")} data-dock role="region" aria-label="Practice controls"
       onPointerDown={onDockPointerDown} onPointerUp={onDockPointerUp} onPointerCancel={onDockPointerCancel}>
       <button type="button" className="dock__grab" aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
@@ -113,7 +175,7 @@ export function PracticeDock(p: PracticeDockProps) {
         <span className="visually-hidden">{p.expanded ? "Hide practice settings" : "Show practice settings"}</span>
       </button>
 
-      <div id="dock-sheet" className={"dock__sheet" + (p.expanded ? " is-open" : "")} aria-hidden={!p.expanded}>
+      <div id="dock-sheet" ref={sheetEl} className={"dock__sheet" + (p.expanded ? " is-open" : "")} aria-hidden={!p.expanded}>
         <div className="dock__sheet-inner">
           {p.sheetTools && <nav className="dock__sheet-tools" aria-label="Chart tools">{p.sheetTools}</nav>}
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-tempo-title">
@@ -146,7 +208,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <button type="button" className="btn" onClick={p.onLoopWhole} tabIndex={p.expanded ? 0 : -1}>Whole chart</button>
               <button type="button" className="btn" onClick={p.onLoopClear} disabled={!p.loop} tabIndex={p.expanded ? 0 : -1}>Clear loop</button>
             </div>
-            <p className="sheet-note">Tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
+            <p className="sheet-note">Close this sheet, then tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-count-title">
@@ -237,6 +299,7 @@ export function PracticeDock(p: PracticeDockProps) {
         {p.tools}
       </div>
     </div>
+    </>
   );
 }
 
