@@ -435,6 +435,10 @@ input { font: inherit; color: inherit; }
   /* The bar floats over the end of the list, so the last row is never under it. */
   padding-bottom: calc(var(--finder-bar-h) + 16px + var(--safe-b));
   display: grid;
+  /* One column that can never grow past the page. A plain auto column takes its minimum from the widest
+     thing in it, and an answered row's one-line value ("Rock and pop, metal and punk") is wider than a
+     phone, which pushed the whole screen, app bar included, past the right edge. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
 }
@@ -443,7 +447,7 @@ input { font: inherit; color: inherit; }
 /* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
 .finder__q-title { font: italic 400 20px/1.25 var(--font-title); letter-spacing: -0.01em; scroll-margin-top: var(--scroll-margin); }
 .finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.finder__questions { display: grid; gap: 8px; scroll-margin-top: var(--scroll-margin); }
+.finder__questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; scroll-margin-top: var(--scroll-margin); }
 .finder__q { display: grid; gap: 10px; }
 .finder__options { display: grid; gap: 8px; }
 .finder__option {
@@ -476,6 +480,7 @@ input { font: inherit; color: inherit; }
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   min-height: var(--target);
   padding: 10px 14px;
   border-radius: var(--radius);

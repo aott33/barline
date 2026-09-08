@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- Help me choose no longer grows wider than the phone when a chosen answer is
+  a long one, which pushed the Menu button off the right edge. A long answer
+  trims to three dots instead.
+
 ## 1.0.7, 8 September 2026
 
 The counting voice on the beat, a Drums level, and the screen that stays on.
