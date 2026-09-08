@@ -827,7 +827,6 @@ input { font: inherit; color: inherit; }
    rest of the app's prose so a long line on a PC is easy to track back to its left edge. */
 .chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
-.title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
 
@@ -1602,7 +1601,7 @@ input { font: inherit; color: inherit; }
    floating in the middle of the page. On a phone two buttons share it half each; one button keeps its
    own width (Edit a copy under a catalogue chart should not shout); from 768 up they sit at the left
    edge at their natural width. */
-.title-block__own { display: flex; gap: 8px; }
+.title-block__own { display: flex; align-items: stretch; gap: 8px; }
 .title-block__own > .btn { flex: 1 1 0; min-width: 0; }
 .title-block__own > .btn:only-child { flex: 0 0 auto; }
 @media (min-width: 768px) {
