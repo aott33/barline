@@ -14,7 +14,7 @@ import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { CalendarIcon, ChevronLeftIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
@@ -41,6 +41,10 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const [account] = useAccount();
   /** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
   const beginner = (chart.tags?.difficulty ?? 9) <= 2;
+  // The teacher's paragraph is open on a beginner chart and folded to its heading on the rest, the
+  // same rule the counts and the drum names follow (M3-18): the drummer who needs it most never has
+  // to find it, and a level 4 chart on a PC is not half a screen of prose. Per visit, not remembered.
+  const [notesOpen, setNotesOpen] = useState(beginner);
   const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
   const [prefs, setPrefs] = useState<GlobalSettings>(() => loadGlobalSettings(storage));
   const [selected, setSelected] = useState<number | null>(null);
@@ -280,9 +284,14 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       )}
 
       {notes && (
-        <section className="chart-notes" aria-labelledby="chart-notes-title">
-          <h2 id="chart-notes-title" className="chart-notes__title">How to practice this</h2>
-          <p className="chart-notes__body">{notes}</p>
+        <section className={"chart-notes" + (notesOpen ? " is-open" : "")} aria-labelledby="chart-notes-title">
+          <h2 id="chart-notes-title" className="chart-notes__title">
+            <button type="button" className="chart-notes__toggle" aria-expanded={notesOpen} aria-controls="chart-notes-body" onClick={() => setNotesOpen((o) => !o)}>
+              <span>How to practice this</span>
+              <span className="chart-notes__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+            </button>
+          </h2>
+          <p id="chart-notes-body" className="chart-notes__body" hidden={!notesOpen}>{notes}</p>
         </section>
       )}
 

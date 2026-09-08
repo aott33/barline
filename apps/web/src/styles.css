@@ -792,18 +792,36 @@ input { font: inherit; color: inherit; }
 /* The chart's practice notes, under the notation and open at rest. It is a paragraph, so it costs the
    notation nothing by sitting after it; on the two-bar charts most of the catalogue is made of, it lands
    in the space between the last system and the dock and needs no scroll. */
+/* The teacher's paragraph. The card is as wide as the chart, so on a PC it lines up with the notation
+   and the dock, and the text runs the width of the card. The heading is the button that folds it. */
 .chart-notes {
   display: grid;
   gap: 8px;
-  max-width: 560px;
   margin-top: 20px;
-  padding: 16px;
+  padding: 12px 16px;
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--hairline);
 }
 .chart-notes__title { font-size: 14px; font-weight: 600; color: var(--accent); }
-.chart-notes__body { font-size: 15px; line-height: 1.55; color: var(--text); }
+.chart-notes__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  margin: -4px 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.chart-notes__chevron { display: inline-flex; color: var(--text-muted); transition: transform 160ms ease; }
+.chart-notes.is-open .chart-notes__chevron { transform: rotate(90deg); }
+/* The paragraph runs the width of the card at every size, the owner's call over a capped measure or
+   two columns: one block of text under one heading. The line spacing is a touch more open than the
+   rest of the app's prose so a long line on a PC is easy to track back to its left edge. */
+.chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
 .title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
@@ -1067,12 +1085,16 @@ input { font: inherit; color: inherit; }
   .landing { padding-top: 40px; gap: 24px; }
   .roadmap { padding-top: 32px; }
   .roadmap__buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  /* Three sections in two columns: Shipped is the long one and takes the left column; Building now and
+     Later stack on the right, so the right side fills from the top rather than leaving a hole. */
+  .roadmap__bucket--shipped { grid-row: 1 / 3; }
   .landing__points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .account, .practice { padding-top: 32px; }
-  .library__note { grid-column: 1 / -1; }
+
   .finder { padding-top: 48px; max-width: 620px; }
-  .library__filters { grid-template-columns: minmax(280px, 440px) auto; align-items: center; }
-  .library__filters .segmented { justify-self: start; }
+  /* With a mouse there is no way to scroll a row whose scrollbar is hidden, so from here up the chips
+     wrap onto a second row instead, and the find row keeps the width above them. */
+  .library__filters .segmented { display: flex; flex-wrap: wrap; overflow: visible; }
   .chart-screen { padding-top: 28px; padding-bottom: 24px; }
   .chart-head {
     flex-direction: row;
@@ -1122,6 +1144,14 @@ input { font: inherit; color: inherit; }
   .sheet, .scrim { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
   .scrim { width: 100%; }
   .sheet { border-radius: 18px; bottom: 24px; border: 1px solid var(--hairline); }
+}
+
+/* On a wide screen the three sections are three columns, Shipped, Building now and Later, left to right,
+   the way a roadmap board reads: time flows right, every section starts at the top, no hole. */
+@media (min-width: 1024px) {
+  .roadmap { max-width: var(--content-w); }
+  .roadmap__buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .roadmap__bucket--shipped { grid-row: auto; }
 }
 
 /* ---- Compact landscape (short viewports, for example a phone turned sideways) ------
