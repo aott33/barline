@@ -36,7 +36,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
-  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx));
+  /** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
+  const beginner = (chart.tags?.difficulty ?? 9) <= 2;
+  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
   const [prefs, setPrefs] = useState<GlobalSettings>(() => loadGlobalSettings(storage));
   const [selected, setSelected] = useState<number | null>(null);
   const [sheet, setSheet] = useState<Sheet>("none");
@@ -132,7 +134,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
-  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide()), ctx)), [storage, chart.id, meta.bpm, ctx]);
+  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx)), [storage, chart.id, meta.bpm, ctx, beginner]);
   const rereadGlobal = useCallback(() => setPrefs(loadGlobalSettings(storage)), [storage]);
   useRemoteSettings(chart.id, transport.state.playing, rereadChart, rereadGlobal);
   // The favourite flag is not a playback setting: a change from any source shows at once, playing or not.
@@ -227,30 +229,17 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
-          {mine && (
-            <span className="title-block__own">
-              <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>
-              <button type="button" className="btn title-block__share" onClick={() => void share()}>Send this chart</button>
-            </span>
-          )}
-          {editable?.ok && (
-            <span className="title-block__own">
-              <button type="button" className="btn title-block__edit" onClick={editCopy}>Edit a copy</button>
-            </span>
-          )}
-          {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
           <p className="title-block__hint" aria-live="polite">{status}</p>
-          {sent && <p className="title-block__sent" role="status">{sent}</p>}
         </div>
         <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
           <FavouriteButton chartId={chart.id} favourite={favourite} className="toolbar__btn" label />
-          <a className="toolbar__btn" href={practiceHref(chart.id)} aria-label="Practice history"><CalendarIcon /><span>Practice</span></a>
+          <a className="toolbar__btn" href={practiceHref(chart.id)} aria-label="Practice history"><CalendarIcon /><span>History</span></a>
           <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
             onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>
           <button type="button" className="toolbar__btn" aria-label="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
             onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /><span>Settings</span></button>
-          <button type="button" className="toolbar__btn" aria-label="Jump to start" onClick={jumpToStart}><SkipStartIcon /><span>Start</span></button>
+          <button type="button" className="toolbar__btn" aria-label="Jump to start" onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
         </nav>
       </header>
 
@@ -274,6 +263,28 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           advice and none of it was ever shown. It sits after the chart because it is a paragraph: above the
           staff it would push the first system down the phone, and it is read once before playing, not while
           playing. A chart with no notes, which is every chart written in the editor, gets no card at all. */}
+      {/* The teacher's controls, under the notation rather than above it: Edit a copy was the first control
+          a student saw on a catalogue chart, above the staff, and it is a teacher's control. Here it sits
+          beside the paragraph the teacher reads anyway, and the first system comes up the phone by the
+          height of a button row. A chart the editor cannot hold says so in the button's place. */}
+      {(mine || editable) && (
+        <section className="chart-actions" aria-label="Chart actions">
+          {mine && (
+            <span className="title-block__own">
+              <a className="btn title-block__edit" href={editHref(chart.id)}>Edit this chart</a>
+              <button type="button" className="btn title-block__share" onClick={() => void share()}>Send this chart</button>
+            </span>
+          )}
+          {editable?.ok && (
+            <span className="title-block__own">
+              <button type="button" className="btn title-block__edit" onClick={editCopy}>Edit a copy</button>
+            </span>
+          )}
+          {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
+          {sent && <p className="title-block__sent" role="status">{sent}</p>}
+        </section>
+      )}
+
       {notes && (
         <section className="chart-notes" aria-labelledby="chart-notes-title">
           <h2 id="chart-notes-title" className="chart-notes__title">How to practice this</h2>

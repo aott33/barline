@@ -19,8 +19,32 @@ const files = import.meta.glob<Chart>("../../../packages/chart-schema/fixtures/*
  */
 const inLibrary = (chart: Chart): boolean => chart.tags !== undefined && Object.keys(chart.tags).length > 0;
 
+/**
+ * The first beat everyone learns, pinned to the head of any list it is in. A
+ * beginner opening the library or answering "Just starting" meets it first
+ * rather than seventh, where its level and title put it: the product owner's
+ * 1.0 answer, which an ordered first month (M3-27) replaces in 1.1.
+ */
+export const FIRST_CHART_ID = "01J9YG0M0NEYBEAT8THHATS1X0";
+
+/** The tempo in quarters, which is what "slower" means across 4/4 and 6/8. */
+const quarterTempo = (c: Chart): number => barContexts(c)[0]?.bpm ?? c.tempo?.bpm ?? 100;
+
+/**
+ * The one order every list of charts takes: the first chart, then easiest,
+ * then slowest, then shortest, then by title. The library and the finder used
+ * to sort differently (the library by title within a level), which put a
+ * week's homework and two kick variations before the beat they are built on;
+ * the drum-coach asked for bar count before title so a two-bar groove comes
+ * before a four-bar fill at the same tempo.
+ */
 export function sortCharts(charts: Chart[]): Chart[] {
-  return [...charts].sort((a, b) => (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9) || a.title.localeCompare(b.title));
+  return [...charts].sort((a, b) =>
+    Number(b.id === FIRST_CHART_ID) - Number(a.id === FIRST_CHART_ID)
+    || (a.tags?.difficulty ?? 9) - (b.tags?.difficulty ?? 9)
+    || quarterTempo(a) - quarterTempo(b)
+    || a.bars.length - b.bars.length
+    || a.title.localeCompare(b.title));
 }
 
 export const CHARTS: Chart[] = sortCharts(Object.values(files).filter(inLibrary));

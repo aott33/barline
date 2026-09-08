@@ -53,8 +53,7 @@ describe("PracticeScreen", () => {
   it("shows the empty state with the way back to the chart", () => {
     render(<PracticeScreen chart={chart} today={TODAY} />);
     expect(screen.getByRole("heading", { name: chart.title })).toBeTruthy();
-    expect(screen.getByText("Nothing recorded yet. Set a loop and press Play.")).toBeTruthy();
-    expect(screen.getByText("Press Play. A pass counts each time the chart or the loop plays through to the end.")).toBeTruthy();
+    expect(screen.getByText("Nothing recorded yet. Press Play: a pass counts each time the chart or a loop plays through to the end.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);

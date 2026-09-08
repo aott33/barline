@@ -292,6 +292,31 @@ describe("the rest of the screen", () => {
     expect(validateChart(chart)).toEqual([]);
   });
 
+  it("says when a meter change dropped notes, and the next change clears the line", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    // A new bar has hats on all eight eighths; 6/8 keeps six of them.
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
+    expect(screen.getByText("6/8: 2 notes past the end of the shorter bar were dropped. Undo to get them back.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.queryByText(/were dropped/)).toBeNull();
+    // Back to 4/4 from 6/8 drops nothing, so nothing is said.
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "4/4" } });
+    expect(screen.queryByText(/were dropped/)).toBeNull();
+  });
+
+  it("shows the repeat row only where a sign can go or is, so a bar inside a passage carries no greyed buttons", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 3" }));
+    expect(screen.getByRole("group", { name: "Repeats for bar 1" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Repeats for bar 2" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Repeats for bar 3" })).toBeTruthy();
+  });
+
   it("renames the chart from the title, with no dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);

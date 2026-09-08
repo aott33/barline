@@ -106,6 +106,9 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               Delete
             </button>
           </div>
+          {/* Only where a sign can go or is: a bar inside a passage can carry nothing, and two greyed
+              buttons under six of eight bars read as broken rather than as "already inside the repeat". */}
+          {(bar.extra?.repeatStart || bar.extra?.repeatEnd || repeatAllowed(grid, index).start || repeatAllowed(grid, index).end) && (
           <div className="pad__repeats" role="group" aria-label={`Repeats for bar ${index + 1}`}>
             <button
               type="button"
@@ -135,6 +138,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               </span>
             )}
           </div>
+          )}
           <div className="pad__scroll">
             <div className="pad__rows">
               <div className="pad__row pad__row--counts">
@@ -175,7 +179,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
       ))}
       <div className="pad__add">
         <button type="button" className="btn" onClick={() => onAddBar(grid.bars.length - 1)} disabled={!canAddBar}>Add bar</button>
-        <span className="pad__hint">{grid.bars.length} {grid.bars.length === 1 ? "bar" : "bars"}. One to four is the usual length for a lesson.</span>
+        <span className="pad__hint">{grid.bars.length} {grid.bars.length === 1 ? "bar" : "bars"}.{grid.bars.length <= 4 ? " One to four is the usual length for a lesson." : ""}</span>
       </div>
     </div>
   );

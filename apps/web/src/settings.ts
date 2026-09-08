@@ -252,8 +252,15 @@ export const clampBpm = (n: number) => Math.min(BPM_MAX, Math.max(BPM_MIN, Math.
 export const clampLevel = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
 
 /** Defaults: counts off; drum labels only on wide viewports; bar numbers on; count-in on; nothing on the beat. */
-export function defaultSettings(chartBpm: number, wide: boolean): ChartSettings {
-  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: false, labels: wide, barNumbers: true };
+/**
+ * What a chart opens with before the drummer has touched anything. Counts and
+ * drum labels are on for a beginner chart (level 1 or 2) at every width, which
+ * is what the reference render for beginner notation shows and what the
+ * teaching review asked for (M3-18); otherwise labels follow the width and
+ * counts start off.
+ */
+export function defaultSettings(chartBpm: number, wide: boolean, beginner = false): ChartSettings {
+  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: beginner, labels: wide || beginner, barNumbers: true };
 }
 
 /** localStorage when it exists and is usable; null otherwise (private mode, SSR, tests). */

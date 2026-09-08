@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
@@ -22,7 +22,7 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   // chart's written tempo, so at the default the two are the same number twice on one card; once
   // the slider has moved they are two different facts, and the one you were practicing at is the
   // one this card is for.
-  const loop = s.loop ? loopLabel(s.loop) : "whole chart";
+  const loop = s.loop ? loopLabel(s.loop) : "the whole chart";
   const summary = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
   return { chart, summary };
 }
@@ -177,8 +177,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       )}
       {firstRun && (
         <div className="library__first-run">
-          <p>New here? Answer three questions and get a short list to practice.</p>
-          <FindLink />
+          <p>New here? Start with the first beat, or answer three questions and get a list to start on.</p>
+          <div className="library__first-actions">
+            <a className="btn btn--primary" href={chartHref(FIRST_CHART_ID)}>Start with the first beat</a>
+            <FindLink />
+          </div>
         </div>
       )}
       <div className="library__filters">
@@ -209,7 +212,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </ul>
       ) : noMine ? (
         <div className="empty">
-          <p>Nothing here yet. Write your own beat and it lives in the library with the rest.</p>
+          <p>Nothing here yet. Write your own beat, or keep a chart your teacher sent, and it lives in the library with the rest.</p>
           <div className="empty__actions">
             <button type="button" className="btn btn--primary" onClick={newChart}>New chart</button>
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>

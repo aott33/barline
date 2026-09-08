@@ -35,7 +35,7 @@ describe("Library Continue card", () => {
     act(() => { applyRemoteLastChart(localStorage, { chartId: chart.id, updatedAt: 1 }); });
     const card = screen.getByRole("link", { name: /^Continue / });
     expect(card.getAttribute("href")).toBe(`#/chart/${chart.id}`);
-    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, whole chart`)).toBe(true);
+    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, the whole chart`)).toBe(true);
     // At the written tempo the card would otherwise say the same number twice, so it says it once.
     expect(card.textContent!.match(/♩/g)).toHaveLength(1);
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
@@ -297,7 +297,7 @@ describe("Library ways into the practice finder", () => {
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {
-    const card = () => screen.queryByText("New here? Answer three questions and get a short list to practice.");
+    const card = () => screen.queryByText("New here? Start with the first beat, or answer three questions and get a list to start on.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
     // One way in at a time: the card is offering the button 60px above the block, so the block does not

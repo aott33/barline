@@ -74,8 +74,8 @@ export function Landing({ back = false, onOpen }: LandingProps) {
           <p>Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.</p>
         </li>
         <li className="landing__point">
-          <h2>Practice follows you between devices</h2>
-          <p>Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.</p>
+          <h2>Write a beat and hand it over</h2>
+          <p>Write it on your phone, name it, and send one link. Your student opens it with no account, at the tempo and the loop you set.</p>
         </li>
       </ul>
       <p className="landing__pricing muted">Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.</p>

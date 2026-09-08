@@ -276,7 +276,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
         })}
       </div>
       <button type="button" className="toggle finder__pad" aria-pressed={pad} onClick={() => showPad(!pad)}>
-        <span>Pad only, hands</span>
+        <span>Pad only, no kit</span>
       </button>
       <ResultsAnnouncement text={`${countLabel}. ${line}`} />
       <h2 className="finder__count" tabIndex={-1} ref={results}>{countLabel}</h2>
