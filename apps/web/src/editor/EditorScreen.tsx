@@ -11,7 +11,7 @@ import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
 import { useTransport, useWakeLock } from "../playback";
 import { AppBar } from "../nav/AppBar";
-import { PlayIcon, StopIcon, TrashIcon } from "../icons";
+import { PlayIcon, StopIcon } from "../icons";
 import { GridPad } from "./GridPad";
 import { slotName } from "./GridPad";
 import {
@@ -25,8 +25,11 @@ import {
   rowLabel,
   setBarLabel,
   setBarResolution,
-  setRepeatEnd,
-  setRepeatStart,
+  setPassage,
+  addPassage,
+  passages,
+  REPEAT_MAX,
+  REPEAT_MIN,
   setTimeSignature,
   METER_OPTIONS,
   meterLabel,
@@ -139,6 +142,14 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const [counts, setCounts] = useState(true);
   const [open, setOpen] = useState<OpenCell | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** The one bar whose grid is open (M3-72): a tap on a bar in the preview or on a collapsed bar's header opens it, and a new bar opens as it is added. */
+  const [openBar, setOpenBar] = useState(0);
+  const preview = useRef<HTMLElement>(null);
+  // The preview keeps to a phone's worth of height and follows the open bar, so the grid is never a screen from its notation.
+  useEffect(() => {
+    const box = preview.current?.querySelector<SVGElement>(".bar-selected");
+    if (box && typeof box.scrollIntoView === "function") box.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [openBar]);
   /** The record as the device holds it. What the save line speaks from, so it can never describe a save the store did not take. */
   const [stored, setStored] = useState(() => readMyChartRecord(safeStorage(), id));
   /** The one line for a save that did not happen. It stays until the next successful save rather than fading. */
@@ -277,7 +288,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   return (
     <div className="screen editor">
-      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
+      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} actions={[{ label: "Delete chart", danger: true, onSelect: () => { setOpen(null); setConfirming(true); } }]} />
       <header className="editor__head">
         <input
           ref={titleField}
@@ -297,11 +308,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         {notice && <p className="editor__notice" role="status">{notice}</p>}
         <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announced}</p>
         <div className="editor__row">
-          <div className="editor__tempo" role="group" aria-label="Tempo">
-            <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
-            <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
-            <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
-          </div>
           <select className="editor__meter" aria-label="Time signature" value={meterLabel(ts)} onChange={(e) => onMeter(e.target.value)}>
             {/* A meter the editor reads but does not offer (2/4) shows as itself rather than as the first option. */}
             {!METER_OPTIONS.some((m) => sameMeter(m, ts)) && <option value={meterLabel(ts)} disabled>{meterLabel(ts)}</option>}
@@ -322,21 +328,23 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         )}
       </header>
 
-      <section className="editor__preview" aria-label="Preview">
+      <section className="editor__preview" aria-label="Preview" ref={preview}>
         <ChartView
           chart={chart}
           counts={counts}
           labels
           barNumbers={false}
           loop={null}
-          selected={null}
+          selected={openBar}
           currentBar={transport.state.bar}
           playing={transport.state.playing}
-          onTapBar={() => undefined}
+          onTapBar={(bar) => { setOpen(null); setOpenBar(bar); }}
           onLoopChange={() => undefined}
           frameSink={frameSink}
         />
       </section>
+
+      <RepeatLine grid={doc.grid} onChange={(next) => { setOpen(null); onGrid(next); }} />
 
       <GridPad
         grid={doc.grid}
@@ -348,10 +356,10 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         onLongPress={onLongPress}
         onLabel={(bar, label) => onGrid(setBarLabel(doc.grid, bar, label), `label:${bar}`)}
         onResolution={(bar, res: Resolution) => { setOpen(null); onGrid(setBarResolution(doc.grid, bar, res)); }}
-        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after, ts)); }}
-        onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); }}
-        onRepeatStart={(bar, on) => { setOpen(null); onGrid(setRepeatStart(doc.grid, bar, on)); }}
-        onRepeatEnd={(bar, count) => { setOpen(null); onGrid(setRepeatEnd(doc.grid, bar, count)); }}
+        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after, ts)); setOpenBar(Math.min(after, doc.grid.bars.length - 1) + 1); }}
+        onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); setOpenBar(Math.max(0, Math.min(bar, doc.grid.bars.length - 2))); }}
+        openBar={Math.min(openBar, doc.grid.bars.length - 1)}
+        onOpenBar={(bar) => { setOpen(null); setOpenBar(bar); }}
       />
 
       <section className="editor__notes">
@@ -391,10 +399,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           <>
             <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(undo); }}>Undo</button>
             <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
-            {/* Between Redo and Play: in the dock with Save, as a chart's own actions should be, but never under the thumb that is aiming for Save. */}
-            <button type="button" className="editor__tool" aria-label="Delete chart" title="Delete chart" onClick={() => { setOpen(null); setConfirming(true); }}>
-              <TrashIcon />
-            </button>
+            {/* The tempo lives here, where the chart screen has it, so bar 8 is never four thousand pixels from it. Delete chart is in the menu: a thumb aiming for Play never passes over it. */}
+            <div className="editor__tempo" role="group" aria-label="Tempo">
+              <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
+              <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
+              <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
+            </div>
             <button type="button" className="editor__play" aria-label={transport.state.playing ? "Stop" : "Play"} onClick={transport.toggle}>
               {transport.state.playing ? <StopIcon /> : <PlayIcon />}
               <span>{transport.state.playing ? "Stop" : "Play"}</span>
@@ -404,6 +414,46 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         )}
       </nav>
     </div>
+  );
+}
+
+/**
+ * The repeat marks as lines a teacher reads (M3-72): "Repeat bars 1 to 8, play 2 times",
+ * one per passage, with steppers on the two bar numbers and the count, and a way to
+ * add one over the bars not yet in a passage. Replaces a mark under each bar, which
+ * cost eight rows of greyed buttons and a scroll from bar 8 to bar 4 to move an end.
+ */
+function RepeatLine({ grid, onChange }: { grid: Grid; onChange(next: Grid): void }) {
+  const all = passages(grid);
+  const last = all[all.length - 1];
+  const free = (last ? (last.end ?? last.start) + 1 : 0) <= grid.bars.length - 1;
+  const step = (label: string, value: number, min: number, max: number, set: (v: number) => void) => (
+    <span className="repeat__step" role="group" aria-label={label}>
+      <button type="button" className="pad__step" aria-label={`${label}: one less`} disabled={value <= min} onClick={() => set(value - 1)}>-</button>
+      <span aria-live="polite">{value}</span>
+      <button type="button" className="pad__step" aria-label={`${label}: one more`} disabled={value >= max} onClick={() => set(value + 1)}>+</button>
+    </span>
+  );
+  return (
+    <section className="repeats" aria-label="Repeats">
+      {all.map((p, i) => {
+        const end = p.end ?? p.start;
+        const write = (next: { start: number; end: number; count: number }) => onChange(setPassage(grid, i, next));
+        return (
+          <p key={i} className="repeats__line">
+            <span>Repeat bars</span>
+            {step(`Passage ${i + 1} from bar`, p.start + 1, 1, end + 1, (v) => write({ start: v - 1, end, count: p.count }))}
+            <span>to</span>
+            {step(`Passage ${i + 1} to bar`, end + 1, p.start + 1, grid.bars.length, (v) => write({ start: p.start, end: v - 1, count: p.count }))}
+            <span>, play</span>
+            {step(`Passage ${i + 1} times`, p.count, REPEAT_MIN, REPEAT_MAX, (v) => write({ start: p.start, end, count: v }))}
+            <span>times</span>
+            <button type="button" className="repeats__remove" aria-label={`Remove passage ${i + 1}`} onClick={() => onChange(setPassage(grid, i, null))}>Remove</button>
+          </p>
+        );
+      })}
+      {free && <button type="button" className="btn repeats__add" onClick={() => onChange(addPassage(grid))}>{all.length ? "Add another repeat" : "Add a repeat"}</button>}
+    </section>
   );
 }
 

@@ -833,6 +833,39 @@ export function passages(grid: Grid): Passage[] {
 }
 
 /** Whether a bar may take each sign: never strictly inside another passage, so passages never nest. */
+/**
+ * A passage as one line (M3-72, the drum-coach's ask): "Repeat bars 1 to 8, play 2
+ * times", edited by steppers rather than by a mark under each bar. The passage at
+ * `index` in `passages(grid)` is rewritten to `next`, clamped inside the chart and
+ * outside its neighbours so passages never nest or overlap, or removed with null.
+ */
+export function setPassage(grid: Grid, index: number, next: { start: number; end: number; count: number } | null): Grid {
+  const all = passages(grid);
+  const p = all[index];
+  if (!p) return grid;
+  let out = mapBar(grid, p.start, (bar) => withExtra(bar, { repeatStart: undefined }));
+  if (p.end !== null) out = mapBar(out, p.end, (bar) => withExtra(bar, { repeatEnd: undefined }));
+  if (!next) return out;
+  const lo = index > 0 ? (all[index - 1]!.end ?? all[index - 1]!.start) + 1 : 0;
+  const hi = index + 1 < all.length ? all[index + 1]!.start - 1 : grid.bars.length - 1;
+  if (lo > hi) return out;
+  const start = Math.min(hi, Math.max(lo, Math.round(next.start)));
+  const end = Math.min(hi, Math.max(start, Math.round(next.end)));
+  const count = Math.min(REPEAT_MAX, Math.max(REPEAT_MIN, Math.round(next.count)));
+  out = mapBar(out, start, (bar) => withExtra(bar, { repeatStart: true }));
+  return mapBar(out, end, (bar) => withExtra(bar, { repeatEnd: count }));
+}
+
+/** A new passage over the bars after the last one, or the whole chart, played twice; the grid unchanged when no bar is free. */
+export function addPassage(grid: Grid): Grid {
+  const all = passages(grid);
+  const last = all[all.length - 1];
+  const start = last ? (last.end ?? last.start) + 1 : 0;
+  if (start > grid.bars.length - 1) return grid;
+  let out = mapBar(grid, start, (bar) => withExtra(bar, { repeatStart: true }));
+  return mapBar(out, grid.bars.length - 1, (bar) => withExtra(bar, { repeatEnd: REPEAT_MIN }));
+}
+
 export function repeatAllowed(grid: Grid, index: number): { start: boolean; end: boolean } {
   const bar = grid.bars[index];
   const all = passages(grid);

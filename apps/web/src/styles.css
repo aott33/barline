@@ -638,6 +638,7 @@ input { font: inherit; color: inherit; }
 .list__sep { color: var(--text-faint); }
 /* 8px of row gap and 4px here: the heart's tappable edge is 12px from the chevron, two targets that do different things. */
 .list__chevron { flex: 0 0 auto; margin-inline-start: 4px; color: var(--text-faint); }
+.list__level { white-space: nowrap; }
 .dots { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; }
 .dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); opacity: 0.45; }
 .dots i.on { background: var(--text-muted); opacity: 1; }
@@ -1281,7 +1282,9 @@ input { font: inherit; color: inherit; }
 
 .editor__preview {
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  max-height: 46vh;
+  scroll-behavior: smooth;
   margin: 0 -16px 12px;
   padding: 8px 16px;
   border-radius: var(--radius);
@@ -1311,6 +1314,26 @@ input { font: inherit; color: inherit; }
 .pad__res-btn.is-on { background: var(--surface-raised); color: var(--text); }
 .pad__barbtn { min-height: var(--target); padding: 0 8px; font-size: 12px; color: var(--text-muted); }
 .pad__barbtn:hover:not(:disabled) { color: var(--danger-text); }
+.pad__barhead--closed { width: 100%; text-align: left; background: transparent; cursor: pointer; }
+.pad__barhead--closed:hover { background: var(--toggle-off); }
+.pad__barlabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
+.pad__barres { font-size: 12px; color: var(--text-muted); }
+.pad__bar.is-open { border-color: var(--accent); }
+.repeats { display: grid; gap: 8px; margin: 0 0 12px; }
+.repeats__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.repeat__step { display: inline-flex; align-items: center; gap: 4px; }
+.repeats__remove { min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
+.repeats__add { justify-self: start; }
+.menu__list--actions { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 8px; }
+.menu__item--button { width: 100%; text-align: left; background: transparent; }
+.menu__item--danger .menu__item-label { color: var(--danger-text); }
+.editor__dock .editor__tempo { display: inline-flex; align-items: center; gap: 0; flex: 0 0 auto; }
+.editor__dock .editor__step { min-width: 36px; width: 36px; padding: 0; }
+.editor__dock .editor__bpm { min-width: 52px; font-size: 14px; }
+.editor__dock .editor__tool { min-width: 0; padding: 0 8px; font-size: 12px; }
+.editor__dock .editor__play { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
+.editor__dock .editor__save { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
+.editor__dock { gap: 6px; padding-left: 10px; padding-right: 10px; }
 .pad__repeats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 6px; border-bottom: 1px solid var(--hairline); }
 .pad__repeat { min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--toggle-off); font-size: 12px; color: var(--text-muted); }
 .pad__repeat.is-on { background: var(--surface-raised); color: var(--text); }

@@ -19,7 +19,10 @@ const FOCUSABLE = 'a[href], button:not([disabled])';
  * on open, stays inside while it is open and goes back to the Menu button on
  * close; Escape, the scrim and Close all close it.
  */
-export function Menu({ account, here, onClose }: { account: AccountState; here?: MenuHere; onClose(): void }) {
+/** An action a screen puts in the menu, for what belongs to that screen rather than to the app: Delete chart from the editor. */
+export interface MenuAction { label: string; onSelect(): void; danger?: boolean }
+
+export function Menu({ account, here, actions, onClose }: { account: AccountState; here?: MenuHere; actions?: MenuAction[]; onClose(): void }) {
   const panel = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
 
@@ -75,6 +78,17 @@ export function Menu({ account, here, onClose }: { account: AccountState; here?:
             <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <HomeScreenRow />
           </ul>
+          {actions && actions.length > 0 && (
+            <ul className="menu__list menu__list--actions" aria-label="This chart">
+              {actions.map((a) => (
+                <li key={a.label}>
+                  <button type="button" className={"menu__item menu__item--button" + (a.danger ? " menu__item--danger" : "")} onClick={() => { onClose(); a.onSelect(); }}>
+                    <span className="menu__item-label">{a.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <p className="menu__foot">Free while Barline is in early access. Nothing is stored on our servers unless you sign in.</p>
       </div>

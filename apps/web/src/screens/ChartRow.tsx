@@ -54,11 +54,12 @@ export function ChartMetaLine({ chart, savedAt }: { chart: Chart; savedAt?: numb
   return (
     <span className="list__meta">
       {parts.map((p, i) => (
-        <span key={i}>{i > 0 && <span className="list__sep" aria-hidden="true">· </span>}{p}</span>
+        // The level word and its dots are one unit, so the dots never wrap onto a line of their own.
+        <span key={i} className={difficulty && i === parts.length - 1 ? "list__level" : undefined}>
+          {i > 0 && <span className="list__sep" aria-hidden="true">· </span>}{p}
+          {difficulty && i === parts.length - 1 && <> <Dots n={difficulty} /></>}
+        </span>
       ))}
-      {difficulty && (
-        <span><span className="list__sep" aria-hidden="true">· </span><Dots n={difficulty} /></span>
-      )}
     </span>
   );
 }
