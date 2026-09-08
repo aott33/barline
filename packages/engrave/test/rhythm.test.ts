@@ -76,6 +76,20 @@ describe("fixtures", () => {
     it(`${name} passes the semantic rules`, () => { expect(validateChart(fixture(name))).toEqual([]); });
   }
   const rules = (c: Chart) => validateChart(c).map((i) => i.rule);
+  it("rule 9 bounds the size of a chart: bars, events in a voice, and the strings a screen shows", () => {
+    const c = fixture("teacher-beats.chart.json");
+    const bar = c.bars[0]!;
+    expect(rules({ ...c, bars: Array.from({ length: 200 }, () => bar) })).toEqual([]);
+    expect(rules({ ...c, bars: Array.from({ length: 201 }, () => bar) })).toEqual([9]);
+    const sixteenths = { ...bar, voices: [{ stem: "up" as const, events: Array.from({ length: 64 }, () => ({ dur: "1/64" as const, notes: [{ drum: "snare" }] })) }] };
+    expect(rules({ ...c, bars: [sixteenths] })).toEqual([]);
+    const tooMany = { ...bar, voices: [{ stem: "up" as const, events: [{ tuplet: { actual: 65, normal: 64, base: "1/64" as const }, events: Array.from({ length: 65 }, () => ({ dur: "1/64" as const, notes: [{ drum: "snare" }] })) }] }] };
+    expect(rules({ ...c, bars: [tooMany] })).toContain(9);
+    expect(rules({ ...c, notes: "x".repeat(2000) })).toEqual([]);
+    expect(rules({ ...c, notes: "x".repeat(2001) })).toEqual([9]);
+    expect(rules({ ...c, title: "x".repeat(121) })).toEqual([9]);
+    expect(rules({ ...c, bars: [{ ...bar, section: "x".repeat(41), text: "y".repeat(41) }] })).toEqual([9, 9]);
+  });
   it("catches a short voice", () => {
     const c = fixture("teacher-beats.chart.json");
     c.bars[0]!.voices[0]!.events.pop();

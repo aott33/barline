@@ -1,6 +1,6 @@
 ---
 name: barline-chart-format
-description: How to read and write a Barline chart JSON file, the eight validation rules, and how to validate and render one. Load whenever creating, editing or reviewing chart files or fixtures.
+description: How to read and write a Barline chart JSON file, the nine validation rules, and how to validate and render one. Load whenever creating, editing or reviewing chart files or fixtures.
 ---
 
 # Barline chart format 1.0
@@ -23,7 +23,7 @@ Drum ids: kick, kick2, snare, tom1, tom2, tom3, floor, floor2, hihat, hhfoot, ri
 
 Articulations: accent, marcato, ghost, flam, drag, ruff, rimshot, crossStick, rim, open, halfOpen, closed, bell, edge, choke, dead.
 
-## The eight rules (implemented in both `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`)
+## The nine rules (implemented in both `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`)
 
 1. Each voice's events sum exactly to the bar's time signature.
 2. Tuplet inner sum equals actual x base.
@@ -33,6 +33,7 @@ Articulations: accent, marcato, ghost, flam, drag, ruff, rimshot, crossStick, ri
 6. repeatEnd needs an earlier repeatStart, or sits on the first bar (an implicit start). Playback expands repeats the same way.
 7. Any drum id outside the standard list must be declared in `kit` (the schema accepts any lowercase id; this rule checks the declaration).
 8. `rights.status = published` is not allowed when `rights.source = imported`.
+9. Size: at most 200 bars, 64 events in a voice (tuplet members counted), and title 120, author 120, subtitle 200, notes 2000, section and text 40 characters. The schema carries the same bounds.
 
 ## Workflow
 

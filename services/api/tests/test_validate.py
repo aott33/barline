@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from barline_api.chart.validate import KEY, schema_validator, validate
+from barline_api.chart.validate import KEY, schema_validator, semantic_issues, validate
 from barline_api.main import app
 
 FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures"
@@ -101,6 +101,28 @@ def test_unknown_drum_must_be_in_kit_rule_7() -> None:
     assert 7 in {i.rule for i in validate(doc)}
     doc["kit"] = {"cajon": {"label": "Cajon", "staffPosition": 2.5}}
     assert 7 not in {i.rule for i in validate(doc)}
+
+
+def test_chart_size_is_rule_9() -> None:
+    doc = load("teacher-beats.chart.json")
+    bar = doc["bars"][0]
+    doc["bars"] = [bar] * 200
+    assert 9 not in {i.rule for i in validate(doc)}
+    doc["bars"] = [bar] * 201
+    # The schema refuses first, with the same bound; the semantic rule agrees when asked on its own.
+    assert validate(doc)
+    assert [i.rule for i in semantic_issues(doc)] == [9]
+    doc = load("teacher-beats.chart.json")
+    doc["notes"] = "x" * 2001
+    assert validate(doc)
+    assert [i.rule for i in semantic_issues(doc)] == [9]
+    doc = load("teacher-beats.chart.json")
+    doc["bars"][0]["voices"][0]["events"] = [{"dur": "1/64", "notes": [{"drum": "snare"}]}] * 64
+    assert 9 not in {i.rule for i in validate(doc)}
+    doc["bars"][0]["voices"][0]["events"] = [
+        {"tuplet": {"actual": 65, "normal": 64, "base": "1/64"}, "events": [{"dur": "1/64", "notes": [{"drum": "snare"}]}] * 65}
+    ]
+    assert 9 in {i.rule for i in semantic_issues(doc)}
 
 
 def test_published_import_is_rule_8() -> None:

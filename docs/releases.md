@@ -93,7 +93,7 @@ transport wrapping round, not the drummer playing.
 - M3-44 The app opens with no network
 
 **Under the hood**
-- M3-39 Security review, scoped to everything since the last one (GATE)
+- M3-39 Security review, scoped to everything since the last one (GATE, OPEN 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)
 - M3-42 The Supabase tier (GATE)
 - M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
 - M3-28 A write the account will never accept is dropped, not retried forever (GATE)

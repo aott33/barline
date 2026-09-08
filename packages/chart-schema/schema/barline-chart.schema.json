@@ -9,9 +9,9 @@
   "properties": {
     "schemaVersion": { "const": "1.0" },
     "id": { "type": "string", "description": "UUID or ULID. Stable across edits." },
-    "title": { "type": "string", "minLength": 1 },
-    "subtitle": { "type": "string" },
-    "author": { "type": "string" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "subtitle": { "type": "string", "maxLength": 200 },
+    "author": { "type": "string", "maxLength": 120 },
     "createdAt": { "type": "string", "format": "date-time" },
     "updatedAt": { "type": "string", "format": "date-time" },
 
@@ -39,6 +39,7 @@
 
     "bars": {
       "type": "array",
+      "maxItems": 200,
       "minItems": 1,
       "items": { "$ref": "#/$defs/bar" }
     },
@@ -53,7 +54,7 @@
         "countInBars": { "type": "integer", "minimum": 0, "maximum": 2, "default": 1 }
       }
     },
-    "notes": { "type": "string", "description": "Free text for the learner: practice tips, what to listen for." },
+    "notes": { "type": "string", "maxLength": 2000, "description": "Free text for the learner: practice tips, what to listen for." },
     "x": { "type": "object", "description": "Extension bag. Importers may stash source-specific data here. Never read by the engraver." }
   },
 
@@ -119,8 +120,8 @@
       "properties": {
         "timeSignature": { "$ref": "#/$defs/timeSignature", "description": "Change effective from this bar." },
         "tempo": { "$ref": "#/$defs/tempo", "description": "Change effective from this bar." },
-        "section": { "type": "string", "description": "Rehearsal label shown above the bar: Intro, Verse, Chorus, Fill." },
-        "text": { "type": "string", "description": "Short direction above the bar: 'ride', 'build', 'let ring'." },
+        "section": { "type": "string", "maxLength": 40, "description": "Rehearsal label shown above the bar: Intro, Verse, Chorus, Fill." },
+        "text": { "type": "string", "maxLength": 40, "description": "Short direction above the bar: 'ride', 'build', 'let ring'." },
         "dynamic": { "enum": ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] },
         "repeatStart": { "type": "boolean" },
         "repeatEnd": { "type": "integer", "minimum": 2, "description": "Total times the repeated passage is played." },
@@ -143,6 +144,7 @@
         "stem": { "enum": ["up", "down"], "description": "up is the hands voice, down is the feet voice by convention." },
         "events": {
           "type": "array",
+          "maxItems": 64,
           "minItems": 1,
           "items": {
             "oneOf": [
@@ -172,6 +174,7 @@
         },
         "events": {
           "type": "array",
+          "maxItems": 16,
           "minItems": 1,
           "items": { "$ref": "#/$defs/event" },
           "description": "Written durations inside the tuplet sum to actual x base. Nested tuplets are not supported in 1.0."

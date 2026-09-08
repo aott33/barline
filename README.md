@@ -71,7 +71,7 @@ uv run datamodel-codegen --input ../../packages/chart-schema/schema/barline-char
   --class-name Chart
 ```
 
-Eight semantic rules the schema cannot express (voice sums, tuplet sums, articulation fit, repeat structure, rights) are implemented twice, in `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`, and both suites run against every fixture.
+Nine semantic rules (voice sums, tuplet sums, articulation fit, repeat structure, rights, and the size bounds the schema also carries) are implemented twice, in `packages/engrave/src/validate.ts` and `services/api/barline_api/chart/validate.py`, and both suites run against every fixture.
 
 ## Fixtures
 

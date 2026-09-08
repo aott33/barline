@@ -6,6 +6,9 @@ import { LIBRARY_HREF } from "../route";
 import { safeStorage } from "../settings";
 import { SIGNIN_NOTICE_KEY } from "../sync/auth";
 import { NOT_A_DATA_FILE, importDataFile, importSummary } from "../sync/dataFile";
+
+/** The largest file Import my data will read: a real export is a few hundred kilobytes at most. */
+const IMPORT_FILE_MAX = 8 * 1024 * 1024;
 import { useAccount, type AccountState } from "../sync/useAccount";
 import { AppBar } from "../nav/AppBar";
 import { syncLine } from "./syncLine";
@@ -261,6 +264,8 @@ function YourData({ actions, charts, signedIn }: { actions: Props["actions"]; ch
     setBusy("import");
     setLine(null);
     try {
+      // A data file is at most a few hundred kilobytes; a much larger file is not one, and is refused before it is read.
+      if (file.size > IMPORT_FILE_MAX) { setLine({ text: NOT_A_DATA_FILE, ok: false }); return; }
       const result = importDataFile(safeStorage(), await file.text(), { meterOf });
       setLine(result ? { text: importSummary(result), ok: true } : { text: NOT_A_DATA_FILE, ok: false });
     } catch {

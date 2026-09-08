@@ -130,6 +130,7 @@ Both the Python service and the TypeScript client enforce these; the schema alon
 6. `repeatEnd` has a matching `repeatStart` earlier or at bar 1.
 7. Drum ids not in the enum must be declared in `kit`.
 8. `rights.status = published` requires `rights.source != imported`.
+9. A chart has at most 200 bars and a voice at most 64 events (counting inside tuplets); a title, author, subtitle, notes, section or text is at most 120, 120, 200, 2000, 40 and 40 characters. The schema carries the same bounds; the rule exists so a client that does not run the schema still refuses a chart the engraver would choke on, since a chart arrives by link and by file as well as from the editor.
 
 ## Importer mapping
 

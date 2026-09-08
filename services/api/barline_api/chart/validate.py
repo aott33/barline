@@ -1,6 +1,6 @@
 """Chart validation: JSON Schema plus the semantic rules from docs/barline-chart-model.md.
 
-The TypeScript engraver implements the same eight rules in packages/engrave/src/validate.ts.
+The TypeScript engraver implements the same nine rules in packages/engrave/src/validate.ts.
 Keep the two in step; the fixtures under packages/chart-schema/fixtures are the shared test set.
 """
 from __future__ import annotations
@@ -105,14 +105,32 @@ def bar_contexts(doc: dict[str, Any]) -> list[Fraction]:
     return out
 
 
+# Rule 9, the size of a chart: the engraver's cost per bar is worse than quadratic and a chart
+# arrives by link and by file as well as from the editor. The schema carries the same numbers.
+LIMITS = {"bars": 200, "events": 64, "title": 120, "subtitle": 200, "author": 120, "notes": 2000, "section": 40, "text": 40}
+
+
 def semantic_issues(doc: dict[str, Any]) -> list[Issue]:
     issues: list[Issue] = []
+    if len(doc["bars"]) > LIMITS["bars"]:
+        return [Issue(9, f"{len(doc['bars'])} bars is more than {LIMITS['bars']}")]
+    for field in ("title", "subtitle", "author", "notes"):
+        value = doc.get(field)
+        if isinstance(value, str) and len(value) > LIMITS[field]:
+            issues.append(Issue(9, f"{field} is longer than {LIMITS[field]} characters"))
     lengths = bar_contexts(doc)
     kit = doc.get("kit", {})
     repeat_open = False
     expect_ending = 1
     for bi, bar in enumerate(doc["bars"]):
+        for field in ("section", "text"):
+            value = bar.get(field)
+            if isinstance(value, str) and len(value) > LIMITS[field]:
+                issues.append(Issue(9, f"{field} is longer than {LIMITS[field]} characters", bi))
         for vi, voice in enumerate(bar["voices"]):
+            count = sum(len(i["events"]) if "tuplet" in i else 1 for i in voice["events"])
+            if count > LIMITS["events"]:
+                issues.append(Issue(9, f"{count} events in a voice is more than {LIMITS['events']}", bi, vi))
             got = sum((item_len(i) for i in voice["events"]), Fraction(0))
             if got != lengths[bi]:
                 issues.append(Issue(1, f"voice sums to {got} but the bar is {lengths[bi]}", bi, vi))

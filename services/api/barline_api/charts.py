@@ -107,7 +107,7 @@ def _storage_failure(e: StorageError) -> HTTPException:
     if e.code == "P0001":
         return HTTPException(status.HTTP_409_CONFLICT, f"This account already holds {CAP_PER_ACCOUNT} charts, which is the most it can hold.")
     if e.code == "23514":
-        return _unprocessable("The database refused the chart: " + str(e))
+        return _unprocessable("The database refused the chart: it is over a size limit the account enforces.")
     return HTTPException(status.HTTP_502_BAD_GATEWAY, f"Chart storage answered {e.status}.")
 
 

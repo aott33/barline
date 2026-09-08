@@ -50,3 +50,5 @@
 - Every grid op that rewrites all bars (setTimeSignature, swapHatRow, setVoicing) must decide what to do with `extra.timeSignature` and `extra.tempo`; a bar-level meter left in extra after a chart-level meter change writes an invalid chart.
 - The tempo rule for meter changes is "keep the number" only for the default unit; a chart read with unit 1/8 gets its speed changed by a meter switch.
 - Catalogue fixtures live in packages/chart-schema/fixtures/catalogue/ (subdirectory); grep the parent recursively.
+- Hostile-body probes for the API: an in-process `TestClient` script in the scratchpad (nested arrays, a 63 KB chart of invalid events, non-object bodies) gives CPU and reply size per request in seconds, no server needed.
+- `engrave` is worse than quadratic in bar count (1000 bars 0.7 s, 2000 bars 4.4 s, 4000 bars 55 s), so any new arrival path for charts needs a bar cap before a byte cap. Rule 9 (200 bars, 64 events a voice, string caps) is that cap on both sides since the second security review.
