@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.1, 8 September 2026
+
+Three things from the first look at the site on a PC.
+
 ### Changed
 
 - How to practice this is as wide as the chart, so on a PC it lines up with the
