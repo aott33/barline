@@ -41,6 +41,14 @@ export function validatePracticeDayRecord(value: unknown): PracticeDayRecord | n
 export const CHART_TITLE_MAX = 120;
 
 /**
+ * The most characters the editor lets a teacher write in a chart's notes: the
+ * drum-coach's ruling for a line read once at setup, two lines growing to
+ * three on a phone. A cap on writing, not on reading: a catalogue chart's
+ * paragraph runs to 800 characters and arrives by link untouched.
+ */
+export const CHART_NOTES_MAX = 200;
+
+/**
  * Whether a value has the shape of a chart document: the required fields of
  * the schema, and bars made of voices made of event lists, deep enough that
  * the engraver's validator can walk it without throwing. Everything finer

@@ -208,6 +208,37 @@ describe("the rest of the screen", () => {
     expect(stored()!.chart.bars[0]!.section).toBe("Beat 1");
   });
 
+  it("writes the teacher's line into the chart's notes, under the heading the chart screen uses", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const field = screen.getByRole("textbox", { name: "How to practice this" }) as HTMLTextAreaElement;
+    expect(field.maxLength).toBe(200);
+    fireEvent.change(field, { target: { value: "Five minutes a day at 70, count out loud." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stored()!.chart.notes).toBe("Five minutes a day at 70, count out loud.");
+    expect(validateChart(stored()!.chart)).toEqual([]);
+  });
+
+  it("a line of only spaces is no line: the chart has no notes key, not an empty one", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const field = screen.getByRole("textbox", { name: "How to practice this" });
+    fireEvent.change(field, { target: { value: "count out loud" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stored()!.chart.notes).toBe("count out loud");
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.blur(field);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect("notes" in stored()!.chart).toBe(false);
+  });
+
+  it("opens a chart that already has a line with the line in the field", () => {
+    const chart: Chart = { ...own(), notes: "Hi-hat first." };
+    saveMyChart(localStorage, { id: ID, title: chart.title, chart, rightsSource: "original" }, () => 1000);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect((screen.getByRole("textbox", { name: "How to practice this" }) as HTMLTextAreaElement).value).toBe("Hi-hat first.");
+  });
+
   it("renames the chart from the title, with no dialogue", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<EditorScreen chart={stored()!.chart} mine />);

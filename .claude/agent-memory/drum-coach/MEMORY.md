@@ -111,3 +111,8 @@ minutes, because it survives a missed fortnight intact.
 The adult and child cases differ over who else reads the screen, not over
 fragility: on a child's phone a practice record becomes a document a parent and
 a teacher read.
+
+## A teacher's line on a chart (8 September 2026, ruling on M3-14)
+- A whole-sheet line ("count out loud, five minutes a day") is what I write on nearly every sheet; a direction over a bar is one sheet in four. The student reads the thing next to the notes at the kit; the whole-sheet line is read once at setup. Tempo and loop already travel in the link (M3-16), so the line is for the how, not the numbers.
+- Ruled: editor gains a textarea writing chart.notes, labelled "How to practice this", placeholder "Count out loud. Five minutes a day, hi-hat first, then add the kick.", below the grid, two lines growing to three, maxLength 200. Same heading in editor, chart screen and catalogue; no "From your teacher", the app cannot know who wrote it.
+- Ruled: no per-bar direction control. Label (bar.section, 12pt italic) and bar.text (10pt italic) land in the same header row above the bar and read the same on a stand; a teacher types "fill on 4" into Label. If ever built: "Cue", placeholder "fill on 4", maxLength 24.

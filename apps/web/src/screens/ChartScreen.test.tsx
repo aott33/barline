@@ -98,6 +98,13 @@ describe("ChartScreen teaching", () => {
     expect(notes.textContent!.length).toBeGreaterThan(100);
   });
 
+  it("shows a teacher's line on one of the drummer's own charts under the same heading", () => {
+    render(<ChartScreen chart={{ ...newChartDocument("n1", "Lesson beat"), notes: "Five minutes a day at 70." }} mine />);
+    const notes = document.querySelector<HTMLElement>(".chart-notes")!;
+    expect(within(notes).getByRole("heading", { name: "How to practice this", level: 2 })).toBeTruthy();
+    expect(notes.querySelector(".chart-notes__body")!.textContent).toBe("Five minutes a day at 70.");
+  });
+
   it("keeps the notes after the chart and before the dock, so nothing is pushed off the top of a phone", () => {
     render(<ChartScreen chart={withNotes} />);
     const screenEl = document.querySelector<HTMLElement>(".chart-screen")!;

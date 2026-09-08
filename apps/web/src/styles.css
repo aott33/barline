@@ -1292,6 +1292,21 @@ input { font: inherit; color: inherit; }
   letter-spacing: -0.01em;
 }
 .editor__title:hover { border-bottom-color: var(--hairline); }
+.editor__notes { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 4px; }
+.editor__notes-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.editor__notes-field {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.45 inherit;
+  font-family: inherit;
+  resize: none;
+}
+.editor__notes-field:focus { outline: none; border-color: var(--accent); }
+.editor__notes-field::placeholder { color: var(--text-faint); }
 .editor__title:focus { outline: none; border-bottom-color: var(--accent); }
 .editor__title::placeholder { color: var(--text-faint); }
 .editor__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

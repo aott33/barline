@@ -3,7 +3,7 @@ import type { Articulation, Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
-import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
+import { CHART_NOTES_MAX, CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
 import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
@@ -58,6 +58,24 @@ import { canRedo, canUndo, push, redo, startHistory, undo, type History } from "
 
 /** The document the editor holds: the grid, and everything about the chart that is not its bars. */
 interface Doc { grid: Grid; meta: GridMeta }
+
+/**
+ * The teacher's line for the whole chart, which the format carries as
+ * `chart.notes` and the chart screen shows under the notation as "How to
+ * practice this", the same heading the catalogue's paragraphs get (M3-14). The
+ * drum-coach's ruling: a whole-sheet line is on nearly every sheet a teacher
+ * hands out and is read once at setup, so it is one field under the grid; a
+ * direction over one bar is what the bar's Label already writes, so it gets no
+ * control of its own. An empty line is no line: the key is dropped, so a chart
+ * with nothing written gets no card, exactly as one written before this field.
+ */
+const NOTES_PLACEHOLDER = "Count out loud. Five minutes a day, hi-hat first, then add the kick.";
+
+function withNotes(meta: GridMeta, notes: string): GridMeta {
+  if (notes) return { ...meta, notes };
+  const { notes: _dropped, ...rest } = meta;
+  return rest;
+}
 
 /** Which cell's marks menu is open. */
 interface OpenCell { bar: number; row: RowId; slot: number }
@@ -287,6 +305,20 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after)); }}
         onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); }}
       />
+
+      <section className="editor__notes">
+        <label htmlFor="editor-notes" className="editor__notes-title">How to practice this</label>
+        <textarea
+          id="editor-notes"
+          className="editor__notes-field"
+          value={doc.meta.notes ?? ""}
+          rows={(doc.meta.notes ?? "").length > 100 || (doc.meta.notes ?? "").includes("\n") ? 3 : 2}
+          maxLength={CHART_NOTES_MAX}
+          placeholder={NOTES_PLACEHOLDER}
+          onChange={(e) => onMeta(withNotes(doc.meta, e.target.value), "notes")}
+          onBlur={(e) => { const t = e.target.value.trim(); if (t !== e.target.value) onMeta(withNotes(doc.meta, t), "notes"); }}
+        />
+      </section>
 
       {open && cell && (
         <MarkMenu
