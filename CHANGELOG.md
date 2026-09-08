@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.3, 8 September 2026
+
+The unslop audit, Add to home screen on Android, and the counting voice on the beat.
+
 ### Changed
 
 - The landing page's three points are plain text under the one sentence, not
@@ -35,6 +41,9 @@ How it works:
   button that opens Chrome's own install dialog. Where a browser makes no
   offer, the hint says where the option lives on that phone (the browser menu
   on Android, Share on an iPhone) instead of telling every phone to tap Share.
+- The counting voice lands on the beat. Every recorded count word carried a few
+  hundredths of a second of room tone before the voice, so the spoken count
+  trailed the drum it named. The recordings are trimmed.
 
 ## 1.0.2, 8 September 2026
 
