@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import time
 from collections import defaultdict, deque
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 import httpx
@@ -33,6 +34,11 @@ router = APIRouter(prefix="/feedback", tags=["feedback"])
 #: Reports one address may send in the window before it is asked to wait.
 RATE_LIMIT = 5
 RATE_WINDOW_SECONDS = 600
+
+#: Reports the repository takes in an hour from everyone, counted from the repository itself, which is the
+#: one shared state the API has: the per-address window lives in each copy of a serverless function and
+#: a direct flood has no address of note, so the cap that stops a filled tracker is this one.
+HOURLY_CAP = 30
 
 #: The longest title an issue gets; the rest of the first line stays in the body.
 TITLE_MAX = 72
@@ -63,7 +69,6 @@ class Filed(BaseModel):
 class GitHubError(Exception):
     def __init__(self, status_code: int) -> None:
         super().__init__(f"GitHub answered {status_code}.")
-        self.status = status_code
 
 
 class GitHubIssues:
@@ -86,12 +91,21 @@ class GitHubIssues:
     def close(self) -> None:
         self._client.close()
 
-    def create(self, title: str, body: str, labels: list[str]) -> int:
+    def create(self, title: str, body: str, labels: list[str]) -> None:
         res = self._client.post(f"/repos/{self._repo}/issues", json={"title": title, "body": body, "labels": labels})
         if res.status_code != 201:
             raise GitHubError(res.status_code)
-        number = res.json().get("number")
-        return int(number) if isinstance(number, int) else 0
+
+    def recent(self, label: str, since: str) -> int:
+        """How many issues with the label were opened since the moment given (ISO 8601). An answer that cannot be read counts as none."""
+        res = self._client.get(f"/repos/{self._repo}/issues", params={"labels": label, "since": since, "state": "all", "per_page": 100})
+        if res.status_code != 200:
+            raise GitHubError(res.status_code)
+        try:
+            items = res.json()
+        except ValueError:
+            return 0
+        return len(items) if isinstance(items, list) else 0
 
 
 def get_issues() -> GitHubIssues:
@@ -120,6 +134,9 @@ class RateWindow:
         if len(hits) >= self.limit:
             return False
         hits.append(t)
+        # Addresses whose window has emptied are forgotten, so the table never grows past the recent callers.
+        for stale in [k for k, h in self._hits.items() if h and t - h[-1] > self.window]:
+            del self._hits[stale]
         return True
 
 
@@ -127,11 +144,11 @@ rate = RateWindow()
 
 
 def client_address(request: Request) -> str:
-    """The caller's address: the first hop of X-Forwarded-For behind the platform's proxy, else the socket."""
+    """The caller's address: the last hop of X-Forwarded-For, which is the one the platform's own proxy wrote, else the socket. The first hop is whatever the caller claimed."""
     forwarded = request.headers.get("x-forwarded-for", "")
-    first = forwarded.split(",")[0].strip()
-    if first:
-        return first
+    last = forwarded.split(",")[-1].strip()
+    if last:
+        return last
     return request.client.host if request.client else "unknown"
 
 
@@ -140,6 +157,18 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 def clean(text: str) -> str:
     return _CONTROL.sub("", text).strip()
+
+
+def one_line(text: str) -> str:
+    """A fact on one line: a value carrying line breaks could otherwise write extra fact lines of its own."""
+    return " ".join(clean(text).split())
+
+
+def fenced(text: str) -> str:
+    """The person's words inside a code fence longer than any run of backticks in them, so nothing in them is markdown: no headings, no images, no #123 links, no @mentions."""
+    longest = max((len(m) for m in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
 
 
 def issue_title(kind: Kind, text: str) -> str:
@@ -161,8 +190,8 @@ def issue_body(report: Report) -> str:
         ("Opened as", {"installed": "the installed app", "browser": "a browser tab", "": ""}[report.display]),
         ("Last error", report.error),
     ]
-    lines = [clean(report.text), "", "About this report", ""]
-    lines += [f"- {name}: {clean(value)}" for name, value in facts if clean(value)]
+    lines = [fenced(clean(report.text)), "", "About this report", ""]
+    lines += [f"- {name}: {one_line(value)}" for name, value in facts if one_line(value)]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -176,6 +205,9 @@ def send_report(report: Report, request: Request, issues: Issues) -> Filed:
         if not rate.allow(client_address(request)):
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That is a lot of reports in a short time. Try again in a few minutes.")
         try:
+            since = (datetime.now(UTC) - timedelta(hours=1)).isoformat(timespec="seconds")
+            if issues.recent(LABEL_FROM_APP, since) >= HOURLY_CAP:
+                raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "That is a lot of reports in a short time. Try again in a few minutes.")
             issues.create(issue_title(report.kind, report.text), issue_body(report), [LABEL_FROM_APP, report.kind])
         except GitHubError as e:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(e)) from None

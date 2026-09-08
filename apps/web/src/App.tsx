@@ -24,7 +24,7 @@ import { AppBar } from "./nav/AppBar";
  * line, and offers the library; the rest of the app is untouched. Keyed on the
  * route so the next screen gets a fresh start.
  */
-class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
   // Kept for the report screen, so "Report this" carries what broke without the person retyping it.

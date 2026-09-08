@@ -5,7 +5,10 @@
  * nothing here is stored or sent anywhere except inside a report the person
  * chose to send. Screen names are words, never a private chart's contents:
  * a catalogue chart is named by its title, a chart of your own is "one of
- * your own charts".
+ * your own charts". An error message is kept as the engraver wrote it, and
+ * the engraver's messages name a drum id or a duration string from the chart
+ * that failed, never a title or a note; a future throw that interpolates
+ * more than that belongs in review before it lands here.
  */
 let lastScreen = "";
 let lastChart = "";

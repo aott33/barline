@@ -239,3 +239,31 @@ describe("App routing to the practice finder", () => {
     expect(screen.getAllByRole("listitem").length).toBe(CHARTS.length);
   });
 });
+
+describe("the crash screen and what a report says about a screen", () => {
+  it("catches a throw, offers the library and Report this, and keeps the error for the report", async () => {
+    const { ScreenBoundary } = await import("./App");
+    const { diagnostics, resetDiagnostics } = await import("./diagnostics");
+    resetDiagnostics();
+    const Broken = () => { throw new TypeError("no such drum"); };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<ScreenBoundary><Broken /></ScreenBoundary>);
+    } finally {
+      quiet.mockRestore();
+    }
+    expect(screen.getByText("This screen could not be shown. The chart may be one Barline cannot draw.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Report this" }).getAttribute("href")).toBe("#/report");
+    expect(diagnostics().error).toBe("TypeError: no such drum");
+  });
+
+  it("names a screen for a report by its title for a catalogue chart and never by contents for your own", async () => {
+    const { describeRoute } = await import("./App");
+    expect(describeRoute({ screen: "chart", id: CHARTS[0]!.id })).toEqual(["chart", CHARTS[0]!.title]);
+    expect(describeRoute({ screen: "edit", id: "01J9NOTINTHECATALOGUE00000" })).toEqual(["edit", "one of your own charts"]);
+    expect(describeRoute({ screen: "library", focus: "mine" })).toEqual(["my charts", ""]);
+    expect(describeRoute({ screen: "shared", payload: "abc" })).toEqual(["shared", ""]);
+    expect(describeRoute({ screen: "roadmap" })).toEqual(["roadmap", ""]);
+  });
+});

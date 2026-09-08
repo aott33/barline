@@ -62,3 +62,10 @@
 - MAX_BARS in the editor is 8 (grid.ts:646), so rule 9 cannot invalidate an editor-made chart; M3-36's realistic triggers are the `schemaVersion === "1.0"` check in looksLikeChart, a future rule tightening, and an imported data file.
 - The number 120 (title cap) lives in validate.ts LIMITS, records.ts CHART_TITLE_MAX and the schema; `sameLoop` exists three times (settings.ts, engine.ts, chart/loop.ts) with different treatment of an absent aBeat.
 - Dead-export scan: loop over `^export (const|function|class)` per non-test file and grep the rest of src; a minute, worth repeating after big PRs.
+
+## Feedback endpoint review (M3-93, 2026-09-08)
+- `git diff HEAD~1 -- <pathspec>` and `git show HEAD -- <path>` return nothing in this harness for some files even with `-C`; take the full diff and grep for `^diff --git a/<file>`, or read the file.
+- The API's `clean()` in feedback.py strips control chars but keeps \t \n \r, so any value placed on a `- Name: value` line can forge fact lines. Fact values need `" ".join(value.split())`.
+- The in-memory RateWindow is per Vercel instance and never evicts keys; under load the effective limit is instances x 5. Cross-instance state without a DB: count recent issues with the label via the GitHub search API, or a Vercel WAF rate rule on the path.
+- The honeypot only stops form scrapers; the JSON route is visible in the bundle, so a direct POST skips it. Say so in the module header rather than counting it as a defence.
+- `noteError` keeps the engraver's thrown message (`unknown drum ${id}`, `bad duration ${s}`), which are chart field values, not private prose. Acceptable; watch new throws that interpolate titles or notes.
