@@ -29,6 +29,7 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 - Python: `cd services/api && uv sync && uv run pytest -q && uv run ruff check .`
 - Render a fixture: `cd packages/engrave && pnpm render ../chart-schema/fixtures/<file> out.svg 420 --counts --labels`
 - Regenerate Pydantic models after a schema change: see README.
+- The unslop scanners (the cues people use to spot AI-made work), which CI runs at high severity: `python3 scripts/unslop/devibe_scan.py apps/web/src`, `python3 scripts/unslop/unslop_text_scan.py docs`, `python3 scripts/unslop/unslop_code_scan.py apps/web/src`. See `scripts/unslop/README.md`.
 
 ## Releases
 

@@ -22,7 +22,19 @@ How it works:
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The landing page's three points are plain text under the one sentence, not
+  three boxes in a row, and the roadmap's Building now card has no bar down its
+  left edge.
+
+### Fixed
+
+- Add to home screen on Android: the app now catches the browser's install
+  offer even when it arrives before the page has drawn, so the hint is one
+  button that opens Chrome's own install dialog. Where a browser makes no
+  offer, the hint says where the option lives on that phone (the browser menu
+  on Android, Share on an iPhone) instead of telling every phone to tap Share.
 
 ## 1.0.2, 8 September 2026
 
