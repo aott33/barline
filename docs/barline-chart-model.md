@@ -36,6 +36,8 @@ A tempo is a metronome mark: `{ bpm, unit, dots }`, where `bpm` counts one `unit
 
 Tuplets are a wrapper around events. Written durations inside sum to `actual x base`; the wrapper occupies `normal x base` of real time. 3:2 over 1/8 is the eighth-note triplet; 6:4 over 1/16 is a sextuplet; 5:4 over 1/16 is a quintuplet. Nested tuplets are out of scope for 1.0 and rejected by validation.
 
+A wholly silent bar is written as one rest event of the bar's length (`1/1` in 4/4, `1/2` in 2/4, a dotted `1/2` in 3/4 and 6/8, a dotted `1/1` in 12/8) and is drawn as a centred whole rest whatever its written value, which is how a bar rest is printed in any meter.
+
 ## Voices
 
 Two styles are both first-class:
@@ -128,6 +130,7 @@ Both the Python service and the TypeScript client enforce these; the schema alon
 6. `repeatEnd` has a matching `repeatStart` earlier or at bar 1.
 7. Drum ids not in the enum must be declared in `kit`.
 8. `rights.status = published` requires `rights.source != imported`.
+9. A chart has at most 200 bars and a voice at most 64 events (counting inside tuplets); a title, author, subtitle, notes, section or text is at most 120, 120, 200, 2000, 40 and 40 characters. The schema carries the same bounds; the rule exists so a client that does not run the schema still refuses a chart the engraver would choke on, since a chart arrives by link and by file as well as from the editor.
 
 ## Importer mapping
 

@@ -76,3 +76,31 @@ an up voice while a down voice exists; no drum in both voices of a bar; no [down
 - Two voices with the same `stem` is schema-legal; engrave.ts:378 keys a Map by stem so the second overwrites the first.
 - The same drum in both voices of one bar is schema-legal and prints two heads at one staff position with opposed stems.
 Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts producing two-voice charts.
+
+## Meters and repeats in the editor: ruling for M3-5 (2026-09-08)
+- Probe harness: scratchpad/m35/ (vitest config aliasing barline-engrave and @barline/chart-schema to the package src, plus
+  meters.probe.ts calling chartFromGrid directly). Run with `pnpm exec vitest run --root <scratch> --config <scratch>/vitest.config.ts`
+  from apps/web. Chromium screenshots need --window-size taller than the SVG or they clip silently (the SVG was fine).
+- Meters accepted: 2/4, 3/4, 6/8, 12/8. Refused for now: 5/4 (needs a grouping control before the dotted-quarter reach can be
+  decided), 7/8 (grouping control, countLabels wrong for 3-unit groups).
+- Confirmed defects in grid.ts for compound meter: limitFrom (315-321) halves a 3/8 group to 3/16, so a 6/8 bar of six hats
+  writes `1/8 1/16 1/16r 1/8 ...`; 2/4 refuses the dotted quarter from beat 1 (mid protection, 358); halfRests consolidation
+  gives a dotted half rest for half a 12/8 bar; addBar (719) builds 4/4 bars whatever the chart's meter; empty non-4/4 bar
+  is written as per-beat rests instead of one rest of the bar's length.
+- Compound rule decided: divisions are the three eighths; from a division a note runs to the next onset or the beat end
+  (1/16, 1/8, 3/16, 1/4, 3/8 from the beat; 1/16, 1/8, 3/16, 1/4 from the 2nd eighth; 1/16, 1/8 from the 3rd); off-sixteenths
+  write 1/16 only, except the beat midpoint (slot 3 of 6) may run to the beat end as a dotted eighth (the ♪. ♪. pair).
+  Rests: dotted quarter for a whole beat, quarter allowed at the start or end of a beat, never a dotted eighth rest in
+  compound, never across a beat. No cross-beat reach in compound. No half-bar rest consolidation in compound.
+- Bar rest in any meter: one rest event of the bar's length (1/2 in 2/4, 1/2 dotted in 3/4 and 6/8, 1/1 dotted in 12/8);
+  engrave.ts:601 already draws it as a centred whole rest with no dot (verified in render). Needs a doc line, no schema change.
+- Counts: 6/8 prints "1 2 3 4 5 6", "+" only under an eighth that carries a sixteenth; 12/8 "1..12" (verified). Kept as the
+  house rule; "1 + a" per dotted quarter is the coach's alternative and lives in rhythm.ts countUnit, not the editor.
+- Repeats: editor always writes repeatStart explicitly (validate.ts:44 only tolerates an implicit start when repeatEnd is
+  on bar 0 itself); count default 2, control 2..8, "xN" prints for N > 2 only; no nesting or overlap; deleting a start bar
+  moves the start to the next bar of the passage, deleting an end bar moves the end back, a one-bar passage drops both.
+  Endings out of scope (refuse charts with `ending`, only 3-triplet-fill and conventions-sheet carry one). Simile carried
+  through untouched; editing a bar clears simile on it and on the simile run that follows it; the editor never writes simile.
+- Playback (not engraver): playback.ts:45-47 and transport.ts:364-365 click every 1/den, so a 12/8 chart gets a 12-click
+  count-in at eighth speed. Should follow beatGroups.
+- 12/8 time signature at 420px: "12" sits 4px from the start-repeat thick bar (padL treats every signature as 28px). Style only.

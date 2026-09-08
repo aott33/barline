@@ -1,6 +1,6 @@
 import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice } from "barline-engrave";
+import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice, quarterBpm, tempoMarkOf } from "barline-engrave";
 
 /**
  * The editor's grid model: the pure half of the chart editor.
@@ -147,7 +147,7 @@ export interface Grid {
 export type GridMeta = Omit<Chart, "bars">;
 
 /** Why a chart cannot be opened in the editor. */
-export type RefusalReason = "bars" | "voices" | "voicing" | "stem" | "tuplet" | "tie" | "tremolo" | "sticking" | "articulation" | "meter" | "resolution";
+export type RefusalReason = "bars" | "voices" | "voicing" | "stem" | "tuplet" | "tie" | "tremolo" | "sticking" | "articulation" | "meter" | "resolution" | "ending";
 
 /** The one line a drummer sees when a chart is outside the editor's subset. */
 export const EDITOR_REFUSAL = "This chart uses notation the editor cannot edit yet";
@@ -155,6 +155,8 @@ export const EDITOR_REFUSAL = "This chart uses notation the editor cannot edit y
 export interface GridRefusal {
   ok: false;
   reason: RefusalReason;
+  /** The reason as a clause, for a screen that wants its own sentence around it. */
+  why: string;
   /** The refusal line, naming the reason where naming it is cheap. */
   message: string;
   /** Which bar the reason was found in, where it was found in one. */
@@ -279,6 +281,7 @@ function inStaffOrder(rows: Iterable<RowId>, meta?: { kit?: Chart["kit"] }): Row
 
 /** The written values the rule can produce, longest first. A dotted value is one note, which is what "fewest rests" asks for. */
 const WRITTEN: { len: Frac; dur: Duration; dots: number }[] = [
+  { len: F(3, 2), dur: "1/1", dots: 1 },
   { len: F(1, 1), dur: "1/1", dots: 0 },
   { len: F(3, 4), dur: "1/2", dots: 1 },
   { len: F(1, 2), dur: "1/2", dots: 0 },
@@ -291,7 +294,8 @@ const WRITTEN: { len: Frac; dur: Duration; dots: number }[] = [
 ];
 
 const exactWritten = (len: Frac) => WRITTEN.find((w) => w.len.eq(len));
-const largestWithin = (len: Frac) => WRITTEN.find((w) => w.len.lte(len));
+/** The largest written value inside `len`. A compound-meter rest is never a dotted eighth (the notation expert's rule 2.3d). */
+const largestWithin = (len: Frac, noDottedEighth = false) => WRITTEN.find((w) => w.len.lte(len) && !(noDottedEighth && w.len.eq(F(3, 16))));
 
 /** An event with the written value, without the trailing `dots: 0` a chart would not carry. */
 const written = (w: { dur: Duration; dots: number }): { dur: Duration; dots?: number } => (w.dots ? { dur: w.dur, dots: w.dots } : { dur: w.dur });
@@ -315,9 +319,28 @@ export const slotCount = (ts: TimeSignature, resolution: Resolution): number => 
 function limitFrom(ts: TimeSignature, pos: Frac): Frac {
   const group = beatGroups(ts).find((g) => pos.gte(g.start) && pos.lt(g.end));
   if (!group) return barLength(ts);
+  if (isCompound(ts)) {
+    // A compound beat has no half. Its boundaries are its three eighth divisions
+    // (the notation expert's rule 2.3): from a division a note or rest may run to
+    // the end of the beat, from anywhere else only to the next division.
+    const division = F(1, ts.den);
+    for (let k = 1; ; k++) {
+      const at = group.start.add(division.mul(k));
+      if (at.gte(group.end)) return group.end;
+      if (pos.lt(at)) return pos.sub(group.start).div(division).d === 1 ? group.end : at;
+    }
+  }
   const half = group.start.add(group.end.sub(group.start).div(2));
   if (pos.eq(group.start) || pos.eq(half)) return group.end;
   return pos.lt(half) ? half : group.end;
+}
+
+/** The middle of a compound beat at sixteenth resolution: the one place the dotted eighth pair may straddle a division. */
+function compoundMidpoint(ts: TimeSignature, pos: Frac): { mid: Frac; end: Frac } | undefined {
+  if (!isCompound(ts)) return undefined;
+  const group = beatGroups(ts).find((g) => pos.gte(g.start) && pos.lt(g.end));
+  if (!group) return undefined;
+  return { mid: group.start.add(group.end.sub(group.start).div(2)), end: group.end };
 }
 
 /**
@@ -345,6 +368,10 @@ function limitFrom(ts: TimeSignature, pos: Frac): Frac {
  */
 function noteEnd(ts: TimeSignature, pos: Frac, next: Frac): Frac {
   const limit = limitFrom(ts, pos);
+  // From the midpoint of a compound beat a note may run to the beat's end and only
+  // there: the dotted eighth pair (rule 2.3c). Anything shorter from there is a sixteenth.
+  const compound = compoundMidpoint(ts, pos);
+  if (compound && pos.eq(compound.mid)) return next.gte(compound.end) ? compound.end : pos.add(SIXTEENTH);
   if (next.lte(limit)) return next;
   if (isCompound(ts)) return limit;
   const groups = beatGroups(ts);
@@ -355,14 +382,16 @@ function noteEnd(ts: TimeSignature, pos: Frac, next: Frac): Frac {
   if (!next.eq(reach)) return limit;
   const length = barLength(ts);
   const mid = length.div(F(2, 1));
-  if (groups.length % 2 === 0 && pos.lt(mid) && mid.lt(reach)) return limit;
+  // The middle is protected in a bar of four or more beats. 2/4 has no half bar to keep
+  // whole, and its dotted quarter from beat 1 is the standard figure (rule 2.2).
+  if (groups.length >= 4 && groups.length % 2 === 0 && pos.lt(mid) && mid.lt(reach)) return limit;
   return reach;
 }
 
 
 // ---- Chart to grid -------------------------------------------------------
 
-const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
+const refuse = (reason: RefusalReason, why: string, bar?: number): GridRefusal => ({ ok: false, reason, why, message: `${EDITOR_REFUSAL}: ${why}.`, ...(bar === undefined ? {} : { bar }) });
 
 const BAR_EXTRA_KEYS = ["timeSignature", "tempo", "text", "dynamic", "repeatStart", "repeatEnd", "ending", "simile"] as const;
 
@@ -387,7 +416,9 @@ export function gridFromChart(chart: Chart): GridResult {
 
   for (const [index, bar] of chart.bars.entries()) {
     const ts = ctx[index]!.ts;
-    if (ts.num !== 4 || ts.den !== 4) return refuse("meter", "it is not in 4/4", index);
+    if (!ACCEPTED_METERS.some((m) => m.num === ts.num && m.den === ts.den)) return refuse("meter", `it is in ${ts.num}/${ts.den}`, index);
+    if (index > 0 && ctx[index]!.tsChanged) return refuse("meter", "it changes meter within the chart", index);
+    if (bar.ending !== undefined) return refuse("ending", "it has first and second endings", index);
     if (!bar.voices.length) return refuse("voices", "a bar has no voice", index);
     if (bar.voices.length > 2) return refuse("voices", "it has more than two voices", index);
     // Voicing is one choice for a chart, so a chart that changes its mind between
@@ -515,25 +546,31 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
    * is empty, so a chart saved before this change would reopen as changed and be
    * rewritten on the next save. The feet are new writing, so nothing moves.
    */
+  const compound = isCompound(ts);
+  // Half-bar rests belong to a bar of four (or more, evenly) simple beats. 3/4 has no
+  // half bar and a compound half bar is two dotted quarter rests (rule 2.3d).
+  const halves = halfRests && !compound && beatGroups(ts).length >= 4 && beatGroups(ts).length % 2 === 0;
   const rests = (at: Frac, to: Frac) => {
     const mid = length.div(F(2, 1));
-    if (halfRests && ((at.eq(Frac.zero) && to.eq(mid)) || (at.eq(mid) && to.eq(length)))) {
+    if (halves && ((at.eq(Frac.zero) && to.eq(mid)) || (at.eq(mid) && to.eq(length)))) {
       const w = exactWritten(to.sub(at));
       if (w) { events.push({ ...written(w), rest: true }); return; }
     }
     let pos = at;
     while (pos.lt(to)) {
       const room = (limitFrom(ts, pos).lt(to) ? limitFrom(ts, pos) : to).sub(pos);
-      const w = largestWithin(room);
+      const w = largestWithin(room, compound);
       if (!w) return;
       events.push({ ...written(w), rest: true });
       pos = pos.add(w.len);
     }
   };
 
-  // A wholly empty bar is one whole rest, centred, which is how a drummer writes silence.
+  // A wholly empty bar is one rest of the bar's length, which the engraver draws as a
+  // centred whole rest in any meter: how a drummer writes silence (rule 2.5).
   if (!onsets.length) {
-    if (length.eq(F(1, 1))) events.push({ dur: "1/1", rest: true });
+    const whole = exactWritten(length);
+    if (whole) events.push({ ...written(whole), rest: true });
     else rests(Frac.zero, length);
     return events;
   }
@@ -638,8 +675,23 @@ export function emptyBar(rows: RowId[], resolution: Resolution, hat: HatRow, ts:
 export const newGrid = (): Grid => ({ rows: [...EDITOR_ROWS], bars: [emptyBar(EDITOR_ROWS, "1/8", "hihat")], voicing: "one" });
 
 /** Turns one cell on or off. An edited slot goes back to staff order, so a remembered order never outlives the notes it described. */
+/**
+ * A bar that was edited stops claiming to repeat the one before it, and so do
+ * the simile bars after it, which claimed to repeat what was just changed. Their
+ * stored content is complete, as the format requires, so they simply show it.
+ * The editor never writes simile (the notation expert's rule 3.5).
+ */
+function revealed(grid: Grid, index: number): Grid {
+  const bars = grid.bars.map((bar, i) => {
+    if (i < index || !bar.extra?.simile) return bar;
+    if (i > index && !grid.bars.slice(index + 1, i).every((b) => b.extra?.simile)) return bar;
+    return withExtra(bar, { simile: undefined });
+  });
+  return bars.some((bar, i) => bar !== grid.bars[i]) ? { ...grid, bars } : grid;
+}
+
 export function toggleCell(grid: Grid, index: number, row: RowId, slot: number): Grid {
-  return mapBar(grid, index, (bar) => {
+  return mapBar(revealed(grid, index), index, (bar) => {
     const cells = cloneCells(bar.cells);
     const cell = cells[row]?.[slot];
     if (!cell) return bar;
@@ -652,7 +704,7 @@ export function toggleCell(grid: Grid, index: number, row: RowId, slot: number):
 
 /** Adds or removes one mark on a cell. Marks that cannot sit together (accent and ghost, open and closed) give way. */
 export function setCellArt(grid: Grid, index: number, row: RowId, slot: number, art: Articulation, on: boolean): Grid {
-  return mapBar(grid, index, (bar) => {
+  return mapBar(revealed(grid, index), index, (bar) => {
     const cells = cloneCells(bar.cells);
     const cell = cells[row]?.[slot];
     if (!cell || !cell.on) return bar;
@@ -671,7 +723,7 @@ export function setCellArt(grid: Grid, index: number, row: RowId, slot: number, 
  * a teacher means when they tap it again.
  */
 export function setCellSticking(grid: Grid, index: number, row: RowId, slot: number, sticking: Sticking): Grid {
-  return mapBar(grid, index, (bar) => {
+  return mapBar(revealed(grid, index), index, (bar) => {
     const cells = cloneCells(bar.cells);
     const cell = cells[row]?.[slot];
     if (!cell || !cell.on) return bar;
@@ -690,8 +742,8 @@ export function setBarLabel(grid: Grid, index: number, label: string): Grid {
 
 /** Switches one bar between eighths and sixteenths. Narrowing keeps what still lands on an eighth. */
 export function setBarResolution(grid: Grid, index: number, resolution: Resolution): Grid {
-  return mapBar(grid, index, (bar) => {
-    if (bar.resolution === resolution) return bar;
+  if (grid.bars[index]?.resolution === resolution) return grid;
+  return mapBar(revealed(grid, index), index, (bar) => {
     const widen = resolution === "1/16";
     const cells: Record<RowId, GridCell[]> = {};
     for (const [row, slots] of Object.entries(bar.cells)) {
@@ -713,10 +765,10 @@ export function setBarResolution(grid: Grid, index: number, resolution: Resoluti
 }
 
 /** Adds a bar after the one named, filled like a new chart's bar. */
-export function addBar(grid: Grid, after: number): Grid {
+export function addBar(grid: Grid, after: number, ts: TimeSignature = { num: 4, den: 4 }): Grid {
   const at = Math.min(Math.max(after, -1), grid.bars.length - 1);
   const like = grid.bars[at] ?? grid.bars[grid.bars.length - 1];
-  const bar = emptyBar(grid.rows, like?.resolution ?? "1/8", hatRow(grid));
+  const bar = emptyBar(grid.rows, like?.resolution ?? "1/8", hatRow(grid), ts);
   const bars = [...grid.bars];
   bars.splice(at + 1, 0, bar);
   return { ...grid, bars };
@@ -725,7 +777,158 @@ export function addBar(grid: Grid, after: number): Grid {
 /** Removes a bar. The last bar stays: a chart with no bars is not a chart. */
 export function deleteBar(grid: Grid, index: number): Grid {
   if (grid.bars.length <= 1) return grid;
-  return { ...grid, bars: grid.bars.filter((_, i) => i !== index) };
+  const gone = grid.bars[index]!;
+  // The simile bars after the deleted one claimed to repeat it; they show what they hold.
+  const shown = revealed(grid, index).bars;
+  const bars = shown.filter((_, i) => i !== index);
+  // The notation expert's rule 3.4: a start moves to the next bar of its passage, an end
+  // moves back to the previous bar of its passage, a one-bar passage goes with the bar.
+  // The result always passes rule 6; the validator never gets an orphan to catch.
+  const start = gone.extra?.repeatStart, end = gone.extra?.repeatEnd;
+  // The next bar takes the start even when it is the passage's end: a one-bar passage carries both marks.
+  if (start && !end && index < bars.length) bars[index] = withExtra(bars[index]!, { repeatStart: true });
+  if (end && !start && index > 0 && !bars[index - 1]!.extra?.repeatEnd) bars[index - 1] = withExtra(bars[index - 1]!, { repeatEnd: end });
+  return { ...grid, bars };
+}
+
+// ---- Repeats -------------------------------------------------------------
+
+/** The most times a repeated passage plays, on the drum-coach's ruling; the format's floor is 2. */
+export const REPEAT_MIN = 2;
+export const REPEAT_MAX = 8;
+
+/** A bar with some of its extra fields set, or dropped where the value is undefined; an empty extra is no extra. */
+function withExtra(bar: GridBar, changes: Partial<BarExtra>): GridBar {
+  const extra: Record<string, unknown> = { ...(bar.extra ?? {}) };
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === undefined) delete extra[key];
+    else extra[key] = value;
+  }
+  const { extra: _dropped, ...rest } = bar;
+  return Object.keys(extra).length ? { ...rest, extra: extra as BarExtra } : rest;
+}
+
+/**
+ * The two repeat marks a teacher writes (M3-5, the drum-coach's ruling): "repeat
+ * from here" on one bar and "repeat to here, played N times" on a later one. The
+ * format's `repeatEnd` is the total count and 2 prints as dots alone, which is
+ * what a teacher inks around a two-bar beat; a number appears above 2. Endings
+ * are not offered: "three times then the fill" is written out as four bars.
+ */
+/** A repeated passage: where it starts, where it ends (null while the teacher has only placed the start), and the count. */
+export interface Passage { start: number; end: number | null; count: number }
+
+/** The passages of a grid by one scan: a start opens, an end closes. They never nest or overlap (rule 3.3). */
+export function passages(grid: Grid): Passage[] {
+  const out: Passage[] = [];
+  let open: Passage | null = null;
+  grid.bars.forEach((bar, i) => {
+    if (bar.extra?.repeatStart) { open = { start: i, end: null, count: REPEAT_MIN }; out.push(open); }
+    if (bar.extra?.repeatEnd) {
+      if (open) { open.end = i; open.count = bar.extra.repeatEnd; open = null; }
+      else out.push({ start: 0, end: i, count: bar.extra.repeatEnd });
+    }
+  });
+  return out;
+}
+
+/** Whether a bar may take each sign: never strictly inside another passage, so passages never nest. */
+export function repeatAllowed(grid: Grid, index: number): { start: boolean; end: boolean } {
+  const bar = grid.bars[index];
+  const all = passages(grid);
+  const closed = all.filter((p): p is Passage & { end: number } => p.end !== null);
+  // A start the teacher has placed and not yet closed claims every bar after it for its
+  // end, so no second start may follow it and no end may sit before it.
+  const open = all.find((p) => p.end === null);
+  return {
+    start: !!bar?.extra?.repeatStart || (!closed.some((p) => p.start < index && index <= p.end) && !(open && index > open.start)),
+    end: !!bar?.extra?.repeatEnd || (!closed.some((p) => p.start <= index && index < p.end) && !(open && index < open.start)),
+  };
+}
+
+/** The passage a bar belongs to, by its start or its end. */
+const passageAt = (grid: Grid, index: number): Passage | undefined => passages(grid).find((p) => p.start === index || p.end === index);
+
+/**
+ * "Repeat from here". Off takes the passage's end with it: the two signs are one
+ * object in the editor even though the format stores two flags (rule 3.3).
+ */
+export function setRepeatStart(grid: Grid, index: number, on: boolean): Grid {
+  if (!on) {
+    const passage = passageAt(grid, index);
+    let next = mapBar(grid, index, (bar) => withExtra(bar, { repeatStart: undefined }));
+    if (passage?.start === index && passage.end !== null) next = mapBar(next, passage.end, (bar) => withExtra(bar, { repeatEnd: undefined }));
+    return next;
+  }
+  if (!repeatAllowed(grid, index).start) return grid;
+  return mapBar(grid, index, (bar) => withExtra(bar, { repeatStart: true }));
+}
+
+/**
+ * "Repeat to here", `count` times, or off with null, which takes the start with
+ * it. A passage needs a start: when no start stands open before this bar, the
+ * start is written on the bar after the previous passage, or on bar 1, so what
+ * is stored always says where the repeat begins (rule 6) and the teacher sees it.
+ */
+export function setRepeatEnd(grid: Grid, index: number, count: number | null): Grid {
+  if (count === null) {
+    const passage = passageAt(grid, index);
+    let next = mapBar(grid, index, (bar) => withExtra(bar, { repeatEnd: undefined }));
+    if (passage?.end === index) next = mapBar(next, passage.start, (bar) => withExtra(bar, { repeatStart: undefined }));
+    return next;
+  }
+  if (!repeatAllowed(grid, index).end) return grid;
+  const times = Math.min(REPEAT_MAX, Math.max(REPEAT_MIN, Math.round(count)));
+  let next = mapBar(grid, index, (bar) => withExtra(bar, { repeatEnd: times }));
+  let from = 0;
+  for (let i = index - 1; i >= 0; i--) if (next.bars[i]!.extra?.repeatEnd) { from = i + 1; break; }
+  const started = next.bars.slice(from, index + 1).some((bar) => bar.extra?.repeatStart);
+  if (!started) next = mapBar(next, from, (bar) => withExtra(bar, { repeatStart: true }));
+  return next;
+}
+
+// ---- Meters --------------------------------------------------------------
+
+/**
+ * The meters the editor writes, in the order the control shows them, on the
+ * drum-coach's ruling: 4/4 for nearly everything, then the slow ballad in six,
+ * the waltz, and the slow blues in twelve. The editor also reads 2/4, which
+ * the notation supports cleanly, but never offers it: a teacher writes 2/4 as
+ * a short bar inside a 4/4 chart, which is a per-bar change this cut does not
+ * make. 5/4 and 7/8 are refused until there is a control for their grouping.
+ */
+export const METER_OPTIONS: TimeSignature[] = [{ num: 4, den: 4 }, { num: 3, den: 4 }, { num: 6, den: 8 }, { num: 12, den: 8 }];
+const ACCEPTED_METERS: TimeSignature[] = [...METER_OPTIONS, { num: 2, den: 4 }];
+
+export const meterLabel = (ts: TimeSignature): string => `${ts.num}/${ts.den}`;
+export const sameMeter = (a: TimeSignature, b: TimeSignature): boolean => a.num === b.num && a.den === b.den;
+
+/**
+ * One meter for the whole chart, never per bar. Every bar is re-slotted at its
+ * own resolution: the leading slots are kept, the rest padded with empty cells,
+ * and the recorded spelling dropped, as a change of resolution does. The tempo
+ * follows the meter (rule 1.5): 6/8 and 12/8 count dotted quarters, keeping the
+ * number, and a simple meter counts plain quarters again.
+ */
+export function setTimeSignature(grid: Grid, meta: GridMeta, ts: TimeSignature): { grid: Grid; meta: GridMeta } {
+  const bars = grid.bars.map((bar) => {
+    const slots = slotCount(ts, bar.resolution);
+    const cells: Record<RowId, GridCell[]> = {};
+    for (const [row, had] of Object.entries(bar.cells)) cells[row] = Array.from({ length: slots }, (_, i) => (had[i] ? copyCell(had[i]!) : { on: false, art: [] }));
+    const order: Record<number, RowId[]> = {};
+    for (const [slot, rows] of Object.entries(bar.order ?? {})) if (Number(slot) < slots) order[Number(slot)] = rows;
+    const { uniform: _drop, ...rest } = bar;
+    // One meter for the chart: a bar-level meter a chart arrived with would otherwise be written back under the new slot count.
+    return withOrder(withExtra({ ...rest, cells }, { timeSignature: undefined }), order);
+  });
+  // The number is kept between the plain quarter and the dotted quarter, which is what a
+  // teacher means by "the same tempo"; any other unit is converted so the speed survives.
+  const mark = tempoMarkOf(meta.tempo);
+  const plainUnit = mark.unit === "1/4" && mark.dots <= 1;
+  const { unit: _u, dots: _d, ...plain } = meta.tempo ?? { bpm: mark.bpm };
+  const bpm = plainUnit ? plain.bpm : Math.max(1, Math.round(quarterBpm(mark) / (isCompound(ts) ? 1.5 : 1)));
+  const tempo = isCompound(ts) ? { ...plain, bpm, unit: "1/4" as const, dots: 1 } : { ...plain, bpm };
+  return { grid: { ...grid, bars }, meta: { ...meta, timeSignature: { num: ts.num, den: ts.den }, tempo } };
 }
 
 /** Swaps the hi-hat row for the ride and back, across every bar: a beginner plays hats or ride, never both. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { Chart } from "@barline/chart-schema";
 import {
-  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, countMyCharts, createMyChart, deleteMyChart, isAutoTitle, untitledName,
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
   listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
@@ -195,6 +196,62 @@ describe("createMyChart and clearMyCharts", () => {
     expect(seen.map((c) => c.kind === "chart_doc" && `${c.id}:${c.source}`).sort()).toEqual([`${ID}:remote`, `${OTHER}:remote`]);
     expect(MY_CHARTS_KEY in storage.data).toBe(false);
     expect(listMyCharts(storage)).toEqual([]);
+  });
+});
+
+describe("a catalogue chart as the start of a copy", () => {
+  const source = (): Chart => ({
+    schemaVersion: "1.0", id: "01J9YCATALOGUE0000000000X", title: "Money beat", subtitle: "The beat", author: "Barline",
+    tempo: { bpm: 80 }, timeSignature: { num: 4, den: 4 },
+    tags: { difficulty: 1, kind: "groove" }, rights: { source: "original", status: "private", author: "Barline", notes: "Reviewed." },
+    playback: { countInBars: 1 }, notes: "Rated 1 because bar 1 is the whole chart.",
+    bars: [
+      { section: "Groove", repeatStart: true, voices: [{ stem: "up", events: [{ dur: "1/2", notes: [{ drum: "hihat" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] },
+      { simile: true, text: "again", repeatEnd: 4, voices: [{ stem: "up", events: [{ dur: "1/1", notes: [{ drum: "kick" }] }] }] },
+    ],
+  } as Chart);
+
+  it("keeps the title, the tempo, the meter and every bar as written, and drops what was true of the original", () => {
+    const copy = copyChartDocument(source(), ID);
+    expect(copy.id).toBe(ID);
+    expect(copy.title).toBe("Money beat");
+    expect(copy.tempo).toEqual({ bpm: 80 });
+    expect(copy.bars).toEqual(source().bars);
+    expect(copy.playback).toEqual({ countInBars: 1 });
+    expect(copy.rights).toEqual({ source: "original", status: "private" });
+    for (const key of ["notes", "tags", "subtitle", "author"]) expect(key in copy, key).toBe(false);
+    expect(Object.keys(copy).indexOf("rights")).toBeLessThan(Object.keys(copy).indexOf("bars"));
+    expect(validateChart(copy)).toEqual([]);
+  });
+
+  it("is a separate document: editing the copy leaves the catalogue chart alone", () => {
+    const original = source();
+    const copy = copyChartDocument(original, ID);
+    copy.bars[0]!.section = "Changed";
+    expect(original.bars[0]!.section).toBe("Groove");
+  });
+
+  it("saves the copy as the drummer's own and flags it once for the editor", () => {
+    const storage = fakeStorage();
+    const { result, record } = copyMyChart(storage, source(), at(5_000), () => ID);
+    expect(result).toBe("saved");
+    expect(record).toMatchObject({ id: ID, title: "Money beat", rightsSource: "original", updatedAt: 5_000, deletedAt: null });
+    expect(takeCopied(ID)).toBe(true);
+    expect(takeCopied(ID)).toBe(false);
+  });
+
+  it("returns null and flags nothing when the device is full", () => {
+    const storage = fakeStorage();
+    for (let i = 0; i < MY_CHARTS_CAP; i++) createMyChart(storage, at(1_000), () => `id-${i}`);
+    expect(copyMyChart(storage, source(), at(5_000), () => ID)).toEqual({ result: "full", record: null });
+    expect(takeCopied(ID)).toBe(false);
+  });
+
+  it("a copy of an imported chart stays imported, so it can never be published as the drummer's own", () => {
+    const imported = { ...source(), rights: { source: "imported" as const, status: "private" as const } };
+    expect(copyChartDocument(imported, ID).rights).toEqual({ source: "imported", status: "private" });
+    const storage = fakeStorage();
+    expect(copyMyChart(storage, imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
   });
 });
 

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
+import { tempoMarkOf } from "barline-engrave";
 import { ChartView, type FrameSink } from "../chart/ChartView";
-import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart } from "../myCharts";
+import { tempoGlyph } from "../charts";
+import { MY_CHARTS_CAP, deleteMyChart, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { relativeTime } from "../screens/syncLine";
 import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
@@ -23,6 +25,12 @@ import {
   rowLabel,
   setBarLabel,
   setBarResolution,
+  setRepeatEnd,
+  setRepeatStart,
+  setTimeSignature,
+  METER_OPTIONS,
+  meterLabel,
+  sameMeter,
   STICKING,
   setCellArt,
   setVoicing,
@@ -58,6 +66,26 @@ import { canRedo, canUndo, push, redo, startHistory, undo, type History } from "
 
 /** The document the editor holds: the grid, and everything about the chart that is not its bars. */
 interface Doc { grid: Grid; meta: GridMeta }
+
+/**
+ * The teacher's line for the whole chart, which the format carries as
+ * `chart.notes` and the chart screen shows under the notation as "How to
+ * practice this", the same heading the catalogue's paragraphs get (M3-14). The
+ * drum-coach's ruling: a whole-sheet line is on nearly every sheet a teacher
+ * hands out and is read once at setup, so it is one field under the grid; a
+ * direction over one bar is what the bar's Label already writes, so it gets no
+ * control of its own. An empty line is no line: the key is dropped, so a chart
+ * with nothing written gets no card, exactly as one written before this field.
+ */
+const NOTES_PLACEHOLDER = "Count out loud. Five minutes a day, hi-hat first, then add the kick.";
+/** The most characters the field takes: a line read once at setup, two lines growing to three on a phone. A cap on writing, not on reading: a catalogue paragraph arrives by link untouched. */
+export const CHART_NOTES_MAX = 200;
+
+function withNotes(meta: GridMeta, notes: string): GridMeta {
+  if (notes) return { ...meta, notes };
+  const { notes: _dropped, ...rest } = meta;
+  return rest;
+}
 
 /** Which cell's marks menu is open. */
 interface OpenCell { bar: number; row: RowId; slot: number }
@@ -114,7 +142,17 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const [problem, setProblem] = useState<string | null>(null);
   /** Set once the chart has been asked to be named, so a second Save press never asks again. */
   const asked = useRef(false);
-  const [asking, setAsking] = useState(false);
+  /**
+   * A chart that was just copied from the catalogue opens asking for a name, the
+   * way a first save does, with the title selected so one tap replaces it: the
+   * coach's ruling is that the copy keeps the original's title rather than
+   * "Copy of", and the teacher renames it to what changed. Taken once, so a
+   * reload opens the chart as an ordinary saved one.
+   */
+  const [copied] = useState(() => takeCopied(id));
+  const [asking, setAsking] = useState(copied);
+  const titleField = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (copied) { titleField.current?.focus(); titleField.current?.select(); } }, [copied]);
   /** Spoken on a save press only, never as the clock ticks, so a screen reader hears the save and not the minutes passing. */
   const [announced, setAnnounced] = useState<string | null>(null);
   const frameSink: FrameSink = useRef(null);
@@ -194,6 +232,13 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   };
 
   const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
+  const ts = doc.meta.timeSignature ?? { num: 4, den: 4 };
+  const onMeter = (label: string) => {
+    const pick = METER_OPTIONS.find((m) => meterLabel(m) === label);
+    if (!pick || sameMeter(pick, ts)) return;
+    setOpen(null);
+    apply(setTimeSignature(doc.grid, doc.meta, pick));
+  };
   /**
    * Offered, never thrown. The single voice starts telling a lie the moment a
    * foot plays where no hand does, because the beam says a hand played it. What
@@ -203,7 +248,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const offerTwoVoices = useMemo(() => wantsTwoVoices(doc.grid), [doc.grid]);
 
   /** What the header says about this device: a state that stays, rather than a word that fades. */
-  const savedLine = asking ? "Saved. Now give it a name." : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
+  const savedLine = asking ? (copied && !asked.current ? "Copied to My charts. Now give it a name." : "Saved. Now give it a name.") : dirty ? "Changes not saved" : stored ? `Saved ${relativeTime(stored.updatedAt, Date.now())}` : "Not saved yet";
 
   /** Soft delete, as the row did: the chart leaves every list and the deletion travels to the account. */
   const remove = () => {
@@ -224,6 +269,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
       <header className="editor__head">
         <input
+          ref={titleField}
           className="editor__title"
           type="text"
           value={isAutoTitle(doc.meta.title) ? "" : doc.meta.title}
@@ -241,9 +287,14 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         <div className="editor__row">
           <div className="editor__tempo" role="group" aria-label="Tempo">
             <button type="button" className="editor__step" aria-label="Slower by 5 bpm" onClick={() => stepTempo(-TEMPO_STEP)}>-</button>
-            <span className="editor__bpm" aria-live="polite">{"♩"} {doc.meta.tempo?.bpm ?? 80}</span>
+            <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
             <button type="button" className="editor__step" aria-label="Faster by 5 bpm" onClick={() => stepTempo(TEMPO_STEP)}>+</button>
           </div>
+          <select className="editor__meter" aria-label="Time signature" value={meterLabel(ts)} onChange={(e) => onMeter(e.target.value)}>
+            {/* A meter the editor reads but does not offer (2/4) shows as itself rather than as the first option. */}
+            {!METER_OPTIONS.some((m) => sameMeter(m, ts)) && <option value={meterLabel(ts)} disabled>{meterLabel(ts)}</option>}
+            {METER_OPTIONS.map((m) => <option key={meterLabel(m)} value={meterLabel(m)}>{meterLabel(m)}</option>)}
+          </select>
           <button type="button" className={"btn editor__counts" + (counts ? " is-on" : "")} aria-pressed={counts} onClick={() => setCounts((c) => !c)}>
             Counts {counts ? "on" : "off"}
           </button>
@@ -277,6 +328,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
       <GridPad
         grid={doc.grid}
+        ts={ts}
         open={open}
         canAddBar={barCount < MAX_BARS}
         onSwapHatRow={() => { setOpen(null); onGrid(swapHatRow(doc.grid)); }}
@@ -284,14 +336,30 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         onLongPress={onLongPress}
         onLabel={(bar, label) => onGrid(setBarLabel(doc.grid, bar, label), `label:${bar}`)}
         onResolution={(bar, res: Resolution) => { setOpen(null); onGrid(setBarResolution(doc.grid, bar, res)); }}
-        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after)); }}
+        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after, ts)); }}
         onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); }}
+        onRepeatStart={(bar, on) => { setOpen(null); onGrid(setRepeatStart(doc.grid, bar, on)); }}
+        onRepeatEnd={(bar, count) => { setOpen(null); onGrid(setRepeatEnd(doc.grid, bar, count)); }}
       />
+
+      <section className="editor__notes">
+        <label htmlFor="editor-notes" className="editor__notes-title">How to practice this</label>
+        <textarea
+          id="editor-notes"
+          className="editor__notes-field"
+          value={doc.meta.notes ?? ""}
+          rows={(doc.meta.notes ?? "").length > 100 || (doc.meta.notes ?? "").includes("\n") ? 3 : 2}
+          maxLength={CHART_NOTES_MAX}
+          placeholder={NOTES_PLACEHOLDER}
+          onChange={(e) => onMeta(withNotes(doc.meta, e.target.value), "notes")}
+          onBlur={(e) => { const t = e.target.value.trim(); if (t !== e.target.value) onMeta(withNotes(doc.meta, t), "notes"); }}
+        />
+      </section>
 
       {open && cell && (
         <MarkMenu
           row={open.row}
-          where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(doc.grid.bars[open.bar]!.resolution, open.slot)}`}
+          where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(ts, doc.grid.bars[open.bar]!.resolution, open.slot)}`}
           art={cell.art}
           onSet={(mark, on) => onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on))}
           sticking={cell.sticking}

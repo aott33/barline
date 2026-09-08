@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
-import { createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
+import { copyMyChart, createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
 import { EditorScreen } from "./EditorScreen";
 
@@ -206,6 +206,90 @@ describe("the rest of the screen", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Label for bar 1" }), { target: { value: "Beat 1" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(stored()!.chart.bars[0]!.section).toBe("Beat 1");
+  });
+
+  it("writes the teacher's line into the chart's notes, under the heading the chart screen uses", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const field = screen.getByRole("textbox", { name: "How to practice this" }) as HTMLTextAreaElement;
+    expect(field.maxLength).toBe(200);
+    fireEvent.change(field, { target: { value: "Five minutes a day at 70, count out loud." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stored()!.chart.notes).toBe("Five minutes a day at 70, count out loud.");
+    expect(validateChart(stored()!.chart)).toEqual([]);
+  });
+
+  it("a line of only spaces is no line: the chart has no notes key, not an empty one", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const field = screen.getByRole("textbox", { name: "How to practice this" });
+    fireEvent.change(field, { target: { value: "count out loud" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(stored()!.chart.notes).toBe("count out loud");
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.blur(field);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect("notes" in stored()!.chart).toBe(false);
+  });
+
+  it("opens a chart that already has a line with the line in the field", () => {
+    const chart: Chart = { ...own(), notes: "Hi-hat first." };
+    saveMyChart(localStorage, { id: ID, title: chart.title, chart, rightsSource: "original" }, () => 1000);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect((screen.getByRole("textbox", { name: "How to practice this" }) as HTMLTextAreaElement).value).toBe("Hi-hat first.");
+  });
+
+  it("opens a chart just copied from the catalogue asking for a name, with the title selected, and only once", () => {
+    const source = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    const record = copyMyChart(localStorage, source, () => 1000, () => ID).record!;
+    render(<EditorScreen chart={record.chart} mine />);
+    expect(screen.getByText("Copied to My charts. Now give it a name.")).toBeTruthy();
+    const field = screen.getByRole("textbox", { name: "Chart title" }) as HTMLInputElement;
+    expect(field.value).toBe(source.title);
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionEnd! - field.selectionStart!).toBe(source.title.length);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+    // Typing a name answers the nudge, and the second visit is an ordinary saved chart.
+    fireEvent.change(field, { target: { value: "Money beat, my version" } });
+    expect(screen.queryByText(/Now give it a name/)).toBeNull();
+    cleanup();
+    render(<EditorScreen chart={readMyChart(localStorage, ID)!.chart} mine />);
+    expect(screen.queryByText(/Now give it a name/)).toBeNull();
+  });
+
+  it("writes a repeat around two bars from one tap, and the count from a stepper", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
+    expect((screen.getByRole("button", { name: "Repeat from bar 1" }) as HTMLButtonElement).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Play 2 times")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play bar 2 more times" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const chart = stored()!.chart;
+    expect(chart.bars[0]!.repeatStart).toBe(true);
+    expect(chart.bars[1]!.repeatEnd).toBe(4);
+    expect(validateChart(chart)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Repeat to bar 2" }));
+    expect(screen.queryByText(/Play \d times/)).toBeNull();
+  });
+
+  it("switches the whole chart to 6/8: six cells counted 1 to 6, a dotted quarter tempo, and a chart that validates", () => {
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 1, count/ })).toHaveLength(6);
+    expect(cell("Hi-hat", "count 6")).toBeTruthy();
+    expect(screen.getByText(/♩\. 80/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 2, count/ })).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const chart = stored()!.chart;
+    expect(chart.timeSignature).toEqual({ num: 6, den: 8 });
+    expect(chart.tempo).toEqual({ bpm: 80, unit: "1/4", dots: 1 });
+    expect(chart.bars).toHaveLength(2);
+    expect(validateChart(chart)).toEqual([]);
   });
 
   it("renames the chart from the title, with no dialogue", () => {

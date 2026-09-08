@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
-import { newChartDocument } from "../myCharts";
+import { listMyCharts, newChartDocument, takeCopied } from "../myCharts";
 import { applyRemoteFavourite, isFavourite } from "../settings";
 import { ChartScreen } from "./ChartScreen";
 
@@ -86,6 +86,49 @@ describe("ChartScreen favourite", () => {
  * the one-liner goes under the title, where a subtitle belongs. A chart written
  * in the editor has neither field, and gets neither block.
  */
+/**
+ * The way from a catalogue beat to a teacher's own variation (M3-5). A chart
+ * the editor can hold offers a copy and opens it; one it cannot shows the
+ * editor's refusal line where the button would be, so no useless copy is made.
+ */
+describe("ChartScreen copying", () => {
+  const editable = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+  const outside = CHARTS.find((c) => c.title.startsWith("Sextuplet fill"))!;
+
+  it("offers Edit a copy on a catalogue chart the editor can hold, and never on your own chart", () => {
+    render(<ChartScreen chart={editable} />);
+    expect(screen.getByRole("button", { name: "Edit a copy" })).toBeTruthy();
+    expect(screen.queryByText(/cannot edit yet/)).toBeNull();
+    cleanup();
+    render(<ChartScreen chart={newChartDocument("n2", "Mine")} mine />);
+    expect(screen.queryByRole("button", { name: "Edit a copy" })).toBeNull();
+    expect(screen.getByText("Edit this chart")).toBeTruthy();
+  });
+
+  it("copies the chart into My charts under its own title and opens the editor on it", () => {
+    render(<ChartScreen chart={editable} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit a copy" }));
+    const mine = listMyCharts(localStorage);
+    expect(mine).toHaveLength(1);
+    const copy = mine[0]!;
+    expect(copy.title).toBe(editable.title);
+    expect(copy.id).not.toBe(editable.id);
+    expect(copy.chart.bars).toEqual(editable.bars);
+    expect(copy.chart.notes).toBeUndefined();
+    expect(copy.chart.tags).toBeUndefined();
+    expect(copy.rightsSource).toBe("original");
+    expect(location.hash).toBe(`#/chart/${copy.id}/edit`);
+    expect(takeCopied(copy.id)).toBe(true);
+  });
+
+  it("shows the editor's refusal line instead of the button for a chart outside the editor", () => {
+    render(<ChartScreen chart={outside} />);
+    expect(screen.queryByRole("button", { name: "Edit a copy" })).toBeNull();
+    expect(screen.getByText("Edit a copy is not available: it has triplets or another tuplet.")).toBeTruthy();
+    expect(listMyCharts(localStorage)).toHaveLength(0);
+  });
+});
+
 describe("ChartScreen teaching", () => {
   const withNotes = CHARTS.find((c) => c.notes && c.subtitle)!;
 
@@ -98,15 +141,23 @@ describe("ChartScreen teaching", () => {
     expect(notes.textContent!.length).toBeGreaterThan(100);
   });
 
+  it("shows a teacher's line on one of the drummer's own charts under the same heading", () => {
+    render(<ChartScreen chart={{ ...newChartDocument("n1", "Lesson beat"), notes: "Five minutes a day at 70." }} mine />);
+    const notes = document.querySelector<HTMLElement>(".chart-notes")!;
+    expect(within(notes).getByRole("heading", { name: "How to practice this", level: 2 })).toBeTruthy();
+    expect(notes.querySelector(".chart-notes__body")!.textContent).toBe("Five minutes a day at 70.");
+  });
+
   it("keeps the notes after the chart and before the dock, so nothing is pushed off the top of a phone", () => {
     render(<ChartScreen chart={withNotes} />);
     const screenEl = document.querySelector<HTMLElement>(".chart-screen")!;
     const order = Array.from(screenEl.children).map((el) => el.className.split(" ")[0]);
     expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-surface") + 1);
     expect(order.indexOf("chart-notes")).toBeLessThan(order.indexOf("dock"));
-    // Nothing new sits between the title and the staff except the subtitle line.
+    // Nothing new sits between the title and the staff except the subtitle line and the button
+    // row a drummer's own chart already has, which a catalogue chart the editor can hold now shares (Edit a copy).
     const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
-    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__hint"]);
+    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta", "title-block__own", "title-block__hint"]);
   });
 
   it("shows the subtitle as the title's second line, not inside the notes", () => {

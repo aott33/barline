@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { chartMeta } from "../charts";
+import { copyMyChart } from "../myCharts";
+import { gridFromChart } from "../editor/grid";
+import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
 import { LIBRARY_HREF, editHref, practiceHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
@@ -39,6 +42,21 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const [sheet, setSheet] = useState<Sheet>("none");
   const lastLoop = useRef<LoopRange | null>(settings.loop);
   const [sent, setSent] = useState<string | null>(null);
+  /**
+   * A catalogue chart the editor can hold is offered as the start of a copy
+   * (M3-5); one it cannot shows the editor's own refusal line in the button's
+   * place, so a teacher learns why before tapping and no useless copy is made.
+   * Read once per chart: the check walks every bar.
+   */
+  const editable = useMemo(() => (mine ? null : gridFromChart(chart)), [chart, mine]);
+  const editCopy = () => {
+    const { result, record } = copyMyChart(safeStorage(), chart);
+    if (!record) {
+      setSent(result === "full" ? MY_CHARTS_FULL : result === "no_room" ? "This device is out of room, so the copy could not be kept." : MY_CHARTS_NO_STORAGE);
+      return;
+    }
+    location.hash = editHref(record.id).slice(1);
+  };
 
   /**
    * The chart, the tempo and the loop as one link (M3-6, M3-16). The whole chart
@@ -215,6 +233,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
               <button type="button" className="btn title-block__share" onClick={() => void share()}>Send this chart</button>
             </span>
           )}
+          {editable?.ok && (
+            <span className="title-block__own">
+              <button type="button" className="btn title-block__edit" onClick={editCopy}>Edit a copy</button>
+            </span>
+          )}
+          {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
           <p className="title-block__hint" aria-live="polite">{status}</p>
           {sent && <p className="title-block__sent" role="status">{sent}</p>}
         </div>

@@ -809,6 +809,7 @@ input { font: inherit; color: inherit; }
 
 /* Floating pill toolbar: bottom-left over the chart on phone, top row on desktop. */
 .title-block__edit { margin-top: 4px; }
+.title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
 .toolbar {
   position: fixed;
@@ -1292,6 +1293,22 @@ input { font: inherit; color: inherit; }
   letter-spacing: -0.01em;
 }
 .editor__title:hover { border-bottom-color: var(--hairline); }
+.editor__meter { min-height: var(--target); padding: 0 10px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 14px; }
+.editor__notes { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 4px; }
+.editor__notes-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.editor__notes-field {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.45 inherit;
+  font-family: inherit;
+  resize: none;
+}
+.editor__notes-field:focus { outline: none; border-color: var(--accent); }
+.editor__notes-field::placeholder { color: var(--text-faint); }
 .editor__title:focus { outline: none; border-bottom-color: var(--accent); }
 .editor__title::placeholder { color: var(--text-faint); }
 .editor__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1349,6 +1366,12 @@ input { font: inherit; color: inherit; }
 .pad__res-btn.is-on { background: var(--surface-raised); color: var(--text); }
 .pad__barbtn { min-height: var(--target); padding: 0 8px; font-size: 12px; color: var(--text-muted); }
 .pad__barbtn:hover:not(:disabled) { color: var(--danger-text); }
+.pad__repeats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 6px; border-bottom: 1px solid var(--hairline); }
+.pad__repeat { min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--toggle-off); font-size: 12px; color: var(--text-muted); }
+.pad__repeat.is-on { background: var(--surface-raised); color: var(--text); }
+.pad__times { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text); }
+.pad__step { min-width: 32px; min-height: 32px; border-radius: 8px; background: var(--toggle-off); color: var(--text); }
+.pad__step:disabled { opacity: 0.4; }
 
 .pad__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .pad__rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; width: max-content; min-width: 100%; }

@@ -26,6 +26,10 @@ describe("validatePrivateChartRecord", () => {
   });
 
   it("rejects the wrong shape field by field", () => {
+    // The shape the security review measured: a link of a few thousand rest-only bars hung the receiving tab for a minute.
+    const bar = record().chart.bars[0]!;
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, bars: Array.from({ length: 201 }, () => bar) } }))).toBeNull();
+    expect(validatePrivateChartRecord(record({ chart: { ...record().chart, bars: Array.from({ length: 200 }, () => bar) } }))).not.toBeNull();
     expect(validatePrivateChartRecord(null)).toBeNull();
     expect(validatePrivateChartRecord("x")).toBeNull();
     expect(validatePrivateChartRecord(record({ id: "" }))).toBeNull();

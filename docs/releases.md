@@ -71,8 +71,8 @@ transport wrapping round, not the drummer playing.
 **Write a beat**
 - M3-13 Ask for a chart title once, on the first save
 - M3-10 What Save does in the editor
-- M3-14 A teacher's line of instruction on a chart
-- M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (opening your own chart already works and left the title on 7 September)
+- M3-14 A teacher's line of instruction on a chart (shipped 8 September)
+- M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (shipped 8 September; opening your own chart already worked and left the title on 7 September)
 - M3-17 The beginner marks and sticking in the editor (re-scoped on measurement 7 September; triplets split out as M3-59, two voices as M3-60)
 - M3-60 Two voices in the editor: hands on up stems, feet on their own (shipped 7 September, the largest single unlock in the catalogue)
 
@@ -83,17 +83,17 @@ transport wrapping round, not the drummer playing.
 - M3-21 My charts says where a chart lives
 
 **Charts to play**
-- M3-23 The money beat, level 1, on its own
-- M3-24 An eight-bar phrase with a fill in bars 4 and 8
-- M3-25 The teacher's lesson sheet is a groove, not an exercise
-- M3-26 Catalogue batch 4: depth at level 1, especially fills
+- M3-23 The money beat, level 1, on its own (shipped 8 September)
+- M3-24 An eight-bar phrase with a fill in bars 4 and 8 (shipped 8 September)
+- M3-25 The teacher's lesson sheet is a groove, not an exercise (shipped 8 September)
+- M3-26 Catalogue batch 4: depth at level 1, especially fills (shipped 8 September; the coach's remaining wish list is M3-63, which is not 1.0)
 
 **Reading it at the kit**
 - M3-18 Beginner charts open the way the reference render looks
 - M3-44 The app opens with no network
 
 **Under the hood**
-- M3-39 Security review, scoped to everything since the last one (GATE)
+- M3-39 Security review, scoped to everything since the last one (GATE, OPEN 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)
 - M3-42 The Supabase tier (GATE)
 - M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
 - M3-28 A write the account will never accept is dropped, not retried forever (GATE)

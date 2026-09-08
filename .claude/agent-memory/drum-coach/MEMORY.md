@@ -18,6 +18,14 @@
 - Rubric stretches downward that I have accepted, all because the surrounding beat is level 1 and only one thing is new: one ghost note in a plain backbeat = 2, accented hi-hat downbeats = 2, plain shuffled hi-hat over money-beat feet at 88 = 2, level-1 content at 160 = 2 (tempo alone can move a chart one level).
 - A rubric stretch upward I did not take: a two-note snare fill on beat 4 over a plain beat is a 1, even though the rubric's typical-content column puts one-beat fills at 2. Nothing about the hands is new.
 - First swing chart: write it at 120, not 132. Feathering four kicks quietly is the first thing to fall apart at speed.
+- The finder's level bands overlap (1-2, 2-3, 3-4, 4-5). A 2 has the widest reach and a 1 reaches only beginners, so a beat whose content is level 1 and whose tempo is under about 100 should be rated 1 and not nudged to 2 to look respectable. Tempo moves a chart up one level at most; it is never used to pad a rating.
+- `kind` is a hard filter in the finder and `difficulty` only a band, so kind outranks difficulty for whether a chart is ever seen. Only tag exercise when the chart genuinely is not a groove. As of 2026-09-08 no chart is kind exercise.
+- Rate at the hardest bar and name that bar in `notes`. A notes paragraph that only gives a level cannot be argued with; one that says "bar 8 is the hardest bar" can.
+- Level 1 fills, calibrated 2026-09-08: a two-note snare fill on 4 is a 1; four snare eighths on 3 and 4 at 80 is still a 1 (twice as long, no faster, the right hand just moves to the snare). Keep the kick on 3 under the first note so the feet do not stop; a level 1 student cannot yet leave out a kick they have played for seven bars.
+- An eight-bar phrase of level 1 content at 80 (money beat, two-note fill in bar 4, half-bar fill in bar 8, crash on 1 of bars 1 and 5) is a 1. Length and counting are not rubric items; the hardest bar is bar 8 and it is level 1 content.
+- Level 2 fills: four sixteenths on the snare on beat 4 at 84 is a 2 (first sixteenths the hands play in a groove chart). A whole bar of eighths around the kit at 84 with no hi-hat and no kick is a 2 (pulse has to come from counting). Both are rated at bar 4.
+- Pad ladder, calibrated 2026-09-08: eight on a hand at 60 is a 1. Eighth-note doubles at 76 (wrist strokes, no bounce) is a 2. Unaccented single paradiddle in eighths at 72 is a 2. Then flam study 2, sixteenth doubles 3, paradiddle plus kick 3, inversions 4.
+- Catalogue spread after the 2026-09-08 batch: 11 at level 1 (counting the teacher's sheet), 17 at 2, 12 at 3, 6 at 4, 1 at 5. Fills are 7: two at 1, three at 2, one each at 3 and 4.
 
 ## Playability and notation judgments
 - Feathered jazz kick: write it as a ghost so it renders in parentheses. A learner reads the parentheses as "play it, barely hear it", which is exactly the instruction.
@@ -25,17 +33,50 @@
 - Accent marks on a backbeat that is already the loudest thing in a loud groove are ink for nothing. Removed them from the metal chart along with the "accents" tag.
 - The count row prints every triplet syllable ("1 trip let") and every sixteenth syllable ("4 e + a") even where nothing plays. For shuffles and for finding the a that is right, so leave it.
 - Sticking marks on just the two notes of a first fill sit cleanly under a single-voice groove chart and do not grow the page. Mark sticking only where it is the new thing.
+- A simile sign repeats the bar before it, crash included. When bar 1 carries a crash on 1, bar 2 is written out in full and bar 3 can be simile. Same for bar 5 and 6 of an eight-bar phrase with a crash at 5.
+- Bar text for fills: "fill on 4", "fill on 3 and 4", "one-bar fill". Say where the fill is; a bare "fill" reads as an abbreviation next to its siblings.
+- A whole-bar fill at level 2 has no kick in it; say so in the notes, because the previous rung told the student to keep the kick going under the fill.
+- At 390 wide the engraver puts one bar per system for any bar with a crash or a fill, so an eight-bar phrase is six systems and a four-bar fill chart puts bar 3's simile sign at the start of system 2 on its own. Section labels on bar 1 and bar 5 ("Bars 1 to 4", "Bars 5 to 8") are the chart-side fix for losing your place; the simile placement is an engraver matter for the notation-expert.
+- Pad charts write every bar out with sticking under every note, even when bar 2 equals bar 1. A simile sign on a rudiment sheet hides the sticking, which is the whole reading.
+- Landscape on a phone is the best reading of a chart the app has; the dock covers the bottom system at 390 tall.
+- Difficulty on a library card is five dots with no number or word. A teacher scanning for level 2 work is counting pips.
 
 ## Finder notes
 - matchesAnswer ANDs every filter inside one answer. "My feet" is (kick doubles | hi-hat foot | four on the floor) AND (RF | LF), so limbs RF alone does not surface a chart: dropping a technique tag really does remove a chart from an answer. Same for "Faster hands", which is kind rudiment AND one of single strokes / double strokes / paradiddle.
 - Genre only ranks, and a chart with no genre matches every genre answer, so pad rudiments always come back.
 - Default sort is difficulty then tempo, so a fast chart sinks to the bottom of its level. That is what keeps 2-punk-eighths-160 at 160 from being the first thing a beginner sees.
-- Coverage after the 2026-09-07 batch: thinnest answers are "Fills and breaks" (2, 2, 2, 1 charts across the four level bands) and "My feet" at 4 to 5 (one chart). Genres metal/punk and latin/reggae have two charts each, both at levels 2 and 3.
+- Coverage after the 2026-09-08 batch: "Fills and breaks" is 5, 4, 2, 1 across the four level bands (was 2, 2, 2, 1). "My feet" at 4 to 5 is still one chart. Genres metal/punk and latin/reggae have two charts each, both at levels 2 and 3.
 
 ## Taxonomy gaps to raise with the product owner
 - No word for a shuffle or triplet feel. Authors reach for "tempo control" as a placeholder; I emptied techniques on 2-shuffle-hihat-backbeat instead. feel=shuffle already carries it, but the focus question cannot ask for it.
-- No "kick placement", even though the teacher's own lesson sheet (teacher-beats.chart.json) is tagged with it. Charts about where the kick sits have no honest feet technique and fall out of "My feet".
+- Ruled 2026-09-08: the teacher's sheet now carries "hand-foot combinations" instead of the invented "kick placement", and that is honest: beats 2 to 6 put the kick on an and (or on every beat) against steady hand eighths, which is coordination. The money beat carries `[]` and should keep it: kick on 1 and 3 only joins a hand note that is already there, nothing to coordinate. The two charts should not agree. Rule: tag hand-foot combinations when the kick lands somewhere other than on 1 and 3 under a steady hand, or when the kick pattern is the lesson.
+- "hand-foot combinations" is in no finder answer, so it is descriptive only. The sheet still does not answer "My feet". Suggest to the product owner: add it to the "My feet" techniques list, or add "kick placement" to the taxonomy and that answer.
+- "tempo control" remains on 1-quarter-note-hats, 1-four-on-the-floor, 1-eighth-note-kick-and-of-2, 1-crash-on-one-two-bar-phrase and 2-three-four-beat as filler. The money beat shipping with `[]` is the precedent; those five should follow in a tag-only cleanup.
 - "Faster hands" lists single strokes, double strokes and paradiddle only, so a flam or drag study is invisible to it. Add flams, drags and buzz roll to that answer.
+
+## Tags: placeholders and vocabulary
+- `techniques` may be empty. Both validators accept `"techniques": []`; 2-shuffle-hihat-backbeat and 1-money-beat ship that way. Never reach for a filler tag.
+- Neither validator checks `tags.techniques` or `tags.genre` against taxonomy.json, so an invented term passes both suites and silently drops the chart out of any finder answer naming it. Check tags against taxonomy.json by hand on every review.
+- One invented term still live: "triplet fill" on example-ghost-groove.chart.json (a non-catalogue fixture).
+- "single strokes" on a groove or fill chart has no finder effect ("Faster hands" ANDs it with kind rudiment); it is descriptive and the fill charts all carry it. "crash placement" belongs on any chart whose point includes landing a crash on 1 after a fill.
+- The schema does not constrain `id` beyond string. Several catalogue ids use L, O or U, which ULID excludes. Not a chart concern; mentioned to the tech lead.
+- Techniques in the taxonomy that no chart uses: drags, rimshot, double kick, hi-hat splash, cymbal choke, metric modulation. Genres with one chart: jazz, metal, punk, reggae, latin, gospel, country, electronic, soul. hip-hop and world have none.
+
+## Catalogue as a teaching sequence
+- After the 2026-09-08 batch the month-one path exists end to end: quarter hats, money beat, kick variations (teacher's sheet, now a groove), four on the floor, half time, one-beat fill, half-bar fill, eight-bar phrase with fills and crashes, and eight on a hand on the pad. Fills step 1, 1, 2, 2, 3, 4 with no jump.
+- Every catalogue groove is still two bars; the eight-bar phrase is the only chart of homework shape. More of that shape (twelve-bar, or an eight with a kick variation) is the next thing missing at level 1 to 2.
+- Still missing from the shelves I named: a level 2 half-time hip-hop beat (hip-hop has no chart), a level 2 straight 6/8 or waltz that is not a shuffle, any double-time feel, and anything at level 5 beyond the gospel etude.
+- Kind counts: 29 groove (with the teacher's sheet), 8 rudiment, 7 fill, 1 etude, 0 exercise. The library's kind chips are derived from the charts present, so the Exercises chip is simply gone.
+
+## App behaviour that changes what I write
+- The chart's `notes` field is shown on the chart screen under the notation, headed "How to practice this" (M3-15, shipped 7 September). The first sentence a student reads is the rating reason, so write it as something a student can use.
+- Counts default off and drum labels default on only above a wide viewport, so a level 1 chart opens on a phone with neither. docs/renders/teacher-beats.png has both.
+- `bar.text` renders as an italic note above the bar and is the only place for a per-bar instruction. The editor cannot write it.
+- The library lists every *.chart.json under fixtures with no filter on rights.status, so the conventions sheet and the ghost-groove example show to students.
+- The editor writes 4/4 only, eighths or sixteenths, one voice or hands up and feet down, with accent, ghost, flam, cross-stick, open and closed hi-hat, sticking, a Label per bar and the "How to practice this" line. No triplets and no meter change; repeats, simile, endings and bar text it cannot write but carries through untouched. M3-5 (meters, repeats, copy a catalogue chart) is ruled below.
+- Play always loops: `setLoop(null)` loops the whole chart, so a chart never plays once and stops. Repeats are expanded first, so a written repeat only changes how long one pass is (and therefore the pass counter and the practice record), never whether playback stops.
+- The count row is derived by `countLabels` in `packages/engrave/src/rhythm.ts`: quarter-beat meters (2/4, 3/4, 4/4) count "1 + 2 +" or "1 e + a"; compound and irregular meters count every eighth, so 6/8 is "1 2 3 4 5 6", 12/8 "1 2 ... 12" and 7/8 "1 2 3 4 5 6 7". That is the first-year spelling and needs no engraver change. Every catalogue chart writes repeatStart on bar 1 and repeatEnd on its last bar: x4 for two-bar grooves, x2 for four- and eight-bar charts, x4 for pad sheets; only the triplet fill uses endings.
+- Practice is recorded only when the transport wraps a pass; a student with the phone on the stand and Play never pressed records nothing.
 
 ## Terms defined
 - shuffle: a beat counted in threes where you play the first and third of each three and leave the middle out.
@@ -44,6 +85,12 @@
 - cross-stick: the stick laid flat across the drum, tip on the head and shoulder on the rim, for a wood-block click instead of a backbeat.
 - inversion (of a rudiment): the same sticking loop started one note later, so the doubles move to a different part of the beat.
 - flam: two sticks landing almost together, one just before the other, from two different stick heights.
+- money beat: the everyday rock beat, hi-hat on every eighth, kick on 1 and 3, snare on 2 and 4.
+- backbeat: the snare on 2 and 4, the beat you clap to.
+- eight on a hand: eight strokes with one hand, then eight with the other, the first stick control exercise.
+- double stroke: two strokes in a row with the same hand, both the same volume.
+- half-bar fill: a fill that takes beats 3 and 4, half the bar, before you land back on 1.
+- pass: one time through the loop from start to end; the app counts a pass only when it reaches the end.
 
 ## Practice history and heat maps (7 September 2026, ruling on M3-50)
 
@@ -66,3 +113,18 @@ minutes, because it survives a missed fortnight intact.
 The adult and child cases differ over who else reads the screen, not over
 fragility: on a child's phone a practice record becomes a document a parent and
 a teacher read.
+
+## A teacher's line on a chart (8 September 2026, ruling on M3-14)
+- A whole-sheet line ("count out loud, five minutes a day") is what I write on nearly every sheet; a direction over a bar is one sheet in four. The student reads the thing next to the notes at the kit; the whole-sheet line is read once at setup. Tempo and loop already travel in the link (M3-16), so the line is for the how, not the numbers.
+- Ruled: editor gains a textarea writing chart.notes, labelled "How to practice this", placeholder "Count out loud. Five minutes a day, hi-hat first, then add the kick.", below the grid, two lines growing to three, maxLength 200. Same heading in editor, chart screen and catalogue; no "From your teacher", the app cannot know who wrote it.
+- Ruled: no per-bar direction control. Label (bar.section, 12pt italic) and bar.text (10pt italic) land in the same header row above the bar and read the same on a stand; a teacher types "fill on 4" into Label. If ever built: "Cue", placeholder "fill on 4", maxLength 24.
+
+## Editor, second cut (8 September 2026, ruling on M3-5)
+- Meters written in year one, most to least: 4/4 (nearly everything), 6/8 (the slow ballad beat, hats on six eighths, kick 1, snare 4), 3/4 (waltz, country), 12/8 (slow blues, month two). 2/4 I write only as a short bar inside a 4/4 chart, never as a chart's meter; 5/4 and 7/8 are year two at the earliest (the catalogue's 7/8 is a level 4). Ruled: the time signature control offers "4/4", "3/4", "6/8", "12/8" in that order, one choice for the whole chart like voicing, no per-bar changes. 3/4 alone is not enough: it is the cheap one (same quarter counting as 4/4) and the rarer one; 6/8 must ship with it. 12/8 rides along on the same compound machinery and is the meter of the catalogue's own blues, which "Edit a copy" would otherwise refuse.
+- 12/8 over 6/8: one bar of 12/8 is one bar of the song, backbeat on groups 2 and 4; the same beat in 6/8 takes two bars with the snare on group 2 of each and reads as a ballad in six. Keep both.
+- Count row per meter: 3/4 "1 + 2 + 3 +" (sixteenths "1 e + a 2 e + a 3 e + a"); 6/8 "1 2 3 4 5 6"; 12/8 "1 2 3 4 5 6 7 8 9 10 11 12". "1 + a 2 + a" is the spelling for a student who already feels the two big beats, and by then the printed counts are off. Grid cell headers use the same words as the count row and draw the group divider after cell 3 in 6/8 (and 3, 6, 9 in 12/8), where the beams break.
+- Compound tempo: 6/8 and 12/8 write `{bpm, unit: "1/4", dots: 1}` and the stepper shows the dotted-quarter glyph, never quarter = N. New 6/8 chart default: hats on all six eighths, like 4/4's eight.
+- Repeats on my own sheets: a two-bar beat gets the dots and no number; "loop it" is spoken. A number goes on only when the length matters (a phrase that has to be eight bars twice before a fill, or a pad sheet). An eight-bar phrase gets dots at bar 1 and bar 8 around the whole phrase. First and second endings are not on a first-year sheet; "three times then the fill" is written out as four bars. Ruled: no endings in the editor; a copied chart's endings pass through untouched.
+- Editor repeat controls, per bar beside Label: "Repeat from here" and "Repeat to here"; setting "to here" with no earlier "from here" puts the start on bar 1 and shows it. Count stepper under "to here": "Play 2 times" up to "Play 8 times", default 2, which prints dots only (the engraver adds xN only above 2). A new chart has no repeat. Repeats are ink plus pass length; no play-once mode.
+- Copying a catalogue chart: button "Edit a copy" in the slot "Edit this chart" uses for own charts, shown only when `gridFromChart` accepts the chart; otherwise the editor's existing refusal line stands in its place. The copy is saved at once (New chart precedent) and opens in the editor with the title selected; status line "Copied to My charts. Now give it a name." Title unchanged (no "Copy of"), notes cleared, tags dropped, bars and everything on them kept, rights original and private. No provenance on the library row: the My charts section and the saved time already say whose it is, and after one tap the origin is not true any more.
+

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { PointerEvent as RPointerEvent } from "react";
 import type { Grid, Resolution, RowId } from "./grid";
-import { hatRow, rowLabel } from "./grid";
+import type { TimeSignature } from "@barline/chart-schema";
+import { beatGroups, isCompound } from "barline-engrave";
+import { REPEAT_MAX, REPEAT_MIN, hatRow, repeatAllowed, rowLabel, slotLength } from "./grid";
 
 /**
  * The pad a teacher taps: one block per bar, rows top to bottom in staff
@@ -16,21 +18,38 @@ import { hatRow, rowLabel } from "./grid";
 export const LONG_PRESS_MS = 400;
 
 /** Where a slot falls in the bar, in words: "beat 2", "beat 2 and", "beat 2 e". */
-export function slotName(resolution: Resolution, slot: number): string {
+export function slotName(ts: TimeSignature, resolution: Resolution, slot: number): string {
+  if (isCompound(ts)) {
+    // Counted in eighths, one word each, the way a first-year sheet in six is read.
+    const per = resolution === "1/8" ? 1 : 2;
+    return `count ${Math.floor(slot / per) + 1}${slot % per ? " and" : ""}`;
+  }
   const per = resolution === "1/8" ? 2 : 4;
   const sub = resolution === "1/8" ? ["", "and"] : ["", "e", "and", "a"];
   return `beat ${Math.floor(slot / per) + 1}${sub[slot % per] ? ` ${sub[slot % per]}` : ""}`;
 }
 
-/** The count over a slot, as a teacher writes it above the staff. */
-export function slotCount(resolution: Resolution, slot: number): string {
+/** The count over a slot, as a teacher writes it above the staff: the engraver's own spelling. */
+export function slotCountLabel(ts: TimeSignature, resolution: Resolution, slot: number): string {
+  if (isCompound(ts)) {
+    const per = resolution === "1/8" ? 1 : 2;
+    return slot % per ? "+" : String(Math.floor(slot / per) + 1);
+  }
   const per = resolution === "1/8" ? 2 : 4;
   const sub = resolution === "1/8" ? ["", "+"] : ["", "e", "+", "a"];
   return sub[slot % per] || String(Math.floor(slot / per) + 1);
 }
 
+/** Whether a slot begins a beat: a quarter in simple meter, a dotted quarter in compound, where the beams break. */
+export function isBeatSlot(ts: TimeSignature, resolution: Resolution, slot: number): boolean {
+  const group = beatGroups(ts)[0]!;
+  const per = group.end.sub(group.start).div(slotLength(resolution)).toNumber();
+  return slot % per === 0;
+}
+
 export interface GridPadProps {
   grid: Grid;
+  ts: TimeSignature;
   /** Which of hi-hat or ride the swap control offers next. */
   onSwapHatRow(): void;
   onToggle(bar: number, row: RowId, slot: number): void;
@@ -39,12 +58,14 @@ export interface GridPadProps {
   onResolution(bar: number, resolution: Resolution): void;
   onAddBar(after: number): void;
   onDeleteBar(bar: number): void;
+  onRepeatStart(bar: number, on: boolean): void;
+  onRepeatEnd(bar: number, count: number | null): void;
   /** The cell whose marks menu is open, so it can be marked while the menu is up. */
   open: { bar: number; row: RowId; slot: number } | null;
   canAddBar: boolean;
 }
 
-export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, open, canAddBar }: GridPadProps) {
+export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, onRepeatStart, onRepeatEnd, open, canAddBar }: GridPadProps) {
   const hat = hatRow(grid);
   return (
     <div className="pad">
@@ -85,13 +106,42 @@ export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, on
               Delete
             </button>
           </div>
+          <div className="pad__repeats" role="group" aria-label={`Repeats for bar ${index + 1}`}>
+            <button
+              type="button"
+              className={"pad__repeat" + (bar.extra?.repeatStart ? " is-on" : "")}
+              aria-pressed={!!bar.extra?.repeatStart}
+              aria-label={`Repeat from bar ${index + 1}`}
+              disabled={!repeatAllowed(grid, index).start}
+              onClick={() => onRepeatStart(index, !bar.extra?.repeatStart)}
+            >
+              Repeat from here
+            </button>
+            <button
+              type="button"
+              className={"pad__repeat" + (bar.extra?.repeatEnd ? " is-on" : "")}
+              aria-pressed={!!bar.extra?.repeatEnd}
+              aria-label={`Repeat to bar ${index + 1}`}
+              disabled={!repeatAllowed(grid, index).end}
+              onClick={() => onRepeatEnd(index, bar.extra?.repeatEnd ? null : REPEAT_MIN)}
+            >
+              Repeat to here
+            </button>
+            {bar.extra?.repeatEnd && (
+              <span className="pad__times" role="group" aria-label={`Times bar ${index + 1} is played`}>
+                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} fewer times`} disabled={bar.extra.repeatEnd <= REPEAT_MIN} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! - 1)}>-</button>
+                <span aria-live="polite">Play {bar.extra.repeatEnd} times</span>
+                <button type="button" className="pad__step" aria-label={`Play bar ${index + 1} more times`} disabled={bar.extra.repeatEnd >= REPEAT_MAX} onClick={() => onRepeatEnd(index, bar.extra!.repeatEnd! + 1)}>+</button>
+              </span>
+            )}
+          </div>
           <div className="pad__scroll">
             <div className="pad__rows">
               <div className="pad__row pad__row--counts">
                 <span className="pad__rowname" aria-hidden="true" />
                 {bar.cells[grid.rows[0]!]!.map((_, slot) => (
-                  <span key={slot} className={"pad__count" + (slot % (bar.resolution === "1/8" ? 2 : 4) === 0 ? " is-beat" : "")} aria-hidden="true">
-                    {slotCount(bar.resolution, slot)}
+                  <span key={slot} className={"pad__count" + (isBeatSlot(ts, bar.resolution, slot) ? " is-beat" : "")} aria-hidden="true">
+                    {slotCountLabel(ts, bar.resolution, slot)}
                   </span>
                 ))}
               </div>
@@ -109,9 +159,9 @@ export function GridPad({ grid, onSwapHatRow, onToggle, onLongPress, onLabel, on
                   {bar.cells[row]!.map((cell, slot) => (
                     <Cell
                       key={slot}
-                      label={`${rowLabel(row)}, bar ${index + 1}, ${slotName(bar.resolution, slot)}`}
+                      label={`${rowLabel(row)}, bar ${index + 1}, ${slotName(ts, bar.resolution, slot)}`}
                       cell={cell}
-                      beat={slot % (bar.resolution === "1/8" ? 2 : 4) === 0}
+                      beat={isBeatSlot(ts, bar.resolution, slot)}
                       open={!!open && open.bar === index && open.row === row && open.slot === slot}
                       onTap={() => onToggle(index, row, slot)}
                       onHold={() => onLongPress(index, row, slot)}

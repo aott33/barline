@@ -23,6 +23,7 @@ on it.
 from __future__ import annotations
 
 import time
+import uuid
 from typing import Annotated, Any
 
 import httpx
@@ -71,7 +72,7 @@ class JwksCache:
         keys: dict[str, PyJWK] = {}
         for entry in data.get("keys", []):
             kid = entry.get("kid")
-            if not kid or entry.get("alg", "") not in JWKS_ALGORITHMS and entry.get("kty") not in ("RSA", "EC"):
+            if not kid or (entry.get("alg", "") not in JWKS_ALGORITHMS and entry.get("kty") not in ("RSA", "EC")):
                 continue
             try:
                 keys[kid] = PyJWK(entry)
@@ -150,7 +151,11 @@ def verify_token(token: str, s: Settings | None = None) -> str:
     sub = claims.get("sub")
     if not isinstance(sub, str) or not sub:
         raise AuthError("The token names no user.")
-    return sub
+    # The user id goes into a PostgREST filter, so it is a uuid or nothing.
+    try:
+        return str(uuid.UUID(sub))
+    except ValueError:
+        raise AuthError("The token names no user.") from None
 
 
 _bearer = HTTPBearer(auto_error=False)
