@@ -57,7 +57,7 @@ export const BUCKETS: Bucket[] = [
     release: "Early access",
     done: null,
     items: [
-      "Read proper drum notation on a phone.",
+      "Read proper drum notation on a phone, with the counts and the drum names showing on a beginner chart.",
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practice.",
       "Write your own beat on your phone, and name it when you save it.",
@@ -78,7 +78,6 @@ export const BUCKETS: Bucket[] = [
     release: "1.0 Hand it over",
     done: "Done when a teacher can write a chart, name it, and send a link that opens with the tempo and the loop already set.",
     items: [
-      "Beginner charts open with the counts and the drum names showing.",
       "Every chart says where it is saved.",
       "Hosting that cannot pause while a student is signed in.",
     ],
@@ -124,7 +123,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-08";
-export const COPY_FINGERPRINT = "b2f9cfba";
+export const COPY_FINGERPRINT = "0b1162a3";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

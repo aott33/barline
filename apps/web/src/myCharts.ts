@@ -74,6 +74,19 @@ export function listMyChartRecords(storage: StorageLike | null | undefined): Pri
   return out;
 }
 
+/**
+ * How many entries on this device are not readable as charts (M3-36). A chart
+ * that stops validating, after a rule change or a hand-edited data file, used
+ * to vanish from every list with nothing said; the entry stays in storage
+ * untouched and the account's copy survives, so this is a message rather than
+ * a data problem, and the message needs the number.
+ */
+export function countUnreadableCharts(storage: StorageLike | null | undefined): number {
+  let n = 0;
+  for (const [id, entry] of Object.entries(readStore(storage))) if (!localChart(id, entry)) n++;
+  return n;
+}
+
 /** The charts to show: the ones not deleted, most recently written first. */
 export function listMyCharts(storage: StorageLike | null | undefined): PrivateChartRecord[] {
   return listMyChartRecords(storage)

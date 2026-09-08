@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import {
-  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
   listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
@@ -252,6 +252,22 @@ describe("a catalogue chart as the start of a copy", () => {
     expect(copyChartDocument(imported, ID).rights).toEqual({ source: "imported", status: "private" });
     const storage = fakeStorage();
     expect(copyMyChart(storage, imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
+  });
+});
+
+describe("charts on this device that cannot be read", () => {
+  it("counts the entries that fail validation and leaves them where they are", () => {
+    const storage = fakeStorage();
+    createMyChart(storage, at(1_000), () => ID);
+    const store = JSON.parse(storage.data[MY_CHARTS_KEY]!);
+    store["bad-1"] = { ...store[ID], chart: { ...store[ID].chart, bars: [] } };
+    store["bad-2"] = "not a record";
+    storage.setItem(MY_CHARTS_KEY, JSON.stringify(store));
+    expect(countUnreadableCharts(storage)).toBe(2);
+    expect(listMyCharts(storage).map((c) => c.id)).toEqual([ID]);
+    // Nothing is deleted by reading.
+    expect(Object.keys(JSON.parse(storage.data[MY_CHARTS_KEY]!))).toHaveLength(3);
+    expect(countUnreadableCharts(fakeStorage())).toBe(0);
   });
 });
 

@@ -1148,8 +1148,9 @@ function writePracticeDay(storage: StorageLike, store: PracticeStore, record: Pr
  * passes the loop played through to the end. Notifies subscribers with kind
  * "practice", naming the row. Never throws.
  */
-export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): void {
-  if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return;
+/** Whether the pass was kept. False on a device that is full or has no storage, so a screen can say so rather than let practice vanish in silence. */
+export function recordPass(storage: StorageLike | null | undefined, chartId: string, pass: CompletedPass, now: Clock = Date.now): boolean {
+  if (!storage || !chartId || !isNum(pass.seconds) || !isNum(pass.bpm) || !isTimestamp(pass.at)) return false;
   try {
     const day = localDay(pass.at);
     const device = deviceId(storage);
@@ -1162,8 +1163,10 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
       : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
     writePracticeDay(storage, store, next);
     notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
+    return true;
   } catch {
-    /* quota exceeded, disabled storage: the pass simply is not remembered */
+    /* quota exceeded, disabled storage: the pass is not remembered, and the caller is told */
+    return false;
   }
 }
 

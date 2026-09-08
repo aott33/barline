@@ -89,7 +89,7 @@ transport wrapping round, not the drummer playing.
 - M3-26 Catalogue batch 4: depth at level 1, especially fills (shipped 8 September; the coach's remaining wish list is M3-63, which is not 1.0)
 
 **Reading it at the kit**
-- M3-18 Beginner charts open the way the reference render looks
+- M3-18 Beginner charts open the way the reference render looks (shipped 8 September)
 - M3-44 The app opens with no network (shipped 7 September)
 
 **Under the hood**
@@ -98,10 +98,10 @@ transport wrapping round, not the drummer playing.
 - M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
 - M3-28 A write the account will never accept is dropped, not retried forever (GATE, done 7 September)
 - M3-41 A body size cap before validation on the API (shipped 7 September)
-- M3-31 A sign-in link renders the app even when the account service is slow
-- M3-36 A chart that stops validating does not vanish in silence
-- M3-29 The client checks a chart against the schema, not a shape guess
-- M3-34 Every fixture engraves at three widths
+- M3-31 A sign-in link renders the app even when the account service is slow (shipped 8 September)
+- M3-36 A chart that stops validating does not vanish in silence (shipped 8 September)
+- M3-29 The client checks a chart against the schema, not a shape guess (the schema's bounds shipped 8 September; the validator itself is not 1.0 on the general review's verdict)
+- M3-34 Every fixture engraves at three widths (shipped 8 September)
 - M3-43 Bring the backlog and the changelog up to date with what shipped (done 8 September)
 
 ### 1.1 Practice that counts

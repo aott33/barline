@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TransportState } from "../playback";
 import { recordPass, safeStorage, type CompletedPass, type StorageLike } from "../settings";
 
@@ -52,12 +52,20 @@ export function createPassRecorder(deps: PassRecorderDeps): PassRecorder {
 }
 
 /** Records completed passes of `chartId` into the practice store as the transport state changes. */
-export function usePracticeRecorder(chartId: string, state: TransportState, bpm: number, storage: StorageLike | null = safeStorage()): void {
-  const recorder = useMemo(() => createPassRecorder({ now: Date.now, record: (pass) => recordPass(storage, chartId, pass) }), [chartId, storage]);
+/**
+ * Records every completed pass, and says whether one could not be kept: a
+ * full device used to swallow the pass in silence and the row then never
+ * reached the account either, so a student practicing for a week saw nothing
+ * and was told nothing. True once a pass has been lost on this screen.
+ */
+export function usePracticeRecorder(chartId: string, state: TransportState, bpm: number, storage: StorageLike | null = safeStorage()): boolean {
+  const [lost, setLost] = useState(false);
+  const recorder = useMemo(() => createPassRecorder({ now: Date.now, record: (pass) => { if (!recordPass(storage, chartId, pass)) setLost(true); } }), [chartId, storage]);
   // The tempo is read when a pass begins, not re-observed when the dial moves mid-pass.
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
   useEffect(() => {
     recorder.observe(state, bpmRef.current);
   }, [recorder, state.playing, state.pass]);
+  return lost;
 }

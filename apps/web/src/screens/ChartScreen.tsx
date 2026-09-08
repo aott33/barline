@@ -130,7 +130,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   });
   useWakeLock(prefs.keepAwake && transport.state.playing);
   // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
-  usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
+  const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
@@ -230,6 +230,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
           <p className="title-block__hint" aria-live="polite">{status}</p>
+          {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
         </div>
         <nav className="toolbar" data-toolbar aria-label="Chart tools">
           <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>

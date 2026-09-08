@@ -1590,6 +1590,7 @@ input { font: inherit; color: inherit; }
 .chart-actions .title-block__refusal { margin: 0; text-align: center; }
 .chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; text-align: center; }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.library__unreadable { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
 /* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
 .title-block__sent { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
 

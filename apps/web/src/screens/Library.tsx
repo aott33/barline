@@ -4,7 +4,7 @@ import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
-import { MY_CHARTS_CAP, countMyCharts, createMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
 import { ChevronRightIcon, PlusIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
@@ -71,6 +71,9 @@ function useLatestPractice(): Map<string, LastPractice> {
  * Mine. It says where to look first, and Mine is the one chip the hash can name,
  * so it is the one chip the hash has to keep up with: see `pickKind`.
  */
+/** The one line for charts on this device that could not be read: nothing is lost, the entries stay and the account copy survives. */
+const unreadableLine = (n: number) => `${n} ${n === 1 ? "chart" : "charts"} on this device could not be read and ${n === 1 ? "is" : "are"} not shown. Nothing was deleted; a copy in your account is unaffected.`;
+
 export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
@@ -109,6 +112,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const resume = useContinueFrom(openable);
   const noFavourites = kind === FAVOURITES_FILTER && favourites.size === 0;
   const noMine = showingMine && mineCharts.length === 0;
+  // Said on the Mine list, where a chart that stopped validating went missing from (M3-36).
+  const unreadable = useMemo(() => (showingMine ? countUnreadableCharts(safeStorage()) : 0), [showingMine, mineCharts]);
   // Guarded on the history rather than on the list, so a search that matches nothing inside
   // Practicing falls through to the search empty state, the way Favourites does.
   const noPracticed = showingPracticed && latest.size === 0;
@@ -205,6 +210,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
+      {showingMine && shown.length > 0 && unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
@@ -212,6 +218,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </ul>
       ) : noMine ? (
         <div className="empty">
+          {unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
           <p>Nothing here yet. Write your own beat, or keep a chart your teacher sent, and it lives in the library with the rest.</p>
           <div className="empty__actions">
             <button type="button" className="btn btn--primary" onClick={newChart}>New chart</button>
