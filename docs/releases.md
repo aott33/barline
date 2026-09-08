@@ -83,10 +83,10 @@ transport wrapping round, not the drummer playing.
 - M3-21 My charts says where a chart lives
 
 **Charts to play**
-- M3-23 The money beat, level 1, on its own
-- M3-24 An eight-bar phrase with a fill in bars 4 and 8
-- M3-25 The teacher's lesson sheet is a groove, not an exercise
-- M3-26 Catalogue batch 4: depth at level 1, especially fills
+- M3-23 The money beat, level 1, on its own (shipped 8 September)
+- M3-24 An eight-bar phrase with a fill in bars 4 and 8 (shipped 8 September)
+- M3-25 The teacher's lesson sheet is a groove, not an exercise (shipped 8 September)
+- M3-26 Catalogue batch 4: depth at level 1, especially fills (shipped 8 September; the coach's remaining wish list is M3-63, which is not 1.0)
 
 **Reading it at the kit**
 - M3-18 Beginner charts open the way the reference render looks

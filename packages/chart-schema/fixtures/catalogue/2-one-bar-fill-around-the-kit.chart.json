@@ -38,7 +38,7 @@
   "playback": {
     "countInBars": 1
   },
-  "notes": "Rated 2 because bar 4 is a whole bar of fill with no hi-hat under it, so for eight notes the pulse has to come from counting instead of from the right hand, and the hands move across four drums. The beat is the plain eighth-note beat on one stem, the fill is eighth notes at the same speed as the hi-hat, and the crash with the kick on 1 of the first bar is the reward for landing the phrase. Count out loud through the whole thing and keep the count going through bar 4: 1 and on the snare, 2 and on the small tom, 3 and on the middle tom, 4 and on the floor tom, right left on every drum. Lead with the right hand and let the left follow it round, moving to the next drum on each beat. Do not speed up as you move across the kit; the notes are the same distance apart as the hi-hat notes were. Then hit the crash and the kick together on 1 and be back on the hi-hat for the and. If the crash is late, practice bar 4 into bar 1 on its own until the floor tom on the and of 4 leads straight into the crash.",
+  "notes": "Rated 2 because bar 4 is a whole bar of fill with no hi-hat and no kick under it, so for eight notes the pulse has to come from counting instead of from the right hand or the foot, and the hands move across four drums. The beat is the plain eighth-note beat on one stem, the fill is eighth notes at the same speed as the hi-hat, and the crash with the kick on 1 of the first bar is the reward for landing the phrase. Count out loud through the whole thing and keep the count going through bar 4: 1 and on the snare, 2 and on the small tom, 3 and on the middle tom, 4 and on the floor tom, right left on every drum. Lead with the right hand and let the left follow it round, moving to the next drum on each beat. Do not speed up as you move across the kit; the notes are the same distance apart as the hi-hat notes were. The feet rest for the whole fill bar. Then hit the crash and the kick together on 1 and be back on the hi-hat for the and. If the crash is late, practice bar 4 into bar 1 on its own until the floor tom on the and of 4 leads straight into the crash.",
   "bars": [
     {
       "section": "Groove",
@@ -299,7 +299,7 @@
       ]
     },
     {
-      "text": "fill",
+      "text": "one-bar fill",
       "repeatEnd": 2,
       "voices": [
         {
