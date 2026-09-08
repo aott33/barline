@@ -1,6 +1,6 @@
 # Landing page brief
 
-Draft for the owner, written to the decisions already made. Stories go into docs/backlog.md once read.
+Written for the owner before the page was built, and kept as the copy of record since. Brought in line with the page on 8 September 2026: the copy below is what `apps/web/src/screens/Landing.tsx` renders today, and the story boxes say what happened to each story. Where a line changed, the old wording is struck through beside it.
 
 ## Copy, verbatim
 
@@ -12,28 +12,28 @@ Draft for the owner, written to the decisions already made. Stories go into docs
 - Point 2: `Loop any bar or beat, with a real counting voice` / `Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.`
 - Point 3: `Practice follows you between devices` / `Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.`
 - Button: `Open Barline`
-- Pricing: `Free while Barline is in early access. Early users keep what they have.`
-- User count (past the threshold only): `{n} drummers have signed up so far.`
+- Pricing: `Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.` (M3-47, 7 September 2026, replacing ~~`Free while Barline is in early access. Early users keep what they have.`~~; the reasoning is in `docs/pricing-and-the-free-tier.md`)
+- ~~User count (past the threshold only): `{n} drummers have signed up so far.`~~ Cut with M2-39 on 7 September 2026; there is no count on the page.
 - Home screen hint, iOS Safari: `Add Barline to your home screen: tap Share, then Add to Home Screen.` With an install prompt: button `Add to home screen`. Dismiss: `Not now`
-- Footer: `Nothing is stored about you unless you sign in. No analytics, no tracking.` Link `Account and privacy` (to `#/account`)
-- Back link, only when reached from the library: `Library`. Library header link: `About`
+- Footer: `Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.` Two links: `Account and privacy` (to `#/account`) and `What we are building` (to `#/roadmap`). (Replacing ~~`Nothing is stored about you unless you sign in. No analytics, no tracking.`~~ under M3-47: signed out, the app stores plenty on the device, so "about you" was a claim the old line could not keep.)
+- Back link, only when reached via `#/about`: `Library`, in the app bar. ~~Library header link: `About`~~ Removed by M2-42: the library has no header link any more, About Barline is a row in the menu on every screen.
 
 ## Sections, top to bottom
 
-1. Header: wordmark, and the Library back link via About.
+1. Header: the wordmark; when reached via `#/about`, the app bar with the `Library` back link above it (M2-42).
 2. Hero: bar 1 of `packages/chart-schema/fixtures/teacher-beats.chart.json` with counts and labels, dark notation as on the chart screen. Live: Play and Stop, loop on bar 1, click off.
 3. The sentence.
 4. Open Barline.
 5. The three points.
-6. Pricing, then the user count, muted.
+6. Pricing, muted. ~~then the user count~~ (cut, M2-39).
 7. Home screen hint, phones only, not installed.
-8. Footer.
+8. Footer, with the two links.
 
 Phone (390px): one column, hero full width with the label column, no horizontal scroll; items 1 to 4 fit the first screen so a beginner reaches a chart without scrolling. Desktop: the same column at 720px, centred, points in one row. No animation.
 
 ## Stories
 
-- [ ] M2-38 Landing page at the root for first-time visitors, About from the library, hero rendered by the engraver | todo | frontend dev then drum-coach on the copy
+- [x] M2-38 Landing page at the root for first-time visitors, About from the library, hero rendered by the engraver | done 6 September 2026 | frontend dev then drum-coach on the copy. Live Play shipped with it, not after: the hero loops bar 1 through the app's own transport with the click off. About moved from the library header to the menu under M2-42.
 
 Acceptance:
 - `#/` with no `barline.*` key and no signed-in account renders the page; with either present, the library (tested both ways). `#/about` always renders it with the Library back link; the library header carries About.
@@ -43,7 +43,7 @@ Acceptance:
 - Every string above appears verbatim (text snapshot); no input element on the page (tested).
 - Renders with Supabase env unset; the playback-imports-no-sync test still passes. 390px screenshot in the PR.
 
-- [ ] M2-39 Public user count: trigger-maintained single number, threshold in the web app, no per-user data | todo | backend dev then tech-lead
+- [x] M2-39 Public user count: trigger-maintained single number, threshold in the web app, no per-user data | cut 7 September 2026 | A migration, a trigger, a security definer function and a threshold constant, to render a line that shows nothing under fifty users. The landing page is not a reason to build database plumbing. The acceptance below is kept for the record.
 
 Acceptance:
 - Migration 0003 creates `public.stats` (one row, `users integer`) with RLS forced, four deny policies with both clauses and revoke from anon, so the schema guard passes unchanged.
@@ -51,10 +51,10 @@ Acceptance:
 - A security definer function `public.user_count()` returns that integer, granted to anon; pgTAP as anon: the function answers, selecting the table fails.
 - `USER_COUNT_THRESHOLD = 50` is one constant; `SyncBackend` gains `userCount()`, the fake returns a set value. The line shows at 50; nothing at 49, on fetch failure or with env unset (tested). The fetch never delays first paint.
 
-- [ ] M2-40 Add to home screen hint on phones, with a minimal manifest | todo | frontend dev
+- [x] M2-40 Add to home screen hint on phones, with a minimal manifest | done 6 September 2026 | frontend dev
 
 Acceptance:
-- Manifest in `apps/web/public`: name, short name, start_url `/`, display standalone, theme colour, 192 and 512 icons. No service worker (offline is M4).
+- Manifest in `apps/web/public`: name, short name, start_url `/`, display standalone, theme colour, 192 and 512 icons. ~~No service worker (offline is M4).~~ There is one now (M3-44, 7 September 2026: `vite-plugin-pwa` with workbox `generateSW` and `skipWaiting` off), so the installed app opens with no signal from the second visit on.
 - Hint shows only on a coarse-pointer viewport under 600px outside standalone mode (matchMedia fake). With `beforeinstallprompt` the button calls the prompt; without it (iOS Safari) the text shows.
 - Not now writes a device-only flag in `barline.device.v1`; never shown again there or in the installed app (tested). Checked on a real phone.
 
@@ -67,6 +67,6 @@ Acceptance:
 
 ## Open questions for the owner
 
-1. Live Play in M2-38 or after? Default: static ships; Play joins only if the transport mounts cleanly.
-2. Where does About sit in the library? Default: a quiet text link under the tagline in the header.
-3. What does the count count? Default: accounts in `auth.users`, exact number, threshold 50 app-side; readable by anyone, since it is one integer about no one.
+1. Live Play in M2-38 or after? Answered: the transport mounted cleanly and Live Play shipped in M2-38.
+2. Where does About sit in the library? Answered twice: a quiet text link under the tagline (M2-38), then a menu row when M2-42 gave every screen an app bar and a menu and the library dropped its tagline and the link.
+3. What does the count count? Moot: the count was cut (M2-39).

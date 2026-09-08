@@ -4,7 +4,7 @@
 -- The table follows the 0002 pattern with two differences the brief asks for:
 --
 -- 1. The client never writes. A chart row is only ever inserted or updated by
---    the API (services/api), which runs the schema and the eight rules first
+--    the API (services/api), which runs the schema and the nine rules first
 --    and sets user_id from the verified token. The API connects with the
 --    service role key, which is Supabase's design for a trusted server: the
 --    service_role bypasses row-level security, so the API is trusted to

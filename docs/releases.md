@@ -69,17 +69,17 @@ transport wrapping round, not the drummer playing.
 ### 1.0 Hand it over
 
 **Write a beat**
-- M3-13 Ask for a chart title once, on the first save
-- M3-10 What Save does in the editor
+- M3-13 Ask for a chart title once, on the first save (shipped 7 September, with M3-10)
+- M3-10 What Save does in the editor (shipped 7 September: Save is a state, not a word that fades)
 - M3-14 A teacher's line of instruction on a chart (shipped 8 September)
 - M3-5 Editor, second cut: meters, repeats, and copy a catalogue chart (shipped 8 September; opening your own chart already worked and left the title on 7 September)
 - M3-17 The beginner marks and sticking in the editor (re-scoped on measurement 7 September; triplets split out as M3-59, two voices as M3-60)
 - M3-60 Two voices in the editor: hands on up stems, feet on their own (shipped 7 September, the largest single unlock in the catalogue)
 
 **Hand it to someone**
-- M3-6 Share a chart with one link
-- M3-16 A share link carries the tempo and the loop
-- M3-51 Save a chart that arrived by link into your own charts
+- M3-6 Share a chart with one link (shipped 7 September)
+- M3-16 A share link carries the tempo and the loop (shipped 7 September)
+- M3-51 Save a chart that arrived by link into your own charts (shipped 7 September)
 - M3-21 My charts says where a chart lives
 
 **Charts to play**
@@ -90,19 +90,19 @@ transport wrapping round, not the drummer playing.
 
 **Reading it at the kit**
 - M3-18 Beginner charts open the way the reference render looks
-- M3-44 The app opens with no network
+- M3-44 The app opens with no network (shipped 7 September)
 
 **Under the hood**
-- M3-39 Security review, scoped to everything since the last one (GATE, OPEN 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)
+- M3-39 Security review, scoped to everything since the last one (GATE, done 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)
 - M3-42 The Supabase tier (GATE)
 - M3-47 What free during early access means, in writing (GATE, SETTLED 7 September 2026)
-- M3-28 A write the account will never accept is dropped, not retried forever (GATE)
-- M3-41 A body size cap before validation on the API
+- M3-28 A write the account will never accept is dropped, not retried forever (GATE, done 7 September)
+- M3-41 A body size cap before validation on the API (shipped 7 September)
 - M3-31 A sign-in link renders the app even when the account service is slow
 - M3-36 A chart that stops validating does not vanish in silence
 - M3-29 The client checks a chart against the schema, not a shape guess
 - M3-34 Every fixture engraves at three widths
-- M3-43 Bring the backlog and the changelog up to date with what shipped
+- M3-43 Bring the backlog and the changelog up to date with what shipped (done 8 September)
 
 ### 1.1 Practice that counts
 
@@ -116,7 +116,7 @@ transport wrapping round, not the drummer playing.
 **Hand it to someone**
 - M3-22 One offer to sign in, once there is something worth keeping
 - M2-32 Sign in with Google
-- M3-40 Decide the Supabase auth flow before Google sign in is enabled (GATE on M2-32)
+- M3-40 Decide the Supabase auth flow before Google sign in is enabled (GATE on M2-32, settled 7 September: PKCE)
 
 **Write a beat**
 - M3-9 Tag your own charts, by asking almost nothing
@@ -164,8 +164,9 @@ schedule.
 **What a drummer can do:** read proper drum notation on a phone, loop the bar they
 cannot play, slow it down, count out loud with it, find something to practice by
 answering three questions, write their own beat, and sign in so their loops,
-tempos, favourites and practice days follow them to the next device. 39 charts
-in the library, 37 of them the catalogue.
+tempos, favourites and practice days follow them to the next device. 47 charts
+in the library, 45 of them the catalogue, plus the teacher's lesson sheet and the
+ghost note example.
 
 **Not included, and this is the whole reason 1.0 exists:** there is no way to give
 a chart to another person.
@@ -263,16 +264,18 @@ to the finder is one continuous thing that only one small group of people has us
 0.2 and 0.3 would be invented tidiness: a version number is a promise made to the
 people who were there, and for those builds nobody was. The dated changelog at the
 foot of `docs/backlog.md` is already the honest history, written in sentences a
-drummer can read, and it is better than a number would be. On the roadmap page the
-shipped column should carry those sentences and not ids or versions: "read a chart
-and loop the bar you cannot play", "write a beat on your phone in six taps",
-"sign in and your loops, tempos and practice follow you".
+drummer can read, and it is better than a number would be. Done, 7 September: the
+roadmap page's Shipped section carries sentences and not ids or versions ("Read
+proper drum notation on a phone.", "Write your own beat on your phone, and name it
+when you save it.", "Sign in and your practice follows you to your other devices."),
+under the release name Early access.
 
-One thing worth adding, which is not tidiness: put the label in the app. A line in
-the menu footer reading "Early access, updated 7 September 2026" costs nothing and
-means a student reporting a problem can say which app they have. It also gives 1.0
-something to be the successor of, which is the only real argument for naming the
-present at all.
+One thing proposed here was not built: a line in the menu footer reading "Early
+access, updated 7 September 2026", so a student reporting a problem could say which
+app they have. The menu footer carries the pricing line instead ("Free while Barline
+is in early access. Nothing is stored on our servers unless you sign in."), and the
+only date in the app is the roadmap page's Last updated stamp. Still worth doing,
+and still not filed as a story.
 
 ---
 
@@ -345,17 +348,27 @@ translation.
 
 **Belongs on the page, reworded**
 
-- M3-18 becomes "beginner charts open with the counts and the drum names showing".
-- M3-44 becomes "the app opens and plays with no signal".
-- M3-21 and M3-22 become one line: "every chart says where it is saved, and the app
-  offers to keep it for you before you can lose it".
-- M3-25 becomes part of the catalogue line, not a card of its own. Nobody outside
-  the repository knows what a kind tag is.
-- M3-36 and M3-31 become one trust line: "your charts do not disappear, and the app
-  opens even when something we depend on is slow".
-- M3-39 and M3-42 appear as one short line under a heading like Trust: "before we
-  invite more students, an independent security pass and paid hosting for your
-  practice history". Name that the review happens. Never name what it is reviewing.
+As built on 7 September, and pruned the same day so the page says the thing rather
+than the argument behind it (`apps/web/src/screens/Roadmap.tsx`):
+
+- M3-18 is "Beginner charts open with the counts and the drum names showing."
+- M3-44 is "Once you have opened it, it works in a garage with no signal.", under
+  Shipped since 7 September. The first draft said "opens and plays with no signal",
+  which is not true of a first visit and cannot be, so the line names the boundary.
+- M3-21 is "Every chart says where it is saved." M3-22 is not on the page: the
+  half about offering to keep it for you was dropped in the pruning, and it
+  belongs to 1.1 anyway.
+- M3-25 is part of the catalogue line, not a card of its own. Nobody outside the
+  repository knows what a kind tag is.
+- M3-36 and M3-31 are not on the page. The trust line proposed for them was cut
+  with the rest of the framing, and the page's tests now forbid any line about
+  internal work rather than asking for a softer one.
+- M3-42 is one line under Building now, "Hosting that cannot pause while a student
+  is signed in.", with no heading. M3-39 is not on the page at all: the line saying
+  a review happens was cut on 7 September as a worry a visitor did not have. The
+  tests keep every backlog id and the wording of the under the hood items (the
+  endpoint, the caps, the queue) off the page; the word security is simply not
+  there. There is no Trust heading.
 - M3-47 does not belong on the roadmap at all, it belongs on a short pricing note
   linked from it, because it is an answer rather than a plan. Settled on 7
   September; the answer is in `docs/pricing-and-the-free-tier.md`, and there is
@@ -372,9 +385,12 @@ important one on that list: a public card saying "add a size cap to the
 unauthenticated validate endpoint" is a description of how to attack the service.
 It ships silently.
 
-**One line for the whole category is enough:** "Some of what we build is
-plumbing: tests, tidying, and keeping the app fast and safe. It does not get cards
-on this page."
+**No line for the category at all.** The first draft carried one sentence saying
+some of the work is plumbing and does not get cards; it was deleted on 7 September
+rather than shortened, because the right way to keep internal work off a public
+page is to leave it off, not to write about leaving it off. A test fails if the
+words plumbing or tidying come back, and another fails if any of the ids or the
+wording above reaches the page.
 
 ---
 
@@ -396,16 +412,22 @@ change, which is the same admission a date would quietly break.
    tempo and the loop already set." A visitor can check that themselves by trying
    it. That is stronger than a month, because a date tells you when to look and a
    condition tells you what you are looking for.
-3. **A last updated date on the page, and only that one date.** Beside a link to
-   the changelog, which is dated per shipped thing and always has been. A page
-   updated last week is not vague; a page with an untouched date from four months
-   ago is, which is the real argument for keeping the page short enough to update.
-4. **One sentence of honesty at the top.** The owner chose the wording on 7
-   September 2026, and the page carries it: "Barline is made by a small team. We
-   will do our best to ship what is on this page, but it is not a promise: we
-   change the order, and the list itself, when we think that is the right call.
-   This page changes when something ships, not on a schedule." The earlier draft
-   said one drummer; the site speaks as a team, and this file follows the site.
+3. **A last updated date on the page, and only that one date.** The page carries
+   "Last updated 8 September 2026" in its footer, and a test ties the date to a
+   fingerprint of every word on the page, so changing the copy without moving the
+   date fails the suite. There is no link to the changelog: the changelog lives in
+   this repository and names backlog ids, and the page's tests keep the word off
+   it. A page updated last week is not vague; a page with an untouched date from
+   four months ago is, which is the real argument for keeping the page short
+   enough to update.
+4. **One sentence of honesty at the top.** The page carries the short form, chosen
+   on 7 September 2026 when four paragraphs of framing were cut to two lines:
+   "Made by a small team. Roughly this order, no dates, and it changes when we
+   learn something." followed by "A tick means it is in the app now." A test holds
+   the two under 200 characters together. The longer wording the owner first
+   approved ("we will do our best to ship what is on this page, but it is not a
+   promise ...") was the draft this replaced; the earlier draft before that said
+   one drummer, and the site speaks as a team.
 
 The only place a date is worth writing is the one the owner controls completely:
 the day early access ends. M3-47 is now decided and that date is what closes its

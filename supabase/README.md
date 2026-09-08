@@ -73,7 +73,7 @@ constraint refuses (status other than private, imported and published,
 source, title length, chart size), the cap holds at 200 with an upsert let
 through, a soft delete is visible to its owner only, and the cascade runs.
 
-Without Docker the same files run against any PostgreSQL 16 with the pgTAP
+Without Docker the same files run against any PostgreSQL 17 with the pgTAP
 extension installed: create roles `anon`, `authenticated` and `service_role`
 (the last with `bypassrls`, as on the hosted project), schemas `auth` and
 `extensions` (with usage granted to the three roles and `extensions` on the

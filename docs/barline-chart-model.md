@@ -13,18 +13,23 @@ Companion to `barline-chart.schema.json`. The schema is the contract; this docum
 
 ```
 chart
+  schemaVersion "1.0", id, title    required
+  subtitle, author                   optional
+  createdAt, updatedAt               optional date-times
   tempo, timeSignature, swing        initial values
   kit                                per-drum overrides (rare)
-  bars[]
+  bars[]                             required, 1 to 200
     section, text, dynamic           annotations above the bar
     timeSignature, tempo             changes from this bar on
     repeatStart, repeatEnd, ending   repeat structure
+    simile                           one-bar repeat sign; content still stored
     voices[]  (1 or 2)
       stem: up | down
       events[]
-        event { dur, dots, rest | notes[], tie, tremolo }
+        event { dur, dots, rest | notes[], tie, tremolo, stemless }
+          note { drum, art[], sticking R | L, velocity }
+        tuplet { tuplet: {actual, normal, base, bracket}, events[] }
   tempo { bpm, unit, dots }          bpm counts the unit with its dots; default quarter
-        tuplet { tuplet: {actual, normal, base}, events[] }
   tags, rights, playback, notes, x
 ```
 
@@ -73,8 +78,10 @@ The 16-slot grid from the prototype converts trivially: run the gap-to-next rule
 | cowbell | -1 | triangle | 56 |
 | tambourine | -1 | diamond | 54 |
 | clap | 1.5 | slash | 39 |
+| aux1 | -1 | triangle | 75 |
+| aux2 | 4 | triangle | 76 |
 
-Staff positions are in staff spaces from the top line (integers on lines, halves in spaces, negatives above). `kit` overrides can relabel a drum, move it, or change its head, which covers unusual setups without new ids.
+Staff positions are in staff spaces from the top line (integers on lines, halves in spaces, negatives above). The table is `KEY` in `packages/engrave/src/rhythm.ts`. `kit` overrides can relabel a drum, move it, or change its head, which covers unusual setups without new ids.
 
 ## Articulations
 
@@ -88,7 +95,9 @@ Rendered marks, all per note:
 - bell: diamond head on the ride position; edge: default x head, playback only; choke: `+` after the note with a short apostrophe
 - dead: dead stroke, a `+` above the note, the same mark as a closed hi-hat. A dot inside the head is the alternative some publishers use; which one the teacher expects is an open question on the conventions sheet (`docs/conventions-sheet.md`, bar 8)
 
-Per event: `tremolo` 1 to 3 draws slashes on the stem; 3 is the buzz roll and the engraver draws a `z`. `tie` connects to the next event's matching drums.
+Per note: `sticking` is `R` or `L`, drawn below the staff under the note. Most charts leave it out; the pad and rudiment charts in the catalogue carry it on every note, and the editor keeps it through a round trip.
+
+Per event: `tremolo` 1 to 3 draws slashes on the stem; 3 is the buzz roll and the engraver draws a `z`. `tie` connects to the next event's matching drums. `stemless` draws the heads with no stem and keeps them out of any beam.
 
 Playback interprets articulations as sample selection and velocity; `velocity` on a note is a playback override and is never drawn.
 

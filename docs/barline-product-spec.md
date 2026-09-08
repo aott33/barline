@@ -2,7 +2,7 @@
 
 Drum practice with charts that are actually correct.
 
-Status: v0.3, revised after the teacher's lesson sheet. Everything here reflects decisions made so far; open items are listed at the end.
+Status: v0.4, revised 8 September 2026 after the pricing decision (`docs/pricing-and-the-free-tier.md`) and the 1.0 plan (`docs/releases.md`). Everything here reflects decisions made so far; open items are listed at the end. This is the spec, so history is kept rather than deleted: a line that no longer holds is struck through with a dated note beside it saying what happened to it, and the plan of record for what ships when is `docs/releases.md`, not the roadmap section below.
 
 ## One-liner
 
@@ -23,7 +23,7 @@ Songsterr and similar tab sites have the catalogue but treat drums as an afterth
 ## Why Barline wins
 
 1. Notation that matches what a teacher writes: two-voice engraving (hands up, feet down), correct heads, beat-grouped beams, per-voice rests, articulations.
-2. Practice tools first, media player second: the loop, tempo and click controls are the primary interface, not buried behind a play button. Bar-range loop with draggable handles, smooth playhead, tempo ramping, count-in, click subdivisions, chart-hide mode.
+2. Practice tools first, media player second: the loop, tempo and click controls are the primary interface, not buried behind a play button. Bar-range loop with draggable handles, smooth playhead, count-in. ~~tempo ramping, click subdivisions, chart-hide mode~~ Moved to the out-of-scope list on 8 September 2026: the ramp was cut (backlog M3-45), the other two were never built.
 3. A catalogue organised by musical content, not song titles: genre, feel, tempo, subdivision, technique, difficulty.
 
 ## Core loop
@@ -35,20 +35,25 @@ Pick a chart, set a loop on the bars you can't play, slow it down, play along to
 In:
 - Web app installable as a PWA, offline for downloaded charts
 - Engraver with the v1 chart model (see chart schema spec, next document)
-- Playback: sampled kit, click, count-in, tempo 40 to 240, loop, tempo ramp, playhead, section jump
+- Playback: click, count-in, tempo 40 to 240, loop, playhead, and a synthesised kit. ~~sampled kit, tempo ramp, section jump~~ Revised 8 September 2026: the kit is not sampled, it is `apps/web/src/playback/synthKit.ts`, which calls itself a placeholder preview kit (filtered noise bursts and swept tones from Web Audio primitives); the ramp was cut (M3-45) and section jump was never built. All three are on the out-of-scope list.
 - Notation display options: two-voice or single-voice teaching style, beat counts above the staff (1 + 2 + 3 + 4 +), inline drum labels on the first staff
-- Mixer: independent click and kit volume, mute the kit (click only), mute individual voices, choice of kit sound (at least two kits at launch)
-- Catalogue: 60 to 80 original grooves and fills across six genres, vetted by a paid working drummer; beginner charts written in single-voice teaching style
+- ~~Mixer: independent click and kit volume, mute the kit (click only), mute individual voices, choice of kit sound (at least two kits at launch)~~ Revised 8 September 2026: what shipped is one guide level slider for the click and the counting voice (`guideLevel` in `apps/web/src/settings.ts`, set from the practice dock), no mutes and one kit.
+- Catalogue: 60 to 80 original grooves and fills across six genres, vetted by a paid working drummer; beginner charts written in single-voice teaching style. Where it stands on 8 September 2026: 45 catalogue charts, 47 in the library counting the teacher's lesson sheet and the ghost groove example, across 13 genres, with the taxonomy declaring 15. Reviewed so far by the drum-coach agent and the owner's teacher; the paid reviewer is still an open item.
 - Library: search and filter by tag taxonomy, sort by difficulty, favourites, recently practiced
-- Practice finder: a short guided wizard for learners who don't know the vocabulary (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable) that maps answers to tag filters and explains the terms it picked
-- Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account
+- Practice finder: one screen for learners who don't know the vocabulary, three questions in an accordion above the results (what can you already play, what do you want to work on, what kind of music do you want to play), each answer mapped to tag filters, the line above the list explaining the term it picked. `apps/web/src/screens/Finder.tsx`, `apps/web/src/finder.ts`, `docs/finder-screen-brief.md`. ~~a short guided wizard (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable)~~ Revised 8 September 2026: it was a wizard for a day, the owner used it and it became one screen; playing time and comfortable tempo were dropped as questions because neither predicts what a student can play.
+- ~~Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account~~ Not built and not planned for 1.0 or 1.1 (`docs/releases.md`). The only ways a chart gets in from outside are a chart in a link (`#/s/<payload>`, kept into My charts) and Import my data on the account screen. Photo import is a spike under conditions (M3-7) in Later. Moved to the out-of-scope list on 8 September 2026.
 - Accounts: email plus magic link
 - Billing: free tier and monthly subscription. Superseded on what the free tier holds: see `docs/pricing-and-the-free-tier.md`
 - In-app chart editor good enough for the catalogue authors
 
 Out (explicit non-goals for v1):
 - Licensed songs of any kind
-- User-to-user sharing of imported charts
+- ~~User-to-user sharing of imported charts~~ Shipped 7 September 2026 as sharing by link (M3-6): a chart you kept from a link shows Send this chart, because the button is gated on the chart being one of yours and not on where it came from. The chart travels in the link and no server is involved.
+- Tempo ramping (cut 7 September 2026, M3-45: a pass is the transport wrapping round, not the drummer playing, and the tempo stepper covers the honest version by hand)
+- Click subdivisions and chart-hide mode (never built, never asked for)
+- Section jump (never built; tapping a bar to loop it is what the app does instead)
+- Sampled kits and a mixer (not built; see Sample kits below)
+- MIDI, MusicXML and Guitar Pro import (not built, not planned for 1.0 or 1.1)
 - MIDI input from e-kits and hit scoring
 - Own-audio sync and stem separation
 - Native iOS and Android apps
@@ -60,24 +65,32 @@ Out (explicit non-goals for v1):
 - Titles and marketing never use song or artist names. Tags may use genre and era. "In the style of" language stays out of titles and store listings.
 - AI may draft charts from descriptive prompts (feel, tempo, subdivision, technique). Every catalogue chart is reviewed and, where needed, rewritten by a working drummer before release.
 - Every chart carries rights metadata from day one: source (original, imported, licensed), author, licence status, territories. This is so licensed content can be added later without a migration.
-- Imported charts are private to the account that imported them.
+- Imported charts are private to the account that imported them. They can be sent on by link, since the link carries the chart, but never published (rule 8 and the database check).
 
 ## Business model
 
-Free: full engraver and player, a slice of the catalogue, importer limited to a small number of charts.
-Subscription: full catalogue, unlimited imports, tempo-ramp and practice history, offline downloads. Monthly, with an annual option later.
+Superseded 7 September 2026 by the owner's decision under M3-47, written up in `docs/pricing-and-the-free-tier.md`. One line: you pay to write, reading is free. The whole catalogue is free for everyone, signed in or not; the paid tier is writing your own charts past a small free allowance and sending them by link; grandfathering is bounded by when early access ends, not by headcount; no ads, on any tier. There is no pricing page yet and nothing links to one. The number of charts a free account can write and the end of early access are still the owner's to settle.
 
-Longer term, publisher licensing for real songs once revenue supports the legal and reporting cost.
+What this section said before, kept for the record:
+
+- ~~Free: full engraver and player, a slice of the catalogue, importer limited to a small number of charts.~~
+- ~~Subscription: full catalogue, unlimited imports, tempo-ramp and practice history, offline downloads. Monthly, with an annual option later.~~
+
+Longer term, publisher licensing for real songs once revenue supports the legal and reporting cost. That part still stands.
 
 ## Platforms and architecture
 
 - Frontend: TypeScript, React, PWA. Engraver is a standalone package, `barline-engrave`, MIT licensed, no framework dependency.
-- Backend: Python, FastAPI, Postgres, background job queue for imports, object storage for assets.
+- Backend: Python, FastAPI, Postgres. ~~background job queue for imports, object storage for assets~~ Neither exists; both were for the importers, which are not built.
 - Contract: the chart format is a JSON Schema. Pydantic models and TypeScript types are generated from it; both sides validate.
-- Hosting: Vercel for the web app; Supabase for auth and the account database (Postgres with row-level security); the FastAPI service is built and tested in CI and hosted later, when private charts need it. Local development on the owner's machine with the Supabase CLI; homelab later for batch jobs.
+- Hosting: Vercel for the web app; Supabase for auth and the account database (Postgres with row-level security); the FastAPI service is hosted as Vercel Python functions (`services/api/api/index.py` behind `services/api/vercel.json`), holds the service role key and validates every chart write. ~~built and tested in CI and hosted later, when private charts need it~~ Private charts needed it, so it is hosted (revised 8 September 2026). Local development on the owner's machine with the Supabase CLI; homelab later for batch jobs.
 - Repo: GitHub monorepo, CI on push, app code proprietary.
 
 ## Roadmap
+
+Superseded 7 September 2026 by `docs/releases.md`, the plan of record: four buckets, Early access (shipped: everything live today), 1.0 Hand it over (building now: a teacher writes a chart and a student receives it), 1.1 Practice that counts (next) and Later. Every open backlog item is assigned to one of them, and the public page at `#/roadmap` is built from that document. The milestone list below is kept as history. M0 to M2 shipped roughly as written; M3 became private charts, the editor and sharing by link instead of importers; M4 to M6 were never scheduled, and the ramp, the sampled kit and billing in M4 are cut, not built and deferred respectively.
+
+Old plan:
 
 - M0: product spec, chart schema, catalogue schema and tag taxonomy
 - M1: TypeScript port of the engraver with tests, v1 chart model rendering, local persistence
@@ -93,7 +106,7 @@ Longer term, publisher licensing for real songs once revenue supports the legal 
 - A beginner can open a chart and start a loop in under 30 seconds without instructions
 - Weekly active practice sessions per subscriber
 - Free to paid conversion
-- Import success rate on real-world MIDI and MusicXML files
+- Import success rate on real-world MIDI and MusicXML files (no importer is built, so this cannot be measured yet)
 
 ## Risks
 
@@ -104,13 +117,15 @@ Longer term, publisher licensing for real songs once revenue supports the legal 
 
 ## Sample kits
 
+Not built as of 8 September 2026. The app plays the synthesised preview kit in `apps/web/src/playback/synthKit.ts`; there is no sample set in the bundle, no second kit and no credits screen, so there is nothing to attribute yet. What follows is the plan as written, kept for when a kit is picked (still an open item below).
+
 Barline's kit sounds are sampled recordings of real drums, one audio file per voice per velocity layer, triggered by the chart. Source options with licences that allow commercial use:
 
 - CC0 or public domain, no conditions: SM Drums (public domain, deeply sampled), Karoryfer Samples' Big Rusty Drums, Swirly Drums (brushes) and Gogodze Phu (lo-fi to hi-fi)
 - CC-BY 4.0, attribution required: DrumGizmo DRSKit and Muldjord Kit, Wilkinson Audio Naked Drums
 - Avoid: Salamander Drumkit (CC-BY-SA 3.0); share-alike terms on modified samples are a poor fit for a commercial app
 
-Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one tighter studio kit, trimmed to 3 velocity layers and 2 round robins per voice and encoded as Opus so each kit is a few MB. Attribution shown in the app's credits screen. Long term, record a Barline house kit.
+Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one tighter studio kit, trimmed to 3 velocity layers and 2 round robins per voice and encoded as Opus so each kit is a few MB. Attribution shown in the app's credits screen (not built). Long term, record a Barline house kit.
 
 ## Free tier limits (proposal, SUPERSEDED 7 September 2026)
 
