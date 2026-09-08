@@ -12,7 +12,7 @@ describe("what reaches the library", () => {
 
 describe("library data", () => {
   it("lists the kinds present, in order, with labels", () => {
-    expect(kindsOf(CHARTS)).toEqual(expect.arrayContaining(["exercise", "groove"]));
+    expect(kindsOf(CHARTS)).toEqual(expect.arrayContaining(["groove", "fill", "rudiment"]));
     expect(kindLabel("groove")).toBe("Grooves");
     expect(kindLabel("warmup")).toBe("Warmup");
   });
@@ -23,7 +23,7 @@ describe("library data", () => {
     expect(filterCharts(CHARTS, "", "groove").every((c) => c.tags?.kind === "groove")).toBe(true);
     expect(filterCharts(CHARTS, "GHOST", "all").length).toBeGreaterThanOrEqual(1);
     expect(filterCharts(CHARTS, "funk", "all").length).toBeGreaterThanOrEqual(1);
-    expect(filterCharts(CHARTS, "funk", "exercise")).toHaveLength(0);
+    expect(filterCharts(CHARTS, "funk", "rudiment")).toHaveLength(0);
     expect(filterCharts(CHARTS, "  ", "all")).toHaveLength(CHARTS.length);
     expect(filterCharts(CHARTS, "zzz", "all")).toHaveLength(0);
   });

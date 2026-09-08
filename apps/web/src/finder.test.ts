@@ -92,7 +92,7 @@ describe("finder answers", () => {
     }
   });
 
-  it("Reading music filters on single voice notation rather than on the one chart tagged exercise", () => {
+  it("Reading music filters on single voice notation, not on a kind", () => {
     const reading = answer("focus", "Reading music");
     expect(reading.kind).toBeUndefined();
     const found = findCharts(CHARTS, [reading]);
