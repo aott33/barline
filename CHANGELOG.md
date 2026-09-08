@@ -22,6 +22,20 @@ How it works:
 
 ## Unreleased
 
+## 1.0.6, 8 September 2026
+
+The home screen icon, and one more line on the roadmap.
+
+### Changed
+
+- What we are building lists, under 1.1, an update in one tap from the menu
+  when a new version is ready.
+
+### Fixed
+
+- The home screen icon on Android fills its shape, round or squircle, instead
+  of sitting as a small dark square inside a white circle.
+
 ## 1.0.5, 8 September 2026
 
 Two words on the report screen.
