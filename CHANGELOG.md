@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.0.8, 8 September 2026
+
+Help me choose fits the phone.
+
 ### Fixed
 
 - Help me choose no longer grows wider than the phone when a chosen answer is
