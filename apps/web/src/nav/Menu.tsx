@@ -91,6 +91,8 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
           )}
         </div>
         <p className="menu__foot">Free while Barline is in early access. Nothing is stored on our servers unless you sign in.</p>
+        {/* Which build this phone runs, for a bug report: the version CHANGELOG.md describes. */}
+        <p className="menu__foot menu__version">Barline {__BARLINE_VERSION__}</p>
       </div>
     </>
   );

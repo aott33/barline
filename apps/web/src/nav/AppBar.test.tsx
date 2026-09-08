@@ -151,6 +151,8 @@ describe("Menu contents", () => {
     expect(within(rows).getByRole("link", { name: "About Barline" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByText("Free while Barline is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
+    // The build a phone runs, so a bug report can name it: the version in apps/web/package.json, which CHANGELOG.md describes.
+    expect(screen.getByText(/^Barline \d+\.\d+\.\d+$/)).toBeTruthy();
   });
 
   it("offers the roadmap, and marks it when it is the page you are on", () => {

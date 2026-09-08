@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import pkg from "./package.json" with { type: "json" };
 
 /**
  * The service worker exists so a drummer in a garage with no signal can open a
@@ -40,6 +41,8 @@ import { VitePWA } from "vite-plugin-pwa";
  * activation, which now only happens once no page is still using the old build.
  */
 export default defineConfig({
+  // The release number from package.json, shown in the menu footer so a bug report can say which build a phone runs. CHANGELOG.md says how it moves.
+  define: { __BARLINE_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({
