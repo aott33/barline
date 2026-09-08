@@ -39,9 +39,12 @@ export interface PracticeDockProps {
   playSide: PlaySide;
   onPlaySide(side: PlaySide): void;
   onKeepAwake(on: boolean): void;
-  /** Click and voice level against the drums, 0 to 100 percent. */
+  /** Click and voice level, 0 to 100 percent. */
   guideLevel: number;
   onGuideLevel(level: number): void;
+  /** Drum level, 0 to 100 percent; 0 is the click or the voice alone. */
+  drumLevel: number;
+  onDrumLevel(level: number): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -243,7 +246,7 @@ export function PracticeDock(p: PracticeDockProps) {
           <section className="sheet-section" aria-labelledby="dock-screen-title">
             <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
             <div className="sheet-row">
-              <SheetToggle label="Keep screen on while playing" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
+              <SheetToggle label="Keep screen on" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
               <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
             <p className="sheet-note">Space and Bluetooth page-turner pedals also start and stop playback.</p>
@@ -255,14 +258,22 @@ export function PracticeDock(p: PracticeDockProps) {
               <span className="sheet-section__value">Preview kit</span>
             </div>
             <div className="sheet-field">
-              <label className="sheet-field__label" htmlFor="dock-guide-level">Click and voice level</label>
+              <label className="sheet-field__label" htmlFor="dock-drum-level">Drums</label>
+              <output className="sheet-field__value" htmlFor="dock-drum-level" aria-live="off">{p.drumLevel}%</output>
+            </div>
+            <input id="dock-drum-level" className="slider" type="range" min={0} max={100} step={1} value={p.drumLevel}
+              onChange={(e) => p.onDrumLevel(Number(e.currentTarget.value))}
+              aria-valuetext={`${p.drumLevel} percent`}
+              tabIndex={p.expanded ? 0 : -1} />
+            <div className="sheet-field">
+              <label className="sheet-field__label" htmlFor="dock-guide-level">Click and voice</label>
               <output className="sheet-field__value" htmlFor="dock-guide-level" aria-live="off">{p.guideLevel}%</output>
             </div>
             <input id="dock-guide-level" className="slider" type="range" min={0} max={100} step={1} value={p.guideLevel}
               onChange={(e) => p.onGuideLevel(Number(e.currentTarget.value))}
               aria-valuetext={`${p.guideLevel} percent`}
               tabIndex={p.expanded ? 0 : -1} />
-            <p className="sheet-note">Turns the click and the counting voice up or down against the drums, while playing too. The drum sounds and click are made in the browser for now; the counting voice is a set of short clips.</p>
+            <p className="sheet-note">Drums down to nothing leaves the click or the counting voice on its own; click and voice down leaves the drums. Both move while playing. The drum sounds and click are made in the browser for now; the counting voice is a set of short clips.</p>
           </section>
         </div>
       </div>

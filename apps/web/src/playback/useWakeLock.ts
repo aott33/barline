@@ -3,12 +3,19 @@ import { useEffect, useRef } from "react";
 /**
  * Keeps the screen awake while `active` is true, using the Screen Wake Lock
  * API. The browser drops the lock whenever the page is hidden, so it is asked
- * for again when the page comes back while still active. Everything is
+ * for again when the page comes back while still active; and a lock the
+ * browser lets go of for its own reasons (the sentinel's release event) is
+ * asked for again at once while the page is visible. Everything is
  * wrapped: a browser without the API, a denied request or a lock released
  * behind our back all end up as "nothing happens", never an error.
  */
 
-export interface WakeLockSentinelLike { release(): Promise<void> | void; released?: boolean }
+export interface WakeLockSentinelLike {
+  release(): Promise<void> | void;
+  released?: boolean;
+  /** The real sentinel fires "release" when the browser lets the lock go; a double may leave it out. */
+  addEventListener?(type: "release", cb: () => void): void;
+}
 export interface WakeLockNavigatorLike { wakeLock?: { request(type: "screen"): Promise<WakeLockSentinelLike> } }
 export interface WakeLockDocumentLike {
   hidden: boolean;
@@ -45,6 +52,14 @@ export function createWakeLockController(deps: WakeLockDeps = {}): WakeLockContr
       requesting = false;
       if (!active || disposed) { try { void s.release(); } catch { /* ignore */ } return; }
       sentinel = s;
+      // Released behind our back (the system, a battery saver): ask again while still wanted and visible.
+      try {
+        s.addEventListener?.("release", () => {
+          if (sentinel !== s) return;
+          sentinel = null;
+          if (active && !disposed && !doc?.hidden) request();
+        });
+      } catch { /* a sentinel without events */ }
     }, () => { requesting = false; });
   };
 

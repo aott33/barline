@@ -22,6 +22,12 @@ export interface Kit {
    * 0 to 1. Takes effect at once, including mid-play. Must never throw.
    */
   setGuideLevel(level: number): void;
+  /**
+   * Level of the drums, 0 to 1, so a drummer can turn them down to nothing
+   * and play along to the click or the voice alone. Takes effect at once,
+   * mid-play included. Must never throw.
+   */
+  setDrumLevel(level: number): void;
   /** Release audio resources. Further calls must not throw. */
   dispose(): void;
 }

@@ -102,6 +102,20 @@ describe("the teacher's paragraph folds", () => {
 });
 
 describe("ChartScreen tempo unit", () => {
+  it("has a drums slider beside the click and voice one, kept on this device and full by default", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    const drums = screen.getByRole("slider", { name: "Drums" });
+    const guide = screen.getByRole("slider", { name: "Click and voice" });
+    expect(drums.getAttribute("aria-valuetext")).toBe("100 percent");
+    expect(guide.getAttribute("aria-valuetext")).toBe("100 percent");
+    fireEvent.change(drums, { target: { value: "0" } });
+    expect(drums.getAttribute("aria-valuetext")).toBe("0 percent");
+    expect(guide.getAttribute("aria-valuetext")).toBe("100 percent");
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!).drumLevel).toBe(0);
+    expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("drumLevel");
+  });
+
   it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
     render(<ChartScreen chart={shuffle} />);

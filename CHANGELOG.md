@@ -22,6 +22,26 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- A Drums level beside the click and voice level in the practice sheet. Drums
+  down to nothing leaves the click or the counting voice on its own, for
+  practicing to a metronome; it stays on the phone it was set on.
+
+### Fixed
+
+- The counting voice sits on the beat. A click is heard the instant it starts
+  and a spoken word is heard where its vowel opens, a few hundredths of a
+  second in, so each word now starts that much ahead of its beat. And a word
+  stops the moment the next one starts, so sixteenths read as "1 e and a"
+  instead of a smear.
+- The bar and the count word on screen move when the sound reaches your ear.
+  A phone can take a tenth of a second to get sound out, and the screen now
+  allows for what the phone reports.
+- The screen stays on while a chart is open, playing or not, so you can play
+  from it to your own metronome; and when the phone lets the wake lock go on
+  its own, the app asks for it again at once. The toggle is Keep screen on.
+
 ## 1.0.6, 8 September 2026
 
 The home screen icon, and one more line on the roadmap.

@@ -14,6 +14,8 @@ export interface UseTransportOptions {
   countIn: boolean;
   /** Level of the click and counting voice against the drums, 0 to 1. */
   guideLevel?: number;
+  /** Level of the drums, 0 to 1; 0 leaves the click or the voice alone. */
+  drumLevel?: number;
   onFrame?: (f: PlayheadFrame | null) => void;
   /** The count word that just sounded, or null when playback stops. */
   onCount?: (label: string | null) => void;
@@ -80,6 +82,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   }, [spoken]);
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
   useEffect(() => { if (opts.guideLevel !== undefined) kitRef.current?.setGuideLevel(opts.guideLevel); }, [opts.guideLevel]);
+  useEffect(() => { if (opts.drumLevel !== undefined) kitRef.current?.setDrumLevel(opts.drumLevel); }, [opts.drumLevel]);
 
   const play = useCallback(() => {
     if (transportRef.current?.state.playing) return;
@@ -98,6 +101,11 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
         chart,
         kit,
         now: () => audio.currentTime,
+        // The phone's own delay from the clock to the speaker, so the bar on screen moves with the sound. Absent on some browsers.
+        outputLatency: () => {
+          const a = audio as AudioContext & { outputLatency?: number };
+          return (a.baseLatency ?? 0) + (a.outputLatency ?? 0);
+        },
         onState: setState,
         onFrame: (f) => optsRef.current.onFrame?.(f),
         onCount: (l) => optsRef.current.onCount?.(l),
@@ -109,6 +117,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
       if (o.countMode === "beats" || o.countMode === "counts") kit.preload();
       t.setCountIn(o.countIn);
       if (o.guideLevel !== undefined) kit.setGuideLevel(o.guideLevel);
+      if (o.drumLevel !== undefined) kit.setDrumLevel(o.drumLevel);
       transportRef.current = t;
     }
     if (ctx.state === "suspended") { try { void ctx.resume().catch(() => undefined); } catch { /* ignore */ } }

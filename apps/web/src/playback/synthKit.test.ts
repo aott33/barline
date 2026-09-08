@@ -83,6 +83,16 @@ describe("createSynthKit", () => {
     // The level maps straight onto the guide gain, clamped, and leaves the drums alone.
     kit.setGuideLevel(0.35);
     expect(guide!.gain!.value).toBeCloseTo(0.35);
+    // The drum level scales the master from its full 0.8 and leaves the guide alone; nonsense is silence.
+    kit.setDrumLevel(0.5);
+    expect(master!.gain!.value).toBeCloseTo(KIT_GAIN * 0.5);
+    expect(guide!.gain!.value).toBeCloseTo(0.35);
+    kit.setDrumLevel(0);
+    expect(master!.gain!.value).toBe(0);
+    kit.setDrumLevel(Number.NaN);
+    expect(master!.gain!.value).toBe(0);
+    kit.setDrumLevel(1);
+    expect(master!.gain!.value).toBeCloseTo(KIT_GAIN);
     expect(master!.gain!.value).toBe(KIT_GAIN);
     kit.setGuideLevel(1);
     expect(guide!.gain!.value).toBe(1);

@@ -122,9 +122,9 @@ describe("global settings", () => {
     const s = fakeStorage();
     expect(loadGlobalSettings(s)).toEqual(DEFAULT_GLOBAL);
     expect(loadGlobalSettings(null)).toEqual(DEFAULT_GLOBAL);
-    expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100 });
-    saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35 });
+    expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100, drumLevel: 100 });
+    saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100 });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100 });
     expect(Object.keys(s.data)).toEqual([PREFS_KEY, LAST_CHART_KEY, DEVICE_KEY]);
   });
 
@@ -157,7 +157,7 @@ describe("v2 layout and migration", () => {
     const s = fakeStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(v1Settings), [LEGACY_PREFS_KEY]: JSON.stringify(v1Prefs) });
     expect(loadSettings(s, "a", defaults, bars, at(5000))).toEqual({ ...defaults, loop: { a: 1, b: 2 }, bpm: 100, countMode: "click", counts: true, labels: true, barNumbers: false });
     expect(loadSettings(s, "b", defaults, bars, at(6000))).toEqual({ ...defaults, countMode: "beats", labels: false });
-    expect(loadGlobalSettings(s, at(7000))).toEqual({ keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40 });
+    expect(loadGlobalSettings(s, at(7000))).toEqual({ keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40, drumLevel: 100 });
     // The v2 records: account fields plus updatedAt, device fields apart, v1 untouched.
     const store = JSON.parse(s.data[STORAGE_KEY]!);
     expect(store.a).toEqual({ loop: { a: 1, b: 2 }, bpm: 100, click: true, counts: true, barNumbers: false, updatedAt: 5000 });
@@ -171,6 +171,24 @@ describe("v2 layout and migration", () => {
     // A later change to the v1 key is not picked up: the migration ran once.
     s.data[LEGACY_PREFS_KEY] = JSON.stringify({ guideLevel: 5 });
     expect(loadGlobalSettings(s, at(8000)).guideLevel).toBe(40);
+  });
+
+  it("keeps the drum level on the device, absent at full so an untouched record stays as it was", () => {
+    const s = fakeStorage();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 40 });
+    expect(loadGlobalSettings(s).drumLevel).toBe(40);
+    expect(JSON.parse(s.data[DEVICE_KEY]!).drumLevel).toBe(40);
+    // The account record knows nothing of it.
+    expect(JSON.parse(s.data[PREFS_KEY]!)).not.toHaveProperty("drumLevel");
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 100 });
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("drumLevel");
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 250 });
+    expect(loadGlobalSettings(s).drumLevel).toBe(100);
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("drumLevel");
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: -3.7 });
+    expect(loadGlobalSettings(s).drumLevel).toBe(0);
+    // A malformed stored value is full, not silence.
+    expect(loadGlobalSettings(fakeStorage({ [DEVICE_KEY]: JSON.stringify({ keepAwake: true, playSide: "right", labels: {}, drumLevel: "loud" }) })).drumLevel).toBe(100);
   });
 
   it("migrates when only one v1 key exists and does nothing on a fresh device", () => {
@@ -225,7 +243,7 @@ describe("v2 layout and migration", () => {
       expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(30);
       expect(JSON.parse(s.data[LAST_CHART_KEY]!).updatedAt).toBe(25);
       expect(changes.at(-1)).toEqual({ kind: "global", source: "local" });
-      expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "b", guideLevel: 50 });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "b", guideLevel: 50, drumLevel: 100 });
       // A null last chart never erases the record: there is no way to un-open a chart.
       saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 50 }, at(40));
       expect(loadGlobalSettings(s).lastChartId).toBe("b");
@@ -405,7 +423,7 @@ describe("sync bridge", () => {
       expect(applyRemotePreferences(s, { guideLevel: 70, updatedAt: 6_000 })).toBe(true);
       expect(applyRemotePreferences(s, { guideLevel: "loud" as never, updatedAt: 7_000 })).toBe(false);
       expect(changes).toEqual([{ kind: "global", source: "remote" }]);
-      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: null, guideLevel: 70 });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: null, guideLevel: 70, drumLevel: 100 });
       expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, updatedAt: 6_000 });
       // A device that never saved preferences takes the account's.
       const fresh = fakeStorage();
