@@ -232,16 +232,6 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           <p className="title-block__hint" aria-live="polite">{status}</p>
           {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
         </div>
-        <nav className="toolbar" data-toolbar aria-label="Chart tools">
-          <a className="toolbar__btn" href={LIBRARY_HREF} aria-label="Back to library"><ChevronLeftIcon /><span>Back</span></a>
-          <FavouriteButton chartId={chart.id} favourite={favourite} className="toolbar__btn" label />
-          <a className="toolbar__btn" href={practiceHref(chart.id)} aria-label="Practice history"><CalendarIcon /><span>History</span></a>
-          <button type="button" className="toolbar__btn" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
-            onClick={() => setSheet(sheet === "help" ? "none" : "help")}><HelpIcon /><span>Notation</span></button>
-          <button type="button" className="toolbar__btn" aria-label="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
-            onClick={() => setSheet(sheet === "settings" ? "none" : "settings")}><SlidersIcon /><span>Settings</span></button>
-          <button type="button" className="toolbar__btn" aria-label="Jump to start" onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
-        </nav>
       </header>
 
       <section className="chart-surface" aria-label="Chart">
@@ -293,7 +283,20 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         </section>
       )}
 
+      {/* One dock in portrait (M3-73): the tools that were a floating pill above the transport, costing forty percent
+          of a phone with the dock, sit behind the handle at the top of the sheet, with their words. Settings is
+          not among them because the sheet is the settings. Landscape keeps its own row of icons. */}
       <PracticeDock
+        sheetTools={
+          <>
+            <a className="sheet-tool" href={LIBRARY_HREF} aria-label="Back to library" tabIndex={sheet === "settings" ? 0 : -1}><ChevronLeftIcon /><span>Back</span></a>
+            <FavouriteButton chartId={chart.id} favourite={favourite} className="sheet-tool" label tabIndex={sheet === "settings" ? 0 : -1} />
+            <a className="sheet-tool" href={practiceHref(chart.id)} aria-label="Practice history" tabIndex={sheet === "settings" ? 0 : -1}><CalendarIcon /><span>History</span></a>
+            <button type="button" className="sheet-tool" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={false} tabIndex={sheet === "settings" ? 0 : -1}
+              onClick={() => setSheet("help")}><HelpIcon /><span>Key</span></button>
+            <button type="button" className="sheet-tool" aria-label="Jump to start" tabIndex={sheet === "settings" ? 0 : -1} onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
+          </>
+        }
         playing={transport.state.playing}
         countIn={transport.state.countIn}
         pass={transport.state.pass}

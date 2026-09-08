@@ -22,8 +22,9 @@ describe("ChartScreen app bar", () => {
     expect(bar.nextElementSibling!.className).toBe("chart-head");
     expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
-    // The floating pill and the dock are untouched: Back is still under the thumb.
-    expect(within(document.querySelector<HTMLElement>(".toolbar")!).getByRole("link", { name: "Back to library" })).toBeTruthy();
+    // One dock: Back is behind the handle in the sheet, and the dock is there.
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    expect(within(document.querySelector<HTMLElement>(".dock__sheet-tools")!).getByRole("link", { name: "Back to library" })).toBeTruthy();
     expect(document.querySelector(".dock")).toBeTruthy();
   });
 });
@@ -54,7 +55,8 @@ describe("ChartScreen favourite", () => {
 
   it("toggles the favourite from the header, keeps both hearts in step, and follows a remote change", () => {
     render(<ChartScreen chart={chart} />);
-    const toolbar = document.querySelector<HTMLElement>(".toolbar")!;
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    const toolbar = document.querySelector<HTMLElement>(".dock__sheet-tools")!;
     const hearts = () => screen.getAllByRole("button", { name: /^(Favourite|Remove favourite)$/ });
     expect(hearts()).toHaveLength(2);
     expect(hearts().every((b) => b.getAttribute("aria-pressed") === "false")).toBe(true);
@@ -68,12 +70,13 @@ describe("ChartScreen favourite", () => {
     expect(hearts().every((b) => b.getAttribute("aria-pressed") === "true")).toBe(true);
   });
 
-  it("offers the practice view from the header toolbar, beside the heart, and from the dock tools", () => {
+  it("offers the practice view from the sheet's tools, beside the heart, and from the landscape row", () => {
     render(<ChartScreen chart={chart} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     const links = screen.getAllByRole("link", { name: "Practice history" });
     expect(links).toHaveLength(2);
     expect(links.every((a) => a.getAttribute("href") === `#/chart/${chart.id}/practice`)).toBe(true);
-    const toolbar = document.querySelector<HTMLElement>(".toolbar")!;
+    const toolbar = document.querySelector<HTMLElement>(".dock__sheet-tools")!;
     const order = Array.from(toolbar.children).map((el) => el.textContent);
     expect(order.indexOf("History")).toBe(order.indexOf("Favourite") + 1);
   });

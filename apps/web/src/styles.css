@@ -55,12 +55,10 @@
   --radius: 12px;
   --radius-lg: 18px;
   --content-w: 960px;
-  /* Fixed chrome on phone: the dock (grab bar 28 + control row 72) and the floating toolbar pill. */
+  /* Fixed chrome on phone: the dock (grab bar 28 + control row 72). */
   --dock-h: 100px;
   /* The editor's own control row: Undo, Redo, Play and Save. */
   --editor-dock-h: 64px;
-  --toolbar-h: 62px;
-  --toolbar-gap: 16px;
   /* The practice finder's bar at the bottom of the viewport, without the safe area. */
   --finder-bar-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -735,8 +733,8 @@ input { font: inherit; color: inherit; }
 
 .chart-screen {
   padding-top: 20px;
-  /* Room for the fixed dock and toolbar pill so the final system can scroll fully clear of both. */
-  padding-bottom: calc(var(--dock-h) + var(--toolbar-gap) + var(--toolbar-h) + var(--safe-b) + 32px);
+  /* Room for the fixed dock so the final system can scroll fully clear of it. */
+  padding-bottom: calc(var(--dock-h) + var(--safe-b) + 32px);
 }
 .chart-head { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 8px; }
 .title-block { text-align: center; display: grid; gap: 4px; padding: 8px 0 4px; }
@@ -807,42 +805,9 @@ input { font: inherit; color: inherit; }
 .chart-notes__title { font-size: 14px; font-weight: 600; color: var(--accent); }
 .chart-notes__body { font-size: 15px; line-height: 1.55; color: var(--text); }
 
-/* Floating pill toolbar: bottom-left over the chart on phone, top row on desktop. */
 .title-block__edit { margin-top: 4px; }
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
-.toolbar {
-  position: fixed;
-  left: 12px;
-  bottom: calc(var(--dock-h) + var(--safe-b) + var(--toolbar-gap));
-  z-index: 20;
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  box-shadow: var(--shadow);
-}
-.toolbar__btn {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: 56px;
-  height: 52px;
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.toolbar__btn svg { width: 20px; height: 20px; }
-.toolbar__btn:hover { background: var(--toggle-off); color: var(--text); }
-.toolbar__btn:active { background: var(--toggle-hover); color: var(--text); }
-.toolbar__btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 
 /* Bottom dock: always visible; the sheet grows upward from behind the control row. */
 .dock {
@@ -967,7 +932,7 @@ input { font: inherit; color: inherit; }
 /* On a phone the three toggles are about 57px wide, so a two-word state ("As written") wraps rather than clips. */
 .dock__toggle .toggle__state { white-space: normal; text-align: center; letter-spacing: 0.02em; line-height: 1.1; }
 
-/* Chart tools folded into the dock row. Only the compact landscape layout shows them; elsewhere the toolbar carries them. */
+/* Chart tools folded into the dock row. Only the compact landscape layout shows them; elsewhere the sheet carries them. */
 .dock__tools { display: none; flex: 0 0 auto; gap: 2px; margin-left: auto; }
 
 /* Play on the right: mirror the row by order so the flex rows and the desktop grid all flip,
@@ -1114,28 +1079,6 @@ input { font: inherit; color: inherit; }
   .title-block { text-align: left; }
   .title-block__meta { justify-content: flex-start; }
   .title-block__title { font-size: 32px; }
-  .toolbar {
-    position: static;
-    order: 1;
-    box-shadow: none;
-    border-radius: 12px;
-    background: transparent;
-    border-color: transparent;
-    padding: 0;
-    gap: 4px;
-  }
-  .toolbar__btn {
-    flex-direction: row;
-    gap: 8px;
-    width: auto;
-    height: var(--target);
-    padding: 0 16px;
-    border-radius: 10px;
-    font-size: 14px;
-    background: var(--toggle-off);
-  }
-  .toolbar__btn:hover { background: var(--toggle-hover); }
-  .toolbar__btn svg { width: 18px; height: 18px; }
   .chart-surface { margin: 0; border-radius: 14px; padding: 12px 12px 20px; }
 
   /* The dock follows the chart when the page is short and pins to the viewport bottom once it overflows,
@@ -1217,7 +1160,7 @@ input { font: inherit; color: inherit; }
     overflow: hidden; clip: rect(0 0 0 0);
     white-space: nowrap; border: 0;
   }
-  .toolbar { display: none; }
+  .dock__sheet-tools { display: none; }
   /* The bar goes with the pill: the dock tools carry Back at this height. */
   .chart-screen .appbar { display: none; }
   .chart-surface { margin: 0; padding: 4px 8px 12px; border-radius: 12px; }
@@ -1593,6 +1536,22 @@ input { font: inherit; color: inherit; }
 .library__order { display: flex; justify-content: flex-end; padding: 0 4px 6px; }
 .library__order-btn { min-height: 36px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-muted); }
 .library__order-btn:hover { color: var(--text); background: var(--toggle-off); }
+.dock__sheet-tools { display: flex; justify-content: space-around; gap: 2px; padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.sheet-tool {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 56px;
+  min-height: var(--target);
+  padding: 4px 6px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.sheet-tool svg { width: 20px; height: 20px; }
+.sheet-tool:hover, .sheet-tool[aria-pressed="true"] { color: var(--text); background: var(--toggle-off); }
 .dock__tool-word { font-size: 13px; font-weight: 600; }
 .library__unreadable { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
 /* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
