@@ -419,7 +419,7 @@ describe("I practiced this today", () => {
     fireEvent.click(sheetButton("I practiced this today"));
     expect(readPracticeDay(localStorage, chart.id, today(), "device-me")).toMatchObject({ passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true });
     expect(sheetQuery("I practiced this today")).toBeNull();
-    expect(within(document.querySelector<HTMLElement>("#dock-sheet")!).getAllByText("Logged for today").length).toBeGreaterThan(0);
+    expect(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByText("Logged for today")).toBeTruthy();
     // The landscape icon says the same and is pressed.
     const tools = () => within(document.querySelector<HTMLElement>(".dock__tools")!);
     expect(tools().getByRole("button", { name: "Logged for today" }).getAttribute("aria-pressed")).toBe("true");

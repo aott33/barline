@@ -51,7 +51,6 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
     <section className="sheet-section sheet-section--wide" aria-labelledby="dock-practice-title">
       <div className="sheet-section__head">
         <h2 id="dock-practice-title" className="sheet-section__title">Practice</h2>
-        {log.logged && <span className="sheet-section__value">{LOGGED_LABEL}</span>}
       </div>
       <div className="sheet-row">
         {log.logged
