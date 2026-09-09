@@ -100,7 +100,8 @@ describe("the last eight weeks as squares", () => {
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("heading", { level: 2, name: "Last eight weeks" })).toBeNull();
     const show = screen.getByRole("button", { name: "Show the last eight weeks as squares" });
-    expect(show.getAttribute("aria-pressed")).toBe("false");
+    // The label is the state: no aria-pressed, which would read "Hide the squares, pressed".
+    expect(show.getAttribute("aria-pressed")).toBeNull();
     // The list is above the control, untouched: the squares never replace it.
     expect(show.compareDocumentPosition(screen.getByRole("heading", { level: 2, name: "Today" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     act(() => { show.click(); });
@@ -117,7 +118,7 @@ describe("the last eight weeks as squares", () => {
     expect(screen.getByText(WEEKS_CAPTION)).toBeTruthy();
     expect(screen.getByText(`3 days practiced. ${b.title} is at 84 bpm.`)).toBeTruthy();
     const hide = screen.getByRole("button", { name: "Hide the squares" });
-    expect(hide.getAttribute("aria-pressed")).toBe("true");
+    expect(hide.getAttribute("aria-pressed")).toBeNull();
     // A fresh mount reads the choice back from this device.
     first.unmount();
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
@@ -127,7 +128,7 @@ describe("the last eight weeks as squares", () => {
     expect(screen.getByRole("button", { name: "Show the last eight weeks as squares" })).toBeTruthy();
   });
 
-  it("opens a card for the day you tap, with the same lines the list carries, and closes on a second tap, Close or Escape", () => {
+  it("opens a card for the day you tap, with the same lines the list carries, and closes on a second tap, another square or Escape", () => {
     seed();
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
     act(() => { screen.getByRole("button", { name: "Show the last eight weeks as squares" }).click(); });
@@ -151,10 +152,10 @@ describe("the last eight weeks as squares", () => {
     expect(within(card()!).getByRole("heading", { level: 3 }).textContent).toBe("Tuesday 1 Sep");
     expect(within(card()!).getByText("logged by hand")).toBeTruthy();
     expect(today.getAttribute("aria-pressed")).toBe("false");
-    act(() => { within(card()!).getByRole("button", { name: "Close" }).click(); });
-    expect(card()).toBeNull();
+    // No Close of its own: the card is inline and in nobody's way, and a second tap puts it away.
+    expect(within(card()!).queryByRole("button")).toBeNull();
     act(() => { today.click(); });
-    expect(card()).toBeTruthy();
+    expect(within(card()!).getByRole("heading", { level: 3 }).textContent).toBe("Today");
     act(() => { today.click(); });
     expect(card()).toBeNull();
     act(() => { today.click(); });

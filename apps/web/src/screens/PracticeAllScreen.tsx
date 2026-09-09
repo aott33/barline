@@ -131,8 +131,11 @@ const cellLabel = (c: DayCell, today: string): string =>
 /**
  * The squares and their one control. Off, it is the button alone; on, the
  * heading, the grid (a group of buttons, one per day with anything on it, so
- * a square opens its day), the card for the day picked, the caption that
- * orients it, the coach's summary sentence, and the button now reading Hide.
+ * a square opens its day), the card for the day picked (a second tap, another
+ * square, Escape or the toggle put it away; it needs no Close of its own),
+ * the caption that orients it, the coach's summary sentence, and the button
+ * now reading Hide. The button's label is its state, so it carries no
+ * aria-pressed: "Hide the squares, pressed" would say the same thing twice.
  */
 function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: readonly PracticeDaySummary[]; groups: readonly PracticeDayGroup[]; today: string; storage: StorageLike | null; titleOf: (chartId: string) => string }) {
   const [on, setOn] = useState(() => isEightWeeksShown(storage));
@@ -165,14 +168,13 @@ function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: re
             <div className="practice__day-card">
               <h3 className="practice__day-head">{dayLabel(picked, today)}</h3>
               <ChartRows rows={pickedRows} titleOf={title} />
-              <button type="button" className="btn practice__day-card-close" onClick={() => setPicked(null)}>Close</button>
             </div>
           )}
           <p className="practice__weeks-line muted">{WEEKS_CAPTION}</p>
           {summary && <p className="practice__weeks-line">{summary}</p>}
         </>
       )}
-      <button type="button" className="btn practice__weeks-toggle" aria-pressed={on} onClick={toggle}>{on ? WEEKS_HIDE : WEEKS_SHOW}</button>
+      <button type="button" className="btn practice__weeks-toggle" onClick={toggle}>{on ? WEEKS_HIDE : WEEKS_SHOW}</button>
     </div>
   );
 }

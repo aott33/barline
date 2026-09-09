@@ -782,7 +782,8 @@ input { font: inherit; color: inherit; }
 .practice__weeks { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hairline); }
 .practice__weeks-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
 .practice__weeks-toggle { justify-self: start; }
-.practice__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+/* Capped so a desktop does not get 58px squares: the card is 560 wide, and a picture of a record wants to stay a picture. */
+.practice__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-width: 360px; }
 .practice__cell { display: block; width: 100%; min-height: 0; line-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 0; box-sizing: border-box; border-radius: 4px; background: var(--bg); border: 1px solid var(--hairline); appearance: none; font: inherit; }
 button.practice__cell { cursor: pointer; }
 .practice__cell--logged { background: transparent; border: 2px solid var(--accent); }
@@ -793,7 +794,6 @@ button.practice__cell { cursor: pointer; }
 .practice__cell--picked, .practice__cell:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .practice__day-card { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-raised); }
 .practice__day-card .practice__day:last-child { border-bottom: 0; }
-.practice__day-card-close { justify-self: start; margin-top: 4px; }
 .practice__weeks-line { font-size: 15px; line-height: 1.45; }
 
 /* Chart screen */
