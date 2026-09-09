@@ -134,7 +134,7 @@ Find the test for a user switch during a flush and the one for two devices pract
 
 ## Day 5: the database
 
-Open `supabase/migrations/0001_accounts.sql`, then `0002_practice_days_last_chart.sql`, `0003_limits.sql` and `0004_charts.sql` (the one table whose inserts and updates go only through the API: the client can select and delete its own rows under the two authenticated policies, and nothing else). Look for the pattern repeated per table: enable and force RLS, revoke from anon, grant to authenticated, four policies. Then the two triggers and `delete_my_account()`. Read `supabase/tests/database/0001_schema_guard.test.sql`: it is what stops a new table shipping without policies.
+Open `supabase/migrations/0001_accounts.sql`, then `0002_practice_days_last_chart.sql`, `0003_limits.sql`, `0004_charts.sql` (the one table whose inserts and updates go only through the API: the client can select and delete its own rows under the two authenticated policies, and nothing else) and `0005_practice_without_play.sql` (a practice day counted with Play never pressed: the tempos may be absent while there are no passes, and a `logged` mark). Look for the pattern repeated per table: enable and force RLS, revoke from anon, grant to authenticated, four policies. Then the two triggers and `delete_my_account()`. Read `supabase/tests/database/0001_schema_guard.test.sql`: it is what stops a new table shipping without policies.
 
 To try it, apply the migrations to a scratch database and run the pgTAP tests. With Docker and the Supabase CLI: `supabase start`, `supabase db reset`, `supabase test db`. Without them, any PostgreSQL 17 (the major version in `supabase/config.toml`, which must match the hosted project) with the `pgtap` extension installed will do, as `supabase/README.md` says. Create a database and give it the stand-ins the Supabase stack normally provides:
 
@@ -164,7 +164,7 @@ for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d barline_scratc
 pg_prove -d barline_scratch --ext .sql -r supabase/tests/database
 ```
 
-Expect four files and 179 tests passing. Each test file runs inside `begin ... rollback`, so the database is clean afterwards and you can run them again.
+Expect five files and 192 tests passing. Each test file runs inside `begin ... rollback`, so the database is clean afterwards and you can run them again.
 
 ## Day 5, afternoon: how work happens
 

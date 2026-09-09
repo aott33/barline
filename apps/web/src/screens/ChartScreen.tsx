@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { chartMeta } from "../charts";
+import { CHARTS, chartMeta } from "../charts";
+import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
@@ -13,16 +14,22 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
 import { useAccount } from "../sync/useAccount";
 import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
+import { useTimer } from "../timer";
+import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
+import type { NextCard } from "../firstMonth";
 
 type Sheet = "none" | "settings" | "help";
+
+/** Said when a pass could not be written: a full device used to swallow it in silence. */
+const PASS_LOST_LINE = "A pass could not be saved: this device is out of room, so practice here is not being kept.";
 
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
 /** Seconds on a monotonic clock, for tap tempo. */
@@ -35,6 +42,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // a chart written in the editor has neither, and an empty heading would be worse than no heading.
   const subtitle = chart.subtitle?.trim();
   const notes = chart.notes?.trim();
+  // Where this chart sits in Your first month, on the twelve charts that are in it (firstMonth.ts).
+  const monthLine = firstMonthLine(chart.id);
+  const nextCard = useMemo(() => firstMonthCard(chart, CHARTS), [chart]);
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
@@ -149,7 +159,13 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // The chart is the music stand: the screen stays on while it is open, playing or not, since a drummer often plays from it to their own metronome.
   useWakeLock(prefs.keepAwake);
   // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
-  const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
+  // The practice timer (M3-49): while it runs for this chart it owns the minutes, so a pass adds its tempo and no seconds.
+  const timer = useTimer(storage);
+  const timerHere = timer.state.running?.chartId === chart.id;
+  const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
+  const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
+  // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
+  const todayLog = useTodayLog(chart.id, storage);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
@@ -225,6 +241,10 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     : selected !== null
       ? `Bar ${selected + 1} selected. Tap another bar to end the loop, or the same bar to loop it alone.`
       : "";
+  // The one line on the dock's handle (the coach's ruling, 9 September: nothing above the notation but the
+  // chart's own head). A lost pass first, then the bar waiting for its loop partner, then the timer. The loop
+  // at rest is not repeated here: the Loop button's second line already says it.
+  const statusLine = passLost ? PASS_LOST_LINE : selected !== null ? `Bar ${selected + 1} selected. Tap another bar, or the same one, to set the loop.` : timerHead;
 
   return (
     <div className="screen chart-screen">
@@ -232,6 +252,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} sticky={false} />
       <header className="chart-head">
         <div className="title-block">
+          {monthLine && <p className="title-block__month">{monthLine}</p>}
           <h1 className="title-block__title">{chart.title}</h1>
           {/* One line saying what the chart is, under the title where a subtitle belongs. Measured at 390
               wide it moves the first system down 23 to 61px, usually 42: 36 of the 39 library charts still
@@ -248,8 +269,11 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
-          {status && <p className="title-block__hint" aria-live="polite">{status}</p>}
-          {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
+          {/* Landscape only (styles.css): the timer's line ends the one-row head, where there is no handle to carry it. */}
+          {timerHead && <p className="title-block__timer" aria-hidden="true">{timerHead}</p>}
+          {/* Screen readers hear the loop and a lost pass from here; the words show on the dock's handle. */}
+          <p className="title-block__hint visually-hidden" aria-live="polite">{status}</p>
+          {passLost && <p className="visually-hidden" role="alert">{PASS_LOST_LINE}</p>}
         </div>
       </header>
 
@@ -316,13 +340,18 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             </button>
           </h2>
           <p id="chart-notes-body" className="chart-notes__body" hidden={!notesOpen}>{notes}</p>
+          {nextCard && <NextInMonth card={nextCard} />}
         </section>
       )}
+      {/* A chart in the month with no teacher's paragraph (none today) still gets its next step, in a card of its own. */}
+      {!notes && nextCard && <section className="chart-notes" aria-label="Your first month"><NextInMonth card={nextCard} /></section>}
 
       {/* One dock in portrait (M3-73): the tools that were a floating pill above the transport, costing forty percent
           of a phone with the dock, sit behind the handle at the top of the sheet, with their words. Settings is
           not among them because the sheet is the settings. Landscape keeps its own row of icons. */}
       <PracticeDock
+        statusLine={statusLine}
+        practice={<PracticeControls chart={chart} storage={storage} timer={timer.state} now={timer.now} focusable={sheet === "settings"} />}
         sheetTools={
           <>
             <a className="sheet-tool" href={LIBRARY_HREF} aria-label="Back to library" tabIndex={sheet === "settings" ? 0 : -1}><ChevronLeftIcon /><span>Back</span></a>
@@ -375,6 +404,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <a className="dock__tool" href={LIBRARY_HREF} aria-label="Back to library" title="Back to library"><ChevronLeftIcon /></a>
             <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
             <a className="dock__tool" href={practiceHref(chart.id)} aria-label="Practice history" title="Practice history"><CalendarIcon /></a>
+            {/* One tap logs the day; once logged, a tap opens the sheet, where the mark and its Undo are. The tap itself never un-logs. */}
+            <button type="button" className="dock__tool" aria-label={todayLog.logged ? LOGGED_LABEL : LOG_LABEL} title={todayLog.logged ? LOGGED_LABEL : LOG_LABEL} aria-pressed={todayLog.logged}
+              onClick={() => { if (todayLog.logged) setSheet("settings"); else logPracticeDay(storage, chart.id, Date.now()); }}><CalendarCheckIcon /></button>
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
               onClick={() => setSheet(sheet === "help" ? "none" : "help")}><span className="dock__tool-word">Key</span></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}
@@ -385,6 +417,23 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       />
 
       {sheet === "help" && <NotationHelp chart={chart} onClose={() => setSheet("none")} />}
+    </div>
+  );
+}
+
+/**
+ * What comes next in Your first month, as the last part of the teacher's card:
+ * a small label, the coach's one sentence saying when to move on and to what,
+ * and a plain button. It stays visible when the paragraph above is folded,
+ * and it is never amber: the card states the condition and does not check it,
+ * and a filled button under Play would say go now.
+ */
+function NextInMonth({ card }: { card: NextCard }) {
+  return (
+    <div className="chart-notes__next">
+      <p className="chart-notes__next-label">{card.heading}</p>
+      <p className="chart-notes__next-body">{card.body}</p>
+      <a className="btn" href={card.button.href}>{card.button.label}</a>
     </div>
   );
 }

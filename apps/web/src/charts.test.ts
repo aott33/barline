@@ -12,9 +12,9 @@ describe("what reaches the library", () => {
 });
 
 describe("the one order and the first chart", () => {
-  it("puts the first beat everyone learns at the head of the library, then easiest, slowest, shortest", () => {
+  it("puts the first chart of Your first month at the head of the library, then easiest, slowest, shortest", () => {
     expect(CHARTS[0]!.id).toBe(FIRST_CHART_ID);
-    expect(CHARTS[0]!.title.startsWith("The money beat")).toBe(true);
+    expect(CHARTS[0]!.title.startsWith("Quarter-note hi-hat beat")).toBe(true);
     const rest = CHARTS.slice(1);
     for (let i = 1; i < rest.length; i++) {
       const a = rest[i - 1]!, b = rest[i]!;

@@ -17,7 +17,7 @@ const last = (chartId: string, updatedAt: number): LastChartRecord => ({ chartId
 const fav = (chartId: string, favourite: boolean, updatedAt: number): FavouriteRecord => ({ chartId, favourite, updatedAt });
 /** A practice row of device "d1" unless `over` names another. */
 const day = (chartId: string, d: string, passes: number, over: Partial<PracticeDayRecord> = {}): PracticeDayRecord =>
-  ({ chartId, day: d, deviceId: "d1", passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000, ...over });
+  ({ chartId, day: d, deviceId: "d1", passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, logged: false, lastAt: 1000, updatedAt: 1000, ...over });
 const empty: SyncSnapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 const A = "user-a", B = "user-b";
@@ -225,6 +225,11 @@ describe("practice rows merge per device instead of replacing", () => {
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLow: 76 }))).toBe(false); // a lower tempo
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLast: 88, lastAt: 9_000 }))).toBe(false); // a later last pass
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { deviceId: "d2" }))).toBe(false); // another device's row, however small
+    // The hand mark: an undo made later than the account's yes is news and is pushed; a yes the account already holds is not.
+    const marked = { ...theirs, logged: true, updatedAt: 1_000 };
+    expect(coversPracticeDay(marked, { ...theirs, logged: false, updatedAt: 2_000 })).toBe(false);
+    expect(coversPracticeDay(marked, { ...theirs, logged: true, updatedAt: 500 })).toBe(true);
+    expect(coversPracticeDay(theirs, { ...theirs, logged: true, updatedAt: 2_000 })).toBe(false); // a new mark is pushed
   });
 
   it("keeps two devices' rows for the same day apart: each is applied or pushed on its own, never merged into one", () => {

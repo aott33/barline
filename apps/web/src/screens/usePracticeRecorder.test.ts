@@ -130,4 +130,16 @@ describe("usePracticeRecorder", () => {
     expect(rows[0]!.seconds).toBeGreaterThanOrEqual(0);
     expect(Object.keys(JSON.parse(storage.data[PRACTICE_KEY]!))).toEqual(["c1"]);
   });
+
+  it("records the pass and its tempo but none of its seconds while the timer owns the minutes", () => {
+    const storage = fakeStorage();
+    const { rerender } = renderHook(({ state, bpm, timer }) => usePracticeRecorder("c1", state, bpm, storage, timer), { initialProps: { state: idle, bpm: 80, timer: true } });
+    rerender({ state: at(1), bpm: 80, timer: true });
+    rerender({ state: at(2), bpm: 80, timer: true });
+    rerender({ state: at(3), bpm: 84, timer: false }); // the timer stopped mid-play: this pass's seconds count
+    const rows = readPracticeDays(storage, "c1");
+    expect(rows[0]).toMatchObject({ passes: 2, seconds: 0, bpmLow: 80, bpmHigh: 80 });
+    rerender({ state: at(4), bpm: 84, timer: false });
+    expect(readPracticeDays(storage, "c1")[0]).toMatchObject({ passes: 3, bpmHigh: 84 });
+  });
 });

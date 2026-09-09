@@ -268,7 +268,9 @@ describe("the rest of the screen", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
     expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 1, count/ })).toHaveLength(6);
     expect(cell("Hi-hat", "count 6")).toBeTruthy();
-    expect(screen.getByText(/♩\. 80/)).toBeTruthy();
+    // The tempo is a typed field: the dotted quarter glyph beside the number.
+    expect(document.querySelector(".editor__bpm .numfield__prefix")!.textContent).toBe("♩.");
+    expect((screen.getByRole("textbox", { name: "Tempo, type the beats per minute" }) as HTMLInputElement).value).toBe("80");
     fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
     expect(screen.getAllByRole("button", { name: /^Hi-hat, bar 2, count/ })).toHaveLength(6);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

@@ -35,13 +35,15 @@ describe("Library Continue card", () => {
     act(() => { applyRemoteLastChart(localStorage, { chartId: chart.id, updatedAt: 1 }); });
     const card = screen.getByRole("link", { name: /^Continue / });
     expect(card.getAttribute("href")).toBe(`#/chart/${chart.id}`);
-    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, the whole chart`)).toBe(true);
+    // The first chart is chart 1 of Your first month, so the month leads the summary: it is the resume cue.
+    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, Your first month, 1 of 12 \u00b7 the whole chart`)).toBe(true);
     // At the written tempo the card would otherwise say the same number twice, so it says it once.
     expect(card.textContent!.match(/♩/g)).toHaveLength(1);
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
     // 72 is not the chart's written tempo, so the card says the tempo it was practiced at.
     const looped = screen.getByRole("link", { name: /^Continue / });
-    const practiced = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
+    // The first chart is chart 1 of Your first month, so the card is also the resume for the month.
+    const practiced = `Your first month, 1 of 12 \u00b7 bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
     expect(looped.querySelector(".continue__summary")!.textContent).toBe(practiced);
     expect(looped.getAttribute("aria-label")).toBe(`Continue ${chart.title}, ${practiced}`);
     // Two tempos now, and they are two different facts: the written one and the practiced one.
@@ -209,7 +211,7 @@ describe("the flip at the head of a by-level list", () => {
     const flip = () => screen.getByRole("button", { name: /first\. Change to/ });
     expect(flip().textContent).toBe("Easiest first");
     const rows = () => Array.from(document.querySelectorAll(".list .row__title, .list li")).map((el) => el.textContent ?? "");
-    expect(rows()[0]).toContain("The money beat");
+    expect(rows()[0]).toContain("Quarter-note hi-hat beat");
     fireEvent.click(flip());
     expect(flip().textContent).toBe("Hardest first");
     expect(rows()[0]).toContain("Four-bar phrase with hi-hat foot ostinato");
@@ -259,7 +261,7 @@ describe("Library order and the Practicing chip", () => {
     // A pass played now, or a day that arrives from the account, moves that chart up while the library is open.
     act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * DAY }, () => T0); });
     expect(titles()).toEqual([a.title, c.title, b.title]);
-    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * DAY), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * DAY), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, logged: false, lastAt: T0, updatedAt: T0 }); });
     expect(titles()).toEqual([b.title, a.title, c.title]); // the latest day on any device counts
     // The search field still narrows what is on screen, and a query that matches nothing inside
     // Practicing falls through to the search empty state rather than the one about practicing.
@@ -368,7 +370,7 @@ describe("Library ways into the practice finder", () => {
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {
-    const card = () => screen.queryByText("New here? Start with the first beat, or answer three questions and get a list to start on.");
+    const card = () => screen.queryByText("New here? Start your first month with the first beat, or answer three questions and get a list to start on.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
     // The card is the one way in while it shows; the filter block never offers the finder.

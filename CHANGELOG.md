@@ -22,6 +22,63 @@ How it works:
 
 ## Unreleased
 
+## 1.1.0, 9 September 2026
+
+Practice that counts: your whole week of practice on one screen, and the
+practice you did with Play never pressed, logged. The rest of the 1.1 list
+follows in later 1.1 versions.
+
+### Added
+
+- See what you have practiced and when, without opening each chart. Practice,
+  in the menu, lists every day newest first with each chart under it, the
+  chart's name over what the day knows, and one line above for the past week.
+  Each row opens that chart's own history, and a chart's history links back to
+  every chart.
+- Log a session in one tap, for the practice you did away from the app. I
+  practiced today, first in the chart's practice sheet and on the landscape
+  icon row, marks the day; it writes no passes and no tempo, so the day reads
+  logged by hand, and a pass later that day takes over. Undo stays beside it
+  all day.
+- A practice timer, with a target in minutes. Type the minutes or step them,
+  any whole minute from 1 to 60, then Start; the clock counts down to the
+  target the way a phone's timer does, and the minutes land on that day's row
+  as they pass. Pause stops the clock, a reset ends the session and keeps what
+  was played. At the target one short sound plays and the clock keeps going,
+  counting what is over. A timer nobody stopped stops itself at twice its
+  target and asks whether to keep those minutes. It belongs to the chart it
+  started on and shows by name on any other.
+- Your first month: twelve charts in the order a teacher hands them over,
+  starting on the quarter-note hi-hat beat. A chart in the month says where
+  it sits above its title, and at the end of the chart a card says when you
+  are ready to move on and which chart is next, with a button to open it. New
+  here in the library, and Just starting in Help me choose, both start you on
+  chart 1. The library's own list is unchanged.
+- Update in one tap from the menu. A new version installs in the background
+  and used to wait until every window of the app was closed, so an app left
+  open on a phone looked stuck on the old one. Now the menu's first row reads
+  Update to the new version while one is waiting, and one tap restarts the app
+  on it. The app also looks for a new version every hour while it is open and
+  each time it comes back to the front.
+
+### Changed
+
+- The tempo is a number you type: tap it in the dock or in the editor and the
+  phone's number pad comes up. The minus and plus beside it still move it by
+  one, or by five while held.
+- The chart screen's head is the chart's own: the timer's minutes, the bar
+  waiting for its loop partner and a pass that could not be saved now show in
+  one line on the dock's handle instead of above the notation. What comes
+  next in your first month is the last part of the How to practice this card
+  rather than a card of its own, and Play is the only amber button on the
+  screen.
+- The money beat is called just that; its second line still says what it is.
+
+### Fixed
+
+- In landscape the practice sheet no longer repeats the dock's icon row at
+  its top, which had pushed the tempo slider off the bottom of the sheet.
+
 ## 1.0.8, 8 September 2026
 
 Help me choose fits the phone, and Delete where you can find it.

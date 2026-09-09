@@ -20,12 +20,14 @@ const files = import.meta.glob<Chart>("../../../packages/chart-schema/fixtures/*
 const inLibrary = (chart: Chart): boolean => chart.tags !== undefined && Object.keys(chart.tags).length > 0;
 
 /**
- * The first beat everyone learns, pinned to the head of any list it is in. A
- * beginner opening the library or answering "Just starting" meets it first
- * rather than seventh, where its level and title put it: the product owner's
- * 1.0 answer, which an ordered first month (M3-27) replaces in 1.1.
+ * The first chart of Your first month (firstMonth.ts), pinned to the head of
+ * any list it is in so a beginner opening the library meets chart 1 of the
+ * sequence first rather than wherever its level and title put it. The money
+ * beat held this place in 1.0; the drum-coach's order for 1.1 starts one step
+ * earlier, on the quarter-note hi-hat beat, because everyone gets it in the
+ * first sitting.
  */
-export const FIRST_CHART_ID = "01J9YG0M0NEYBEAT8THHATS1X0";
+export const FIRST_CHART_ID = "01J9YC0AQ4HATS1KCK13SNR24X";
 
 /** The tempo in quarters, which is what "slower" means across 4/4 and 6/8. */
 const quarterTempo = (c: Chart): number => barContexts(c)[0]?.bpm ?? c.tempo?.bpm ?? 100;

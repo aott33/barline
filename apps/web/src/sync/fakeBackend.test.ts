@@ -17,7 +17,7 @@ const userB = { id: "b", email: null };
 const chart = (chartId: string, bpm: number, updatedAt: number): ChartSettingsRecord =>
   ({ chartId, bpm, loop: null, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt });
 const day = (chartId: string, d: string, passes: number, deviceId = "d1"): PracticeDayRecord =>
-  ({ chartId, day: d, deviceId, passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000 });
+  ({ chartId, day: d, deviceId, passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, logged: false, lastAt: 1000, updatedAt: 1000 });
 const empty = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 async function kindOf(p: Promise<unknown>): Promise<string> {

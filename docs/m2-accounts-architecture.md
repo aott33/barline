@@ -76,6 +76,8 @@ create table public.practice_days (
   device_id text not null,
   passes integer not null check (passes >= 0),
   seconds integer not null check (seconds >= 0),
+  -- Since migration 0005 the three tempos may be null while passes is 0 (a day
+  -- logged by hand or timed, never played), and `logged boolean not null default false` follows them.
   bpm_low smallint not null check (bpm_low between 40 and 240),
   bpm_high smallint not null check (bpm_high between 40 and 240) check (bpm_high >= bpm_low),
   bpm_last smallint not null check (bpm_last between 40 and 240),

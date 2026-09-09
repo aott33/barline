@@ -10,6 +10,12 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
   useAccount: () => [fake.state, {}] as const,
 }));
 
+const update = vi.hoisted(() => ({ offer: { waiting: false, version: null as string | null, applying: false }, apply: vi.fn() }));
+vi.mock("../update", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../update")>()),
+  useUpdateOffer: () => ({ ...update.offer, update: update.apply }),
+}));
+
 import { AppBar } from "./AppBar";
 import { installLine } from "../install";
 
@@ -31,7 +37,7 @@ const menuButton = () => screen.getByRole("button", { name: /^Menu/ });
 const open = () => fireEvent.click(menuButton());
 const dialog = () => screen.getByRole("dialog", { name: "Menu" });
 
-beforeEach(() => { fake.state = base; localStorage.clear(); desktop(); });
+beforeEach(() => { fake.state = base; update.offer = { waiting: false, version: null, applying: false }; update.apply.mockClear(); localStorage.clear(); desktop(); });
 afterEach(cleanup);
 
 describe("App bar", () => {
@@ -252,5 +258,51 @@ describe("Menu add to home screen row", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add to home screen" }));
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(installLine())).toBeNull();
+  });
+});
+
+describe("the places to go", () => {
+  it("leads to your practice across every chart, between My charts and About", () => {
+    render(<AppBar here="practice" />);
+    open();
+    const labels = within(dialog()).getAllByRole("link").map((a) => a.textContent);
+    expect(labels.indexOf("Practice")).toBe(labels.indexOf("My charts") + 1);
+    expect(labels.indexOf("About Barline")).toBe(labels.indexOf("Practice") + 1);
+    const row = within(dialog()).getByRole("link", { name: "Practice" });
+    expect(row.getAttribute("href")).toBe("#/practice");
+    expect(row.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("Update from the menu", () => {
+  it("has no update row while nothing waits", () => {
+    render(<AppBar here="library" />);
+    open();
+    expect(within(dialog()).queryByRole("button", { name: /^Update/ })).toBeNull();
+  });
+
+  it("leads the list with Update to the waiting version, and one tap applies it", () => {
+    update.offer = { waiting: true, version: "1.0.9", applying: false };
+    render(<AppBar here="library" />);
+    open();
+    const rows = within(dialog()).getAllByRole("listitem");
+    const row = within(rows[0]!).getByRole("button", { name: "Update to 1.0.9" });
+    fireEvent.click(row);
+    expect(update.apply).toHaveBeenCalledTimes(1);
+    // The menu stays open: the page is about to reload on the new build.
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
+  it("reads Update Barline when the version is not known, and Updating once tapped", () => {
+    update.offer = { waiting: true, version: null, applying: false };
+    render(<AppBar here="library" />);
+    open();
+    expect(within(dialog()).getByRole("button", { name: "Update Barline" })).toBeTruthy();
+    cleanup();
+    update.offer = { waiting: true, version: "1.0.9", applying: true };
+    render(<AppBar here="library" />);
+    open();
+    const busy = within(dialog()).getByRole("button", { name: "Updating" });
+    expect(busy.hasAttribute("disabled")).toBe(true);
   });
 });

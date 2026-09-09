@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, ROADMAP_HREF, REPORT_HREF } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
-import { ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon } from "../icons";
+import { updateLabel, useUpdateOffer } from "../update";
+import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
-export type MenuHere = "library" | "finder" | "myCharts" | "about" | "roadmap" | "report";
+export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "about" | "roadmap" | "report";
 
 /** The iOS wording, for a phone with no install event of its own. */
 
@@ -72,9 +73,11 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
         <div className="menu__body">
           <AccountCard account={account} />
           <ul className="menu__list">
+            <UpdateRow />
             <Row href={LIBRARY_HREF} icon={<LibraryIcon />} label="Library" current={here === "library"} />
             <Row href={FINDER_HREF} icon={<HelpIcon />} label="Help me choose" current={here === "finder"} />
             <Row href={MY_CHARTS_HREF} icon={<MyChartsIcon />} label="My charts" current={here === "myCharts"} />
+            <Row href={PRACTICE_HREF} icon={<CalendarIcon />} label="Practice" current={here === "practice"} />
             <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Barline" current={here === "about"} />
             <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <Row href={REPORT_HREF} icon={<ReportIcon />} label="Report a problem" current={here === "report"} />
@@ -167,6 +170,27 @@ function HomeScreenRow() {
         <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
       {!canPrompt && showing && <p className="menu__note">{installLine()}</p>}
+    </li>
+  );
+}
+
+/**
+ * Update to the new build, when one is installed and waiting (update.ts). The
+ * first row, because a drummer who opened the menu to find out why the app
+ * looks stuck should see the answer before the places to go. One tap restarts
+ * the app on the new build; the row reads Updating until the page reloads.
+ * Absent when nothing waits, which is nearly always.
+ */
+function UpdateRow() {
+  const offer = useUpdateOffer();
+  if (!offer.waiting) return null;
+  return (
+    <li>
+      <button type="button" className="menu__item menu__item--button menu__item--update" onClick={offer.update} disabled={offer.applying} aria-busy={offer.applying || undefined}>
+        <UpdateIcon />
+        <span className="menu__item-label">{updateLabel(offer, __BARLINE_VERSION__)}</span>
+        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+      </button>
     </li>
   );
 }

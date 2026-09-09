@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
 import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeCopied } from "../myCharts";
-import { applyRemoteFavourite, isFavourite } from "../settings";
+import { DEVICE_KEY, addPracticeSeconds, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
+import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
+import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
 
 /**
  * The chart screen renders without audio: the AudioContext is created on
@@ -30,12 +32,15 @@ describe("ChartScreen app bar", () => {
 });
 
 describe("the tempo buttons", () => {
-  const bpm = () => document.querySelector(".tempo__bpm")!.textContent;
+  /** The dock's tempo, as its glyph and its typed number read together: "♩ 80". */
+  const bpm = () => `${document.querySelector(".tempo__bpm .numfield__prefix")!.textContent} ${document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value}`;
+  /** A chart written at 80, the number the steps below are counted from. */
+  const eighty = CHARTS.find((c) => c.tempo?.bpm === 80 && c.tags?.difficulty === 1)!;
 
   it("move by one on a tap and by five at a time while held, and the release adds nothing", () => {
     vi.useFakeTimers();
     try {
-      render(<ChartScreen chart={CHARTS[0]!} />);
+      render(<ChartScreen chart={eighty} />);
       expect(bpm()).toBe("\u2669 80");
       const slower = screen.getByRole("button", { name: "Slower by 1 bpm, hold for 5 at a time" });
       fireEvent.click(slower);
@@ -66,7 +71,7 @@ describe("the tempo buttons", () => {
   });
 
   it("nudge by one from the arrow keys, and by five with Shift", () => {
-    render(<ChartScreen chart={CHARTS[0]!} />);
+    render(<ChartScreen chart={eighty} />);
     fireEvent.keyDown(window, { key: "ArrowUp" });
     expect(bpm()).toBe("\u2669 81");
     fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
@@ -119,18 +124,20 @@ describe("ChartScreen tempo unit", () => {
   it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
     render(<ChartScreen chart={shuffle} />);
-    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 64");
+    const bpm = () => `${document.querySelector(".tempo__bpm .numfield__prefix")!.textContent} ${document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value}`;
+    expect(bpm()).toBe("\u2669. 64");
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     const slider = screen.getByRole("slider", { name: "Tempo in dotted quarter beats per minute" });
     expect(slider.getAttribute("aria-valuetext")).toBe("64 dotted quarter beats per minute, 100 percent of the written tempo");
     fireEvent.click(screen.getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" }));
-    expect(document.querySelector(".tempo__bpm")!.textContent).toBe("\u2669. 65");
+    expect(bpm()).toBe("\u2669. 65");
     expect(screen.getByRole("button", { name: "Written \u2669. 64" })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[shuffle.id].bpm).toBe(65);
   });
   it("keeps the plain quarter for a 4/4 chart", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);
-    expect(document.querySelector(".tempo__bpm")!.textContent).toMatch(/^\u2669 \d+$/);
+    expect(document.querySelector(".tempo__bpm .numfield__prefix")!.textContent).toBe("\u2669");
+    expect(document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value).toMatch(/^\d+$/);
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeTruthy();
   });
@@ -283,8 +290,11 @@ describe("ChartScreen teaching", () => {
     // Nothing sits between the title and the staff except the subtitle line: the teacher's buttons
     // moved under the notation, beside the paragraph the teacher reads anyway.
     const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
-    // The loop hint lives in the Loop button now, so at rest the head is the title, the subtitle and the meta line.
-    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta"]);
+    // At rest the head is the title, the subtitle and the meta line, with one short line above the title on the twelve
+    // charts of Your first month. The loop status and a lost pass speak to screen readers from hidden lines here and
+    // show on the dock's handle; the timer's line is in the head for landscape only.
+    const shown = head.filter((c) => c !== "title-block__month" && c !== "visually-hidden" && c !== "title-block__hint" && c !== "title-block__timer");
+    expect(shown).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta"]);
     expect(order.indexOf("chart-actions")).toBe(order.indexOf("chart-surface") + 1);
   });
 
@@ -307,7 +317,8 @@ describe("ChartScreen teaching", () => {
 
   it("treats a blank field as no field, so a chart cannot show an empty heading", () => {
     render(<ChartScreen chart={{ ...withNotes, notes: "   ", subtitle: "  " }} />);
-    expect(document.querySelector(".chart-notes")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "How to practice this" })).toBeNull();
+    expect(document.querySelector(".chart-notes__body")).toBeNull();
     expect(document.querySelector(".title-block__subtitle")).toBeNull();
   });
 });
@@ -369,5 +380,176 @@ describe("closing the practice sheet", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);
     open();
     expect(within(sheet()).getByText(/^Close this sheet, then tap a bar to start a loop/)).toBeTruthy();
+  });
+});
+
+describe("Your first month on the chart screen", () => {
+  const byId = (id: string) => CHARTS.find((c) => c.id === id)!;
+
+  it("says where the chart sits above the title, and what comes next under the notes, on a chart in the month", () => {
+    render(<ChartScreen chart={byId(FIRST_MONTH[3]!)} />);
+    expect(document.querySelector(".title-block__month")!.textContent).toBe("Your first month, 4 of 12");
+    // The next step is the last part of the teacher's card: a label, the sentence, a plain button.
+    const notes = document.querySelector<HTMLElement>(".chart-notes")!;
+    const next = notes.querySelector<HTMLElement>(".chart-notes__next")!;
+    expect(next.querySelector(".chart-notes__next-label")!.textContent).toBe("Next in your first month");
+    expect(next.querySelector(".chart-notes__next-body")!.textContent).toBe("When you can play this four times through at 84 without stopping, go on to Eighth-note beat, kick on 1 and the and of 2.");
+    const button = within(next).getByRole("link", { name: "Next chart" });
+    expect(button.getAttribute("href")).toBe(`#/chart/${FIRST_MONTH[4]}`);
+    expect(button.className).toBe("btn");
+    // It stays when the paragraph folds.
+    fireEvent.click(screen.getByRole("button", { name: "How to practice this" }));
+    expect(document.querySelector<HTMLElement>("#chart-notes-body")!.hidden).toBe(true);
+    expect(document.querySelector(".chart-notes__next")).toBeTruthy();
+  });
+
+  it("opens the ride beat from the last chart of the month", () => {
+    render(<ChartScreen chart={byId(FIRST_MONTH[11]!)} />);
+    expect(document.querySelector(".chart-notes__next-label")!.textContent).toBe("After your first month");
+    expect(screen.getByRole("link", { name: "Open the ride beat" }).getAttribute("href")).toBe(`#/chart/${AFTER_FIRST_MONTH_ID}`);
+  });
+
+  it("shows neither on a chart outside the month", () => {
+    render(<ChartScreen chart={byId(AFTER_FIRST_MONTH_ID)} />);
+    expect(document.querySelector(".title-block__month")).toBeNull();
+    expect(document.querySelector(".chart-notes__next")).toBeNull();
+  });
+});
+
+describe("I practiced today", () => {
+  const chart = CHARTS[0]!;
+  const today = () => localDay(Date.now());
+  const sheetButton = (name: string) => within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name });
+  const sheetQuery = (name: string) => within(document.querySelector<HTMLElement>("#dock-sheet")!).queryByRole("button", { name });
+
+  const openSheet = () => fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+
+  it("marks today in one tap, writing no pass and no tempo, then offers Undo all day and takes the mark off again", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    fireEvent.click(sheetButton("I practiced today"));
+    expect(readPracticeDay(localStorage, chart.id, today(), "device-me")).toMatchObject({ passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true });
+    expect(sheetQuery("I practiced today")).toBeNull();
+    expect(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByText("Logged for today")).toBeTruthy();
+    // The landscape icon says the same and is pressed; a second tap opens the sheet rather than un-logging.
+    const tools = () => within(document.querySelector<HTMLElement>(".dock__tools")!);
+    expect(tools().getByRole("button", { name: "Logged for today" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(tools().getByRole("button", { name: "Logged for today" }));
+    expect(readPracticeDay(localStorage, chart.id, today(), "device-me")!.logged).toBe(true);
+    expect(document.querySelector(".dock__sheet")!.className).toContain("is-open");
+    fireEvent.click(sheetButton("Undo"));
+    expect(readPracticeDay(localStorage, chart.id, today(), "device-me")!.logged).toBe(false);
+    expect(readPracticeDays(localStorage, chart.id)).toEqual([]);
+    expect(sheetButton("I practiced today")).toBeTruthy();
+    expect(tools().getByRole("button", { name: "I practiced today" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows a day marked on another device as logged, with no Undo to offer, and follows it while open", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: chart.id, day: today(), deviceId: "device-other", passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true, lastAt: 1, updatedAt: 1 }); });
+    expect(sheetQuery("I practiced today")).toBeNull();
+    expect(sheetQuery("Undo")).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".dock__tools")!).getByRole("button", { name: "Logged for today" })).toBeTruthy();
+  });
+});
+
+describe("the practice timer on the chart screen", () => {
+  const chart = CHARTS[0]!;
+  const other = CHARTS[1]!;
+  const sheet = () => within(document.querySelector<HTMLElement>("#dock-sheet")!);
+  const openSheet = () => fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+  const strip = () => document.querySelector(".dock__status");
+
+  it("takes a typed or stepped target, ten by default, then starts, counts on the handle, pauses, and resets on this chart", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+      render(<ChartScreen chart={chart} />);
+      openSheet();
+      const minutes = sheet().getByRole("group", { name: "Timer minutes" });
+      const field = within(minutes).getByRole("textbox", { name: "Timer, type the minutes" }) as HTMLInputElement;
+      expect(field.value).toBe("10");
+      expect(field.getAttribute("inputmode")).toBe("numeric");
+      // Typed: the phone's number pad. Stepped: minus and plus, held for five at a time.
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: "7" } });
+      fireEvent.blur(field);
+      expect(readTimer(localStorage).target).toBe(7);
+      fireEvent.click(within(minutes).getByRole("button", { name: "Shorter by 1 minute, hold for 5 at a time" }));
+      fireEvent.click(within(minutes).getByRole("button", { name: "Shorter by 1 minute, hold for 5 at a time" }));
+      expect(readTimer(localStorage).target).toBe(5);
+      expect(strip()).toBeNull();
+      // Start is plain, never amber: Play is the one filled button on the chart screen.
+      const start = sheet().getByRole("button", { name: "Start timer" });
+      expect(start.className).not.toContain("btn--primary");
+      fireEvent.click(start);
+      expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, chartTitle: chart.title });
+      // The target row becomes the clock, Start becomes Pause with a reset beside it, and the handle carries the line.
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(sheet().queryByRole("group", { name: "Timer minutes" })).toBeNull();
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("4:59");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min");
+      expect(strip()!.textContent).toBe("Timer: 4:59 left");
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 4:59 left"); // the landscape copy
+      // Two minutes on: the minutes are on today's row already, with no pass and no tempo.
+      act(() => { vi.advanceTimersByTime(2 * 60_000); });
+      expect(strip()!.textContent).toBe("Timer: 2:59 left");
+      expect(readPracticeDays(localStorage, chart.id)).toMatchObject([{ passes: 0, seconds: 120, bpmLow: null }]);
+      // Pause: the clock stops, the label says so, Start comes back.
+      fireEvent.click(sheet().getByRole("button", { name: "Pause" }));
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(strip()!.textContent).toBe("Timer: 2:59 left, paused");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min, paused");
+      fireEvent.click(sheet().getByRole("button", { name: "Start" }));
+      // The target: the line says so and the timer keeps counting.
+      act(() => { vi.advanceTimersByTime(3 * 60_000 + 30_000); });
+      expect(strip()!.textContent).toBe("Timer: 5 min done, +0:31"); // the first second, two minutes, a minute paused, then three and a half
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("+0:31");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min done");
+      fireEvent.click(sheet().getByRole("button", { name: "Reset the timer" }));
+      expect(readTimer(localStorage).running).toBeNull();
+      expect(readPracticeDays(localStorage, chart.id)[0]!.seconds).toBe(331); // the first second, two minutes, then three and a half
+      expect(strip()).toBeNull();
+      expect(sheet().getByRole("button", { name: "Start timer" })).toBeTruthy();
+      expect(sheet().getByRole("group", { name: "Timer minutes" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names the other chart's timer here, and Start here moves it, writing the first chart's minutes", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ target: 10, running: { chartId: other.id, chartTitle: other.title, banked: 0, segmentStart: Date.now() - 90_000, written: 60, writes: [], chimed: false } }));
+      render(<ChartScreen chart={chart} />);
+      openSheet();
+      expect(strip()!.textContent).toBe(`Timer: ${other.title}, 8:30 left`);
+      expect(document.querySelector(".practice-row__chart")!.textContent).toBe(other.title);
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("8:30");
+      fireEvent.click(sheet().getByRole("button", { name: "Start here" }));
+      expect(readPracticeDays(localStorage, other.id)[0]!.seconds).toBe(30); // the 60 already written, plus the 30 left over
+      expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, written: 0 });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(strip()!.textContent).toBe("Timer: 9:59 left");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives a forgotten timer's minutes back, or keeps them", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    const at = Date.now() - 60_000;
+    addPracticeSeconds(localStorage, chart.id, 600, at);
+    localStorage.setItem(TIMER_KEY, JSON.stringify({ target: 5, running: null, forgotten: { chartId: chart.id, chartTitle: chart.title, minutes: 10, writes: [{ at, seconds: 600 }] } }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    expect(sheet().getByText("The timer was left running and stopped itself at 10 minutes, twice its target. Those minutes went on the day.")).toBeTruthy();
+    fireEvent.click(sheet().getByRole("button", { name: "Take them off" }));
+    expect(readPracticeDays(localStorage, chart.id)).toEqual([]);
+    expect(sheet().queryByRole("button", { name: "Keep them" })).toBeNull();
   });
 });

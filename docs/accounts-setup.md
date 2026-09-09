@@ -112,6 +112,11 @@ Migration `0004_charts.sql` creates the `charts` table for private charts (M3-1)
 
 The table grants insert and update to `service_role` only. The hosted project already has that role; nothing to create in the dashboard.
 
+Migration `0005_practice_without_play.sql` goes with the 1.1 build that carries I practiced this today and the practice timer (M3-19, M3-49). It lets a `practice_days` row carry no tempo while it has no passes and adds `logged`, the hand mark; it touches no data, since every existing row has passes and all three tempos. Apply it before that build is deployed: the build sends `logged` and null tempos, and a column PostgREST does not know is a 400, which the sync queue treats as a permanent refusal and drops.
+
+1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0005`.
+2. Then deploy the web build.
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, FINDER_HREF, MY_CHARTS_HREF, ROADMAP_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
 import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
@@ -53,6 +53,13 @@ describe("parseRoute", () => {
     expect(parseRoute(practiceHref("beats (lesson 1)"))).toEqual({ screen: "practice", id: "beats (lesson 1)" });
     expect(parseRoute("#/chart/abc/practicing")).toEqual({ screen: "library" });
     expect(parseRoute("#/chart//practice")).toEqual({ screen: "library" });
+  });
+
+  it("parses the practice across every chart route, and keeps it apart from a chart's own", () => {
+    expect(PRACTICE_HREF).toBe("#/practice");
+    expect(parseRoute(PRACTICE_HREF)).toEqual({ screen: "practice_all" });
+    expect(parseRoute("#/practice/")).toEqual({ screen: "practice_all" });
+    expect(parseRoute("#/practice/abc")).toEqual({ screen: "library" });
   });
 
   it("parses the account route, with or without a trailing slash", () => {

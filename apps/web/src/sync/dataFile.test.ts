@@ -75,7 +75,7 @@ describe("importDataFile", () => {
     // The other device's row is stored as that device's row, beside this device's own; the screens add them up.
     expect(readPracticeDay(storage, TEACHER, "2026-09-01", "device-file")).toMatchObject({ passes: 5, seconds: 150 });
     expect(readPracticeDay(storage, TEACHER, "2026-09-01", "device-here")).toMatchObject({ passes: 3, seconds: 90 });
-    expect(readPracticeDays(storage, TEACHER)).toEqual([{ chartId: TEACHER, day: "2026-09-01", passes: 8, seconds: 240, bpmLow: 80, bpmHigh: 96, bpmLast: 88, lastAt: 1788257400000 }]);
+    expect(readPracticeDays(storage, TEACHER)).toEqual([{ chartId: TEACHER, day: "2026-09-01", passes: 8, seconds: 240, bpmLow: 80, bpmHigh: 96, bpmLast: 88, logged: false, lastAt: 1788257400000 }]);
   });
 
   it("skips records older than what is here and applies newer ones, by the same rule a pull uses", () => {

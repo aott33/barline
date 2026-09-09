@@ -101,3 +101,18 @@ export const CheckIcon = () => (
 export const FlagIcon = () => (
   <svg {...base}><path d="M6 21V4" /><path d="M6 5h11l-2.4 3.4L17 12H6z" /></svg>
 );
+
+/** An arrow down into a tray: a new build waiting. */
+export const UpdateIcon = () => (
+  <svg {...base}><path d="M12 4v11" /><path d="M7.5 10.5L12 15l4.5-4.5" /><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" /></svg>
+);
+
+/** An arrow turning back on itself: reset the timer. */
+export const RestartIcon = () => (
+  <svg {...base}><path d="M4 12a8 8 0 1 0 2.6-5.9" /><path d="M4 4v5h5" /></svg>
+);
+
+/** The History calendar with a tick inside: the day is logged. */
+export const CalendarCheckIcon = () => (
+  <svg {...base}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M8 3v4M16 3v4" /><path d="M8.5 15.5l2.5 2.5 4.5-5" /></svg>
+);

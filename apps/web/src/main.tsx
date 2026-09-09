@@ -7,6 +7,7 @@ import { App } from "./App";
 import { LINK_EXPIRED_MESSAGE, LINK_NOT_REQUESTED_MESSAGE, hasLinkSignIn, leaveSigninNotice, linkError, withoutSignInParams } from "./sync/auth";
 import { completeLinkSignIn } from "./sync/supabaseBackend";
 import { ACCOUNT_HREF, LIBRARY_HREF } from "./route";
+import { watchForUpdates } from "./update";
 
 /**
  * A sign-in link from the email lands here with tokens in the URL. They are
@@ -48,6 +49,8 @@ async function start(): Promise<void> {
     history.replaceState(null, "", `${location.pathname}${withoutSignInParams(location.search)}${toAccount ? ACCOUNT_HREF : LIBRARY_HREF}`);
   }
   createRoot(document.getElementById("root")!).render(<App />);
+  // Once a screen is up: watch for a new build waiting behind this one, for the menu's Update row.
+  watchForUpdates();
 }
 
 void start();

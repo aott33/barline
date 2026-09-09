@@ -14,7 +14,8 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
   useAccount: () => [fake.state, {}] as const,
 }));
 
-import { Finder } from "./Finder";
+import { Finder, startingOnly } from "./Finder";
+import { FIRST_MONTH_START } from "../firstMonth";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -367,6 +368,32 @@ describe("Finder questions", () => {
 });
 
 describe("Finder results", () => {
+  it("hands Just starting, on its own, to the first chart of Your first month above the list", () => {
+    render(<Finder charts={CHARTS} />);
+    expect(screen.queryByRole("link", { name: "Start here" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Just starting" }));
+    const start = document.querySelector<HTMLElement>(".finder__start")!;
+    expect(start.textContent).toContain("Your first month");
+    expect(within(start).getByRole("link", { name: "Start here" }).getAttribute("href")).toBe(`#/chart/${FIRST_MONTH_START}`);
+    // The list is still there under it.
+    expect(titles().length).toBe(rankCharts(CHARTS, { level: ["Just starting"] }).charts.length);
+    // A narrower question gets the list alone.
+    fireEvent.click(onwards());
+    fireEvent.click(screen.getByRole("button", { name: "My feet" }));
+    expect(screen.queryByRole("link", { name: "Start here" })).toBeNull();
+    expect(startingOnly({ level: ["Just starting"] })).toBe(true);
+    expect(startingOnly({ level: ["Just starting"], focus: [] })).toBe(true);
+    expect(startingOnly({ level: ["A basic beat"] })).toBe(false);
+    expect(startingOnly({})).toBe(false);
+  });
+
+  it("keeps the list alone for Just starting on a pad", () => {
+    saveFinderAnswers(localStorage, { level: ["Just starting"] });
+    saveFinderPad(localStorage, true);
+    render(<Finder charts={CHARTS} />);
+    expect(screen.queryByRole("link", { name: "Start here" })).toBeNull();
+  });
+
   it("counts the ranked list for the answers so far, in the heading and in the bar", () => {
     render(<Finder charts={CHARTS} />);
     expect(heading()).toBe(`${CHARTS.length} charts`);

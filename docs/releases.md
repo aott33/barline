@@ -34,7 +34,7 @@ The versions, in full: three named releases and one horizon list.
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | Building now |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | 1.1.0 shipped 9 September 2026; the rest of its list follows in later 1.1 versions |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -111,9 +111,9 @@ transport wrapping round, not the drummer playing.
 ### 1.1 Practice that counts (building now)
 
 **Practice that counts**
-- M3-20 Your practice across every chart, one screen
-- M3-19 I practiced this today, one tap
-- M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all)
+- M3-20 Your practice across every chart, one screen (shipped 9 September)
+- M3-19 I practiced this today, one tap (shipped 9 September, on the coach's wording ruling of the same day)
+- M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all; shipped 9 September, target 10 minutes by the coach's ruling)
 - M3-55 What your tempo did, per chart. The coach's answer to seeing progress, and to be built before M3-50 or instead of it if only one is ever built
 - M3-50 Your last eight weeks as squares, off by default (the coach ruled on 7 September: build with conditions, the year view refused as a landing view, no streak counters, and the window is the biggest single lever)
 
@@ -126,11 +126,11 @@ transport wrapping round, not the drummer playing.
 - M3-9 Tag your own charts, by asking almost nothing
 
 **Charts to play**
-- M3-27 An ordered first month, not a curated list
+- M3-27 An ordered first month, not a curated list (shipped 9 September as Your first month, twelve charts in the coach's order)
 - M3-48 Tap a word you do not know and read what it means
 
 **Under the hood**
-- M3-96 Update from the menu when a new build is waiting
+- M3-96 Update from the menu when a new build is waiting (shipped 9 September)
 - M3-30 CI fails when the schema, the TypeScript types and the Pydantic models drift apart
 - M3-32 Split settings.ts into one file per store
 - M3-33 A small browser suite for the measurements jsdom cannot make
@@ -232,6 +232,17 @@ Riding along are M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27
 M3-96 (one tap to move to a new version instead of a cache clear), and the seven
 under the hood items that are the tidying 1.0 will have earned.
 
+Update, 9 September 2026: 1.1.0 shipped, on the owner's call. M3-20, M3-19 and
+M3-49 are built, with M3-27 and M3-96 and the three follow-ups from the reviews
+of the screens (M3-103, M3-104, M3-105), so the done condition is true in the
+app. The product owner had recommended moving the rest of the list to the next
+named release; the owner kept it in 1.1 instead, so the remaining items (M3-55,
+M3-50, M3-22, M2-32 behind its gate, M3-9, M3-48 and the under the hood items)
+ship as later 1.1 versions, and the public page keeps a 1.1 bucket under Building
+now with those lines, its done line saying the main goal is in the app. The owner
+also named the one thing to watch: how the all-charts screen reads with many days
+logged, to be fixed after.
+
 1.1 does not include:
 - Streaks, graphs, badges or scores. The practice screen's plain list is the
   standard and it stays. One challenge to this is open: M3-50 proposes a year of
@@ -245,8 +256,11 @@ under the hood items that are the tidying 1.0 will have earned.
 
 One risk is worth naming. M3-19 and the pass counter can disagree, so the week view has to
 show a hand logged day and a played day without one contradicting the other. That
-is a wording decision for the drum-coach before the screen is built. M2-32 must not
-start before M3-40 is answered.
+was a wording decision for the drum-coach before the screen was built, and the coach
+ruled on 9 September 2026: only a played pass knows a tempo, a tap is a claim and a
+timer is a clock, so a tapped day reads "logged by hand", a timed day "12 min on the
+timer", and a tap on a day with passes is absorbed because the passes prove it. Built
+that day. M2-32 must not start before M3-40 is answered.
 
 ### Later
 
