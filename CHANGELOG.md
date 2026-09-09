@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- Looping part of a bar works on a chart with a repeat. The loop showed the
+  right two beats on the staff but played the whole bar over and over, because
+  a repeated bar comes round more than once and only the last time through was
+  being cut short.
+
 ## 1.1.4, 9 September 2026
 
 The app is two words now: Bar Line.
