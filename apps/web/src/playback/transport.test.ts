@@ -208,6 +208,33 @@ describe("transport", () => {
     expect(late).toEqual([]);
   });
 
+  it("cuts every playing of a repeated bar, not only the last", () => {
+    const { clock, kit, states, frames, late, transport } = setup(ghost);
+    const t0 = clock.now() + START_LEAD;
+    const BAR84 = (60 / 84) * 4;
+    // Bar 0 sits inside a 3x repeat, so it comes round three times before the loop wraps.
+    // Cutting only the last playing left the two before it whole: half, bar, bar.
+    transport.setLoop({ a: 0, b: 0, bBeat: 2 });
+    transport.play();
+    clock.advance(BAR84 * 4);
+    const times = kit.hits().map((h) => +((h.time - t0) / BAR84).toFixed(4));
+    const half = times.filter((x) => x < 0.5 - 1e-9);
+    expect(half.length).toBeGreaterThan(0);
+    // Every later playing repeats the same two beats half a bar later, with nothing
+    // from the back half of the bar between them.
+    for (let pass = 1; pass < 6; pass++) {
+      const at = times.filter((x) => x >= pass * 0.5 - 1e-9 && x < (pass + 1) * 0.5 - 1e-9)
+        .map((x) => +(x - pass * 0.5).toFixed(4));
+      expect(at).toEqual(half);
+    }
+    expect(new Set(states.filter((s) => s.playing).map((s) => s.bar))).toEqual(new Set([0]));
+    // The playhead is what the drummer sees leave the tint: it stays in the front half too.
+    const live = frames.filter((f): f is PlayheadFrame => f !== null);
+    expect(live.length).toBeGreaterThan(0);
+    expect(live.every((f) => f.bar === 0 && f.frac < 0.5 + 1e-9)).toBe(true);
+    expect(late).toEqual([]);
+  });
+
   it("moves into a beat loop mid-play without a gap and back out again", () => {
     const { clock, kit, states, late, transport } = setup(teacher);
     transport.play();

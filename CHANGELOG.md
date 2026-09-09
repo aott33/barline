@@ -22,6 +22,18 @@ How it works:
 
 ## Unreleased
 
+## 1.1.5, 9 September 2026
+
+Looping part of a bar on a chart with a repeat.
+
+### Fixed
+
+- Looping part of a bar works on a chart with a repeat. The loop showed the
+  right two beats on the staff but played the whole bar over and over, because
+  a repeated bar comes round more than once and only the last time through was
+  being cut short. The playhead also stops at the loop's edge now, where before
+  it ran a little past it to the next note.
+
 ## 1.1.4, 9 September 2026
 
 The app is two words now: Bar Line.

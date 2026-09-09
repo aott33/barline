@@ -191,8 +191,12 @@ export function createTransport(deps: TransportDeps): Transport {
 
   const buildProgram = (loop: LoopRange | null): Program => {
     let bars = timeline.bars;
-    // Chart seconds cut from the first and last bar when the loop starts or ends mid-bar.
-    let head = 0, tail = 0;
+    // A mid-bar start or end names a chart bar, not one playing of it. Inside a
+    // repeat the loop's own bar comes round more than once, and cutting only the
+    // first and last playing left the copies between them whole: half of a
+    // repeated bar played as half, bar, bar, bar. So the cut is held as the
+    // chart bar it belongs to and made on every playing of that bar.
+    let headBar = -1, headBeat = 0, tailBar = -1, tailBeat = 0;
     if (loop) {
       const lo = Math.min(loop.a, loop.b), hi = Math.max(loop.a, loop.b);
       let inLoop = bars.filter((b) => b.bar >= lo && b.bar <= hi);
@@ -203,18 +207,17 @@ export function createTransport(deps: TransportDeps): Transport {
       inLoop = inLoop.slice(0, j + 1);
       if (inLoop.length) {
         bars = inLoop;
-        const first = bars[0]!, last = bars[bars.length - 1]!;
         // Beats only mean something when the bars were given in order.
         if (loop.a <= loop.b) {
-          if (loop.aBeat !== undefined && first.bar === loop.a) head = offsetSeconds(first, loop.aBeat);
-          if (loop.bBeat !== undefined && last.bar === loop.b) tail = last.length - offsetSeconds(last, loop.bBeat);
+          if (loop.aBeat !== undefined) { headBar = loop.a; headBeat = loop.aBeat; }
+          if (loop.bBeat !== undefined) { tailBar = loop.b; tailBeat = loop.bBeat; }
         }
       }
     }
     let start = 0;
-    const out: ProgramBar[] = bars.map((b, i) => {
-      let from = i === 0 ? head : 0;
-      let to = i === bars.length - 1 ? b.length - tail : b.length;
+    const out: ProgramBar[] = bars.map((b) => {
+      let from = b.bar === headBar ? offsetSeconds(b, headBeat) : 0;
+      let to = b.bar === tailBar ? offsetSeconds(b, tailBeat) : b.length;
       if (!(to - from > EPS)) { from = 0; to = b.length; }
       const inside = (at: number) => at >= from - EPS && at < to - EPS;
       const items: Item[] = [{ kind: "bar", pos: 0, at: from }];
