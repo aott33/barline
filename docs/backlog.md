@@ -318,6 +318,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 1.1.2: the timing nudges reach 300 ms either way, after the owner tested the voice.
 - 2026-09-09 Tune the timing by ear (M3-106): Voice and Screen nudges under Sound, in tens of milliseconds, on this device only. Out as 1.1.1.
 - 2026-09-09 1.1.0 Practice that counts is out, on the owner's call: your whole week of practice on one screen, and the practice you did with Play never pressed, logged, with the timer, your first month and the menu's update row. The rest of the 1.1 list stays in 1.1 and follows in later versions; the public page says so. To watch: how the all-charts screen reads with many days logged.
 - 2026-09-09 The 1.1 screens reviewed by the drum-coach, the product owner and a UI reviewer, on the owner's brief, and acted on (M3-103, M3-104, M3-105): the Practice section is three stacked rows with no paragraph and no amber, the chart head lost its status lines to the dock's handle, the month's next step is the foot of the teacher's card, the timer runs 1 to 60 minutes with Pause and a reset and stops itself at twice its target with an undo, and the all-charts rows read as rows a parent can follow. The money beat's title is "The money beat".

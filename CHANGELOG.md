@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.2, 9 September 2026
+
+The timing nudges reach further.
+
 ### Changed
 
 - The Voice and Screen timing nudges under Sound reach 300 milliseconds either
