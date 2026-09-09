@@ -105,13 +105,13 @@ describe("Roadmap buckets", () => {
     expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
   });
 
-  it("names the shipped release as 1.0 and retrofits no number onto what came before it", () => {
+  it("names the latest shipped release and retrofits no number onto what came before it", () => {
     render(<Roadmap />);
-    // Early access was never numbered and is not being retrofitted with one: 1.0 is the first
-    // version the page carries, and the lines from before it sit under it with the same tick.
+    // Early access was never numbered and is not being retrofitted with one: the shipped bucket
+    // carries the latest release's name, and the lines from before it sit under it with the same tick.
     const shipped = bucket("shipped").textContent ?? "";
-    expect(shipped).toContain("1.0 Hand it over");
-    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.0"]);
+    expect(shipped).toContain("1.1 Practice that counts");
+    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.1"]);
     expect(shipped).not.toMatch(/Early access/);
   });
 
