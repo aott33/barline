@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.3, 9 September 2026
+
+Drum words: what every word means, in one place.
+
 ### Added
 
 - Drum words, in the menu: what every word means, from beat and bar to ghost

@@ -320,6 +320,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 1.1.3: Drum words, one page in the menu saying what every word means, with the Key carrying each mark's meaning beside its drawing.
 - 2026-09-09 Drum words (M3-48, M3-107): what every word means, one page in the menu, grouped the way a beginner meets them, from 45 words the drum-coach wrote into the taxonomy, which the finder and the Key now read too. The Key's marks and signs are a list with the meaning beside the drawing. The tap on a chart was built and removed the same day on the owner's call, and came off the public page with it; the staff itself is cut as M3-108.
 - 2026-09-09 The brief for M3-48, `docs/drum-words-brief.md`: the product owner's and the drum-coach's scoping of tap a word and read what it means, with the 28 first-month definitions ready for the taxonomy and one decision left to the owner, a Drum words page in the menu.
 - 2026-09-09 1.1.2: the timing nudges reach 300 ms either way, after the owner tested the voice.
