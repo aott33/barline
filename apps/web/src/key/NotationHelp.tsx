@@ -3,15 +3,17 @@ import type { ReactNode } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { ShapeEl } from "../chart/ShapeEl";
 import { ChevronLeftIcon, ChevronRightIcon } from "../icons";
-import { drumKeyRow, marksExcerpt, signsExcerpt, type Legend } from "./legend";
+import { drumKeyRow, markRows, signRows, type Legend, type LegendRow } from "./legend";
+import { termForArticulation, termForMark, wordLabel, type Term } from "../words";
+import type { Articulation } from "@barline/chart-schema";
 
 /** Bottom sheet listing the drums, marks and structural signs used in this chart, drawn on a staff. */
 export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   const drums = useMemo(() => drumKeyRow(chart), [chart]);
-  const marks = useMemo(() => marksExcerpt(chart), [chart]);
-  const signs = useMemo(() => signsExcerpt(chart), [chart]);
+  const marks = useMemo(() => markRows(chart), [chart]);
+  const signs = useMemo(() => signRows(chart), [chart]);
   const drumNames = drums.labels.map((l) => l.lines.join(" ")).join(", ");
 
   return (
@@ -29,20 +31,20 @@ export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void
               <LegendSvg legend={drums} label={`Drum key: ${drumNames}`} />
             </ScrollRow>
           </div>
-          {marks && (
+          {marks.length > 0 && (
             <div className="sheet__group">
               <h3 className="sheet__group-title">Marks in this chart</h3>
-              <ScrollRow label="marks">
-                <LegendSvg legend={marks} label={`Marks: ${marks.labels.map((l) => `${l.lines.join(" ")}, ${l.muted ?? ""}`).join("; ")}`} />
-              </ScrollRow>
+              <ul className="key-list">
+                {marks.map((row) => <KeyRow key={row.label + row.muted} row={row} />)}
+              </ul>
             </div>
           )}
-          {signs && (
+          {signs.length > 0 && (
             <div className="sheet__group">
               <h3 className="sheet__group-title">Signs in this chart</h3>
-              <ScrollRow label="signs">
-                <LegendSvg legend={signs} label={`Signs: ${signs.labels.map((l) => `${l.lines.join(" ")}, ${l.muted ?? ""}`).join("; ")}`} />
-              </ScrollRow>
+              <ul className="key-list">
+                {signs.map((row) => <KeyRow key={row.label} row={row} />)}
+              </ul>
             </div>
           )}
         </div>
@@ -51,6 +53,36 @@ export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void
   );
 }
 
+
+/** The word behind a mark the Key draws, so the picture and what it means sit together (M3-48). */
+function meaningOf(label: string): Term | null {
+  const art = Object.entries(ART_FOR_LABEL).find(([l]) => l === label)?.[1];
+  return (art ? termForArticulation(art) : null) ?? termForMark(label);
+}
+
+/** The Key's own labels back to the articulation they draw, so a mark can find its word. */
+const ART_FOR_LABEL: Record<string, Articulation> = {
+  "Accent": "accent", "Ghost note": "ghost", "Flam": "flam", "Cross stick": "crossStick", "Open": "open",
+};
+
+/**
+ * One mark or sign: the picture on the left, the name, what it is drawn on,
+ * and what it means on the right. A list rather than a scrolling row, because
+ * a sentence does not fit under a 120px column.
+ */
+function KeyRow({ row }: { row: LegendRow }) {
+  const term = meaningOf(row.label);
+  return (
+    <li className="key-row">
+      <span className="key-row__art"><LegendSvg legend={row.legend} label={`${row.label}, ${row.muted}`} /></span>
+      <span className="key-row__body">
+        <span className="key-row__label">{wordLabel(row.label)}</span>
+        <span className="key-row__muted">{row.muted}</span>
+        {term && <span className="key-row__meaning">{term.line}</span>}
+      </span>
+    </li>
+  );
+}
 
 /**
  * A horizontally scrolling row that fades at whichever edge still hides content

@@ -22,6 +22,19 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Tap a word you do not know and read what it means. Under the notation, a
+  chart now says what it teaches in words: Straight, Sixteenths, Ghost notes.
+  Tap one and a small sheet says what it means in a line, with a sentence on
+  how it feels or what to do, over the chart so nothing stops playing.
+
+### Changed
+
+- The Key says what each mark means, not only what it is called. Marks and
+  signs are a list now, the drawing beside the words rather than a row you
+  scroll sideways.
+
 ## 1.1.2, 9 September 2026
 
 The timing nudges reach further.

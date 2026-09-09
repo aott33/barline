@@ -1151,6 +1151,38 @@ input { font: inherit; color: inherit; }
 .sheet__note { padding: 0 16px; }
 
 /* Horizontal row that fades at whichever edge still has content, with a nudge button on that side. */
+/* The Key's marks and signs: the picture beside the words, because a sentence does not fit under a column (M3-48). */
+.key-list { list-style: none; margin: 0; padding: 0 16px; display: grid; gap: 14px; }
+.key-row { display: flex; align-items: flex-start; gap: 12px; }
+/* The drawing is scaled to a fixed column so the words keep their width on a phone; it is vector, so it stays crisp. */
+.key-row__art { flex: 0 0 132px; width: 132px; display: flex; align-items: center; min-height: 44px; }
+.key-row__art svg { display: block; width: 100%; height: auto; }
+.key-row__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.key-row__label { font-size: 15px; font-weight: 500; }
+.key-row__muted { font-size: 13px; color: var(--text-muted); }
+.key-row__meaning { font-size: 14px; line-height: 1.45; color: var(--text); }
+
+/* What one word means, in the sheet the Key uses. */
+.sheet--word .sheet__body { gap: 10px; padding: 4px 16px 12px; }
+.word-sheet__line { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.word-sheet__more { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-muted); }
+
+/* The words under a chart: what it teaches, each one a tap that says what it means. */
+.chart-words { display: grid; gap: 8px; margin-top: 14px; }
+.chart-words__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.chart-words__row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chart-words__word {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--toggle-off);
+  color: var(--text);
+  font-size: 14px;
+}
+.chart-words__word:hover { background: var(--toggle-hover); }
+.chart-words__word:active { background: var(--toggle-press); }
+
 .scroll-row { position: relative; min-width: 0; max-width: 100%; }
 .scroll-x { overflow-x: auto; padding: 0 16px; scrollbar-width: thin; scrollbar-color: var(--text-faint) transparent; }
 .scroll-x svg { display: block; }

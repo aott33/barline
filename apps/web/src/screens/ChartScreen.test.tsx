@@ -285,7 +285,9 @@ describe("ChartScreen teaching", () => {
     render(<ChartScreen chart={withNotes} />);
     const screenEl = document.querySelector<HTMLElement>(".chart-screen")!;
     const order = Array.from(screenEl.children).map((el) => el.className.split(" ")[0]);
-    expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-surface") + 2);
+    // The staff, then the teacher's buttons, then the words this chart teaches, then the paragraph, all above the dock.
+    expect(order.indexOf("chart-words")).toBe(order.indexOf("chart-surface") + 2);
+    expect(order.indexOf("chart-notes")).toBe(order.indexOf("chart-words") + 1);
     expect(order.indexOf("chart-notes")).toBeLessThan(order.indexOf("dock"));
     // Nothing sits between the title and the staff except the subtitle line: the teacher's buttons
     // moved under the notation, beside the paragraph the teacher reads anyway.
@@ -569,5 +571,40 @@ describe("tuning the timing by ear", () => {
     expect(screenRow.querySelector(".nudge-row__value")!.textContent).toBe("\u221210 ms");
     expect(JSON.parse(localStorage.getItem("barline.device.v1")!)).toMatchObject({ voiceNudgeMs: 20, screenNudgeMs: -10 });
     expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("voiceNudgeMs");
+  });
+});
+
+describe("the words a chart teaches", () => {
+  const withWords = CHARTS.find((c) => (c.tags?.techniques ?? []).includes("ghost notes"))!;
+
+  it("names them under the notation and says what one means in a sheet, without leaving the chart", () => {
+    render(<ChartScreen chart={withWords} />);
+    const row = document.querySelector<HTMLElement>(".chart-words")!;
+    expect(within(row).getByRole("heading", { level: 2, name: "What this teaches" })).toBeTruthy();
+    const words = within(row).getAllByRole("button").map((b) => b.textContent);
+    // How it feels, what it is counted in, then what it teaches; only words with a meaning written for them.
+    expect(words.slice(0, 2)).toEqual(["Straight", "Sixteenths"]);
+    expect(words).toContain("Ghost notes");
+    fireEvent.click(within(row).getByRole("button", { name: "Ghost notes" }));
+    const sheet = screen.getByRole("dialog", { name: "Ghost notes" });
+    expect(within(sheet).getByText("A snare note played so soft you barely hear it, written in brackets.")).toBeTruthy();
+    // The chart is still there behind it, and one tap closes.
+    expect(document.querySelector(".chart-surface")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Ghost notes" })).toBeNull();
+  });
+
+  it("says nothing at all for a chart with no tags, which is every chart a drummer writes", () => {
+    render(<ChartScreen chart={{ ...withWords, tags: undefined }} mine />);
+    expect(document.querySelector(".chart-words")).toBeNull();
+  });
+
+  it("puts the meaning beside the drawing in the Key, as a list rather than a scrolling row", () => {
+    render(<ChartScreen chart={withWords} />);
+    fireEvent.click(screen.getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    const ghost = within(help).getByText("Ghost note").closest(".key-row")!;
+    expect(ghost.querySelector(".key-row__meaning")!.textContent).toBe("A snare note played so soft you barely hear it, written in brackets.");
+    expect(ghost.querySelector("svg")).toBeTruthy();
   });
 });
