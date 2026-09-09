@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- The Voice and Screen timing nudges under Sound reach 300 milliseconds either
+  way rather than 150: the voice needed more in testing, and Bluetooth
+  headphones can run later than 150 on the screen side.
+
 ## 1.1.1, 9 September 2026
 
 Tune the timing by ear.
