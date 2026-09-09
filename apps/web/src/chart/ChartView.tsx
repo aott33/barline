@@ -4,7 +4,7 @@ import type { Chart } from "@barline/chart-schema";
 import { barContexts, engrave, type BarBox, placeVoice, type Frac } from "barline-engrave";
 import type { LoopRange, PlayheadFrame } from "../playback";
 import { ShapeEl } from "./ShapeEl";
-import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, sameLoop, type LoopEnd } from "./loop";
+import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, playheadX, sameLoop, type LoopEnd } from "./loop";
 
 /** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
 export const MIN_WIDTH = 320;
@@ -82,13 +82,13 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
       if (!r) return;
       const box = f ? boxes[f.bar] : undefined;
       if (!f || !box) { r.setAttribute("visibility", "hidden"); return; }
-      r.setAttribute("x", String(box.xAtNumber(f.frac) - 1));
+      r.setAttribute("x", String(playheadX(box, f.bar, f.frac, loop, ctx, onsets) - 1));
       r.setAttribute("y", String(box.y));
       r.setAttribute("height", String(box.h));
       r.setAttribute("visibility", "visible");
     };
     return () => { frameSink.current = null; };
-  }, [boxes, frameSink]);
+  }, [boxes, frameSink, loop?.a, loop?.b, loop?.aBeat, loop?.bBeat, ctx, onsets]);
 
   // Keep the sounding system in view above whatever fixed chrome covers the bottom of the
   // viewport: the dock, and on phone the floating toolbar pill that sits above it.

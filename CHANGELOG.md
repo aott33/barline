@@ -27,7 +27,8 @@ How it works:
 - Looping part of a bar works on a chart with a repeat. The loop showed the
   right two beats on the staff but played the whole bar over and over, because
   a repeated bar comes round more than once and only the last time through was
-  being cut short.
+  being cut short. The playhead also stops at the loop's edge now, where before
+  it ran a little past it to the next note.
 
 ## 1.1.4, 9 September 2026
 

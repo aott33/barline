@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { F, type Frac } from "barline-engrave";
 import {
-  barAt, loopEdgeX, loopFromTap, loopLabel, loopShort, loopSpans, moveLoopEnd, nearestBar, nearestBeatBoundary, normalizeLoop, sameLoop, setLoopEnd,
+  barAt, loopEdgeX, playheadX, loopFromTap, loopLabel, loopShort, loopSpans, moveLoopEnd, nearestBar, nearestBeatBoundary, normalizeLoop, sameLoop, setLoopEnd,
   type BarMeter, type BeatBox,
 } from "./loop";
 
@@ -196,5 +196,18 @@ describe("loop edges sit between notes", () => {
     expect(loopEdgeX(box, "b", { a: 0, b: 0, bBeat: 3 }, ctx)).toBe(175);
     expect(loopEdgeX(box, "a", { a: 0, b: 0 }, ctx, [eighths])).toBe(100);
     expect(loopEdgeX(box, "b", { a: 0, b: 0 }, ctx, [eighths])).toBe(200);
+  });
+  it("holds the playhead inside the drawn edges on the loop's own bars", () => {
+    const pb = { ...box, xAtNumber: (f: number) => 100 + f * 100 };
+    const loop = { a: 0, b: 0, aBeat: 1, bBeat: 3 };
+    // The end of the loop is beat 4's onset (x 175), drawn at 168.75: the playhead stops at the drawing.
+    expect(playheadX(pb, 0, 0.75, loop, ctx, [eighths])).toBeCloseTo(168.75);
+    expect(playheadX(pb, 0, 0.5, loop, ctx, [eighths])).toBe(150);
+    // The start edge is drawn at 118.75 and the loop begins at beat 2 (x 125): never left of the drawing.
+    expect(playheadX(pb, 0, 0.25, loop, ctx, [eighths])).toBe(125);
+    expect(playheadX(pb, 0, 0.1, loop, ctx, [eighths])).toBeCloseTo(118.75);
+    // Another bar, or no loop, is the plain time map.
+    expect(playheadX(pb, 1, 0.75, loop, ctx, [eighths])).toBe(175);
+    expect(playheadX(pb, 0, 0.75, null, ctx, [eighths])).toBe(175);
   });
 });

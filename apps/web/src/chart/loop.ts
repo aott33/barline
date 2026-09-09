@@ -214,6 +214,20 @@ export function loopEdgeX(box: BeatBox, end: LoopEnd, loop: LoopRange, ctx: BarM
   return loop.bBeat ? boundaryX(box, beatPos(ctx, loop.b, loop.bBeat), onsets?.[loop.b]) : box.x + box.w;
 }
 
+/**
+ * x for the playhead at `frac` through a bar. The loop's edges are drawn between
+ * notes (loopEdgeX), but the loop's time boundary is the note itself, so a
+ * playhead mapped straight from time runs on past the tint to that notehead and
+ * back. On the loop's own bars it is held inside the drawn edges instead.
+ */
+export function playheadX(box: BeatBox & { xAtNumber(frac: number): number }, bar: number, frac: number, loop: LoopRange | null, ctx: BarMeter, onsets?: BarOnsets): number {
+  let x = box.xAtNumber(frac);
+  if (!loop) return x;
+  if (bar === loop.a && loop.aBeat) x = Math.max(x, loopEdgeX(box, "a", loop, ctx, onsets));
+  if (bar === loop.b && loop.bBeat) x = Math.min(x, loopEdgeX(box, "b", loop, ctx, onsets));
+  return x;
+}
+
 export interface Span { x: number; y: number; w: number; h: number }
 
 /** One rectangle per system the loop crosses, so the tint reads as a continuous region. */
