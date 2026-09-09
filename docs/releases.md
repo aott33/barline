@@ -34,7 +34,7 @@ The versions, in full: three named releases and one horizon list.
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | 1.1.0 shipped 9 September 2026; the rest of its list follows in later 1.1 versions |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6 |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -109,26 +109,26 @@ transport wrapping round, not the drummer playing.
 - M3-34 Every fixture engraves at three widths (shipped 8 September)
 - M3-43 Bring the backlog and the changelog up to date with what shipped (done 8 September)
 
-### 1.1 Practice that counts (building now)
+### 1.1 Practice that counts (shipped 9 September 2026)
 
 **Practice that counts**
 - M3-20 Your practice across every chart, one screen (shipped 9 September)
 - M3-19 I practiced this today, one tap (shipped 9 September, on the coach's wording ruling of the same day)
 - M3-49 A practice timer with a target in minutes (moved up from Later on 7 September 2026: 1.1 is where practice gets counted, and the timer is how minutes exist at all; shipped 9 September, target 10 minutes by the coach's ruling)
-- M3-55 What your tempo did, per chart. The coach's answer to seeing progress, and to be built before M3-50 or instead of it if only one is ever built
-- M3-50 Your last eight weeks as squares, off by default (the coach ruled on 7 September: build with conditions, the year view refused as a landing view, no streak counters, and the window is the biggest single lever)
+- M3-55 What your tempo did, per chart (half shipped 9 September inside M3-50's own sentence; the per-chart list is Later)
+- M3-50 Your last eight weeks as squares, off by default (the coach ruled on 7 September: build with conditions, the year view refused as a landing view, no streak counters, and the window is the biggest single lever; shipped 9 September as 1.1.6 on every condition, and 1.1 closed with it)
 
 **Hand it to someone**
-- M3-22 One offer to sign in, once there is something worth keeping
-- M2-32 Sign in with Google
+- M3-22 One offer to sign in, once there is something worth keeping (a small enhancement after 1.1)
+- M2-32 Sign in with Google (moved to Later by the owner on 9 September 2026)
 - M3-40 Decide the Supabase auth flow before Google sign in is enabled (GATE on M2-32, settled 7 September: PKCE)
 
 **Write a beat**
-- M3-9 Tag your own charts, by asking almost nothing
+- M3-9 Tag your own charts, by asking almost nothing (a small enhancement after 1.1)
 
 **Charts to play**
 - M3-27 An ordered first month, not a curated list (shipped 9 September as Your first month, twelve charts in the coach's order)
-- M3-48 Tap a word you do not know and read what it means
+- M3-48 Tap a word you do not know and read what it means (shipped 9 September as Drum words, 1.1.3, the tap itself cut)
 
 **Under the hood**
 - M3-96 Update from the menu when a new build is waiting (shipped 9 September)
@@ -217,7 +217,7 @@ only. M3-6 and M3-13 never move. The second risk is that the security review
 (M3-39) finds work, which is why it starts early in the release and not the week
 before it ships.
 
-### 1.1 Practice that counts (building now)
+### 1.1 Practice that counts (shipped 9 September 2026)
 
 In one line, you can see your whole week on one screen, and count the practice you
 did with the phone on the music stand and Play never pressed.
@@ -244,11 +244,22 @@ now with those lines, its done line saying the main goal is in the app. The owne
 also named the one thing to watch: how the all-charts screen reads with many days
 logged, to be fixed after.
 
+Update, 9 September 2026, later the same day: 1.1 is done, on the owner's call.
+1.1.6 carries M3-50, built on every condition of the coach's ruling with the
+coach's own copy, and the done condition has held since 1.1.0. Google sign in
+(M2-32) is off the list and in Later, a second door into a room the six digit
+code already opens. M3-55 is half delivered inside the squares' own sentence
+and the rest sits in Later; M3-22 and M3-9 follow as small enhancements in
+1.1.x versions without a named release; the under the hood items stay
+internal. What comes after 1.1 is fixes and small improvements, not a named
+release, and the public page says so under Building now.
+
 1.1 does not include:
-- Streaks, graphs, badges or scores. The practice screen's plain list is the
-  standard and it stays. One challenge to this is open: M3-50 proposes a year of
-  practice as a grid of squares, which is a streak device by any other name. The
-  coach rules on it before it is built, and the plain list stands until they do.
+- Streaks, badges or scores. The practice screen's plain list is the standard
+  and it stays. The one challenge, M3-50's year of practice as a grid of squares,
+  the coach ruled on 7 September and it shipped on 9 September as eight weeks of
+  squares under the list, off by default, with no streak counter of any kind and a
+  sentence about tempo rather than minutes.
 - Recording yourself from the phone microphone. Real project, storage and privacy
   attached, not a feature to bolt on here.
 - Routines, that is a string of charts played through in order. It shares a
@@ -269,7 +280,10 @@ Named so they are not forgotten and not promised: photo import of a paper sheet
 (M3-7) and organic reach (M3-x). Also sitting here without backlog ids, from the
 teaching review: recording a pass from the phone, a printable PDF, a second sampled
 kit, and grouping charts by student or lesson. The practice timer moved out of this
-list into 1.1 on 7 September 2026. None of these should be filed as stories until 1.1 ships.
+list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
+Google sign in (M2-32, its gate M3-40 already settled), and the rest of M3-55, the
+per-chart line of what your tempo did. None of these should be filed as stories
+until there is a named release to hold them.
 
 ## 5. What is already true but unnamed
 

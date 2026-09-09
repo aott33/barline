@@ -251,6 +251,8 @@ export interface DeviceRecord {
   /** The timing nudges in milliseconds, absent at zero for the same reason. */
   voiceNudgeMs?: number;
   screenNudgeMs?: number;
+  /** True while the last eight weeks show as squares on the practice screen. Off by default, on the coach's ruling, and on this device only. */
+  eightWeeks?: boolean;
 }
 
 /**
@@ -419,6 +421,7 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (isNum(entry.drumLevel) && clampLevel(entry.drumLevel) !== DRUM_LEVEL_DEFAULT) device.drumLevel = clampLevel(entry.drumLevel);
   if (isNum(entry.voiceNudgeMs) && clampNudge(entry.voiceNudgeMs) !== 0) device.voiceNudgeMs = clampNudge(entry.voiceNudgeMs);
   if (isNum(entry.screenNudgeMs) && clampNudge(entry.screenNudgeMs) !== 0) device.screenNudgeMs = clampNudge(entry.screenNudgeMs);
+  if (entry.eightWeeks === true) device.eightWeeks = true;
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
   return device;
@@ -505,6 +508,22 @@ export function touchDevice(storage: StorageLike | null | undefined): void {
     writeJson(storage, DEVICE_KEY, readDevice(storage));
   } catch {
     /* full or disabled storage: the landing page shows again next time */
+  }
+}
+
+/** Whether the practice screen shows the last eight weeks as squares on this device. Off until turned on. */
+export function isEightWeeksShown(storage: StorageLike | null | undefined): boolean {
+  return readDevice(storage).eightWeeks === true;
+}
+
+/** Turns the squares on or off on this device. Off is the absence of the field, so a device that never turned them on stores the record it always did. Never throws. */
+export function setEightWeeksShown(storage: StorageLike | null | undefined, on: boolean): void {
+  if (!storage) return;
+  try {
+    const { eightWeeks: _was, ...device } = readDevice(storage);
+    writeJson(storage, DEVICE_KEY, (on ? { ...device, eightWeeks: true } : device) satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the squares stay as they were */
   }
 }
 

@@ -22,9 +22,10 @@ import { LIBRARY_HREF } from "../route";
  * from 768 up Shipped takes the left column and the other two stack on the
  * right, and from 1024 up the three are three columns, left to right, the way
  * a roadmap board reads (the grid rules are in styles.css). There were four
- * while 1.0 was being written; 1.0 shipped on 8 September 2026, and the plan
- * files nothing after 1.1 until 1.1 ships, so the page has three: what shipped,
- * what is being written, and the ideas with no order yet.
+ * while 1.0 was being written; 1.0 shipped on 8 September 2026 and 1.1 on 9
+ * September, and what follows is fixes and small improvements rather than a
+ * named release, so the page has three: what shipped, the small things being
+ * written, and the ideas with no order yet.
  */
 
 /** A bucket's state, which is also how an item is marked: a tick means it is in the app now. */
@@ -65,6 +66,7 @@ export const BUCKETS: Bucket[] = [
       "See what you have practiced and when, on one screen, without opening each chart.",
       "Log a session in one tap, for the practice you did away from the app.",
       "A practice timer that counts down to a target in minutes.",
+      "Your last eight weeks as squares, off until you turn them on, and how far your tempo moved.",
       "Your first month: an order to work through when you are starting out.",
       "Update in one tap from the menu when a new version is ready.",
       "Tune the timing of the counting voice and the screen to what you hear.",
@@ -87,11 +89,11 @@ export const BUCKETS: Bucket[] = [
   {
     id: "building",
     heading: "Building now",
-    release: "1.1 Practice that counts, the rest of it",
-    done: "Its main goal is in the app: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed. What is left here follows as 1.1 goes on.",
+    release: "Fixes and small improvements",
+    done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed. Nothing big is being written now. What comes next is fixes and small improvements, as people use the app and tell us what is wrong.",
     items: [
-      "Your last eight weeks as squares, and how far your tempo moved.",
-      "Sign in with Google.",
+      "Your own charts turn up in Help me choose, without you having to tag them.",
+      "One offer to sign in, once there is something worth keeping.",
     ],
   },
   {
@@ -106,6 +108,8 @@ export const BUCKETS: Bucket[] = [
       "A second kit to play the charts through.",
       "Charts grouped by student or by lesson.",
       "Triplets, so you can write a shuffle.",
+      "Sign in with Google.",
+      "How far your tempo moved on each chart, one line per chart.",
     ],
   },
 ];
@@ -120,7 +124,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-09";
-export const COPY_FINGERPRINT = "e3f70414";
+export const COPY_FINGERPRINT = "3c4eada0";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
