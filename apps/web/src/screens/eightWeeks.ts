@@ -172,8 +172,8 @@ export const WEEKS_HEADING = "Last eight weeks";
 /** The one control, an aria-pressed button under the list where the squares appear. */
 export const WEEKS_SHOW = "Show the last eight weeks as squares";
 export const WEEKS_HIDE = "Hide the squares";
-/** The only orientation the grid gets: no weekday letters and no month marks, which at 12px are a puzzle rather than a cue. */
-export const WEEKS_CAPTION = "Today is the bottom right square. Darker is longer. An outline is a day logged by hand.";
+/** The only orientation the grid gets: no weekday letters and no month marks, which the coach judged a puzzle rather than a cue. The last sentence is the owner's: a square opens its day. */
+export const WEEKS_CAPTION = "Today is the bottom right square. Darker is longer. An outline is a day logged by hand. Tap a square to see the day.";
 /** Days between today and the last day with anything on it before the returning line shows: a week off is an ordinary week, at two the hands have dropped a notch. */
 export const RETURNING_AFTER_DAYS = 14;
 

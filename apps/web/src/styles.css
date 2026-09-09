@@ -777,17 +777,23 @@ input { font: inherit; color: inherit; }
 .practice__empty .muted { font-size: 14px; }
 /* The last eight weeks as squares, under the plain list and never in its place. The coach's scale: one hue in
    four lightness steps, full heat at thirty minutes, an empty day the page background with a hairline, and a day
-   logged by hand an outline with no fill, drawn in the accent so it never reads colder than the lowest band. */
+   logged by hand an outline with no fill, drawn in the accent so it never reads colder than the lowest band. The
+   grid spans the card and a square with anything on it is a button that opens its day, on the owner's call. */
 .practice__weeks { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hairline); }
 .practice__weeks-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
 .practice__weeks-toggle { justify-self: start; }
-.practice__grid { display: grid; grid-template-columns: repeat(8, 12px); gap: 2px; width: max-content; }
-.practice__cell { width: 12px; height: 12px; box-sizing: border-box; border-radius: 2px; background: var(--bg); border: 1px solid var(--hairline); }
-.practice__cell--logged { background: transparent; border: 1.5px solid var(--accent); }
+.practice__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.practice__cell { display: block; width: 100%; min-height: 0; line-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 0; box-sizing: border-box; border-radius: 4px; background: var(--bg); border: 1px solid var(--hairline); appearance: none; font: inherit; }
+button.practice__cell { cursor: pointer; }
+.practice__cell--logged { background: transparent; border: 2px solid var(--accent); }
 .practice__cell--1 { background: rgba(245, 165, 36, 0.30); border-color: transparent; }
 .practice__cell--2 { background: rgba(245, 165, 36, 0.50); border-color: transparent; }
 .practice__cell--3 { background: rgba(245, 165, 36, 0.75); border-color: transparent; }
 .practice__cell--4 { background: var(--accent); border-color: transparent; }
+.practice__cell--picked, .practice__cell:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.practice__day-card { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-raised); }
+.practice__day-card .practice__day:last-child { border-bottom: 0; }
+.practice__day-card-close { justify-self: start; margin-top: 4px; }
 .practice__weeks-line { font-size: 15px; line-height: 1.45; }
 
 /* Chart screen */

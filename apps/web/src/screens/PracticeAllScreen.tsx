@@ -27,9 +27,12 @@ import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWit
  * off until the drummer turns them on and remembered on this device only. The
  * coach ruled on every part of it (the window, the scale, the words, and that
  * no streak of any kind hangs off it); eightWeeks.ts carries the numbers and
- * the words. In the week line's place, a drummer back after two weeks away
- * reads the tempo they left at rather than the days they were gone, whether
- * the squares are on or off.
+ * the words. On the owner's call the grid spans the card and a square with
+ * anything on it opens a card for its day, the same lines the list carries;
+ * an empty day stays plain and is not a control, so there is never a card
+ * that says nothing. In the week line's place, a drummer back after two weeks
+ * away reads the tempo they left at rather than the days they were gone,
+ * whether the squares are on or off.
  */
 
 export interface PracticeDayGroup { day: string; rows: PracticeDaySummary[] }
@@ -80,23 +83,10 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
             {groups.map((g) => (
               <section key={g.day} className="practice__group" aria-labelledby={`practice-day-${g.day}`}>
                 <h2 id={`practice-day-${g.day}`} className="practice__day-head">{dayLabel(g.day, today)}</h2>
-                <ul className="practice__days">
-                  {g.rows.map((r) => (
-                    <li key={r.chartId} className="practice__day">
-                      {/* The title on its own line and the record under it: a title with commas followed by a record with commas read as one run-on. */}
-                      <a className="practice__chart" href={practiceHref(r.chartId)}>
-                        <span className="practice__chart-body">
-                          <span className="practice__chart-title">{titleOf(charts, storage, r.chartId)}</span>
-                          <span className="practice__chart-record">{practiceTail(r)}</span>
-                        </span>
-                        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                <ChartRows rows={g.rows} titleOf={title} />
               </section>
             ))}
-            <EightWeeks rows={rows} today={today} storage={storage} titleOf={title} />
+            <EightWeeks rows={rows} groups={groups} today={today} storage={storage} titleOf={title} />
           </>
         ) : (
           <div className="practice__empty">
@@ -109,28 +99,75 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
   );
 }
 
-const cellClass = (c: DayCell): string =>
-  c.kind === "practised" ? `practice__cell practice__cell--${c.band}` : c.kind === "logged" ? "practice__cell practice__cell--logged" : "practice__cell";
+/** One chart's line under a day, the title over the record with a chevron, on the list and on a day's card alike. */
+function ChartRows({ rows, titleOf: title }: { rows: readonly PracticeDaySummary[]; titleOf: (chartId: string) => string }) {
+  return (
+    <ul className="practice__days">
+      {rows.map((r) => (
+        <li key={r.chartId} className="practice__day">
+          {/* The title on its own line and the record under it: a title with commas followed by a record with commas read as one run-on. */}
+          <a className="practice__chart" href={practiceHref(r.chartId)}>
+            <span className="practice__chart-body">
+              <span className="practice__chart-title">{title(r.chartId)}</span>
+              <span className="practice__chart-record">{practiceTail(r)}</span>
+            </span>
+            <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const cellClass = (c: DayCell, picked: boolean): string => {
+  const base = c.kind === "practised" ? `practice__cell practice__cell--${c.band}` : c.kind === "logged" ? "practice__cell practice__cell--logged" : "practice__cell";
+  return picked ? `${base} practice__cell--picked` : base;
+};
+
+/** What a square says of its day before it is opened: the day and the minutes, or that it was logged by hand. */
+const cellLabel = (c: DayCell, today: string): string =>
+  c.kind === "logged" ? `${dayLabel(c.day, today)}, logged by hand` : `${dayLabel(c.day, today)}, ${c.minutes} min`;
 
 /**
  * The squares and their one control. Off, it is the button alone; on, the
- * heading, the grid (one image to a screen reader, since the list above is
- * the accessible record), the caption that orients it, the coach's summary
- * sentence, and the button now reading Hide.
+ * heading, the grid (a group of buttons, one per day with anything on it, so
+ * a square opens its day), the card for the day picked, the caption that
+ * orients it, the coach's summary sentence, and the button now reading Hide.
  */
-function EightWeeks({ rows, today, storage, titleOf: title }: { rows: readonly PracticeDaySummary[]; today: string; storage: StorageLike | null; titleOf: (chartId: string) => string }) {
+function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: readonly PracticeDaySummary[]; groups: readonly PracticeDayGroup[]; today: string; storage: StorageLike | null; titleOf: (chartId: string) => string }) {
   const [on, setOn] = useState(() => isEightWeeksShown(storage));
-  const toggle = () => { setEightWeeksShown(storage, !on); setOn(!on); };
+  const [picked, setPicked] = useState<string | null>(null);
+  const toggle = () => { setEightWeeksShown(storage, !on); setOn(!on); setPicked(null); };
   const cells = on ? dayCells(rows, today) : null;
   const summary = cells ? weeksSummary(cells, rows, today, title) : null;
+  const pickedRows = picked ? groups.find((g) => g.day === picked)?.rows ?? [] : [];
   return (
     <div className="practice__weeks">
       {cells && (
         <>
           <h2 className="practice__weeks-head">{WEEKS_HEADING}</h2>
-          <div className="practice__grid" role="img" aria-label={weeksAriaLabel(daysWithAnything(cells))}>
-            {weekdayRows(cells).flat().map((c) => <span key={c.day} className={cellClass(c)} data-day={c.day} />)}
+          <div className="practice__grid" role="group" aria-label={weeksAriaLabel(daysWithAnything(cells))} onKeyDown={(e) => { if (e.key === "Escape") setPicked(null); }}>
+            {weekdayRows(cells).flat().map((c) => c.kind === "empty"
+              ? <span key={c.day} className={cellClass(c, false)} data-day={c.day} aria-hidden="true" />
+              : (
+                <button
+                  key={c.day}
+                  type="button"
+                  className={cellClass(c, picked === c.day)}
+                  data-day={c.day}
+                  aria-label={cellLabel(c, today)}
+                  aria-pressed={picked === c.day}
+                  onClick={() => setPicked(picked === c.day ? null : c.day)}
+                />
+              ))}
           </div>
+          {picked && pickedRows.length > 0 && (
+            <div className="practice__day-card">
+              <h3 className="practice__day-head">{dayLabel(picked, today)}</h3>
+              <ChartRows rows={pickedRows} titleOf={title} />
+              <button type="button" className="btn practice__day-card-close" onClick={() => setPicked(null)}>Close</button>
+            </div>
+          )}
           <p className="practice__weeks-line muted">{WEEKS_CAPTION}</p>
           {summary && <p className="practice__weeks-line">{summary}</p>}
         </>

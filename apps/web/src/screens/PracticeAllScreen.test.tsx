@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
 import { createMyChart } from "../myCharts";
@@ -97,14 +97,14 @@ describe("the last eight weeks as squares", () => {
   it("stays off until asked, then draws today bottom right on the coach's scale, and remembers the choice on this device", () => {
     seed();
     const first = render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
-    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("heading", { level: 2, name: "Last eight weeks" })).toBeNull();
     const show = screen.getByRole("button", { name: "Show the last eight weeks as squares" });
     expect(show.getAttribute("aria-pressed")).toBe("false");
     // The list is above the control, untouched: the squares never replace it.
     expect(show.compareDocumentPosition(screen.getByRole("heading", { level: 2, name: "Today" })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     act(() => { show.click(); });
-    const grid = screen.getByRole("img", { name: "Squares for the last eight weeks, one per day, 3 days practiced, and every day is written out in the list above." });
+    const grid = screen.getByRole("group", { name: "Squares for the last eight weeks, one per day, 3 days practiced, and every day is written out in the list above." });
     const cells = Array.from(grid.querySelectorAll(".practice__cell"));
     expect(cells).toHaveLength(56);
     expect(cells[55]!.getAttribute("data-day")).toBe(TODAY);
@@ -121,10 +121,49 @@ describe("the last eight weeks as squares", () => {
     // A fresh mount reads the choice back from this device.
     first.unmount();
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
-    expect(screen.getByRole("img")).toBeTruthy();
+    expect(screen.getByRole("group")).toBeTruthy();
     act(() => { screen.getByRole("button", { name: "Hide the squares" }).click(); });
-    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
     expect(screen.getByRole("button", { name: "Show the last eight weeks as squares" })).toBeTruthy();
+  });
+
+  it("opens a card for the day you tap, with the same lines the list carries, and closes on a second tap, Close or Escape", () => {
+    seed();
+    render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
+    act(() => { screen.getByRole("button", { name: "Show the last eight weeks as squares" }).click(); });
+    const grid = screen.getByRole("group", { name: /Squares for the last eight weeks/ });
+    const card = () => document.querySelector<HTMLElement>(".practice__day-card");
+    // Only a day with anything on it is a control; an empty day is plain and says nothing.
+    expect(within(grid).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Thursday 20 Aug, 30 min", "Tuesday 1 Sep, logged by hand", "Today, 10 min"]);
+    expect(grid.querySelector('[data-day="2026-09-08"]')!.tagName).toBe("SPAN");
+    expect(card()).toBeNull();
+    const today = within(grid).getByRole("button", { name: "Today, 10 min" });
+    act(() => { today.click(); });
+    expect(today.getAttribute("aria-pressed")).toBe("true");
+    expect(today.className).toContain("practice__cell--picked");
+    expect(within(card()!).getByRole("heading", { level: 3 }).textContent).toBe("Today");
+    const links = within(card()!).getAllByRole("link");
+    expect(links.map((l) => l.querySelector(".practice__chart-title")!.textContent)).toEqual([b.title, a.title]);
+    expect(links.map((l) => l.querySelector(".practice__chart-record")!.textContent)).toEqual(["6 passes, 80 to 84 bpm, 4 min", "14 passes, 88 to 96 bpm, 6 min"]);
+    expect(links[0]!.getAttribute("href")).toBe(`#/chart/${b.id}/practice`);
+    // Another square switches the card; the first is no longer pressed.
+    act(() => { within(grid).getByRole("button", { name: "Tuesday 1 Sep, logged by hand" }).click(); });
+    expect(within(card()!).getByRole("heading", { level: 3 }).textContent).toBe("Tuesday 1 Sep");
+    expect(within(card()!).getByText("logged by hand")).toBeTruthy();
+    expect(today.getAttribute("aria-pressed")).toBe("false");
+    act(() => { within(card()!).getByRole("button", { name: "Close" }).click(); });
+    expect(card()).toBeNull();
+    act(() => { today.click(); });
+    expect(card()).toBeTruthy();
+    act(() => { today.click(); });
+    expect(card()).toBeNull();
+    act(() => { today.click(); });
+    fireEvent.keyDown(grid, { key: "Escape" });
+    expect(card()).toBeNull();
+    // Hiding the squares drops the card with them.
+    act(() => { today.click(); });
+    act(() => { screen.getByRole("button", { name: "Hide the squares" }).click(); });
+    expect(card()).toBeNull();
   });
 
   it("carries no streak, no denominator and no graph words, on or off", () => {

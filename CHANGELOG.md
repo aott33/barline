@@ -30,8 +30,9 @@ Your last eight weeks as squares, and 1.1 is done.
 
 - Your last eight weeks as squares, under the list on the Practice screen and
   off until you turn them on. Darker is longer, an outline is a day you logged
-  by hand, and the line under it says how far your tempo moved on one chart,
-  not how many days you were away. No streak, ever.
+  by hand, and a tap on a square shows what you did that day. The line under
+  it says how far your tempo moved on one chart, not how many days you were
+  away. No streak, ever.
 - Come back after two weeks away and the Practice screen tells you the tempo
   you finished at last time, and to start a little under it.
 
