@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.1, 9 September 2026
+
+Tune the timing by ear.
+
 ### Added
 
 - Tune the timing by ear. Under Sound in the practice sheet, Voice moves the
