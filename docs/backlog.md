@@ -318,6 +318,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 The brief for M3-48, `docs/drum-words-brief.md`: the product owner's and the drum-coach's scoping of tap a word and read what it means, with the 28 first-month definitions ready for the taxonomy and one decision left to the owner, a Drum words page in the menu.
 - 2026-09-09 1.1.2: the timing nudges reach 300 ms either way, after the owner tested the voice.
 - 2026-09-09 Tune the timing by ear (M3-106): Voice and Screen nudges under Sound, in tens of milliseconds, on this device only. Out as 1.1.1.
 - 2026-09-09 1.1.0 Practice that counts is out, on the owner's call: your whole week of practice on one screen, and the practice you did with Play never pressed, logged, with the timer, your first month and the menu's update row. The rest of the 1.1 list stays in 1.1 and follows in later versions; the public page says so. To watch: how the all-charts screen reads with many days logged.
