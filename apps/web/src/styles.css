@@ -435,6 +435,10 @@ input { font: inherit; color: inherit; }
   /* The bar floats over the end of the list, so the last row is never under it. */
   padding-bottom: calc(var(--finder-bar-h) + 16px + var(--safe-b));
   display: grid;
+  /* One column that can never grow past the page. A plain auto column takes its minimum from the widest
+     thing in it, and an answered row's one-line value ("Rock and pop, metal and punk") is wider than a
+     phone, which pushed the whole screen, app bar included, past the right edge. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   align-content: start;
 }
@@ -443,7 +447,7 @@ input { font: inherit; color: inherit; }
 /* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
 .finder__q-title { font: italic 400 20px/1.25 var(--font-title); letter-spacing: -0.01em; scroll-margin-top: var(--scroll-margin); }
 .finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.finder__questions { display: grid; gap: 8px; scroll-margin-top: var(--scroll-margin); }
+.finder__questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; scroll-margin-top: var(--scroll-margin); }
 .finder__q { display: grid; gap: 10px; }
 .finder__options { display: grid; gap: 8px; }
 .finder__option {
@@ -476,6 +480,7 @@ input { font: inherit; color: inherit; }
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   min-height: var(--target);
   padding: 10px 14px;
   border-radius: var(--radius);
@@ -1541,9 +1546,6 @@ input { font: inherit; color: inherit; }
 .editor__play svg { width: 20px; height: 20px; }
 .editor__save { flex: 1 1 auto; }
 /* Delete asks in the dock itself, so nothing covers the screen on a phone and Keep is as easy to hit as Delete. */
-.editor__dock--confirm { flex-wrap: wrap; }
-.editor__confirm { flex: 1 1 100%; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
-.editor__dock--confirm .btn { flex: 1 1 auto; }
 /* Sits over the pad, which has its own line of text at this height, so it needs a ground of its own to be read at all. */
 /*
  * What the editor says about this device, under the title where the keyboard
@@ -1625,13 +1627,16 @@ input { font: inherit; color: inherit; }
    floating in the middle of the page. On a phone two buttons share it half each; one button keeps its
    own width (Edit a copy under a catalogue chart should not shout); from 768 up they sit at the left
    edge at their natural width. */
-.title-block__own { display: flex; align-items: stretch; gap: 8px; }
+.title-block__own { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 .title-block__own > .btn { flex: 1 1 0; min-width: 0; }
 .title-block__own > .btn:only-child { flex: 0 0 auto; }
 @media (min-width: 768px) {
   .title-block__own > .btn { flex: 0 0 auto; }
 }
-.chart-actions { display: grid; gap: 8px; justify-items: stretch; padding: 8px 0 0; }
+/* One bounded column, so the row can never set the page's width. The question takes the row's place while it is asked. */
+.chart-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: stretch; padding: 8px 0 0; }
+.chart-actions__confirm { display: grid; gap: 8px; }
+.chart-actions__ask { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
 .chart-actions .title-block__refusal { margin: 0; }
 .chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }

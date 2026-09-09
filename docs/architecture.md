@@ -141,8 +141,9 @@ React in it, and the screen around it.
   `EditorScreen.tsx`); the others collapse to their header line and open on a
   tap, a tap on a bar in the preview opens it too, and a new bar opens as it is
   added. The preview keeps to a phone's worth of height and scrolls to the open
-  bar. The tempo stepper is in the dock beside Play, and Delete chart is a
-  screen action in the menu (`AppBar` `actions`), with its confirm in the dock.
+  bar. The tempo stepper is in the dock beside Play. Delete is not here: it is on
+  the chart screen, in the row under the notation (Edit, Send, Delete), and
+  asks in that row's place before anything goes.
 - Bars: `MAX_BARS` (8) is as far as Add bar will go; the model itself has no
   cap of its own beyond rule 9.
 - Refusals: `gridFromChart` answers a `GridRefusal` carrying a `RefusalReason`

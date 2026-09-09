@@ -48,7 +48,7 @@ In:
 
 Out (explicit non-goals for v1):
 - Licensed songs of any kind
-- ~~User-to-user sharing of imported charts~~ Shipped 7 September 2026 as sharing by link (M3-6): a chart you kept from a link shows Send this chart, because the button is gated on the chart being one of yours and not on where it came from. The chart travels in the link and no server is involved.
+- ~~User-to-user sharing of imported charts~~ Shipped 7 September 2026 as sharing by link (M3-6): a chart you kept from a link shows Send, because the button is gated on the chart being one of yours and not on where it came from. The chart travels in the link and no server is involved.
 - Tempo ramping (cut 7 September 2026, M3-45: a pass is the transport wrapping round, not the drummer playing, and the tempo stepper covers the honest version by hand)
 - Click subdivisions and chart-hide mode (never built, never asked for)
 - Section jump (never built; tapping a bar to loop it is what the app does instead)
