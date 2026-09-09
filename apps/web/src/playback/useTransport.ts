@@ -16,6 +16,10 @@ export interface UseTransportOptions {
   guideLevel?: number;
   /** Level of the drums, 0 to 1; 0 leaves the click or the voice alone. */
   drumLevel?: number;
+  /** Seconds the counting words move against the click, positive later: the drummer's ear over the measured onset. */
+  voiceNudge?: number;
+  /** Seconds added to the phone's reported delay before the screen follows the sound, positive later; negative takes back an over-report, never more. */
+  screenNudge?: number;
   onFrame?: (f: PlayheadFrame | null) => void;
   /** The count word that just sounded, or null when playback stops. */
   onCount?: (label: string | null) => void;
@@ -83,6 +87,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
   useEffect(() => { if (opts.guideLevel !== undefined) kitRef.current?.setGuideLevel(opts.guideLevel); }, [opts.guideLevel]);
   useEffect(() => { if (opts.drumLevel !== undefined) kitRef.current?.setDrumLevel(opts.drumLevel); }, [opts.drumLevel]);
+  useEffect(() => { kitRef.current?.setVoiceNudge(opts.voiceNudge ?? 0); }, [opts.voiceNudge]);
 
   const play = useCallback(() => {
     if (transportRef.current?.state.playing) return;
@@ -101,10 +106,13 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
         chart,
         kit,
         now: () => audio.currentTime,
-        // The phone's own delay from the clock to the speaker, so the bar on screen moves with the sound. Absent on some browsers.
+        // The phone's own delay from the clock to the speaker, so the bar on screen moves with the sound, plus what the
+        // drummer's ear says the phone got wrong. Absent on some browsers. A nudge can only take back what the phone
+        // reports: the transport never lets the screen run ahead of the audio clock, since sound cannot reach the ear
+        // before it was scheduled.
         outputLatency: () => {
           const a = audio as AudioContext & { outputLatency?: number };
-          return (a.baseLatency ?? 0) + (a.outputLatency ?? 0);
+          return Math.max(0, (a.baseLatency ?? 0) + (a.outputLatency ?? 0)) + (optsRef.current.screenNudge ?? 0);
         },
         onState: setState,
         onFrame: (f) => optsRef.current.onFrame?.(f),
@@ -118,6 +126,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
       t.setCountIn(o.countIn);
       if (o.guideLevel !== undefined) kit.setGuideLevel(o.guideLevel);
       if (o.drumLevel !== undefined) kit.setDrumLevel(o.drumLevel);
+      kit.setVoiceNudge(o.voiceNudge ?? 0);
       transportRef.current = t;
     }
     if (ctx.state === "suspended") { try { void ctx.resume().catch(() => undefined); } catch { /* ignore */ } }

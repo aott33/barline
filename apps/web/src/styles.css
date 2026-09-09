@@ -901,6 +901,10 @@ input { font: inherit; color: inherit; }
 .practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
 .practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
 .practice-row--note .sheet-note { margin: 0; }
+/* The timing nudges in the Sound section: the name muted, the value in figures. */
+.nudge-row__field { gap: 10px; font-weight: 500; }
+.nudge-row__label { color: var(--text-muted); font-size: 14px; }
+.nudge-row__value { min-width: 6ch; text-align: left; font-variant-numeric: tabular-nums; }
 /* A number you can type (NumberField.tsx): the digits sit on a hairline, and the field lights on focus. 16px keeps an iPhone from zooming. */
 .numfield { display: inline-flex; align-items: center; gap: 3px; }
 .numfield__input {

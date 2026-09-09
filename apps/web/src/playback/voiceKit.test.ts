@@ -159,6 +159,27 @@ describe("createVoiceKit", () => {
     expect(started[0]!.time).toBeCloseTo(1.95);
   });
 
+  it("moves every word by the drummer's nudge, held to half a second, from the next word on", async () => {
+    const { ctx, started, decodes } = fakeAudioContext();
+    const kit = createVoiceKit(ctx, createNoopKit(), createClipStore({ fetch: fakeFetch().fetch }));
+    kit.say("1", 1, true);
+    await tick();
+    decodes[0]!.resolve(clip(0.05, 0.3));
+    await tick();
+    kit.setVoiceNudge(0.02);
+    kit.say("1", 2, false);
+    expect(started[0]!.time).toBeCloseTo(1.97);
+    kit.setVoiceNudge(-0.03);
+    kit.say("1", 3, false);
+    expect(started[1]!.time).toBeCloseTo(2.92);
+    kit.setVoiceNudge(9);
+    kit.say("1", 4, false);
+    expect(started[2]!.time).toBeCloseTo(4.45);
+    kit.setVoiceNudge(Number.NaN);
+    kit.say("1", 5, false);
+    expect(started[3]!.time).toBeCloseTo(4.95);
+  });
+
   it("starts a word part way in when its beat is too close to now to start it early", async () => {
     const { ctx, started, decodes } = fakeAudioContext(1.98);
     const kit = createVoiceKit(ctx, createNoopKit(), createClipStore({ fetch: fakeFetch().fetch }));

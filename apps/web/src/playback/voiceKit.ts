@@ -108,6 +108,12 @@ export function sharedClipStore(): ClipStore {
 export interface VoiceKit extends Kit {
   /** Fetch and decode every clip now, so the first spoken beat is not a click. */
   preload(): void;
+  /**
+   * Move every word against the click by this many seconds, positive later:
+   * the drummer's own ear over the measured onset (M3-106). Held to half a
+   * second either way. Takes effect from the next word. Must never throw.
+   */
+  setVoiceNudge(seconds: number): void;
   /** Words whose clips are decoded and ready. */
   ready(): string[];
 }
@@ -126,6 +132,8 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
   const decoded = new Map<string, { buf: AudioBuffer; onset: number }>();
   const pending = new Set<string>();
   let disposed = false;
+  /** Seconds every word is moved by, from the sheet's Voice nudge. */
+  let nudge = 0;
   /** The word sounding now, so the next word can stop it. */
   let sounding: { src: AudioBufferSourceNode; g: GainNode; until: number } | null = null;
   // Every clip plays through this bus, so one gain change scales the whole voice at once, mid-play included.
@@ -192,8 +200,9 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
       g.gain.value = accent ? VOICE_GAIN_ACCENT : VOICE_GAIN;
       src.connect(g);
       g.connect(bus);
-      // The vowel on the beat, so the clip starts its onset early; a beat too close to now starts the clip part way in instead.
-      const at = time - entry.onset;
+      // The vowel on the beat, so the clip starts its onset early, moved by the drummer's own nudge; a beat too close to
+      // now starts the clip part way in instead.
+      const at = time - entry.onset + nudge;
       const now = ctx.currentTime;
       choke(at);
       if (typeof now === "number" && at < now) src.start(now, now - at);
@@ -214,6 +223,7 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
       base.setGuideLevel(level);
     },
     setDrumLevel(level) { base.setDrumLevel(level); },
+    setVoiceNudge(seconds) { nudge = Number.isFinite(seconds) ? Math.min(0.5, Math.max(-0.5, seconds)) : 0; },
     preload() { if (!disposed) for (const w of Object.keys(CLIP_WORDS)) load(w); },
     ready() { return Object.keys(CLIP_WORDS).filter((w) => decoded.has(CLIP_WORDS[w]!)); },
     dispose() {

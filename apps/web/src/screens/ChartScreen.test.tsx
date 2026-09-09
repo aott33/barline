@@ -553,3 +553,21 @@ describe("the practice timer on the chart screen", () => {
     expect(sheet().queryByRole("button", { name: "Keep them" })).toBeNull();
   });
 });
+
+describe("tuning the timing by ear", () => {
+  it("steps the voice and the screen by ten milliseconds, on this device only, in the timer's shape with no number pad", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    const voice = screen.getByRole("group", { name: "Voice timing" });
+    const screenRow = screen.getByRole("group", { name: "Screen timing" });
+    expect(voice.querySelector(".nudge-row__value")!.textContent).toBe("0 ms");
+    expect(voice.querySelector("input")).toBeNull();
+    fireEvent.click(within(voice).getByRole("button", { name: "Voice later by 10 milliseconds, hold for 50 at a time" }));
+    fireEvent.click(within(voice).getByRole("button", { name: "Voice later by 10 milliseconds, hold for 50 at a time" }));
+    fireEvent.click(within(screenRow).getByRole("button", { name: "Screen earlier by 10 milliseconds, hold for 50 at a time" }));
+    expect(voice.querySelector(".nudge-row__value")!.textContent).toBe("+20 ms");
+    expect(screenRow.querySelector(".nudge-row__value")!.textContent).toBe("\u221210 ms");
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!)).toMatchObject({ voiceNudgeMs: 20, screenNudgeMs: -10 });
+    expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("voiceNudgeMs");
+  });
+});

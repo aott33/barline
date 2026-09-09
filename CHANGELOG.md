@@ -22,6 +22,14 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Tune the timing by ear. Under Sound in the practice sheet, Voice moves the
+  counting words against the click and Screen moves the bar on screen against
+  what you hear, in steps of ten milliseconds either way, for a phone whose
+  spoken counts sit a shade off or for headphones that run late. Both stay on
+  the phone they were set on, and both change while a chart plays.
+
 ## 1.1.0, 9 September 2026
 
 Practice that counts: your whole week of practice on one screen, and the
