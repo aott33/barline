@@ -101,3 +101,8 @@ export const CheckIcon = () => (
 export const FlagIcon = () => (
   <svg {...base}><path d="M6 21V4" /><path d="M6 5h11l-2.4 3.4L17 12H6z" /></svg>
 );
+
+/** An arrow down into a tray: a new build waiting. */
+export const UpdateIcon = () => (
+  <svg {...base}><path d="M12 4v11" /><path d="M7.5 10.5L12 15l4.5-4.5" /><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" /></svg>
+);

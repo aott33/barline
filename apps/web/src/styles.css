@@ -1402,6 +1402,9 @@ input { font: inherit; color: inherit; }
 .menu__list--actions { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 8px; }
 .menu__item--button { width: 100%; text-align: left; background: transparent; }
 .menu__item--danger .menu__item-label { color: var(--danger-text); }
+/* The update row: the one row that is news, so its words and its icon take the accent. */
+.menu__item--update .menu__item-label, .menu__item--update svg { color: var(--accent); }
+.menu__item--update:disabled { opacity: 0.7; }
 .editor__dock .editor__tempo { display: inline-flex; align-items: center; gap: 0; flex: 0 0 auto; }
 .editor__dock .editor__step { min-width: 36px; width: 36px; padding: 0; }
 .editor__dock .editor__bpm { min-width: 52px; font-size: 14px; }

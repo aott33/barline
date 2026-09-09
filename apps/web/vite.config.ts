@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json" with { type: "json" };
@@ -39,12 +39,31 @@ import pkg from "./package.json" with { type: "json" };
  *
  * `cleanupOutdatedCaches` is safe precisely because of that: it runs at
  * activation, which now only happens once no page is still using the old build.
+ *
+ * The menu's Update row (update.ts) is the way round the wait: it tells the
+ * waiting worker to take over and reloads, at a moment the drummer chose. The
+ * row names the version it would move to, read from `version.json`, which
+ * `versionFile` writes beside the bundle. `.json` is not in the precache glob
+ * on purpose: the running page's fetch of it goes past the old worker to the
+ * network, so the answer is the build that is deployed, which is the one
+ * waiting.
  */
+
+/** Writes `version.json` into the build so a running page can ask which build is deployed. */
+function versionFile(): Plugin {
+  return {
+    name: "barline-version-file",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ version: pkg.version }) });
+    },
+  };
+}
 export default defineConfig({
   // The release number from package.json, shown in the menu footer so a bug report can say which build a phone runs. CHANGELOG.md says how it moves.
   define: { __BARLINE_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    versionFile(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script",

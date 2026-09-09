@@ -22,6 +22,15 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Update in one tap from the menu. A new version installs in the background
+  and used to wait until every window of the app was closed, so an app left
+  open on a phone looked stuck on the old one. Now the menu's first row reads
+  Update to the new version while one is waiting, and one tap restarts the app
+  on it. The app also looks for a new version every hour while it is open and
+  each time it comes back to the front.
+
 ## 1.0.8, 8 September 2026
 
 Help me choose fits the phone, and Delete where you can find it.
