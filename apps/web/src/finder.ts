@@ -2,6 +2,7 @@ import { isTuplet, type Chart, type VoiceItem } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
 import { barContexts } from "barline-engrave";
 import { sortCharts } from "./charts";
+import { termFor } from "./words";
 
 /**
  * The practice finder's matching rules. The questions and their answers come
@@ -170,19 +171,24 @@ export function rankCharts(charts: readonly Chart[], choices: FinderChoices, ext
   return { charts: [...finderOrder(matched), ...finderOrder(rest)], genreMatches: matched.length, dropped };
 }
 
-const PLAIN_TERMS: Record<string, string> = (taxonomy as { plainTerms: Record<string, string> }).plainTerms;
-
 /**
- * The plain gloss for what an answer looks for: the first tag it names with
- * an entry in `plainTerms`, cut at the first comma so the line above the
- * results stays short enough to read at arm's length.
+ * The plain gloss for what an answer looks for: the first tag it names with a
+ * word written for it (`terms` in the taxonomy, the same words the chart
+ * screen taps open), cut at the first comma so the line above the results
+ * stays short enough to read at arm's length. The coach writes every line to
+ * stand alone before its first comma for exactly this. It reads inside a
+ * sentence here and opens one on the chart screen, so the first letter comes
+ * down to join the line it sits in.
  */
 export function answerGloss(answer: FinderAnswer): string | null {
   const terms = [...(answer.techniques ?? []), ...(answer.kind ?? [])];
   if (answer.notationStyle === "single") terms.push("single-voice");
   for (const term of terms) {
-    const plain = PLAIN_TERMS[term];
-    if (plain) return plain.split(",")[0]!.trim();
+    const written = termFor(term);
+    if (written) {
+      const first = written.line.split(",")[0]!.replace(/\.$/, "").trim();
+      return first ? first[0]!.toLowerCase() + first.slice(1) : null;
+    }
   }
   return null;
 }

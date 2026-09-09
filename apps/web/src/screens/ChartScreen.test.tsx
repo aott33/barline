@@ -571,3 +571,23 @@ describe("tuning the timing by ear", () => {
     expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("voiceNudgeMs");
   });
 });
+
+describe("what a mark means", () => {
+  const withWords = CHARTS.find((c) => (c.tags?.techniques ?? []).includes("ghost notes"))!;
+
+  it("puts the meaning beside the drawing in the Key, as a list rather than a scrolling row", () => {
+    render(<ChartScreen chart={withWords} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    const ghost = within(help).getByText("Ghost note").closest(".key-row")!;
+    expect(ghost.querySelector(".key-row__meaning")!.textContent).toBe("A snare note played so soft you barely hear it, written in brackets.");
+    expect(ghost.querySelector("svg")).toBeTruthy();
+  });
+
+  it("puts no words of its own on the chart: what a word means is one page, in the menu", () => {
+    render(<ChartScreen chart={withWords} />);
+    expect(document.querySelector(".chart-words")).toBeNull();
+  });
+});
+

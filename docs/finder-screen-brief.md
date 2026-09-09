@@ -365,7 +365,7 @@ today's 47 it is 18, 19, 13, 4). `Reading music` filtered on
 mis-tagged; filtering on single voice notation is the right rule anyway and
 returns 11 (at 23 charts; 29 of today's 47, and 27, 17, 2, 1 across the bands).
 
-Add to `plainTerms`:
+Add to `terms`:
 `"fill": "a short break where you leave the beat and play across the drums"`.
 
 Retag `packages/chart-schema/fixtures/catalogue/1-ride-beat-hihat-foot.chart.json`

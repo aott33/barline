@@ -237,12 +237,14 @@ describe("the line above the results", () => {
   it("names the focus in the learner's words with the plain gloss of the tag", () => {
     const choices = { level: ["Beats and fills"], focus: ["Making it sound less stiff"] };
     expect(resultsLine(choices, rankCharts(CHARTS, choices)))
-      .toBe("Making it sound less stiff at your level, notes you barely hear. Easiest first.");
+      .toBe("Making it sound less stiff at your level, a snare note played so soft you barely hear it. Easiest first.");
   });
 
   it("glosses a fill and a reading study too, and says nothing where there is no plain term", () => {
     expect(answerGloss(answer("focus", "Fills and breaks"))).toBe("a short break where you leave the beat and play across the drums");
     expect(answerGloss(answer("focus", "Reading music"))).toBe("everything written on one stem");
+    // The line comes down to join the sentence it sits in, and stops at its first comma.
+    expect(answerGloss(answer("focus", "Fills and breaks"))).toBe("a short break where you leave the beat and play across the drums");
     expect(answerGloss(answer("focus", "Keeping a steady beat"))).toBeNull();
     const choices = { level: ["Just starting"], focus: ["Keeping a steady beat"] };
     expect(resultsLine(choices, rankCharts(CHARTS, choices))).toBe("Keeping a steady beat at your level. Easiest first.");

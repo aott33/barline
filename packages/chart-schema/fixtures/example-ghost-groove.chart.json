@@ -9,7 +9,7 @@
     "genre": ["funk", "pop"],
     "feel": "straight",
     "subdivision": "sixteenth",
-    "techniques": ["ghost notes", "open hi-hat", "triplet fill"],
+    "techniques": ["ghost notes", "open hi-hat"],
     "difficulty": 3,
     "kind": "groove",
     "limbs": ["RH", "LH", "RF"]

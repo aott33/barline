@@ -155,16 +155,23 @@ export function usedSigns(chart: Chart): SignItem[] {
  * bar cropped away so only the item remains. `keep` picks which shape kinds
  * survive the crop (notes only for marks; barlines and header text too for signs).
  */
-function excerpt(chart: Chart, items: { label: string; muted: string; bar: Bar }[], barWidth: number, labelChars: number, keep: (s: Shape) => boolean): Legend | null {
+function excerpt(chart: Chart, items: { label: string; muted: string; bar: Bar }[], barWidth: number, labelChars: number, keep: (s: Shape) => boolean, withLabels = true): Legend | null {
   if (!items.length) return null;
   const mini: Chart = {
     schemaVersion: "1.0", id: "legend", title: "legend",
     timeSignature: { num: 1, den: 4 }, tempo: { bpm: 100 }, kit: chart.kit,
     bars: [quarterRest(), ...items.map((it) => it.bar)],
   };
-  const e = engrave(mini, { width: 52 + barWidth * (items.length + 1), counts: false, labels: false, barNumbers: false });
+  // Every bar has to land on one system, or the crop keeps the next line's clef and time signature: with one
+  // item the two bars fit tightly, so the canvas widens until they do rather than being guessed at once.
+  const base = 52 + barWidth * (items.length + 1);
+  let e = engrave(mini, { width: base, counts: false, labels: false, barNumbers: false });
+  for (const factor of [1.5, 2, 3]) {
+    if (e.boxes.every((b) => b.y === e.boxes[0]!.y)) break;
+    e = engrave(mini, { width: Math.round(base * factor), counts: false, labels: false, barNumbers: false });
+  }
   const first = e.boxes[1], last = e.boxes[e.boxes.length - 1];
-  if (!first || !last || first.y !== last.y) return null;
+  if (!first || !last || !e.boxes.every((b) => b.y === first.y)) return null;
   const x0 = first.x;
   const shapes = e.shapes.filter((s) => keep(s) && bounds([s]).minX >= x0 - 1);
   const S: Shapes = [];
@@ -172,6 +179,8 @@ function excerpt(chart: Chart, items: { label: string; muted: string; bar: Bar }
   for (let i = 0; i < 5; i++) line(S, x0 - 6, first.staffTop + i * SP, xEnd, first.staffTop + i * SP, 1, undefined, "staff");
   const dx = 8 - x0 + 6;
   const labelY = first.y + first.h + 18;
+  // A list draws the picture alone and says the words beside it in HTML, so the label band is left off.
+  if (!withLabels) return { shapes: [...S, ...shapes], width: xEnd + dx + 8, height: first.y + first.h + 6, dx, labels: [] };
   const labels: LegendLabel[] = e.boxes.slice(1).map((b, i) => ({
     x: b.x + b.w / 2 + dx, y: labelY, lines: wrapLabel(items[i]!.label, labelChars), muted: items[i]!.muted,
   }));
@@ -188,3 +197,21 @@ export function marksExcerpt(chart: Chart): Legend | null {
 export function signsExcerpt(chart: Chart): Legend | null {
   return excerpt(chart, usedSigns(chart), 170, 22, (s) => s.k === undefined || s.k === "barline" || s.k === "header");
 }
+
+/** One row of the Key: the mark or sign drawn on its own, with the words that go beside it. */
+export interface LegendRow { label: string; muted: string; legend: Legend }
+
+/** Each item drawn on its own line, for a list that can say what the mark means beside the picture. */
+function rows(chart: Chart, items: { label: string; muted: string; bar: Bar }[], barWidth: number, keep: (s: Shape) => boolean): LegendRow[] {
+  return items.flatMap((it) => {
+    const legend = excerpt(chart, [it], barWidth, LABEL_CHARS, keep, false);
+    return legend ? [{ label: it.label, muted: it.muted, legend }] : [];
+  });
+}
+
+/** The marks in this chart, one per row. Narrower bars than the old scrolling row: a mark is one note, and the words beside it need the width. */
+export const markRows = (chart: Chart): LegendRow[] => rows(chart, usedMarks(chart), 64, (s) => s.k === undefined);
+
+/** The structural signs in this chart, one per row. Wider, since a repeat sign is a bar with dots at both ends. */
+export const signRows = (chart: Chart): LegendRow[] =>
+  rows(chart, usedSigns(chart), 120, (s) => s.k === undefined || s.k === "barline" || s.k === "header");

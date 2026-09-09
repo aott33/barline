@@ -22,6 +22,25 @@ How it works:
 
 ## Unreleased
 
+## 1.1.3, 9 September 2026
+
+Drum words: what every word means, in one place.
+
+### Added
+
+- Drum words, in the menu: what every word means, from beat and bar to ghost
+  notes and the levels, grouped the way you meet them rather than
+  alphabetically. One line each, with a sentence on how it feels or what to
+  practice under it.
+
+### Changed
+
+- The Key says what each mark means, not only what it is called. Marks and
+  signs are a list now, the drawing beside the words rather than a row you
+  scroll sideways.
+- What we are building no longer lists tapping a word on a chart. The words
+  are one page instead.
+
 ## 1.1.2, 9 September 2026
 
 The timing nudges reach further.

@@ -26,6 +26,10 @@ import { useEffect, useState } from "react";
  * timed or logged, on which days, newest first, one screen instead of one
  * chart at a time. It sits beside `#/my-charts` in the menu.
  *
+ * `#/words` is Drum words: every word the app uses, grouped the way a
+ * beginner meets them. A page about drumming rather than a screen of the app,
+ * so it sits beside `#/about` and is reached from the menu.
+ *
  * `#/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
  * to practice and a phone has room for one library. The route says where to look
@@ -45,6 +49,7 @@ export type Route =
   | { screen: "chart"; id: string }
   | { screen: "practice"; id: string }
   | { screen: "practice_all" }
+  | { screen: "words" }
   | { screen: "edit"; id: string }
   | { screen: "finder" }
   | { screen: "account" };
@@ -60,6 +65,8 @@ export const REPORT_HREF = "#/report";
 export const ACCOUNT_HREF = "#/account";
 /** Your practice across every chart. */
 export const PRACTICE_HREF = "#/practice";
+/** Drum words: what the words mean. */
+export const WORDS_HREF = "#/words";
 export const FINDER_HREF = "#/find";
 export const chartHref = (id: string) => `#/chart/${encodeURIComponent(id)}`;
 export const practiceHref = (id: string) => `${chartHref(id)}/practice`;
@@ -72,6 +79,7 @@ const ROADMAP = /^\/roadmap\/?$/;
 const REPORT = /^\/report\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
 const PRACTICE_ALL = /^\/practice\/?$/;
+const WORDS = /^\/words\/?$/;
 /** `#/s/<payload>`: base64url, so letters, digits, dash and underscore, and never a slash. */
 const SHARED = /^\/s\/([A-Za-z0-9_-]+)\/?$/;
 /** `#/find`, and the four routes the wizard used, which are aliases for it now. */
@@ -85,6 +93,7 @@ export function parseRoute(hash: string): Route {
   if (REPORT.test(path)) return { screen: "report" };
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
   if (PRACTICE_ALL.test(path)) return { screen: "practice_all" };
+  if (WORDS.test(path)) return { screen: "words" };
   const shared = SHARED.exec(path);
   if (shared) return { screen: "shared", payload: shared[1]! };
   if (FIND.test(path)) return { screen: "finder" };

@@ -1,42 +1,305 @@
 {
   "version": "1.0",
-  "genre": ["rock", "pop", "funk", "soul", "blues", "jazz", "metal", "punk", "country", "hip-hop", "latin", "reggae", "gospel", "electronic", "world"],
-  "feel": ["straight", "swing", "shuffle", "halfTime", "doubleTime", "latin", "linear"],
-  "subdivision": ["quarter", "eighth", "sixteenth", "triplet", "sextuplet", "mixed"],
-  "kind": ["groove", "fill", "exercise", "etude", "rudiment", "song"],
-  "limbs": ["RH", "LH", "RF", "LF"],
+  "genre": [
+    "rock",
+    "pop",
+    "funk",
+    "soul",
+    "blues",
+    "jazz",
+    "metal",
+    "punk",
+    "country",
+    "hip-hop",
+    "latin",
+    "reggae",
+    "gospel",
+    "electronic",
+    "world"
+  ],
+  "feel": [
+    "straight",
+    "swing",
+    "shuffle",
+    "halfTime",
+    "doubleTime",
+    "latin",
+    "linear"
+  ],
+  "subdivision": [
+    "quarter",
+    "eighth",
+    "sixteenth",
+    "triplet",
+    "sextuplet",
+    "mixed"
+  ],
+  "kind": [
+    "groove",
+    "fill",
+    "exercise",
+    "etude",
+    "rudiment",
+    "song"
+  ],
+  "limbs": [
+    "RH",
+    "LH",
+    "RF",
+    "LF"
+  ],
   "techniques": {
-    "hands": ["single strokes", "double strokes", "paradiddle", "flams", "drags", "buzz roll", "accents", "ghost notes", "cross-stick", "rimshot", "dynamics"],
-    "cymbals": ["open hi-hat", "hi-hat foot", "ride bell", "crash placement", "cymbal choke"],
-    "feet": ["kick doubles", "double kick", "four on the floor", "hi-hat splash"],
-    "coordination": ["hand-foot combinations", "linear", "displacement", "syncopation", "independence", "odd meter", "metric modulation", "tempo control"]
+    "hands": [
+      "single strokes",
+      "double strokes",
+      "paradiddle",
+      "flams",
+      "drags",
+      "buzz roll",
+      "accents",
+      "ghost notes",
+      "cross-stick",
+      "rimshot",
+      "dynamics"
+    ],
+    "cymbals": [
+      "open hi-hat",
+      "hi-hat foot",
+      "ride bell",
+      "crash placement",
+      "cymbal choke"
+    ],
+    "feet": [
+      "kick doubles",
+      "double kick",
+      "four on the floor",
+      "hi-hat splash"
+    ],
+    "coordination": [
+      "hand-foot combinations",
+      "linear",
+      "displacement",
+      "syncopation",
+      "independence",
+      "odd meter",
+      "metric modulation",
+      "tempo control"
+    ]
   },
   "tempoBuckets": [
-    { "id": "slow", "label": "Slow", "max": 79 },
-    { "id": "medium", "label": "Medium", "min": 80, "max": 119 },
-    { "id": "fast", "label": "Fast", "min": 120 }
+    {
+      "id": "slow",
+      "label": "Slow",
+      "max": 79
+    },
+    {
+      "id": "medium",
+      "label": "Medium",
+      "min": 80,
+      "max": 119
+    },
+    {
+      "id": "fast",
+      "label": "Fast",
+      "min": 120
+    }
   ],
   "difficulty": [
-    { "level": 1, "label": "Starting out", "summary": "Steady eighths on the cymbal, kick and snare on beats and ands, single-voice notation" },
-    { "level": 2, "label": "Getting comfortable", "summary": "Sixteenth-note kicks, open hi-hat, simple fills, first two-voice charts" },
-    { "level": 3, "label": "Grooving", "summary": "Ghost notes, sixteenth hi-hats, syncopated kick, triplet fills, dynamics" },
-    { "level": 4, "label": "Advancing", "summary": "Linear, displacement, doubles at speed, odd meters, hi-hat foot patterns" },
-    { "level": 5, "label": "Advanced", "summary": "Independence, metric modulation, extended fills, rudimental content around the kit" }
+    {
+      "level": 1,
+      "label": "Starting out",
+      "summary": "Steady eighths on the cymbal, kick and snare on beats and ands, single-voice notation"
+    },
+    {
+      "level": 2,
+      "label": "Getting comfortable",
+      "summary": "Sixteenth-note kicks, open hi-hat, simple fills, first two-voice charts"
+    },
+    {
+      "level": 3,
+      "label": "Grooving",
+      "summary": "Ghost notes, sixteenth hi-hats, syncopated kick, triplet fills, dynamics"
+    },
+    {
+      "level": 4,
+      "label": "Advancing",
+      "summary": "Linear, displacement, doubles at speed, odd meters, hi-hat foot patterns"
+    },
+    {
+      "level": 5,
+      "label": "Advanced",
+      "summary": "Independence, metric modulation, extended fills, rudimental content around the kit"
+    }
   ],
-  "plainTerms": {
-    "ghost notes": "notes you barely hear, played very soft",
-    "accents": "notes you hit harder than the others",
-    "flams": "two sticks landing almost together, one just before the other",
-    "open hi-hat": "letting the hi-hat cymbals ring open for a note",
-    "hi-hat foot": "playing the hi-hat with your left foot",
-    "kick doubles": "two quick kicks in a row",
-    "four on the floor": "kick on every beat",
-    "linear": "no two limbs hit at the same time",
-    "displacement": "moving the snare off beats 2 and 4",
-    "syncopation": "putting notes between the beats",
-    "paradiddle": "the sticking pattern right left right right, left right left left",
-    "fill": "a short break where you leave the beat and play across the drums",
-    "single-voice": "everything written on one stem, the way teachers write beginner beats"
+  "terms": {
+    "beat": {
+      "line": "One count of the bar, the pulse you tap your foot to.",
+      "more": "In 4/4 there are four beats in a bar, counted 1 2 3 4."
+    },
+    "bar": {
+      "line": "A group of beats between two upright lines on the staff, four beats in 4/4.",
+      "more": "The bar numbers above the staff are how you say which one you mean."
+    },
+    "count": {
+      "line": "Saying the beats out loud as you play: 1 2 3 4, or 1 and 2 and 3 and 4 and.",
+      "more": "Turn Counts on and the words sit above the notes."
+    },
+    "the and": {
+      "line": "The halfway point between two beats, the word you say between the numbers.",
+      "more": "The and of 2 is the note just after beat 2 and before beat 3."
+    },
+    "quarter": {
+      "line": "One note per beat, counted 1 2 3 4."
+    },
+    "eighth": {
+      "line": "Two notes per beat, counted 1 and 2 and 3 and 4 and.",
+      "more": "Beginner beats put the hi-hat on every eighth."
+    },
+    "sixteenth": {
+      "line": "Four notes per beat, counted 1 e and a.",
+      "more": "Twice as fast as eighths at the same tempo, so count them out loud before you play them."
+    },
+    "triplet": {
+      "line": "Three notes in the space of one beat, counted 1 trip let 2 trip let.",
+      "more": "Say the word out loud while you play it; the three have to be even."
+    },
+    "sextuplet": {
+      "line": "Six notes in the space of one beat, two triplets back to back."
+    },
+    "backbeat": {
+      "line": "The snare on beats 2 and 4, the beat you clap to.",
+      "more": "Make it the loudest thing you play and keep every one the same size."
+    },
+    "money beat": {
+      "line": "The everyday rock beat: hi-hat on every eighth, kick on 1 and 3, snare on 2 and 4.",
+      "more": "Nearly every rock and pop chart is this beat with something added."
+    },
+    "fill": {
+      "line": "A short break where you leave the beat and play across the drums.",
+      "more": "It ends on beat 1 of the next bar, usually with a crash, and the count never stops."
+    },
+    "tempo": {
+      "line": "How fast the beats go, in beats per minute: 80 means 80 beats in one minute.",
+      "more": "The number by the note at the top of the chart is the tempo it was written at."
+    },
+    "count-in": {
+      "line": "One bar of clicks before the chart starts, so you come in on beat 1 with the beat already going."
+    },
+    "metronome": {
+      "line": "The click that keeps the beat for you while you play.",
+      "more": "Play with it on so you find out whether you rush or drag."
+    },
+    "straight": {
+      "line": "Notes spaced evenly, the and exactly halfway between the beats.",
+      "more": "The opposite of a shuffle or swing, where the and comes late."
+    },
+    "halfTime": {
+      "line": "The snare on beat 3 only, so the beat feels half as fast while the hi-hat and the count stay the same."
+    },
+    "rest": {
+      "line": "A sign for silence: nothing is played for that length.",
+      "more": "Keep counting through it."
+    },
+    "sticking": {
+      "line": "Which hand plays each note: R for right, L for left, written under the notes."
+    },
+    "single strokes": {
+      "line": "Alternating hands, right left right left, one note per hand.",
+      "more": "Both hands from the same height, so you cannot hear which hand is playing."
+    },
+    "crash placement": {
+      "line": "The crash cymbal hit with the kick on beat 1, usually the first beat after a fill.",
+      "more": "Then the right hand goes straight back to the hi-hat for the and."
+    },
+    "one stem": {
+      "line": "The line on a note; beginner charts put every note in a beat on one stem.",
+      "more": "Kick, snare and hi-hat that land together read as one thing."
+    },
+    "single-voice": {
+      "line": "Everything written on one stem, the way teachers write beginner beats."
+    },
+    "downbeat": {
+      "line": "Beat 1 of the bar, the count you land the crash on."
+    },
+    "phrase": {
+      "line": "A run of bars that belong together, usually four or eight, with the fill at the end.",
+      "more": "Count the bar numbers on each beat 1 until the phrase feels like one thing."
+    },
+    "level": {
+      "line": "How hard the chart is, from 1 to 5.",
+      "more": "1 is a steady beat with everything on the beats and ands; 5 is four limbs doing different things at once."
+    },
+    "hi-hat foot": {
+      "line": "Playing the hi-hat with your left foot.",
+      "more": "Press the pedal so the two cymbals click shut, on 2 and 4 with the snare at first."
+    },
+    "ghost notes": {
+      "line": "A snare note played so soft you barely hear it, written in brackets.",
+      "more": "Drop the stick from about an inch off the head and let the backbeat stay three or four times louder."
+    },
+    "open hi-hat": {
+      "line": "Letting the hi-hat cymbals ring open for a note.",
+      "more": "The o above the note is open and the plus is closed; lift the left heel to open and press to shut."
+    },
+    "accents": {
+      "line": "Notes you hit harder than the others, marked with a sign above the note.",
+      "more": "Get the extra volume from a higher stick, not from squeezing."
+    },
+    "dynamics": {
+      "line": "How loud or soft to play, written as letters under the staff.",
+      "more": "p is soft, f is loud, mp and mf are in between."
+    },
+    "flams": {
+      "line": "Two sticks landing almost together, one just before the other."
+    },
+    "double strokes": {
+      "line": "Two notes with the same hand before the other hand plays."
+    },
+    "paradiddle": {
+      "line": "The sticking pattern right left right right, left right left left."
+    },
+    "kick doubles": {
+      "line": "Two quick kicks in a row."
+    },
+    "four on the floor": {
+      "line": "Kick on every beat."
+    },
+    "linear": {
+      "line": "No two limbs hit at the same time."
+    },
+    "displacement": {
+      "line": "Moving the snare off beats 2 and 4."
+    },
+    "syncopation": {
+      "line": "Putting notes between the beats."
+    },
+    "cross-stick": {
+      "line": "The stick laid across the snare and struck on the rim, for a woodblock sound."
+    },
+    "hand-foot combinations": {
+      "line": "Kick notes that land between your hand notes instead of with them.",
+      "more": "Play the hi-hat on its own first while you count out loud, then drop the kick in where the word tells you."
+    },
+    "tempo control": {
+      "line": "Holding one speed from the first bar to the last.",
+      "more": "Play with the metronome on and listen for where you rush, usually after a fill or into a loud bar."
+    },
+    "independence": {
+      "line": "Each limb keeping its own pattern while the others do something different.",
+      "more": "Learn it two limbs at a time, then add the third, slow enough that nothing falls apart."
+    },
+    "ride bell": {
+      "line": "The raised dome in the middle of the ride cymbal, hit for a louder ping.",
+      "more": "Hit it with the side of the stick a few inches up from the tip, not the tip."
+    },
+    "buzz roll": {
+      "line": "A roll where you press each stick into the head and let it buzz.",
+      "more": "Aim for an even hiss with no bumps in it, pressing just enough to stop the stick bouncing free."
+    },
+    "odd meter": {
+      "line": "A bar with an unusual number of counts, like five or seven instead of four.",
+      "more": "Count the groups out loud, 1 2, 1 2, 1 2 3, so the short beat never surprises you."
+    }
   },
   "finder": {
     "questions": [
@@ -44,22 +307,91 @@
         "id": "level",
         "text": "What can you already play?",
         "options": [
-          { "label": "Just starting", "hint": "still finding the drums, or nothing yet", "difficulty": [1, 2] },
-          { "label": "A basic beat", "hint": "hi-hat, kick and snare, kept going for a whole song", "difficulty": [2, 3] },
-          { "label": "Beats and fills", "hint": "sixteenth kicks, open hi-hat, fills that land on 1", "difficulty": [3, 4] },
-          { "label": "Ghost notes and shuffles", "hint": "quiet notes, sixteenth hi-hats, odd meters", "difficulty": [4, 5] }
+          {
+            "label": "Just starting",
+            "hint": "still finding the drums, or nothing yet",
+            "difficulty": [
+              1,
+              2
+            ]
+          },
+          {
+            "label": "A basic beat",
+            "hint": "hi-hat, kick and snare, kept going for a whole song",
+            "difficulty": [
+              2,
+              3
+            ]
+          },
+          {
+            "label": "Beats and fills",
+            "hint": "sixteenth kicks, open hi-hat, fills that land on 1",
+            "difficulty": [
+              3,
+              4
+            ]
+          },
+          {
+            "label": "Ghost notes and shuffles",
+            "hint": "quiet notes, sixteenth hi-hats, odd meters",
+            "difficulty": [
+              4,
+              5
+            ]
+          }
         ]
       },
       {
         "id": "focus",
         "text": "What do you want to work on?",
         "options": [
-          { "label": "Keeping a steady beat", "kind": ["groove"] },
-          { "label": "My feet", "techniques": ["kick doubles", "hi-hat foot", "four on the floor"], "limbs": ["RF", "LF"] },
-          { "label": "Fills and breaks", "kind": ["fill"] },
-          { "label": "Making it sound less stiff", "techniques": ["ghost notes", "dynamics", "accents"] },
-          { "label": "Faster hands", "kind": ["rudiment"], "techniques": ["single strokes", "double strokes", "paradiddle"] },
-          { "label": "Reading music", "notationStyle": "single" }
+          {
+            "label": "Keeping a steady beat",
+            "kind": [
+              "groove"
+            ]
+          },
+          {
+            "label": "My feet",
+            "techniques": [
+              "kick doubles",
+              "hi-hat foot",
+              "four on the floor"
+            ],
+            "limbs": [
+              "RF",
+              "LF"
+            ]
+          },
+          {
+            "label": "Fills and breaks",
+            "kind": [
+              "fill"
+            ]
+          },
+          {
+            "label": "Making it sound less stiff",
+            "techniques": [
+              "ghost notes",
+              "dynamics",
+              "accents"
+            ]
+          },
+          {
+            "label": "Faster hands",
+            "kind": [
+              "rudiment"
+            ],
+            "techniques": [
+              "single strokes",
+              "double strokes",
+              "paradiddle"
+            ]
+          },
+          {
+            "label": "Reading music",
+            "notationStyle": "single"
+          }
         ]
       },
       {
@@ -67,15 +399,52 @@
         "text": "What kind of music do you want to play?",
         "multi": true,
         "options": [
-          { "label": "Rock and pop", "genre": ["rock", "pop"] },
-          { "label": "Funk and soul", "genre": ["funk", "soul"] },
-          { "label": "Jazz and blues", "genre": ["jazz", "blues"] },
-          { "label": "Metal and punk", "genre": ["metal", "punk"] },
-          { "label": "Latin and reggae", "genre": ["latin", "world", "reggae"] },
-          { "label": "Anything", "genre": [] }
+          {
+            "label": "Rock and pop",
+            "genre": [
+              "rock",
+              "pop"
+            ]
+          },
+          {
+            "label": "Funk and soul",
+            "genre": [
+              "funk",
+              "soul"
+            ]
+          },
+          {
+            "label": "Jazz and blues",
+            "genre": [
+              "jazz",
+              "blues"
+            ]
+          },
+          {
+            "label": "Metal and punk",
+            "genre": [
+              "metal",
+              "punk"
+            ]
+          },
+          {
+            "label": "Latin and reggae",
+            "genre": [
+              "latin",
+              "world",
+              "reggae"
+            ]
+          },
+          {
+            "label": "Anything",
+            "genre": []
+          }
         ]
       }
     ],
-    "defaultSort": ["difficulty", "tempo"]
+    "defaultSort": [
+      "difficulty",
+      "tempo"
+    ]
   }
 }
