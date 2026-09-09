@@ -58,6 +58,11 @@ How it works:
   beside each still move it by one, or by five while held. The timer's target
   is any whole minute from 1 to 120 rather than a choice of five.
 
+### Fixed
+
+- In landscape the practice sheet no longer repeats the dock's icon row at
+  its top, which had pushed the tempo slider off the bottom of the sheet.
+
 ## 1.0.8, 8 September 2026
 
 Help me choose fits the phone, and Delete where you can find it.

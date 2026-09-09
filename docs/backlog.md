@@ -313,6 +313,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 The landscape sheet hides the dock's icon row again: a later base rule with equal specificity had won over the landscape rule, and the slider fell off the bottom of the sheet. Found by the drum-coach's review of the practice sheet.
 - 2026-09-09 Numbers you type (M3-102): the dock's tempo, the editor's tempo and repeat line, and the timer's target are one number field that brings up the phone's number pad, with minus and plus beside it; the timer's target is any whole minute from 1 to 120, on the owner's call over the coach's list of five.
 - 2026-09-09 Practice that counts, the three that are the point (M3-20, M3-19, M3-49): Practice in the menu lists every chart's days on one screen with the past week above; I practiced this today marks a day by hand with no pass and no tempo, with Undo all day; a timer with a target of 5 to 30 minutes puts its minutes on the day and keeps counting past the target. Migration 0005 lets a practice row carry no tempo while it has no passes and adds the hand mark. The drum-coach's rulings on how a logged, timed and played day read together are in the backlog lines and the coach's memory.
 - 2026-09-09 Your first month (M3-27): twelve charts in the drum-coach's order, shown on the chart screen as a line above the title and a card at the end saying when to move on and to what; Start here on the library's first-run block and under the finder's Just starting answer; the library's pinned first chart is now chart 1 of it.

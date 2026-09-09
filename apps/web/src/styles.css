@@ -1281,7 +1281,8 @@ input { font: inherit; color: inherit; }
     overflow: hidden; clip: rect(0 0 0 0);
     white-space: nowrap; border: 0;
   }
-  .dock__sheet-tools { display: none; }
+  /* The side panel repeats none of the dock's icon row. Written with the dock in the selector so the base rule further down, which comes later with the same specificity, cannot win. */
+  .dock .dock__sheet-tools { display: none; }
   /* The bar goes with the pill: the dock tools carry Back at this height. */
   .chart-screen .appbar { display: none; }
   .chart-surface { margin: 0; padding: 4px 8px 12px; border-radius: 12px; }
