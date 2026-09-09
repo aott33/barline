@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { findChart } from "../charts";
 import { readMyChart } from "../myCharts";
@@ -7,7 +7,7 @@ import { ChevronRightIcon } from "../icons";
 import { isEightWeeksShown, listPracticeDays, localDay, safeStorage, setEightWeeksShown, subscribeSettings, sumPracticeDays, type PracticeDaySummary, type StorageLike } from "../settings";
 import { AppBar } from "../nav/AppBar";
 import { dayLabel, practiceTail, weekLine } from "./practiceFormat";
-import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWithAnything, returningLine, weekdayRows, weeksAriaLabel, weeksSummary, type DayCell } from "./eightWeeks";
+import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWithAnything, returningLine, weekdayLabels, weekdayRows, weeksAriaLabel, weeksSummary, type DayCell } from "./eightWeeks";
 
 /**
  * Your practice across every chart (M3-20): what was practiced, on which
@@ -30,7 +30,11 @@ import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWit
  * the words. On the owner's call the grid spans the card and a square with
  * anything on it opens a card for its day, the same lines the list carries;
  * an empty day stays plain and is not a control, so there is never a card
- * that says nothing. In the week line's place, a drummer back after two weeks
+ * that says nothing. At that size the coach ruled again: weekday names down
+ * the left in three letters, and an empty day draws nothing at all rather
+ * than an outlined tile, since fifty-six tiles with a few lit are the
+ * denominator drawn by area; only today keeps its faint box while empty, so
+ * the caption points at something real. In the week line's place, a drummer back after two weeks
  * away reads the tempo they left at rather than the days they were gone,
  * whether the squares are on or off.
  */
@@ -119,8 +123,10 @@ function ChartRows({ rows, titleOf: title }: { rows: readonly PracticeDaySummary
   );
 }
 
-const cellClass = (c: DayCell, picked: boolean): string => {
-  const base = c.kind === "practised" ? `practice__cell practice__cell--${c.band}` : c.kind === "logged" ? "practice__cell practice__cell--logged" : "practice__cell";
+const cellClass = (c: DayCell, picked: boolean, today: string): string => {
+  const base = c.kind === "practised" ? `practice__cell practice__cell--${c.band}`
+    : c.kind === "logged" ? "practice__cell practice__cell--logged"
+    : c.day === today ? "practice__cell" : "practice__cell practice__cell--empty";
   return picked ? `${base} practice__cell--picked` : base;
 };
 
@@ -150,19 +156,24 @@ function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: re
         <>
           <h2 className="practice__weeks-head">{WEEKS_HEADING}</h2>
           <div className="practice__grid" role="group" aria-label={weeksAriaLabel(daysWithAnything(cells))} onKeyDown={(e) => { if (e.key === "Escape") setPicked(null); }}>
-            {weekdayRows(cells).flat().map((c) => c.kind === "empty"
-              ? <span key={c.day} className={cellClass(c, false)} data-day={c.day} aria-hidden="true" />
-              : (
-                <button
-                  key={c.day}
-                  type="button"
-                  className={cellClass(c, picked === c.day)}
-                  data-day={c.day}
-                  aria-label={cellLabel(c, today)}
-                  aria-pressed={picked === c.day}
-                  onClick={() => setPicked(picked === c.day ? null : c.day)}
-                />
-              ))}
+            {weekdayRows(cells).map((row, r) => (
+              <Fragment key={row[0]!.day}>
+                <span className="practice__grid-label" aria-hidden="true">{weekdayLabels(today)[r]!.slice(0, 3)}</span>
+                {row.map((c) => c.kind === "empty"
+                  ? <span key={c.day} className={cellClass(c, false, today)} data-day={c.day} aria-hidden="true" />
+                  : (
+                    <button
+                      key={c.day}
+                      type="button"
+                      className={cellClass(c, picked === c.day, today)}
+                      data-day={c.day}
+                      aria-label={cellLabel(c, today)}
+                      aria-pressed={picked === c.day}
+                      onClick={() => setPicked(picked === c.day ? null : c.day)}
+                    />
+                  ))}
+              </Fragment>
+            ))}
           </div>
           {picked && pickedRows.length > 0 && (
             <div className="practice__day-card">

@@ -89,7 +89,13 @@ export function weekdayRows(cells: readonly DayCell[]): DayCell[][] {
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** The weekday names down the side, top to bottom: the day after today's weekday first, today's weekday last. */
+/**
+ * The weekday names down the left, top to bottom: the day after today's
+ * weekday first, today's weekday last. Drawn as three letters, on the
+ * coach's ruling once the squares grew: one letter fails because the rows
+ * rotate to end on today, so a column reading T F S S M T W has no Monday
+ * to count from, and the habit reading is "Tue, Tue, Tue" along a row.
+ */
 export function weekdayLabels(today: string): string[] {
   const [y, m, d] = today.split("-").map(Number) as [number, number, number];
   const end = new Date(y, m - 1, d).getDay();
@@ -172,8 +178,14 @@ export const WEEKS_HEADING = "Last eight weeks";
 /** The one control, an aria-pressed button under the list where the squares appear. */
 export const WEEKS_SHOW = "Show the last eight weeks as squares";
 export const WEEKS_HIDE = "Hide the squares";
-/** The only orientation the grid gets: no weekday letters and no month marks, which the coach judged a puzzle rather than a cue. The last sentence is the owner's: a square opens its day. */
-export const WEEKS_CAPTION = "Today is the bottom right square. Darker is longer. An outline is a day logged by hand. Tap a square to see the day.";
+/**
+ * The caption under the grid. "More colour, more minutes" rather than
+ * brighter or darker, because the screen is dark and the print sheet is
+ * white, and the fullest amber is the brightest square on one and the
+ * darkest on the other. The last sentence is the owner's: a square opens
+ * its day.
+ */
+export const WEEKS_CAPTION = "Today is the bottom right square. More colour, more minutes. An outline is a day logged by hand. Tap a square to see the day.";
 /** Days between today and the last day with anything on it before the returning line shows: a week off is an ordinary week, at two the hands have dropped a notch. */
 export const RETURNING_AFTER_DAYS = 14;
 

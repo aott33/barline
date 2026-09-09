@@ -112,7 +112,11 @@ describe("the last eight weeks as squares", () => {
     expect(cells[55]!.className).toBe("practice__cell practice__cell--2"); // 6 + 4 min across two charts
     expect(cells.find((el) => el.getAttribute("data-day") === "2026-08-20")!.className).toBe("practice__cell practice__cell--4");
     expect(cells.find((el) => el.getAttribute("data-day") === "2026-09-01")!.className).toBe("practice__cell practice__cell--logged");
-    expect(cells.find((el) => el.getAttribute("data-day") === "2026-09-08")!.className).toBe("practice__cell");
+    expect(cells.find((el) => el.getAttribute("data-day") === "2026-09-08")!.className).toBe("practice__cell practice__cell--empty");
+    // The weekday down the left, three letters, ending on today's, and nothing to a screen reader: the list is the record.
+    const labels = Array.from(grid.querySelectorAll(".practice__grid-label"));
+    expect(labels.map((l) => l.textContent)).toEqual(["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]);
+    expect(labels.every((l) => l.getAttribute("aria-hidden") === "true")).toBe(true);
     expect(cells[0]!.getAttribute("data-day")).toBe("2026-07-16");
     expect(screen.getByRole("heading", { level: 2, name: "Last eight weeks" })).toBeTruthy();
     expect(screen.getByText(WEEKS_CAPTION)).toBeTruthy();
@@ -173,6 +177,18 @@ describe("the last eight weeks as squares", () => {
     act(() => { screen.getByRole("button", { name: "Show the last eight weeks as squares" }).click(); });
     expect(document.body.textContent).not.toMatch(/\bstreak\b|\bmissed\b|\bgoal\b|\bof 56\b|%|\b0 days\b|\bheat ?map\b/i);
     expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
+  });
+
+  it("draws nothing for an empty day, except today, which keeps its faint box so the caption points at something", () => {
+    applyRemotePracticeDay(localStorage, row(a.id, "2026-08-20"));
+    render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
+    act(() => { screen.getByRole("button", { name: "Show the last eight weeks as squares" }).click(); });
+    const grid = screen.getByRole("group");
+    const at = (day: string) => grid.querySelector(`[data-day="${day}"]`)!;
+    expect(at(TODAY).className).toBe("practice__cell");
+    expect(at(TODAY).tagName).toBe("SPAN");
+    expect(at("2026-09-08").className).toBe("practice__cell practice__cell--empty");
+    expect(at("2026-08-20").className).toBe("practice__cell practice__cell--1"); // six minutes of passes
   });
 
   it("offers the squares only once there is something to draw", () => {
