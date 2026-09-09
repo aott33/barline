@@ -13,13 +13,22 @@ const at = (ms: number) => () => ms;
 const MIN = 60_000;
 
 describe("the practice timer", () => {
-  it("defaults to ten minutes with nothing running, remembers a target from the list and ignores one off it", () => {
+  it("defaults to ten minutes with nothing running, and remembers any whole minute from 1 to 120", () => {
     const storage = s();
     expect(readTimer(storage)).toEqual({ target: TIMER_DEFAULT_MINUTES, running: null });
     setTimerTarget(storage, 20);
     expect(readTimer(storage).target).toBe(20);
     setTimerTarget(storage, 7);
-    expect(readTimer(storage).target).toBe(20);
+    expect(readTimer(storage).target).toBe(7);
+    setTimerTarget(storage, 500);
+    expect(readTimer(storage).target).toBe(120);
+    setTimerTarget(storage, 0);
+    expect(readTimer(storage).target).toBe(1);
+    setTimerTarget(storage, 12.4);
+    expect(readTimer(storage).target).toBe(12);
+    setTimerTarget(storage, Number.NaN);
+    expect(readTimer(storage).target).toBe(12);
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 121 }) })).target).toBe(10);
     expect(readTimer(fakeStorage({ [TIMER_KEY]: "{broken" }))).toEqual({ target: 10, running: null });
     expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, running: { chartId: "" } }) }))).toEqual({ target: 15, running: null });
     expect(readTimer(null)).toEqual({ target: 10, running: null });

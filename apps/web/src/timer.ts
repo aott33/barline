@@ -6,9 +6,10 @@ import { addPracticeSeconds, safeStorage, type StorageLike } from "./settings";
  * and the minutes land on that day's row for that chart with Play never
  * pressed. The drum-coach's rulings, all of them:
  *
- * - Default 10 minutes, choices 5, 10, 15, 20 and 30, the last choice kept on
- *   the device. A beginner working one groove holds real attention for five
- *   to ten minutes, and thirty is the ceiling on purpose.
+ * - Default 10 minutes, typed into a number field (the phone's number pad
+ *   comes up) or stepped by one, the last choice kept on the device. The
+ *   coach's list of five was the first cut; the owner asked for a number
+ *   you type instead, so any whole minute from 1 to 120 is accepted.
  * - One chart per timer, the one it was started on. Opening another chart
  *   shows the running timer with the first chart's name; starting one there
  *   stops the first and writes its minutes.
@@ -34,8 +35,9 @@ import { addPracticeSeconds, safeStorage, type StorageLike } from "./settings";
  */
 
 export const TIMER_KEY = "barline.timer.v1";
-export const TIMER_TARGETS: readonly number[] = [5, 10, 15, 20, 30];
 export const TIMER_DEFAULT_MINUTES = 10;
+export const TIMER_MIN_MINUTES = 1;
+export const TIMER_MAX_MINUTES = 120;
 /** Nothing shorter than this is written: an accidental start is not a practice day. */
 export const TIMER_MIN_SECONDS = 60;
 /** Past this the timer was forgotten: it stops itself, writes up to here and says so. */
@@ -72,7 +74,7 @@ export function subscribeTimer(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-const isTarget = (v: unknown): v is number => isNum(v) && TIMER_TARGETS.includes(v);
+const isTarget = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= TIMER_MIN_MINUTES && v <= TIMER_MAX_MINUTES;
 
 /** The stored state, checked field by field; anything malformed reads as the default with no timer running. */
 export function readTimer(storage: StorageLike | null | undefined): TimerState {
@@ -136,10 +138,13 @@ export function splitByDay(fromMs: number, toMs: number): Array<{ at: number; se
 /** Whether the target has been reached. */
 export const timerDone = (state: TimerState, now: number): boolean => state.running !== null && timerElapsed(state.running, now) >= state.target * 60;
 
-/** Remember the target. Anything off the list is ignored. */
+/** Remember the target, held to whole minutes between 1 and 120. */
 export function setTimerTarget(storage: StorageLike | null | undefined, minutes: number): void {
-  if (!storage || !isTarget(minutes)) return;
-  writeTimer(storage, { ...readTimer(storage), target: minutes });
+  if (!storage || !isNum(minutes)) return;
+  const target = Math.min(TIMER_MAX_MINUTES, Math.max(TIMER_MIN_MINUTES, Math.round(minutes)));
+  const state = readTimer(storage);
+  if (target === state.target) return;
+  writeTimer(storage, { ...state, target });
 }
 
 /**

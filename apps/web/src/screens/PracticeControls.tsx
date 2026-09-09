@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, subscribeSettings, unlogPracticeDay, type StorageLike } from "../settings";
-import { FORGOTTEN_LINE, TIMER_TARGETS, dismissForgotten, setTimerTarget, startTimer, stopTimer, timerLine, type TimerState } from "../timer";
+import { FORGOTTEN_LINE, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, setTimerTarget, startTimer, stopTimer, timerLine, type TimerState } from "../timer";
+import { NumberField } from "../NumberField";
+import { useHoldStep } from "../dock/holdStep";
 
 /**
  * The two ways to count practice with Play never pressed (docs/releases.md,
@@ -16,7 +18,8 @@ import { FORGOTTEN_LINE, TIMER_TARGETS, dismissForgotten, setTimerTarget, startT
  * shows as logged here with no Undo to offer.
  *
  * The timer (M3-49) counts minutes on this chart towards a target the
- * drummer picks from five. It keeps counting past the target, says so, and
+ * drummer types or steps, the same number field as the tempo (the owner's
+ * call over a list of five). It keeps counting past the target, says so, and
  * belongs to the chart it was started on: on another chart it shows with that
  * chart's name, and Start here moves it, writing the first chart's minutes.
  */
@@ -58,6 +61,9 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
   const running = timer.running;
   const here = running?.chartId === chart.id;
   const line = timerLine(timer, now);
+  const setTarget = (m: number) => setTimerTarget(storage, m);
+  const shorter = useHoldStep((by) => setTarget(timer.target + by), -1);
+  const longer = useHoldStep((by) => setTarget(timer.target + by), 1);
 
   return (
     <section className="sheet-section sheet-section--wide" aria-labelledby="dock-practice-title">
@@ -72,12 +78,15 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
             </>
           : <button type="button" className="btn" onClick={() => logPracticeDay(storage, chart.id, Date.now())} tabIndex={tab}>{LOG_LABEL}</button>}
       </div>
-      <div className="sheet-row" role="group" aria-label="Timer target">
-        {TIMER_TARGETS.map((m) => (
-          <button key={m} type="button" className="toggle toggle--target" aria-pressed={timer.target === m} onClick={() => setTimerTarget(storage, m)} tabIndex={tab}>{m} min</button>
-        ))}
-      </div>
       <div className="sheet-row">
+        <div className="tempo tempo--target" role="group" aria-label="Timer target">
+          <button type="button" className="tempo__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
+          <div className="tempo__readout">
+            <NumberField className="tempo__target" value={timer.target} min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} onChange={setTarget} label="Timer target, type the minutes" suffix="min" tabIndex={tab} />
+            <span className="tempo__label">target</span>
+          </div>
+          <button type="button" className="tempo__step" aria-label="Longer by 1 minute, hold for 5 at a time" disabled={timer.target >= TIMER_MAX_MINUTES} tabIndex={tab} {...longer}>+</button>
+        </div>
         {running && line && (
           <span className="sheet-timer" role="status">{here ? line : `Timer: ${running.chartTitle}, ${line}`}</span>
         )}

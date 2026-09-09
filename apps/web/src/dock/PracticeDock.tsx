@@ -5,6 +5,7 @@ import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { useHoldStep } from "./holdStep";
+import { NumberField } from "../NumberField";
 import { PlayIcon, StopIcon } from "../icons";
 
 export interface PracticeDockProps {
@@ -290,12 +291,12 @@ export function PracticeDock(p: PracticeDockProps) {
 
         <div className="tempo" role="group" aria-label="Tempo">
           <button type="button" className="tempo__step" aria-label="Slower by 1 bpm, hold for 5 at a time" disabled={p.bpm <= BPM_MIN} {...slower}>−</button>
-          <button type="button" className="tempo__readout" onClick={toggleSheet} aria-expanded={p.expanded} aria-controls="dock-sheet"
-            aria-label={`Tempo ${p.bpm} ${beats} per minute, ${pct} percent of written. ${p.expanded ? "Hide" : "Show"} tempo slider`}>
-            <span className="tempo__bpm">{p.tempoGlyph} {p.bpm}</span>
+          {/* The number is a field: tap it and the phone's number pad comes up, so 80 to 140 is typed rather than held for. */}
+          <div className="tempo__readout">
+            <NumberField className="tempo__bpm" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={p.onBpm} label={`Tempo, type the ${beats} per minute`} prefix={p.tempoGlyph} />
             <span className="tempo__count" ref={p.countRef} aria-hidden="true" />
             <span className="tempo__label">{pct === 100 ? "tempo" : `${pct}%`}</span>
-          </button>
+          </div>
           <button type="button" className="tempo__step" aria-label="Faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} {...faster}>+</button>
         </div>
 

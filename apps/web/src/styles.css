@@ -872,7 +872,26 @@ input { font: inherit; color: inherit; }
 .title-block__timer { margin: 4px 0 0; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
 /* The practice section of the sheet: the mark and the timer's line read as facts, not buttons. */
 .sheet-mark, .sheet-timer { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; padding: 0 4px; }
-.toggle--target { min-width: 56px; font-variant-numeric: tabular-nums; }
+/* A number you can type (NumberField.tsx): the digits sit on a hairline, and the field lights on focus. 16px keeps an iPhone from zooming. */
+.numfield { display: inline-flex; align-items: center; gap: 3px; }
+.numfield__input {
+  min-width: 2.5ch;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.numfield__input:focus { outline: none; background: var(--accent-tint); border-bottom-color: var(--accent); }
+.numfield__prefix, .numfield__suffix { color: inherit; }
+.numfield__suffix { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.editor__bpm .numfield__input { font-weight: 500; }
+.repeat__num .numfield__input { min-height: 32px; }
 .sheet-note--forgotten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
 
 /* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
@@ -1010,9 +1029,8 @@ input { font: inherit; color: inherit; }
   line-height: 1;
   transition: background-color 120ms ease;
 }
-.tempo__readout:hover { background: var(--toggle-hover); }
-.tempo__readout:active { background: var(--toggle-press); }
-.tempo__bpm { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo__bpm, .tempo__target { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo--target .tempo__readout { min-width: 72px; }
 .tempo__label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 /* The count word that just sounded takes the label's line while something plays; empty means idle. */
 .tempo__count { display: none; font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }

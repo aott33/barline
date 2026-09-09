@@ -50,6 +50,14 @@ How it works:
   on it. The app also looks for a new version every hour while it is open and
   each time it comes back to the front.
 
+### Changed
+
+- Every number you set is a field you can type into: tap the tempo in the
+  dock, the tempo or the repeat line's bars and count in the editor, or the
+  timer's target, and the phone's number pad comes up. The minus and plus
+  beside each still move it by one, or by five while held. The timer's target
+  is any whole minute from 1 to 120 rather than a choice of five.
+
 ## 1.0.8, 8 September 2026
 
 Help me choose fits the phone, and Delete where you can find it.

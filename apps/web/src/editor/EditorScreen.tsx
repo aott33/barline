@@ -1,4 +1,5 @@
 import { useHoldStep } from "../dock/holdStep";
+import { NumberField } from "../NumberField";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
 import { tempoMarkOf } from "barline-engrave";
@@ -395,7 +396,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
             {/* The tempo lives here, where the chart screen has it, so bar 8 is never four thousand pixels from it. Delete is on the chart screen, in the row with Edit and Send: a thumb aiming for Play never passes over it. */}
             <div className="editor__tempo" role="group" aria-label="Tempo">
               <button type="button" className="editor__step" aria-label="Slower by 1 bpm, hold for 5 at a time" {...slower}>-</button>
-              <span className="editor__bpm" aria-live="polite">{tempoGlyph(tempoMarkOf(doc.meta.tempo))} {doc.meta.tempo?.bpm ?? 80}</span>
+              <NumberField className="editor__bpm" value={doc.meta.tempo?.bpm ?? 80} min={TEMPO_MIN} max={TEMPO_MAX} onChange={(bpm) => stepTempo(bpm - (doc.meta.tempo?.bpm ?? 80))} label="Tempo, type the beats per minute" prefix={tempoGlyph(tempoMarkOf(doc.meta.tempo))} />
               <button type="button" className="editor__step" aria-label="Faster by 1 bpm, hold for 5 at a time" {...faster}>+</button>
             </div>
             <button type="button" className="editor__play" aria-label={transport.state.playing ? "Stop" : "Play"} onClick={transport.toggle}>
@@ -420,10 +421,11 @@ function RepeatLine({ grid, onChange }: { grid: Grid; onChange(next: Grid): void
   const all = passages(grid);
   const last = all[all.length - 1];
   const free = (last ? (last.end ?? last.start) + 1 : 0) <= grid.bars.length - 1;
+  // Each number is a field as well as a stepper: tap it and type, or step it by one.
   const step = (label: string, value: number, min: number, max: number, set: (v: number) => void) => (
     <span className="repeat__step" role="group" aria-label={label}>
       <button type="button" className="pad__step" aria-label={`${label}: one less`} disabled={value <= min} onClick={() => set(value - 1)}>-</button>
-      <span aria-live="polite">{value}</span>
+      <NumberField className="repeat__num" value={value} min={min} max={max} onChange={set} label={label} digits={2} />
       <button type="button" className="pad__step" aria-label={`${label}: one more`} disabled={value >= max} onClick={() => set(value + 1)}>+</button>
     </span>
   );
