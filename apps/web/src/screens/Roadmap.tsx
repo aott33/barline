@@ -59,9 +59,14 @@ export const BUCKETS: Bucket[] = [
   {
     id: "shipped",
     heading: "Shipped",
-    release: "1.0 Hand it over",
+    release: "1.1 Practice that counts",
     done: null,
     items: [
+      "See what you have practiced and when, on one screen, without opening each chart.",
+      "Log a session in one tap, for the practice you did away from the app.",
+      "A practice timer that counts down to a target in minutes.",
+      "Your first month: an order to work through when you are starting out.",
+      "Update in one tap from the menu when a new version is ready.",
       "Read proper drum notation on a phone, with the counts and the drum names showing on a beginner chart.",
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practice.",
@@ -81,17 +86,12 @@ export const BUCKETS: Bucket[] = [
   {
     id: "building",
     heading: "Building now",
-    release: "1.1 Practice that counts",
-    done: "Done when you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
+    release: "1.1 Practice that counts, the rest of it",
+    done: "Its main goal is in the app: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed. What is left here follows as 1.1 goes on.",
     items: [
-      "See what you have practiced and when, without opening each chart.",
-      "Log a session in one tap, for the practice you did away from the app.",
-      "A practice timer, with a target in minutes.",
       "Your last eight weeks as squares, and how far your tempo moved.",
-      "An order to work through when you are starting out.",
       "Sign in with Google.",
       "Tap a word like ghost note and read what it means.",
-      "Update in one tap from the menu when a new version is ready.",
     ],
   },
   {
@@ -119,8 +119,8 @@ export const BUCKETS: Bucket[] = [
  * it is to set both. A build date would move on every deploy and say nothing;
  * this moves when, and only when, the page says something new.
  */
-export const LAST_UPDATED = "2026-09-08";
-export const COPY_FINGERPRINT = "293d5ef3";
+export const LAST_UPDATED = "2026-09-09";
+export const COPY_FINGERPRINT = "89e361f4";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

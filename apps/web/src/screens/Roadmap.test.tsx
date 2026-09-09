@@ -86,7 +86,7 @@ describe("Roadmap buckets", () => {
     // is a promise, and on one already shipped it is padding.
     expect(document.querySelectorAll(".roadmap__done").length).toBe(1);
     expect(BUCKETS.find((b) => b.id === "building")!.done).toBe(
-      "Done when you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
+      "Its main goal is in the app: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed. What is left here follows as 1.1 goes on.",
     );
   });
 

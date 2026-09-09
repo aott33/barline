@@ -15,8 +15,9 @@ four buckets and is the source the public roadmap page is built from. In short:
   three that are the point are M3-6, M3-13 and M3-17; the rest ride along because a
   stranger is about to open a chart cold.
 - **1.1 Practice that counts** is the release where the app measures the practice
-  that actually happens. Eighteen items, led by M3-20 and M3-19. Google sign in sits
-  here, behind its own gate.
+  that actually happens. Led by M3-20 and M3-19, and 1.1.0 shipped on 9 September
+  2026 with them, the timer, the first month and the menu update; the rest of the
+  list, Google sign in behind its own gate among it, follows in later 1.1 versions.
 - **Later** is named and not promised: photo import and organic reach.
 
 Four items carry a GATE marker in `docs/releases.md`. A gate is a condition that has
@@ -316,6 +317,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 1.1.0 Practice that counts is out, on the owner's call: your whole week of practice on one screen, and the practice you did with Play never pressed, logged, with the timer, your first month and the menu's update row. The rest of the 1.1 list stays in 1.1 and follows in later versions; the public page says so. To watch: how the all-charts screen reads with many days logged.
 - 2026-09-09 The 1.1 screens reviewed by the drum-coach, the product owner and a UI reviewer, on the owner's brief, and acted on (M3-103, M3-104, M3-105): the Practice section is three stacked rows with no paragraph and no amber, the chart head lost its status lines to the dock's handle, the month's next step is the foot of the teacher's card, the timer runs 1 to 60 minutes with Pause and a reset and stops itself at twice its target with an undo, and the all-charts rows read as rows a parent can follow. The money beat's title is "The money beat".
 - 2026-09-09 The landscape sheet hides the dock's icon row again: a later base rule with equal specificity had won over the landscape rule, and the slider fell off the bottom of the sheet. Found by the drum-coach's review of the practice sheet.
 - 2026-09-09 Numbers you type (M3-102): the dock's tempo, the editor's tempo and repeat line, and the timer's target are one number field that brings up the phone's number pad, with minus and plus beside it; the timer's target is any whole minute from 1 to 120, on the owner's call over the coach's list of five.

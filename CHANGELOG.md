@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+## 1.1.0, 9 September 2026
+
+Practice that counts: your whole week of practice on one screen, and the
+practice you did with Play never pressed, logged. The rest of the 1.1 list
+follows in later 1.1 versions.
+
 ### Added
 
 - See what you have practiced and when, without opening each chart. Practice,

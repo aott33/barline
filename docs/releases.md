@@ -34,7 +34,7 @@ The versions, in full: three named releases and one horizon list.
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | Building now |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | 1.1.0 shipped 9 September 2026; the rest of its list follows in later 1.1 versions |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -232,14 +232,16 @@ Riding along are M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27
 M3-96 (one tap to move to a new version instead of a cache clear), and the seven
 under the hood items that are the tidying 1.0 will have earned.
 
-Update, 9 September 2026: M3-20, M3-19 and M3-49 are built, and with them M3-27
-and M3-96, so the done condition is true in the app. The product owner's
-recommendation to the owner, not yet decided: cut 1.1 with three small follow-ups
-that shipped the same day (M3-103, M3-104, M3-105) and the release commit, and
-move the rest of the list to whatever comes next, in this order: M3-55 first (the
-coach's progress view), then M3-22, M3-50, M2-32 (behind its preview sign-in
-gate), M3-9 and M3-48; the under the hood items are not release-bound and land in
-gaps. The public page would then move 1.1 to Shipped.
+Update, 9 September 2026: 1.1.0 shipped, on the owner's call. M3-20, M3-19 and
+M3-49 are built, with M3-27 and M3-96 and the three follow-ups from the reviews
+of the screens (M3-103, M3-104, M3-105), so the done condition is true in the
+app. The product owner had recommended moving the rest of the list to the next
+named release; the owner kept it in 1.1 instead, so the remaining items (M3-55,
+M3-50, M3-22, M2-32 behind its gate, M3-9, M3-48 and the under the hood items)
+ship as later 1.1 versions, and the public page keeps a 1.1 bucket under Building
+now with those lines, its done line saying the main goal is in the app. The owner
+also named the one thing to watch: how the all-charts screen reads with many days
+logged, to be fixed after.
 
 1.1 does not include:
 - Streaks, graphs, badges or scores. The practice screen's plain list is the
