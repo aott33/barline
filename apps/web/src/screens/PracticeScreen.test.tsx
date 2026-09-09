@@ -36,7 +36,7 @@ describe("practice wording", () => {
 
   it("writes one line per day, adding finished at only when the last tempo is not the high", () => {
     expect(practiceLine(row("2026-09-01"), TODAY)).toBe("Tuesday 1 Sep, 14 passes, 88 to 96 bpm, 6 min");
-    expect(practiceLine(row("2026-09-01", { bpmLast: 92 }), TODAY)).toBe("Tuesday 1 Sep, 14 passes, 88 to 96 bpm, 6 min, finished at 92");
+    expect(practiceLine(row("2026-09-01", { bpmLast: 92 }), TODAY)).toBe("Tuesday 1 Sep, 14 passes, 88 to 96 bpm, 6 min, finished at 92 bpm");
     expect(practiceLine(row("2026-09-04", { passes: 1, seconds: 30, bpmLow: 92, bpmHigh: 92, bpmLast: 92 }), TODAY)).toBe("Today, 1 pass, 92 bpm, 1 min");
   });
 
@@ -53,7 +53,7 @@ describe("practice wording", () => {
     expect(practiceLine(tapped, TODAY)).toBe("Tuesday 1 Sep, logged by hand");
     // A tap on a day with passes is absorbed: the passes prove it.
     expect(practiceLine(row("2026-09-01", { logged: true }), TODAY)).toBe("Tuesday 1 Sep, 14 passes, 88 to 96 bpm, 6 min");
-    expect(chartLine("Money beat", row("2026-09-01", { bpmLast: 92 }))).toBe("Money beat, 14 passes, 88 to 96 bpm, 6 min, finished at 92");
+    expect(chartLine("Money beat", row("2026-09-01", { bpmLast: 92 }))).toBe("Money beat, 14 passes, 88 to 96 bpm, 6 min, finished at 92 bpm");
     // Totals: days count every day, passes count passes, and minutes are added now that a timer makes them real.
     expect(practiceTotal([timed, tapped, row("2026-09-04", { passes: 1, bpmLow: 92, bpmHigh: 92, bpmLast: 92 })])).toBe("1 pass over 3 days, 92 bpm, 18 min.");
     expect(practiceTotal([timed, tapped])).toBe("12 min over 2 days.");
@@ -66,11 +66,11 @@ describe("practice wording", () => {
     const b = row("2026-09-04", { chartId: "c2", passes: 8, seconds: 600, bpmLast: 92 });
     const c = row("2026-09-02", { passes: 0, seconds: 900, bpmLow: null, bpmHigh: null, bpmLast: null });
     const old = row("2026-08-28", { passes: 100 }); // eight days back, outside the week
-    expect(weekLine([a, b, c, old], TODAY)).toBe("Past week: 2 days practiced, 20 passes, 40 min.");
+    expect(weekLine([a, b, c, old], TODAY)).toBe("Past week: 2 days practiced, 40 min, 20 passes.");
     expect(weekLine([c, { ...c, day: "2026-08-29" }], TODAY)).toBe("Past week: 2 days practiced, 30 min.");
     const tapped = row("2026-09-03", { passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true });
     expect(weekLine([tapped, { ...tapped, day: "2026-08-29" }], TODAY)).toBe("Past week: 2 days practiced, logged by hand.");
-    expect(weekLine([row("2026-09-04", { passes: 3, seconds: 120 })], TODAY)).toBe("Past week: 1 day practiced, 3 passes, 2 min.");
+    expect(weekLine([row("2026-09-04", { passes: 3, seconds: 120 })], TODAY)).toBe("Past week: 1 day practiced, 2 min, 3 passes.");
     expect(weekLine([old], TODAY)).toBeNull();
     expect(weekLine([], TODAY)).toBeNull();
     expect(inPastWeek("2026-08-29", TODAY)).toBe(true);
@@ -85,7 +85,7 @@ describe("PracticeScreen", () => {
   it("shows the empty state with the way back to the chart", () => {
     render(<PracticeScreen chart={chart} today={TODAY} />);
     expect(screen.getByRole("heading", { name: chart.title })).toBeTruthy();
-    expect(screen.getByText("Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced this today counts the day.")).toBeTruthy();
+    expect(screen.getByText("Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced today counts the day.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
@@ -103,7 +103,7 @@ describe("PracticeScreen", () => {
     const lines = () => within(screen.getByRole("list", { name: "Practice days" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(lines()).toEqual([
       "Yesterday, 20 passes, 80 to 92 bpm, 10 min",
-      "Tuesday 1 Sep, 12 passes, 88 to 96 bpm, 6 min, finished at 92",
+      "Tuesday 1 Sep, 12 passes, 88 to 96 bpm, 6 min, finished at 92 bpm",
     ]);
     // A pass today (the screen's idea of today is the real one for the store, so use a real timestamp) and a day from the account.
     const now = Date.now();
@@ -127,7 +127,7 @@ describe("PracticeScreen", () => {
       for (const k of order) applyRemotePracticeDay(localStorage, rows[k]!);
       const { unmount } = render(<PracticeScreen chart={chart} today={TODAY} />);
       expect(screen.getByText("8 passes over 1 day, 80 to 96 bpm, 4 min.")).toBeTruthy();
-      expect(within(screen.getByRole("list", { name: "Practice days" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Yesterday, 8 passes, 80 to 96 bpm, 4 min, finished at 92"]);
+      expect(within(screen.getByRole("list", { name: "Practice days" })).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Yesterday, 8 passes, 80 to 96 bpm, 4 min, finished at 92 bpm"]);
       // The same device's row arriving again (a re-pushed copy) changes nothing.
       act(() => { applyRemotePracticeDay(localStorage, rows.a!); });
       expect(screen.getByText("8 passes over 1 day, 80 to 96 bpm, 4 min.")).toBeTruthy();

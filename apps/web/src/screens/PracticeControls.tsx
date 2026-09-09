@@ -1,27 +1,33 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, subscribeSettings, unlogPracticeDay, type StorageLike } from "../settings";
-import { FORGOTTEN_LINE, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, setTimerTarget, startTimer, stopTimer, timerLine, type TimerState } from "../timer";
+import { TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, clockLabel, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setTimerTarget, startTimer, timerDone, timerElapsed, timerLine, timerPaused, undoForgotten, type TimerState } from "../timer";
 import { NumberField } from "../NumberField";
 import { useHoldStep } from "../dock/holdStep";
+import { CheckIcon, RestartIcon } from "../icons";
 
 /**
  * The two ways to count practice with Play never pressed (docs/releases.md,
- * 1.1), in the dock sheet under one heading:
+ * 1.1), in the dock sheet under one heading, as three rows of one width and
+ * one height, the shape of a phone's own timer (the owner's call on 9
+ * September 2026, after the coach, the product owner and the UI reviewer
+ * had each asked for fewer controls rather than a fold):
  *
- * I practiced this today (M3-19) is one tap and a claim: it marks the day and
- * writes no pass, no minutes and no tempo, so the day reads "logged by hand"
- * until something plays. Today only, since a claim about yesterday is memory.
- * A second tap does nothing; Undo stands beside the mark all day, because
- * with sticks in your hand a toast that vanishes is a laptop pattern. Undo
- * takes the mark off this device's row, so a day marked on another device
- * shows as logged here with no Undo to offer.
+ * 1. I practiced today (M3-19): one tap and a claim. It marks the day and
+ *    writes no pass, no minutes and no tempo, so the day reads "logged by
+ *    hand" until something plays. Today only, since a claim about yesterday
+ *    is memory. A second tap does nothing; Undo stands beside the mark all
+ *    day, because with sticks in your hand a toast that vanishes is a laptop
+ *    pattern. Undo takes the mark off this device's row, so a day marked on
+ *    another device shows as logged here with no Undo to offer.
+ * 2. The target: minus, the minutes you type, plus. While the timer runs the
+ *    row shows the clock instead, "4:12 of 10 min".
+ * 3. Start, which is Pause while the timer counts, with a small reset beside
+ *    it. Reset writes what was played and clears the timer, so it is also how
+ *    a session ends. On another chart the row is Start here, which closes the
+ *    running timer and starts one on this chart.
  *
- * The timer (M3-49) counts minutes on this chart towards a target the
- * drummer types or steps, the same number field as the tempo (the owner's
- * call over a list of five). It keeps counting past the target, says so, and
- * belongs to the chart it was started on: on another chart it shows with that
- * chart's name, and Start here moves it, writing the first chart's minutes.
+ * Nothing here is amber: Play is the one filled button on the chart screen.
  */
 
 /** How often the day is re-read: a chart left open on the stand crosses midnight, and the button then reads fresh for the new day. */
@@ -52,56 +58,74 @@ export function useTodayLog(chartId: string, storage: StorageLike | null, now: (
   return state;
 }
 
-export const LOG_LABEL = "I practiced this today";
+export const LOG_LABEL = "I practiced today";
 export const LOGGED_LABEL = "Logged for today";
+export const NO_STORAGE_LINE = "This browser is not keeping anything, so practice cannot be counted here.";
 
 export function PracticeControls({ chart, storage, timer, now, focusable }: { chart: Chart; storage: StorageLike | null; timer: TimerState; now: number; focusable: boolean }) {
   const tab = focusable ? 0 : -1;
   const log = useTodayLog(chart.id, storage);
   const running = timer.running;
   const here = running?.chartId === chart.id;
-  const line = timerLine(timer, now);
+  const paused = timerPaused(timer);
   const setTarget = (m: number) => setTimerTarget(storage, m);
   const shorter = useHoldStep((by) => setTarget(timer.target + by), -1);
   const longer = useHoldStep((by) => setTarget(timer.target + by), 1);
 
+  /** The middle row while the timer runs: the clock against the target, or the target reached. */
+  const clock = running ? (timerDone(timer, now) ? `${timer.target} minutes done.` : `${clockLabel(timerElapsed(running, now, timer.target))} of ${timer.target} min`) : null;
+
   return (
-    <section className="sheet-section sheet-section--wide" aria-labelledby="dock-practice-title">
+    <section className="sheet-section sheet-section--wide sheet-section--practice" aria-labelledby="dock-practice-title">
       <div className="sheet-section__head">
         <h2 id="dock-practice-title" className="sheet-section__title">Practice</h2>
       </div>
-      <div className="sheet-row">
-        {log.logged
-          ? <>
-              <span className="sheet-mark" role="status">{LOGGED_LABEL}</span>
-              {log.undoable && <button type="button" className="btn" onClick={() => unlogPracticeDay(storage, chart.id, log.today)} tabIndex={tab}>Undo</button>}
-            </>
-          : <button type="button" className="btn" onClick={() => logPracticeDay(storage, chart.id, Date.now())} tabIndex={tab}>{LOG_LABEL}</button>}
-      </div>
-      <div className="sheet-row">
-        <div className="tempo tempo--target" role="group" aria-label="Timer target">
-          <button type="button" className="tempo__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
-          <div className="tempo__readout">
-            <NumberField className="tempo__target" value={timer.target} min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} onChange={setTarget} label="Timer target, type the minutes" suffix="min" tabIndex={tab} />
-            <span className="tempo__label">target</span>
+      {storage === null && <p className="sheet-note">{NO_STORAGE_LINE}</p>}
+
+      {log.logged
+        ? <div className="practice-row practice-row--logged" role="status">
+            <span className="practice-row__mark"><CheckIcon /><span>{LOGGED_LABEL}</span></span>
+            {log.undoable && <button type="button" className="btn practice-row__undo" onClick={() => unlogPracticeDay(storage, chart.id, log.today)} tabIndex={tab}>Undo</button>}
           </div>
-          <button type="button" className="tempo__step" aria-label="Longer by 1 minute, hold for 5 at a time" disabled={timer.target >= TIMER_MAX_MINUTES} tabIndex={tab} {...longer}>+</button>
-        </div>
-        {running && line && (
-          <span className="sheet-timer" role="status">{here ? line : `Timer: ${running.chartTitle}, ${line}`}</span>
+        : <button type="button" className="btn practice-row" onClick={() => logPracticeDay(storage, chart.id, Date.now())} tabIndex={tab}>{LOG_LABEL}</button>}
+
+      {running && clock
+        ? <div className="practice-row practice-row--clock" role="status" aria-live="off">
+            {here ? clock : <><span className="practice-row__chart">{running.chartTitle}</span>, {timerLine(timer, now)}</>}
+          </div>
+        : <div className="practice-row practice-row--target" role="group" aria-label="Timer minutes">
+            <button type="button" className="practice-row__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
+            <label className="practice-row__field" htmlFor="timer-minutes">
+              <NumberField id="timer-minutes" value={timer.target} min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} onChange={setTarget} label="Timer, type the minutes" suffix="min" tabIndex={tab} digits={2} />
+            </label>
+            <button type="button" className="practice-row__step" aria-label="Longer by 1 minute, hold for 5 at a time" disabled={timer.target >= TIMER_MAX_MINUTES} tabIndex={tab} {...longer}>+</button>
+          </div>}
+
+      <div className="practice-row practice-row--actions">
+        {!running && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start timer</button>}
+        {running && here && (
+          paused
+            ? <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start</button>
+            : <button type="button" className="btn practice-row__main" onClick={() => pauseTimer(storage)} tabIndex={tab}>Pause</button>
         )}
-        {running && <button type="button" className="btn" onClick={() => stopTimer(storage)} tabIndex={tab}>Stop</button>}
-        {!here && <button type="button" className="btn btn--primary" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>{running ? "Start here" : "Start timer"}</button>}
+        {running && !here && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start here</button>}
+        {running && <button type="button" className="btn practice-row__reset" aria-label="Reset the timer" title="Reset the timer" onClick={() => resetTimer(storage)} tabIndex={tab}><RestartIcon /></button>}
       </div>
+
       {timer.forgotten && !running && (
-        <p className="sheet-note sheet-note--forgotten" role="status">{FORGOTTEN_LINE} <button type="button" className="btn btn--quiet" onClick={() => dismissForgotten(storage)} tabIndex={tab}>OK</button></p>
+        <div className="practice-row practice-row--note" role="status">
+          <p className="sheet-note">{forgottenLine(timer.forgotten)}</p>
+          <div className="sheet-row">
+            <button type="button" className="btn" onClick={() => undoForgotten(storage)} tabIndex={tab}>Take them off</button>
+            <button type="button" className="btn" onClick={() => dismissForgotten(storage)} tabIndex={tab}>Keep them</button>
+          </div>
+        </div>
       )}
-      <p className="sheet-note">The tap counts the day with Play never pressed. The timer counts minutes on this chart, keeps going past the target, and a pass played while it runs adds its tempo but not its time.</p>
     </section>
   );
 }
 
-/** The line in the chart's head while a timer runs: this chart's minutes, or another chart's timer by name. */
+/** The timer's line for the dock's status strip and the landscape head: this chart's minutes, or another chart's timer by name. */
 export function timerHeadLine(chartId: string, timer: TimerState, now: number): string | null {
   const line = timerLine(timer, now);
   if (!timer.running || !line) return null;

@@ -25,18 +25,22 @@ How it works:
 ### Added
 
 - See what you have practiced and when, without opening each chart. Practice,
-  in the menu, lists every day newest first with one line per chart under it,
-  and one line above for the past week. Each line opens that chart's own
-  history, and a chart's history now links back to every chart.
+  in the menu, lists every day newest first with each chart under it, the
+  chart's name over what the day knows, and one line above for the past week.
+  Each row opens that chart's own history, and a chart's history links back to
+  every chart.
 - Log a session in one tap, for the practice you did away from the app. I
-  practiced this today, in the chart's practice sheet and on the landscape
+  practiced today, first in the chart's practice sheet and on the landscape
   icon row, marks the day; it writes no passes and no tempo, so the day reads
   logged by hand, and a pass later that day takes over. Undo stays beside it
   all day.
-- A practice timer, with a target in minutes. Pick 5, 10, 15, 20 or 30, start
-  it on a chart, and the minutes land on that day's row as they pass. At the
-  target one short sound plays and the timer keeps counting until you stop
-  it. It belongs to the chart it started on and shows by name on any other.
+- A practice timer, with a target in minutes. Type the minutes or step them,
+  any whole minute from 1 to 60, then Start; the minutes land on that day's
+  row as they pass. Pause stops the clock, a reset ends the session and keeps
+  what was played. At the target one short sound plays and the timer keeps
+  counting. A timer nobody stopped stops itself at twice its target and asks
+  whether to keep those minutes. It belongs to the chart it started on and
+  shows by name on any other.
 - Your first month: twelve charts in the order a teacher hands them over,
   starting on the quarter-note hi-hat beat. A chart in the month says where
   it sits above its title, and at the end of the chart a card says when you
@@ -52,11 +56,16 @@ How it works:
 
 ### Changed
 
-- Every number you set is a field you can type into: tap the tempo in the
-  dock, the tempo or the repeat line's bars and count in the editor, or the
-  timer's target, and the phone's number pad comes up. The minus and plus
-  beside each still move it by one, or by five while held. The timer's target
-  is any whole minute from 1 to 120 rather than a choice of five.
+- The tempo is a number you type: tap it in the dock or in the editor and the
+  phone's number pad comes up. The minus and plus beside it still move it by
+  one, or by five while held.
+- The chart screen's head is the chart's own: the timer's minutes, the bar
+  waiting for its loop partner and a pass that could not be saved now show in
+  one line on the dock's handle instead of above the notation. What comes
+  next in your first month is the last part of the How to practice this card
+  rather than a card of its own, and Play is the only amber button on the
+  screen.
+- The money beat is called just that; its second line still says what it is.
 
 ### Fixed
 

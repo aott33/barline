@@ -765,11 +765,15 @@ input { font: inherit; color: inherit; }
 .practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
 /* Every chart on one screen: a heading per day, the chart lines under it, each a link to that chart's own history. */
-.practice__all-link { margin: 16px 0 0; font-size: 14px; }
-.practice__group { display: grid; gap: 6px; margin-top: 14px; }
+.practice__all-link { margin: 16px 0 0; }
+.practice__group { display: grid; gap: 4px; margin-top: 14px; }
 .practice__day-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-.practice__chart { color: var(--text); text-decoration: none; }
-.practice__chart:hover { text-decoration: underline; }
+/* Each chart's line is a row that goes somewhere: title over the record, the chevron the menu and the library use, 44px tall. */
+.practice__chart { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--text); text-decoration: none; }
+.practice__chart:hover .practice__chart-title { text-decoration: underline; }
+.practice__chart-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.practice__chart-title { font-weight: 500; }
+.practice__chart-record { color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .practice__empty .muted { font-size: 14px; }
 
 /* Chart screen */
@@ -868,10 +872,32 @@ input { font: inherit; color: inherit; }
 
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
 
-/* The timer while it runs, in the head where it is read at rest: the minutes so far, or the target done. */
-.title-block__timer { margin: 4px 0 0; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
-/* The practice section of the sheet: the mark and the timer's line read as facts, not buttons. */
-.sheet-mark, .sheet-timer { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; padding: 0 4px; }
+/* The timer's line in the head shows in landscape only, where the head is one row and there is no handle; portrait carries it on the dock's handle. */
+.title-block__timer { display: none; margin: 0; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* The dock's handle carries one line of status: a lost pass, the bar waiting for its loop partner, or the timer. */
+.dock__grab--status { height: auto; min-height: 28px; flex-direction: column; gap: 3px; padding-bottom: 6px; }
+.dock__status { font-size: 12px; line-height: 1.3; color: var(--accent); text-align: center; padding: 0 16px; font-variant-numeric: tabular-nums; }
+
+/* The Practice section of the sheet: three rows of one width and one height, the shape of a phone's own timer. */
+.sheet-section--practice { gap: 8px; }
+.practice-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 12px; font-size: 15px; }
+.practice-row.btn { width: 100%; }
+.practice-row--logged { justify-content: space-between; padding: 0 6px 0 14px; background: var(--toggle-off); }
+.practice-row__mark { display: inline-flex; align-items: center; gap: 8px; }
+.practice-row__mark svg { color: var(--accent); }
+.practice-row--target { background: var(--toggle-off); overflow: hidden; gap: 0; }
+.practice-row__step { width: 56px; align-self: stretch; font-size: 20px; font-weight: 500; color: var(--text-muted); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.practice-row__step:hover { background: var(--toggle-hover); color: var(--text); }
+.practice-row__step:active:not(:disabled) { background: var(--toggle-press); color: var(--text); }
+.practice-row__step:disabled { opacity: 0.4; }
+.practice-row__field { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; align-self: stretch; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); font-size: 16px; font-weight: 600; cursor: text; }
+.practice-row--clock { background: var(--toggle-off); padding: 0 12px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.practice-row__chart { font-weight: 500; }
+.practice-row__main { flex: 1 1 auto; min-height: 48px; }
+.practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
+.practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
+.practice-row--note .sheet-note { margin: 0; }
 /* A number you can type (NumberField.tsx): the digits sit on a hairline, and the field lights on focus. 16px keeps an iPhone from zooming. */
 .numfield { display: inline-flex; align-items: center; gap: 3px; }
 .numfield__input {
@@ -891,25 +917,15 @@ input { font: inherit; color: inherit; }
 .numfield__prefix, .numfield__suffix { color: inherit; }
 .numfield__suffix { font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .editor__bpm .numfield__input { font-weight: 500; }
-.repeat__num .numfield__input { min-height: 32px; }
-.sheet-note--forgotten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
 
 /* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
 .title-block__month { margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
 
-/* What comes next in the month: the same card as the teacher's paragraph, with a button. */
-.chart-next {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-}
-.chart-next__title { font-size: 14px; font-weight: 600; color: var(--accent); }
-.chart-next__body { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text); }
-.chart-next__button { justify-self: start; }
+/* What comes next in the month, as the last part of the teacher's card: a small label, one sentence, a plain button. */
+.chart-notes__next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.chart-notes__next-label { margin: 0; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.chart-notes__next-body { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text); }
+.chart-notes__next .btn { justify-self: start; }
 
 
 /* Bottom dock: always visible; the sheet grows upward from behind the control row. */
@@ -1029,8 +1045,8 @@ input { font: inherit; color: inherit; }
   line-height: 1;
   transition: background-color 120ms ease;
 }
-.tempo__bpm, .tempo__target { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tempo--target .tempo__readout { min-width: 72px; }
+.tempo__bpm { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo__readout { cursor: text; }
 .tempo__label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
 /* The count word that just sounded takes the label's line while something plays; empty means idle. */
 .tempo__count { display: none; font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1273,6 +1289,7 @@ input { font: inherit; color: inherit; }
   /* The status line and the subtitle keep speaking to screen readers; they only leave the screen,
      because the title block is one baseline row at this height and the chart wants every pixel. */
   .title-block__subtitle,
+  .title-block__month,
   .title-block__hint {
     position: absolute;
     width: 1px; height: 1px;
@@ -1283,6 +1300,9 @@ input { font: inherit; color: inherit; }
   }
   /* The side panel repeats none of the dock's icon row. Written with the dock in the selector so the base rule further down, which comes later with the same specificity, cannot win. */
   .dock .dock__sheet-tools { display: none; }
+  /* No handle at this height, so the timer's line ends the head's one row, cut short rather than wrapped. */
+  .title-block__timer { display: block; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock__status { display: none; }
   /* The bar goes with the pill: the dock tools carry Back at this height. */
   .chart-screen .appbar { display: none; }
   .chart-surface { margin: 0; padding: 4px 8px 12px; border-radius: 12px; }

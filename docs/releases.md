@@ -232,6 +232,15 @@ Riding along are M3-22 and M2-32 (two ways of not losing your work), M3-9, M3-27
 M3-96 (one tap to move to a new version instead of a cache clear), and the seven
 under the hood items that are the tidying 1.0 will have earned.
 
+Update, 9 September 2026: M3-20, M3-19 and M3-49 are built, and with them M3-27
+and M3-96, so the done condition is true in the app. The product owner's
+recommendation to the owner, not yet decided: cut 1.1 with three small follow-ups
+that shipped the same day (M3-103, M3-104, M3-105) and the release commit, and
+move the rest of the list to whatever comes next, in this order: M3-55 first (the
+coach's progress view), then M3-22, M3-50, M2-32 (behind its preview sign-in
+gate), M3-9 and M3-48; the under the hood items are not release-bound and land in
+gaps. The public page would then move 1.1 to Shipped.
+
 1.1 does not include:
 - Streaks, graphs, badges or scores. The practice screen's plain list is the
   standard and it stays. One challenge to this is open: M3-50 proposes a year of

@@ -33,16 +33,19 @@ export interface NumberFieldProps {
   className?: string;
   tabIndex?: number;
   id?: string;
+  /** Told when the field takes and gives up focus, so a parent can guard the screen while the number pad is up. */
+  onFocusChange?(focused: boolean): void;
 }
 
 export const clampTo = (v: number, min: number, max: number): number => Math.min(max, Math.max(min, Math.round(v)));
 
-export function NumberField({ value, min, max, onChange, label, prefix, suffix, digits = 3, className, tabIndex, id }: NumberFieldProps) {
+export function NumberField({ value, min, max, onChange, label, prefix, suffix, digits = 3, className, tabIndex, id, onFocusChange }: NumberFieldProps) {
   // The text while the field is being typed into; null shows the value itself.
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
 
   const commit = () => {
+    onFocusChange?.(false);
     if (cancelled.current) { cancelled.current = false; setDraft(null); return; }
     if (draft === null) return;
     setDraft(null);
@@ -79,7 +82,7 @@ export function NumberField({ value, min, max, onChange, label, prefix, suffix, 
         value={draft ?? String(value)}
         style={{ width: `${Math.max(2, digits) + 0.5}ch` }}
         tabIndex={tabIndex}
-        onFocus={(e) => { setDraft(String(value)); e.currentTarget.select(); }}
+        onFocus={(e) => { setDraft(String(value)); e.currentTarget.select(); onFocusChange?.(true); }}
         onChange={(e) => setDraft(e.currentTarget.value.replace(/\D/g, "").slice(0, Math.max(digits, 3)))}
         onBlur={commit}
         onKeyDown={onKeyDown}

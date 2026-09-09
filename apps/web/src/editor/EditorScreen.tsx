@@ -421,11 +421,10 @@ function RepeatLine({ grid, onChange }: { grid: Grid; onChange(next: Grid): void
   const all = passages(grid);
   const last = all[all.length - 1];
   const free = (last ? (last.end ?? last.start) + 1 : 0) <= grid.bars.length - 1;
-  // Each number is a field as well as a stepper: tap it and type, or step it by one.
   const step = (label: string, value: number, min: number, max: number, set: (v: number) => void) => (
     <span className="repeat__step" role="group" aria-label={label}>
       <button type="button" className="pad__step" aria-label={`${label}: one less`} disabled={value <= min} onClick={() => set(value - 1)}>-</button>
-      <NumberField className="repeat__num" value={value} min={min} max={max} onChange={set} label={label} digits={2} />
+      <span aria-live="polite">{value}</span>
       <button type="button" className="pad__step" aria-label={`${label}: one more`} disabled={value >= max} onClick={() => set(value + 1)}>+</button>
     </span>
   );

@@ -29,7 +29,7 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   const played = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
   // On a chart in Your first month the card also says where in the month you are, so it is the resume.
   const month = firstMonthLine(chart.id);
-  return { chart, summary: month ? `${played} \u00b7 ${month}` : played };
+  return { chart, summary: month ? `${month} \u00b7 ${played}` : played };
 }
 
 /** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */

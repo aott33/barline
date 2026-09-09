@@ -58,7 +58,7 @@ export function firstMonthLine(chartId: string): string | null {
 }
 
 export interface NextCard {
-  /** "Your first month, 4 of 12" */
+  /** "Next in your first month", or "After your first month" on the last chart; the head already says which chart of twelve this is. */
   heading: string;
   /** The condition to move on, and what to move on to. */
   body: string;
@@ -78,13 +78,12 @@ export interface NextCard {
 export function firstMonthCard(chart: Chart, charts: readonly Chart[]): NextCard | null {
   const s = firstMonthStep(chart.id);
   if (!s) return null;
-  const heading = `${FIRST_MONTH_NAME}, ${s.step} of ${s.total}`;
   const bpm = chart.tempo?.bpm ?? 80;
   if (s.step === s.total) {
     const after = charts.find((c) => c.id === AFTER_FIRST_MONTH_ID);
     if (!after) return null;
     return {
-      heading,
+      heading: "After your first month",
       body: `When this is steady at ${bpm} you have a beat, a fill and a crash, which is what a first song asks for. Next is the ride cymbal beat with the hi-hat foot on 2 and 4, your fourth limb.`,
       button: { label: "Open the ride beat", href: chartHref(after.id) },
     };
@@ -95,7 +94,7 @@ export function firstMonthCard(chart: Chart, charts: readonly Chart[]): NextCard
   const through = chart.bars.length >= 6 ? "twice through" : "four times through";
   const keep = chart.id === WARM_UP_ID ? " and keep it as your warm-up" : "";
   return {
-    heading,
+    heading: "Next in your first month",
     body: `When you can play this ${through} at ${bpm} without stopping${keep}, go on to ${next.title}.`,
     button: { label: "Next chart", href: chartHref(next.id) },
   };

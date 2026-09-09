@@ -32,7 +32,7 @@ describe("Your first month", () => {
 
   it("writes the next card with the chart's own tempo, four times through for a short chart and twice for a long one", () => {
     const four = firstMonthCard(chart(FIRST_MONTH[3]!), CHARTS)!;
-    expect(four.heading).toBe("Your first month, 4 of 12");
+    expect(four.heading).toBe("Next in your first month");
     expect(four.body).toBe("When you can play this four times through at 84 without stopping, go on to Eighth-note beat, kick on 1 and the and of 2.");
     expect(four.button).toEqual({ label: "Next chart", href: `#/chart/${FIRST_MONTH[4]}` });
     const twice = firstMonthCard(chart(FIRST_MONTH[5]!), CHARTS)!;
@@ -48,7 +48,7 @@ describe("Your first month", () => {
 
   it("ends the month by naming the ride beat, and opens it", () => {
     const last = firstMonthCard(chart(FIRST_MONTH[11]!), CHARTS)!;
-    expect(last.heading).toBe("Your first month, 12 of 12");
+    expect(last.heading).toBe("After your first month");
     expect(last.body).toBe("When this is steady at 76 you have a beat, a fill and a crash, which is what a first song asks for. Next is the ride cymbal beat with the hi-hat foot on 2 and 4, your fourth limb.");
     expect(last.button).toEqual({ label: "Open the ride beat", href: `#/chart/${AFTER_FIRST_MONTH_ID}` });
   });

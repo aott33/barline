@@ -35,14 +35,15 @@ describe("Library Continue card", () => {
     act(() => { applyRemoteLastChart(localStorage, { chartId: chart.id, updatedAt: 1 }); });
     const card = screen.getByRole("link", { name: /^Continue / });
     expect(card.getAttribute("href")).toBe(`#/chart/${chart.id}`);
-    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, the whole chart`)).toBe(true);
+    // The first chart is chart 1 of Your first month, so the month leads the summary: it is the resume cue.
+    expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, Your first month, 1 of 12 \u00b7 the whole chart`)).toBe(true);
     // At the written tempo the card would otherwise say the same number twice, so it says it once.
     expect(card.textContent!.match(/♩/g)).toHaveLength(1);
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
     // 72 is not the chart's written tempo, so the card says the tempo it was practiced at.
     const looped = screen.getByRole("link", { name: /^Continue / });
     // The first chart is chart 1 of Your first month, so the card is also the resume for the month.
-    const practiced = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72 \u00b7 Your first month, 1 of 12`;
+    const practiced = `Your first month, 1 of 12 \u00b7 bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
     expect(looped.querySelector(".continue__summary")!.textContent).toBe(practiced);
     expect(looped.getAttribute("aria-label")).toBe(`Continue ${chart.title}, ${practiced}`);
     // Two tempos now, and they are two different facts: the written one and the practiced one.

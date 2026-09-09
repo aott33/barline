@@ -27,8 +27,10 @@ describe("practice across every chart", () => {
 
   it("shows the empty state, and the menu row that leads here", () => {
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
-    expect(screen.getByRole("heading", { level: 1, name: "Practice" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Every chart" })).toBeTruthy();
     expect(screen.getByText(PRACTICE_ALL_EMPTY)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Library" })).toBeTruthy(); // the way back, in the app bar
     expect(document.title).toBe("Practice · Barline");
   });
 
@@ -39,19 +41,23 @@ describe("practice across every chart", () => {
     applyRemotePracticeDay(localStorage, row(b.id, "2026-08-20", { passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true }));
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
     // The week: today only counts, once, across both charts. The 1 September row is eight days back.
-    expect(screen.getByText("Past week: 1 day practiced, 20 passes, 10 min.")).toBeTruthy();
+    expect(screen.getByText("Past week: 1 day practiced, 10 min, 20 passes.")).toBeTruthy();
     const heads = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(heads).toEqual(["Today", "Tuesday 1 Sep", "Thursday 20 Aug"]);
     const today = within(screen.getByRole("heading", { level: 2, name: "Today" }).parentElement!);
-    // Within a day the most recent activity first, each line the chart then what the day knows.
-    expect(today.getAllByRole("link").map((l) => l.textContent)).toEqual([`${b.title}, 6 passes, 80 to 84 bpm, 4 min`, `${a.title}, 14 passes, 88 to 96 bpm, 6 min`]);
-    expect(today.getAllByRole("link")[0]!.getAttribute("href")).toBe(`#/chart/${b.id}/practice`);
-    expect(screen.getByText(`${a.title}, 10 min on the timer`)).toBeTruthy();
-    expect(screen.getByText(`${b.title}, logged by hand`)).toBeTruthy();
+    // Within a day the most recent activity first, each row the chart's title over what the day knows, and a chevron: it goes somewhere.
+    const rows = today.getAllByRole("link");
+    expect(rows.map((l) => l.querySelector(".practice__chart-title")!.textContent)).toEqual([b.title, a.title]);
+    expect(rows.map((l) => l.querySelector(".practice__chart-record")!.textContent)).toEqual(["6 passes, 80 to 84 bpm, 4 min", "14 passes, 88 to 96 bpm, 6 min"]);
+    expect(rows[0]!.getAttribute("href")).toBe(`#/chart/${b.id}/practice`);
+    expect(rows[0]!.querySelector(".list__chevron")).toBeTruthy();
+    expect(screen.getByText("10 min on the timer")).toBeTruthy();
+    expect(screen.getByText("logged by hand")).toBeTruthy();
     // A tap on a third chart today appears at once.
     const c = CHARTS[2]!;
     act(() => { logPracticeDay(localStorage, c.id, new Date(2026, 8, 9, 12).getTime()); });
-    expect(screen.getByText(`${c.title}, logged by hand`)).toBeTruthy();
+    expect(screen.getAllByText("logged by hand")).toHaveLength(2);
+    expect(screen.getByText(c.title)).toBeTruthy();
   });
 
   it("names one of the drummer's own charts by its title, and a chart that is gone as that", () => {
@@ -59,8 +65,9 @@ describe("practice across every chart", () => {
     applyRemotePracticeDay(localStorage, row(mine.chart.id, "2026-09-09"));
     applyRemotePracticeDay(localStorage, row("gone-chart", "2026-09-08"));
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
-    expect(screen.getByText(`${mine.chart.title}, 14 passes, 88 to 96 bpm, 6 min`)).toBeTruthy();
-    expect(screen.getByText("A chart no longer here, 14 passes, 88 to 96 bpm, 6 min")).toBeTruthy();
+    expect(screen.getByText(mine.chart.title)).toBeTruthy();
+    expect(screen.getByText("A chart no longer here")).toBeTruthy();
+    expect(screen.getAllByText("14 passes, 88 to 96 bpm, 6 min")).toHaveLength(2);
   });
 
   it("leaves the week line out when the week has nothing, rather than saying zero", () => {

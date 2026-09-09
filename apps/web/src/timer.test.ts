@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEVICE_KEY, localDay, readPracticeDays, type StorageLike } from "./settings";
-import { TIMER_DEFAULT_MINUTES, TIMER_KEY, TIMER_MAX_SECONDS, dismissForgotten, readTimer, setTimerTarget, splitByDay, startTimer, stopTimer, subscribeTimer, tickTimer, timerDone, timerLine } from "./timer";
+import { TIMER_DEFAULT_MINUTES, TIMER_KEY, dismissForgotten, forgottenLine, pauseTimer, readTimer, resetTimer, setTimerTarget, splitByDay, startTimer, subscribeTimer, tickTimer, timerDone, timerLine, undoForgotten } from "./timer";
 
 function fakeStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
@@ -11,9 +11,11 @@ const T0 = Date.UTC(2026, 8, 9, 10, 0, 0);
 const s = () => fakeStorage({ [DEVICE_KEY]: JSON.stringify({ id: "device-me" }) });
 const at = (ms: number) => () => ms;
 const MIN = 60_000;
+const quiet = () => undefined;
+const seconds = (storage: StorageLike, chartId: string) => readPracticeDays(storage, chartId).reduce((n, d) => n + d.seconds, 0);
 
 describe("the practice timer", () => {
-  it("defaults to ten minutes with nothing running, and remembers any whole minute from 1 to 120", () => {
+  it("defaults to ten minutes with nothing running, and remembers any whole minute from 1 to 60", () => {
     const storage = s();
     expect(readTimer(storage)).toEqual({ target: TIMER_DEFAULT_MINUTES, running: null });
     setTimerTarget(storage, 20);
@@ -21,14 +23,14 @@ describe("the practice timer", () => {
     setTimerTarget(storage, 7);
     expect(readTimer(storage).target).toBe(7);
     setTimerTarget(storage, 500);
-    expect(readTimer(storage).target).toBe(120);
+    expect(readTimer(storage).target).toBe(60);
     setTimerTarget(storage, 0);
     expect(readTimer(storage).target).toBe(1);
     setTimerTarget(storage, 12.4);
     expect(readTimer(storage).target).toBe(12);
     setTimerTarget(storage, Number.NaN);
     expect(readTimer(storage).target).toBe(12);
-    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 121 }) })).target).toBe(10);
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 61 }) })).target).toBe(10);
     expect(readTimer(fakeStorage({ [TIMER_KEY]: "{broken" }))).toEqual({ target: 10, running: null });
     expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, running: { chartId: "" } }) }))).toEqual({ target: 15, running: null });
     expect(readTimer(null)).toEqual({ target: 10, running: null });
@@ -40,39 +42,58 @@ describe("the practice timer", () => {
     const off = subscribeTimer(() => seen.push("changed"));
     try {
       startTimer(storage, "c1", "Money beat", at(T0));
-      expect(readTimer(storage).running).toEqual({ chartId: "c1", chartTitle: "Money beat", startedAt: T0, written: 0, chimed: false });
-      tickTimer(storage, at(T0 + 59_000), () => undefined);
+      expect(readTimer(storage).running).toEqual({ chartId: "c1", chartTitle: "Money beat", banked: 0, segmentStart: T0, written: 0, writes: [], chimed: false });
+      tickTimer(storage, at(T0 + 59_000), quiet);
       expect(readPracticeDays(storage, "c1")).toEqual([]);
-      tickTimer(storage, at(T0 + MIN), () => undefined);
+      tickTimer(storage, at(T0 + MIN), quiet);
       expect(readPracticeDays(storage, "c1")).toMatchObject([{ passes: 0, seconds: 60, bpmLow: null, logged: false, lastAt: T0 + MIN }]);
       // The phone slept: one look after three minutes writes the two minutes it missed at once.
-      tickTimer(storage, at(T0 + 3 * MIN + 20_000), () => undefined);
-      expect(readPracticeDays(storage, "c1")[0]!.seconds).toBe(180);
+      tickTimer(storage, at(T0 + 3 * MIN + 20_000), quiet);
+      expect(seconds(storage, "c1")).toBe(180);
       expect(readTimer(storage).running!.written).toBe(180);
-      // Stop writes the leftover seconds and clears the timer.
-      stopTimer(storage, at(T0 + 3 * MIN + 45_000));
-      expect(readPracticeDays(storage, "c1")[0]!.seconds).toBe(225);
-      expect(readTimer(storage).running).toBeNull();
-      expect(readTimer(storage).target).toBe(10);
+      // Reset writes the leftover seconds and clears the timer.
+      resetTimer(storage, at(T0 + 3 * MIN + 45_000));
+      expect(seconds(storage, "c1")).toBe(225);
+      expect(readTimer(storage)).toEqual({ target: 10, running: null });
       expect(seen.length).toBeGreaterThan(0);
     } finally { off(); }
   });
 
-  it("writes nothing for a timer stopped under a minute", () => {
+  it("writes nothing for a timer reset under a minute", () => {
     const storage = s();
     startTimer(storage, "c1", "Money beat", at(T0));
-    stopTimer(storage, at(T0 + 40_000));
+    resetTimer(storage, at(T0 + 40_000));
     expect(readPracticeDays(storage, "c1")).toEqual([]);
     expect(readTimer(storage).running).toBeNull();
-    stopTimer(storage, at(T0 + 50_000)); // nothing running: nothing happens
+    resetTimer(storage, at(T0 + 50_000)); // nothing running: nothing happens
   });
 
-  it("belongs to one chart: starting on another stops the first and writes its minutes", () => {
+  it("pauses and starts again: paused time does not count, and the line says so", () => {
+    const storage = s();
+    startTimer(storage, "c1", "Money beat", at(T0));
+    pauseTimer(storage, at(T0 + 90_000));
+    expect(readTimer(storage).running).toMatchObject({ banked: 90, segmentStart: null });
+    expect(timerLine(readTimer(storage), T0 + 90_000)).toBe("1 of 10 min, paused");
+    // A tick while paused writes nothing and changes nothing.
+    tickTimer(storage, at(T0 + 10 * MIN), quiet);
+    expect(readPracticeDays(storage, "c1")).toEqual([]);
+    expect(timerLine(readTimer(storage), T0 + 10 * MIN)).toBe("1 of 10 min, paused");
+    // Start on the same chart resumes from where it paused.
+    startTimer(storage, "c1", "Money beat", at(T0 + 10 * MIN));
+    expect(readTimer(storage).running).toMatchObject({ banked: 90, segmentStart: T0 + 10 * MIN, written: 0 });
+    tickTimer(storage, at(T0 + 10 * MIN + 30_000), quiet);
+    expect(seconds(storage, "c1")).toBe(120); // 90 banked plus 30, two whole minutes
+    expect(timerLine(readTimer(storage), T0 + 10 * MIN + 30_000)).toBe("2 of 10 min");
+    resetTimer(storage, at(T0 + 10 * MIN + 45_000));
+    expect(seconds(storage, "c1")).toBe(135);
+  });
+
+  it("belongs to one chart: starting on another closes the first and writes its minutes", () => {
     const storage = s();
     startTimer(storage, "c1", "Money beat", at(T0));
     startTimer(storage, "c2", "Half-time feel", at(T0 + 2 * MIN + 30_000));
-    expect(readPracticeDays(storage, "c1")[0]!.seconds).toBe(150);
-    expect(readTimer(storage).running).toMatchObject({ chartId: "c2", startedAt: T0 + 2 * MIN + 30_000, written: 0 });
+    expect(seconds(storage, "c1")).toBe(150);
+    expect(readTimer(storage).running).toMatchObject({ chartId: "c2", segmentStart: T0 + 2 * MIN + 30_000, banked: 0, written: 0 });
     expect(readPracticeDays(storage, "c2")).toEqual([]);
   });
 
@@ -89,8 +110,8 @@ describe("the practice timer", () => {
     tickTimer(storage, at(T0 + 6 * MIN), chime);
     expect(chime).toHaveBeenCalledTimes(1);
     expect(timerLine(readTimer(storage), T0 + 7 * MIN + 10_000)).toBe("5 minutes done.");
-    stopTimer(storage, at(T0 + 7 * MIN + 10_000));
-    expect(readPracticeDays(storage, "c1")[0]!.seconds).toBe(430);
+    resetTimer(storage, at(T0 + 7 * MIN + 10_000));
+    expect(seconds(storage, "c1")).toBe(430);
     expect(timerLine(readTimer(storage), T0)).toBeNull();
   });
 
@@ -99,7 +120,7 @@ describe("the practice timer", () => {
     // 23:50 local on one day to 00:10 on the next: ten minutes each side.
     const night = new Date(2026, 8, 9, 23, 50).getTime();
     startTimer(storage, "c1", "Money beat", at(night));
-    tickTimer(storage, at(night + 20 * MIN), () => undefined);
+    tickTimer(storage, at(night + 20 * MIN), quiet);
     const days = readPracticeDays(storage, "c1");
     expect(days.map((d) => [d.day, d.seconds])).toEqual([["2026-09-10", 600], ["2026-09-09", 600]]);
     expect(splitByDay(night, night + 20 * MIN).map((p) => [localDay(p.at), p.seconds])).toEqual([["2026-09-09", 600], ["2026-09-10", 600]]);
@@ -107,18 +128,32 @@ describe("the practice timer", () => {
     expect(splitByDay(T0, T0)).toEqual([]);
   });
 
-  it("stops itself after four hours, writes the four hours and says so until OK or the next start", () => {
+  it("stops itself at twice the target, writes those minutes, and can take them back or keep them", () => {
     const storage = s();
+    setTimerTarget(storage, 5);
     startTimer(storage, "c1", "Money beat", at(T0));
-    tickTimer(storage, at(T0 + 10 * MIN), () => undefined);
-    // Two days later: a forgotten phone, not a session.
-    tickTimer(storage, at(T0 + 48 * 60 * MIN), () => undefined);
-    expect(readTimer(storage)).toEqual({ target: 10, running: null, forgotten: true });
-    expect(readPracticeDays(storage, "c1").reduce((n, d) => n + d.seconds, 0)).toBe(TIMER_MAX_SECONDS);
-    expect(timerLine(readTimer(storage), T0)).toBeNull();
+    tickTimer(storage, at(T0 + 3 * MIN), quiet);
+    // Two days later: a forgotten phone, not a session. Ten minutes went on the day it started, no more.
+    tickTimer(storage, at(T0 + 48 * 60 * MIN), quiet);
+    const state = readTimer(storage);
+    expect(state.running).toBeNull();
+    expect(state.forgotten).toMatchObject({ chartId: "c1", chartTitle: "Money beat", minutes: 10 });
+    expect(seconds(storage, "c1")).toBe(600);
+    expect(forgottenLine(state.forgotten!)).toBe("The timer was left running and stopped itself at 10 minutes, twice its target. Those minutes went on the day.");
+    expect(timerLine(state, T0)).toBeNull();
+    // Take them off: exactly what the timer wrote comes back off the row, and the note goes.
+    undoForgotten(storage);
+    expect(seconds(storage, "c1")).toBe(0);
+    expect(readPracticeDays(storage, "c1")).toEqual([]);
+    expect(readTimer(storage).forgotten).toBeUndefined();
+    // Or keep them.
+    startTimer(storage, "c2", "Half-time feel", at(T0));
+    tickTimer(storage, at(T0 + 11 * MIN), quiet);
+    expect(readTimer(storage).forgotten).toMatchObject({ chartId: "c2", minutes: 10 });
     dismissForgotten(storage);
     expect(readTimer(storage).forgotten).toBeUndefined();
-    startTimer(storage, "c2", "Half-time feel", at(T0 + 49 * 60 * MIN));
-    expect(readTimer(storage).forgotten).toBeUndefined();
+    expect(seconds(storage, "c2")).toBe(600);
+    // A new start clears the note too.
+    tickTimer(storage, at(T0 + 11 * MIN), quiet);
   });
 });

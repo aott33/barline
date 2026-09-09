@@ -1,5 +1,5 @@
 import type { PointerEvent as RPointerEvent } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { COUNT_MODES, type CountMode, type LoopRange } from "../playback";
 import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
@@ -62,6 +62,13 @@ export interface PracticeDockProps {
   sheetTools?: ReactNode;
   /** The practice section (the tap and the timer), first in the sheet, from the chart screen. */
   practice?: ReactNode;
+  /**
+   * One line on the handle, from the chart screen: what would otherwise sit
+   * above the notation and push the first system down (a pass that could not
+   * be saved, the bar waiting for its loop partner, the timer's minutes). Read
+   * out by the chart screen's own live region; here it is only shown.
+   */
+  statusLine?: string | null;
 }
 
 /** How far a finger pulls the sheet down before letting go closes it. Under that, a wobble. */
@@ -99,6 +106,8 @@ export function PracticeDock(p: PracticeDockProps) {
   // Tap for one, hold for five at a time (holdStep.ts): the reviewer's ask from the kit.
   const slower = useHoldStep(p.onNudge, -1);
   const faster = useHoldStep(p.onNudge, 1);
+  // While the tempo is being typed the chart is covered: the reflex tap that puts the number pad away must not select a bar.
+  const [typing, setTyping] = useState(false);
 
   // Swipe up on the dock row opens the settings, swipe down closes them, in
   // both orientations, so the portrait grab-bar gesture keeps working where
@@ -182,8 +191,10 @@ export function PracticeDock(p: PracticeDockProps) {
       {p.expanded && <div className="dock__scrim" data-testid="dock-scrim" aria-hidden="true" onClick={() => p.onExpanded(false)} />}
     <div className={"dock" + (p.playSide === "right" ? " dock--play-right" : "")} data-dock role="region" aria-label="Practice controls"
       onPointerDown={onDockPointerDown} onPointerUp={onDockPointerUp} onPointerCancel={onDockPointerCancel}>
-      <button type="button" className="dock__grab" aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
+      {typing && <div className="dock__scrim dock__scrim--typing" data-testid="typing-scrim" aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} />}
+      <button type="button" className={"dock__grab" + (p.statusLine ? " dock__grab--status" : "")} aria-expanded={p.expanded} aria-controls="dock-sheet" onClick={toggleSheet}>
         <span className="dock__grab-bar" aria-hidden="true" />
+        {p.statusLine && <span className="dock__status" aria-hidden="true">{p.statusLine}</span>}
         <span className="visually-hidden">{p.expanded ? "Hide practice settings" : "Show practice settings"}</span>
       </button>
 
@@ -291,12 +302,13 @@ export function PracticeDock(p: PracticeDockProps) {
 
         <div className="tempo" role="group" aria-label="Tempo">
           <button type="button" className="tempo__step" aria-label="Slower by 1 bpm, hold for 5 at a time" disabled={p.bpm <= BPM_MIN} {...slower}>−</button>
-          {/* The number is a field: tap it and the phone's number pad comes up, so 80 to 140 is typed rather than held for. */}
-          <div className="tempo__readout">
-            <NumberField className="tempo__bpm" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={p.onBpm} label={`Tempo, type the ${beats} per minute`} prefix={p.tempoGlyph} />
+          {/* The number is a field: tap it and the phone's number pad comes up, so 80 to 140 is typed rather than held for.
+              The whole readout is its label, so a tap anywhere on it reaches the field. */}
+          <label className="tempo__readout" htmlFor="dock-bpm">
+            <NumberField id="dock-bpm" className="tempo__bpm" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={p.onBpm} label={`Tempo, type the ${beats} per minute`} prefix={p.tempoGlyph} onFocusChange={setTyping} />
             <span className="tempo__count" ref={p.countRef} aria-hidden="true" />
             <span className="tempo__label">{pct === 100 ? "tempo" : `${pct}%`}</span>
-          </div>
+          </label>
           <button type="button" className="tempo__step" aria-label="Faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} {...faster}>+</button>
         </div>
 

@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { findChart } from "../charts";
 import { readMyChart } from "../myCharts";
-import { practiceHref } from "../route";
+import { LIBRARY_HREF, practiceHref } from "../route";
+import { ChevronRightIcon } from "../icons";
 import { listPracticeDays, localDay, safeStorage, subscribeSettings, sumPracticeDays, type PracticeDaySummary, type StorageLike } from "../settings";
 import { AppBar } from "../nav/AppBar";
-import { chartLine, dayLabel, weekLine } from "./practiceFormat";
+import { dayLabel, practiceTail, weekLine } from "./practiceFormat";
 
 /**
  * Your practice across every chart (M3-20): what was practiced, on which
@@ -49,7 +50,7 @@ export function titleOf(charts: Chart[], storage: StorageLike | null, chartId: s
   return findChart(charts, chartId)?.title ?? readMyChart(storage, chartId)?.chart.title ?? "A chart no longer here";
 }
 
-export const PRACTICE_ALL_EMPTY = "Nothing recorded yet. Practice shows here once a pass plays through to the end, the timer runs, or you tap I practiced this today on a chart.";
+export const PRACTICE_ALL_EMPTY = "Nothing recorded yet. Practice shows here once a pass plays through to the end, the timer runs, or you tap I practiced today on a chart, behind the handle above Play.";
 
 export function PracticeAllScreen({ charts, today = localDay(Date.now()), storage = safeStorage() }: { charts: Chart[]; today?: string; storage?: StorageLike | null }) {
   const rows = useAllPracticeDays(storage);
@@ -58,10 +59,10 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
   useEffect(() => { document.title = "Practice · Barline"; }, []);
   return (
     <main className="screen practice practice--all">
-      <AppBar here="practice" />
+      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="practice" />
       <section className="practice__card" aria-labelledby="practice-title">
-        <p className="practice__kicker">Every chart</p>
-        <h1 id="practice-title" className="practice__title">Practice</h1>
+        <p className="practice__kicker">Practice</p>
+        <h1 id="practice-title" className="practice__title">Every chart</h1>
         {groups.length ? (
           <>
             {week && <p className="practice__total">{week}</p>}
@@ -71,7 +72,14 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
                 <ul className="practice__days">
                   {g.rows.map((r) => (
                     <li key={r.chartId} className="practice__day">
-                      <a className="practice__chart" href={practiceHref(r.chartId)}>{chartLine(titleOf(charts, storage, r.chartId), r)}</a>
+                      {/* The title on its own line and the record under it: a title with commas followed by a record with commas read as one run-on. */}
+                      <a className="practice__chart" href={practiceHref(r.chartId)}>
+                        <span className="practice__chart-body">
+                          <span className="practice__chart-title">{titleOf(charts, storage, r.chartId)}</span>
+                          <span className="practice__chart-record">{practiceTail(r)}</span>
+                        </span>
+                        <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+                      </a>
                     </li>
                   ))}
                 </ul>
@@ -81,6 +89,7 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
         ) : (
           <div className="practice__empty">
             <p>{PRACTICE_ALL_EMPTY}</p>
+            <p><a className="btn" href={LIBRARY_HREF}>Go to the library</a></p>
           </div>
         )}
       </section>

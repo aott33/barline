@@ -63,7 +63,7 @@ export function minutesLabel(seconds: number): string {
 export function practiceTail(row: PracticeDaySummary): string {
   if (row.passes > 0 && row.bpmLow !== null && row.bpmHigh !== null) {
     const parts = [passesLabel(row.passes), tempoRange(row.bpmLow, row.bpmHigh), minutesLabel(row.seconds)];
-    if (row.bpmLast !== null && row.bpmLast !== row.bpmHigh) parts.push(`finished at ${row.bpmLast}`);
+    if (row.bpmLast !== null && row.bpmLast !== row.bpmHigh) parts.push(`finished at ${row.bpmLast} bpm`);
     return parts.join(", ");
   }
   if (row.seconds > 0) return `${minutesLabel(row.seconds)} on the timer`;
@@ -110,10 +110,11 @@ export const inPastWeek = (day: string, today: string): boolean => day <= today 
 
 /**
  * The one line above the all-charts list, for the past seven days across
- * every chart: "Past week: 3 days practiced, 20 passes, 48 min." A day is
- * counted once however many charts it touched. No tempo, which means
- * nothing across different charts, and null when the week has nothing rather
- * than a zero.
+ * every chart: "Past week: 3 days practiced, 48 min, 20 passes." Days, then
+ * minutes, then passes: a parent reads the first two and stops, and passes
+ * are the drummer's number. A day is counted once however many charts it
+ * touched. No tempo, which means nothing across different charts, and null
+ * when the week has nothing rather than a zero.
  */
 export function weekLine(rows: readonly PracticeDaySummary[], today: string): string | null {
   const week = rows.filter((r) => inPastWeek(r.day, today));
@@ -121,7 +122,7 @@ export function weekLine(rows: readonly PracticeDaySummary[], today: string): st
   const days = new Set(week.map((r) => r.day)).size;
   const t = totals(week);
   const practiced = `${daysLabel(days)} practiced`;
-  if (t.passes > 0) return `Past week: ${practiced}, ${passesLabel(t.passes)}, ${minutesLabel(t.seconds)}.`;
+  if (t.passes > 0) return `Past week: ${practiced}, ${minutesLabel(t.seconds)}, ${passesLabel(t.passes)}.`;
   if (t.seconds > 0) return `Past week: ${practiced}, ${minutesLabel(t.seconds)}.`;
   return `Past week: ${practiced}, logged by hand.`;
 }

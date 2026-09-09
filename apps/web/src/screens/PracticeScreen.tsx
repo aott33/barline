@@ -37,11 +37,11 @@ export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart:
             <ul className="practice__days" aria-label="Practice days">
               {rows.map((r) => <li key={r.day} className="practice__day">{practiceLine(r, today)}</li>)}
             </ul>
-            <p className="practice__all-link"><a href={PRACTICE_HREF}>Every chart</a></p>
+            <p className="practice__all-link"><a className="btn" href={PRACTICE_HREF}>Every chart</a></p>
           </>
         ) : (
           <div className="practice__empty">
-            <p>Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced this today counts the day.</p>
+            <p>Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced today counts the day.</p>
           </div>
         )}
       </section>

@@ -1292,6 +1292,21 @@ export function addPracticeSeconds(storage: StorageLike | null | undefined, char
 }
 
 /**
+ * Takes seconds back off this device's row for the chart on the day `at`
+ * falls on: the undo for a timer that stopped itself. Never below zero, and
+ * a row left saying nothing is skipped by the screens like any other.
+ */
+export function removePracticeSeconds(storage: StorageLike | null | undefined, chartId: string, seconds: number, at: number, now: Clock = Date.now): boolean {
+  if (!isNum(seconds) || !isTimestamp(at)) return false;
+  const whole = Math.max(0, Math.round(seconds));
+  if (whole === 0) return false;
+  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => {
+    const next = Math.max(0, prev.seconds - whole);
+    return next === prev.seconds ? null : { ...prev, seconds: next };
+  });
+}
+
+/**
  * Stores a practice row that arrived from the account. A row of a device this
  * device never saw for that day is stored as it came, beside this device's
  * own; a copy of a row already held (the same device id) is merged in by
