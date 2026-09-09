@@ -284,7 +284,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
               {/* Three in a row, so three short words: the full phrases were two lines each on a phone. */}
               <a className="btn title-block__edit" href={editHref(chart.id)}>Edit</a>
               <button type="button" className="btn title-block__share" onClick={() => void share()}>Send</button>
-              <button type="button" className="btn btn--danger title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
+              <button type="button" className="btn btn--danger-quiet title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
             </span>
           )}
           {mine && confirming && (
