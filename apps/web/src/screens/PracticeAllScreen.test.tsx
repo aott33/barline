@@ -118,6 +118,13 @@ describe("the last eight weeks as squares", () => {
     expect(labels.map((l) => l.textContent)).toEqual(["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]);
     expect(labels.every((l) => l.getAttribute("aria-hidden") === "true")).toBe(true);
     expect(cells[0]!.getAttribute("data-day")).toBe("2026-07-16");
+    // A legend under the grid, less to more, decoration to a screen reader.
+    const legend = document.querySelector(".practice__legend")!;
+    expect(legend.getAttribute("aria-hidden")).toBe("true");
+    expect(legend.textContent).toBe("LessMore");
+    expect(Array.from(legend.querySelectorAll(".practice__cell")).map((el) => el.className)).toEqual(
+      ["practice__cell practice__cell--empty", "practice__cell practice__cell--1", "practice__cell practice__cell--2", "practice__cell practice__cell--3", "practice__cell practice__cell--4"],
+    );
     expect(screen.getByRole("heading", { level: 2, name: "Last eight weeks" })).toBeTruthy();
     expect(screen.getByText(WEEKS_CAPTION)).toBeTruthy();
     expect(screen.getByText(`3 days practiced. ${b.title} is at 84 bpm.`)).toBeTruthy();
@@ -179,13 +186,13 @@ describe("the last eight weeks as squares", () => {
     expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
   });
 
-  it("draws nothing for an empty day, except today, which keeps its faint box so the caption points at something", () => {
+  it("draws every empty day as a faint tile that is not a control, today included", () => {
     applyRemotePracticeDay(localStorage, row(a.id, "2026-08-20"));
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
     act(() => { screen.getByRole("button", { name: "Show the last eight weeks as squares" }).click(); });
     const grid = screen.getByRole("group");
     const at = (day: string) => grid.querySelector(`[data-day="${day}"]`)!;
-    expect(at(TODAY).className).toBe("practice__cell");
+    expect(at(TODAY).className).toBe("practice__cell practice__cell--empty");
     expect(at(TODAY).tagName).toBe("SPAN");
     expect(at("2026-09-08").className).toBe("practice__cell practice__cell--empty");
     expect(at("2026-08-20").className).toBe("practice__cell practice__cell--1"); // six minutes of passes

@@ -786,16 +786,20 @@ input { font: inherit; color: inherit; }
    The first column is the weekday, three letters, on the coach's ruling. */
 .practice__grid { display: grid; grid-template-columns: auto repeat(8, minmax(0, 1fr)); gap: 4px; align-items: center; max-width: 400px; }
 .practice__grid-label { font-size: 13px; line-height: 1; color: var(--text-muted); text-align: right; padding-right: 4px; }
-.practice__cell { display: block; width: 100%; min-height: 0; line-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 0; box-sizing: border-box; border-radius: 4px; background: var(--bg); border: 1px solid var(--hairline); appearance: none; font: inherit; }
+/* Every day is a tile with a thin edge, the way a contribution graph draws them, on the owner's call: an empty day is
+   the page's darker ground on the card, a played day is amber, and the same faint ring sits inside each so the grid
+   reads as one object. */
+.practice__cell { display: block; width: 100%; min-height: 0; line-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 0; box-sizing: border-box; border-radius: 4px; background: var(--bg); border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); appearance: none; font: inherit; }
 button.practice__cell { cursor: pointer; }
-/* An empty day draws nothing and keeps its place: tiles for the days not played are the denominator by area. Today alone keeps its faint box while empty. */
-.practice__cell--empty { background: transparent; border-color: transparent; }
-.practice__cell--logged { background: transparent; border: 2px solid var(--accent); }
-.practice__cell--1 { background: rgba(245, 165, 36, 0.30); border-color: transparent; }
-.practice__cell--2 { background: rgba(245, 165, 36, 0.50); border-color: transparent; }
-.practice__cell--3 { background: rgba(245, 165, 36, 0.75); border-color: transparent; }
-.practice__cell--4 { background: var(--accent); border-color: transparent; }
+.practice__cell--logged { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+.practice__cell--1 { background: rgba(245, 165, 36, 0.30); }
+.practice__cell--2 { background: rgba(245, 165, 36, 0.50); }
+.practice__cell--3 { background: rgba(245, 165, 36, 0.75); }
+.practice__cell--4 { background: var(--accent); }
 .practice__cell--picked, .practice__cell:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.practice__legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; max-width: 400px; margin-top: -2px; }
+.practice__legend .practice__cell { width: 12px; }
+.practice__legend-word { font-size: 12px; color: var(--text-muted); margin: 0 4px; }
 .practice__day-card { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-raised); }
 .practice__day-card .practice__day:last-child { border-bottom: 0; }
 .practice__weeks-line { font-size: 15px; line-height: 1.45; }

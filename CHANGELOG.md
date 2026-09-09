@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- In the last eight weeks, every day is a faint tile with a thin edge, the way
+  a contribution graph draws them, so you can see the grid even on the days
+  you did not play, and a small legend under it runs from less to more.
+
 ## 1.1.6, 9 September 2026
 
 Your last eight weeks as squares, and 1.1 is done.

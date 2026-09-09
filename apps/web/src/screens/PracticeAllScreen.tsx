@@ -31,10 +31,11 @@ import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWit
  * anything on it opens a card for its day, the same lines the list carries;
  * an empty day stays plain and is not a control, so there is never a card
  * that says nothing. At that size the coach ruled again: weekday names down
- * the left in three letters, and an empty day draws nothing at all rather
- * than an outlined tile, since fifty-six tiles with a few lit are the
- * denominator drawn by area; only today keeps its faint box while empty, so
- * the caption points at something real. In the week line's place, a drummer back after two weeks
+ * the left in three letters. The coach also ruled that an empty day should
+ * draw nothing, since fifty-six tiles with a few lit are the denominator
+ * drawn by area; the owner overrode that on seeing it, and every day is a
+ * faint tile with a thin edge, the way a contribution graph draws them. In
+ * the week line's place, a drummer back after two weeks
  * away reads the tempo they left at rather than the days they were gone,
  * whether the squares are on or off.
  */
@@ -123,10 +124,10 @@ function ChartRows({ rows, titleOf: title }: { rows: readonly PracticeDaySummary
   );
 }
 
-const cellClass = (c: DayCell, picked: boolean, today: string): string => {
+const cellClass = (c: DayCell, picked: boolean): string => {
   const base = c.kind === "practised" ? `practice__cell practice__cell--${c.band}`
     : c.kind === "logged" ? "practice__cell practice__cell--logged"
-    : c.day === today ? "practice__cell" : "practice__cell practice__cell--empty";
+    : "practice__cell practice__cell--empty";
   return picked ? `${base} practice__cell--picked` : base;
 };
 
@@ -160,12 +161,12 @@ function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: re
               <Fragment key={row[0]!.day}>
                 <span className="practice__grid-label" aria-hidden="true">{weekdayLabels(today)[r]!.slice(0, 3)}</span>
                 {row.map((c) => c.kind === "empty"
-                  ? <span key={c.day} className={cellClass(c, false, today)} data-day={c.day} aria-hidden="true" />
+                  ? <span key={c.day} className={cellClass(c, false)} data-day={c.day} aria-hidden="true" />
                   : (
                     <button
                       key={c.day}
                       type="button"
-                      className={cellClass(c, picked === c.day, today)}
+                      className={cellClass(c, picked === c.day)}
                       data-day={c.day}
                       aria-label={cellLabel(c, today)}
                       aria-pressed={picked === c.day}
@@ -174,6 +175,16 @@ function EightWeeks({ rows, groups, today, storage, titleOf: title }: { rows: re
                   ))}
               </Fragment>
             ))}
+          </div>
+          {/* The scale, the way a contribution graph shows it: the empty tile and the four bands, less to more. Decoration to a screen reader; the caption says it in words. */}
+          <div className="practice__legend" aria-hidden="true">
+            <span className="practice__legend-word">Less</span>
+            <span className="practice__cell practice__cell--empty" />
+            <span className="practice__cell practice__cell--1" />
+            <span className="practice__cell practice__cell--2" />
+            <span className="practice__cell practice__cell--3" />
+            <span className="practice__cell practice__cell--4" />
+            <span className="practice__legend-word">More</span>
           </div>
           {picked && pickedRows.length > 0 && (
             <div className="practice__day-card">
