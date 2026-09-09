@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.4, 9 September 2026
+
+The app is two words now: Bar Line.
+
 ### Changed
 
 - The app is called Bar Line, two words. Run together as one word it was being

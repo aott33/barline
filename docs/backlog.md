@@ -321,6 +321,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 1.1.4: the app is two words, Bar Line, everywhere a person reads it. The address, the storage keys and the package names are untouched.
 - 2026-09-09 The app is two words, Bar Line (M3-109): the one-word name was being misread, so every place a person reads it now says Bar Line, down to the link preview image and the manifest. The address, the storage keys, the schema id and the package names are untouched, so nothing anyone has saved or sent breaks.
 - 2026-09-09 1.1.3: Drum words, one page in the menu saying what every word means, with the Key carrying each mark's meaning beside its drawing.
 - 2026-09-09 Drum words (M3-48, M3-107): what every word means, one page in the menu, grouped the way a beginner meets them, from 45 words the drum-coach wrote into the taxonomy, which the finder and the Key now read too. The Key's marks and signs are a list with the meaning beside the drawing. The tap on a chart was built and removed the same day on the owner's call, and came off the public page with it; the staff itself is cut as M3-108.
