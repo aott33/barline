@@ -179,13 +179,11 @@ export const WEEKS_HEADING = "Last eight weeks";
 export const WEEKS_SHOW = "Show the last eight weeks as squares";
 export const WEEKS_HIDE = "Hide the squares";
 /**
- * The caption under the grid. "More colour, more minutes" rather than
- * brighter or darker, because the screen is dark and the print sheet is
- * white, and the fullest amber is the brightest square on one and the
- * darkest on the other. The last sentence is the owner's: a square opens
- * its day.
+ * The caption under the grid. The scale itself is the legend's job now, so
+ * the caption says only what the legend cannot: where today is, what an
+ * outline means, and that a square opens its day.
  */
-export const WEEKS_CAPTION = "Today is the bottom right square. More colour, more minutes. An outline is a day logged by hand. Tap a square to see the day.";
+export const WEEKS_CAPTION = "Today is the bottom right square. An outline is a day logged by hand. Tap a square to see the day.";
 /** Days between today and the last day with anything on it before the returning line shows: a week off is an ordinary week, at two the hands have dropped a notch. */
 export const RETURNING_AFTER_DAYS = 14;
 
