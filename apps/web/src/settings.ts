@@ -276,9 +276,15 @@ export const GUIDE_LEVEL_DEFAULT = 100;
 export const DRUM_LEVEL_DEFAULT = 100;
 export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT, voiceNudgeMs: 0, screenNudgeMs: 0 };
 
-/** The timing nudges move in tens of milliseconds, to 150 either way: past that it is not tuning, it is something else wrong. */
+/**
+ * The timing nudges move in tens of milliseconds, to 300 either way. The
+ * owner tested the voice and found 150 close to the edge; the screen needs
+ * more still, since Bluetooth headphones and speakers add 100 to 250 ms and
+ * an iPhone reports none of it. The transport caps the whole delay at half a
+ * second, which leaves a full nudge plus a reported delay inside it.
+ */
 export const NUDGE_STEP_MS = 10;
-export const NUDGE_MAX_MS = 150;
+export const NUDGE_MAX_MS = 300;
 export const clampNudge = (ms: number): number => (Number.isFinite(ms) ? Math.min(NUDGE_MAX_MS, Math.max(-NUDGE_MAX_MS, Math.round(ms / NUDGE_STEP_MS) * NUDGE_STEP_MS)) : 0);
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;

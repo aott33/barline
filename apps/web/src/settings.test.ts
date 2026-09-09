@@ -173,7 +173,7 @@ describe("v2 layout and migration", () => {
     expect(loadGlobalSettings(s, at(8000)).guideLevel).toBe(40);
   });
 
-  it("keeps the timing nudges on the device in tens of milliseconds, absent at zero, held to 150 either way", () => {
+  it("keeps the timing nudges on the device in tens of milliseconds, absent at zero, held to 300 either way", () => {
     const s = fakeStorage();
     saveGlobalSettings(s, { ...DEFAULT_GLOBAL, voiceNudgeMs: 20, screenNudgeMs: -40 });
     expect(loadGlobalSettings(s)).toMatchObject({ voiceNudgeMs: 20, screenNudgeMs: -40 });
@@ -183,9 +183,9 @@ describe("v2 layout and migration", () => {
     expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("voiceNudgeMs");
     expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("screenNudgeMs");
     saveGlobalSettings(s, { ...DEFAULT_GLOBAL, voiceNudgeMs: 999, screenNudgeMs: -13 });
-    expect(loadGlobalSettings(s)).toMatchObject({ voiceNudgeMs: 150, screenNudgeMs: -10 });
+    expect(loadGlobalSettings(s)).toMatchObject({ voiceNudgeMs: 300, screenNudgeMs: -10 });
     expect(clampNudge(Number.NaN)).toBe(0);
-    expect(clampNudge(-160)).toBe(-150);
+    expect(clampNudge(-310)).toBe(-300);
   });
 
   it("keeps the drum level on the device, absent at full so an untouched record stays as it was", () => {
