@@ -91,7 +91,7 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
 
       {running && clock
         ? <div className="practice-row practice-row--clock" role="status" aria-live="off">
-            {here ? clock : <><span className="practice-row__chart">{running.chartTitle}</span>, {timerLine(timer, now)}</>}
+            {here ? clock : <span><span className="practice-row__chart">{running.chartTitle}</span>{`, ${timerLine(timer, now)}`}</span>}
           </div>
         : <div className="practice-row practice-row--target" role="group" aria-label="Timer minutes">
             <button type="button" className="practice-row__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
