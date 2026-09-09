@@ -150,9 +150,6 @@ input { font: inherit; color: inherit; }
 .btn--quiet { background: transparent; color: var(--text-muted); }
 .btn--quiet:hover { background: var(--toggle-off); color: var(--text); }
 /* Destructive action, used once, for deleting the account. */
-/* The way in to a destructive step: the ordinary button with a red outline and red words. The solid red is kept for the Delete that acts, so the two steps read at two weights. */
-.btn--danger-quiet { background: var(--toggle-off); color: var(--danger-text); box-shadow: inset 0 0 0 1px var(--danger); }
-.btn--danger-quiet:hover { background: var(--toggle-hover); }
 .btn--danger { background: var(--danger); color: #FFFFFF; font-weight: 600; }
 .btn--danger:hover { background: var(--danger-hover); }
 .btn--danger:active:not(:disabled) { background: var(--danger-press); }
