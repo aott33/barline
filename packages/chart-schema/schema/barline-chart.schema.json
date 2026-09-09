@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://barline.app/schemas/chart/1.0.json",
-  "title": "Barline chart",
+  "title": "Bar Line chart",
   "description": "A drum-set chart: notation, playback hints, catalogue metadata and rights. Layout is never stored; the engraver derives it.",
   "type": "object",
   "required": ["schemaVersion", "id", "title", "bars"],

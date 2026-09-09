@@ -52,14 +52,14 @@ Under Authentication, Email templates, Magic Link:
 - The template must contain `{{ .Token }}`, which is the code the drummer types. This is the primary path.
 - Do the same to the **Confirm sign up** template: a brand-new address gets that template on its first sign-in instead of Magic Link, so without the token the first email carries only a link.
 - It may keep `{{ .ConfirmationURL }}` as well. Tapping the link also signs in; the app completes it before the router runs.
-- Plain wording. Something like: "Your Barline code is {{ .Token }}. Type it in the app, or tap this link: {{ .ConfirmationURL }}. It expires in ten minutes."
+- Plain wording. Something like: "Your Bar Line code is {{ .Token }}. Type it in the app, or tap this link: {{ .ConfirmationURL }}. It expires in ten minutes."
 - The link only works on the device that asked for the code, and only within those ten minutes. A link opened anywhere else is left alone: no session is made, and the account screen says "That link was not requested on this device. Ask for a code here." This is what stops a crafted link from signing a drummer into someone else's account. The code has no such rule; it is typed on the device that asked for it by nature.
 
 ## Vercel: security headers
 
 `apps/web/vercel.json` sets the response headers for every path: a Content-Security-Policy, Referrer-Policy, X-Content-Type-Options, X-Frame-Options, Permissions-Policy and Strict-Transport-Security. Vercel reads it because the project's root directory is `apps/web`; nothing to set in the dashboard.
 
-The policy's `connect-src` names the Supabase project URL, `https://itqilhctuncgzyxoyrry.supabase.co`, and the Barline API, `https://api.barline.io`. Both are public (the first is the same value as `VITE_SUPABASE_URL`, the second the API's custom domain) and are fine to commit. If either ever moves, `connect-src` must change with it, or every sign-in, sync or chart write is blocked by the browser while the app itself still loads. The API origin here must match `VITE_BARLINE_API_URL` on the web project exactly, scheme and host; a mismatch shows as a blocked request in the browser console and charts that never leave the device.
+The policy's `connect-src` names the Supabase project URL, `https://itqilhctuncgzyxoyrry.supabase.co`, and the Bar Line API, `https://api.barline.io`. Both are public (the first is the same value as `VITE_SUPABASE_URL`, the second the API's custom domain) and are fine to commit. If either ever moves, `connect-src` must change with it, or every sign-in, sync or chart write is blocked by the browser while the app itself still loads. The API origin here must match `VITE_BARLINE_API_URL` on the web project exactly, scheme and host; a mismatch shows as a blocked request in the browser console and charts that never leave the device.
 
 ## Row limits
 
@@ -70,7 +70,7 @@ Migration `0003_limits.sql` bounds what one row and one account may hold: chart 
 The built-in mailer is for development only. Under Project settings, Authentication, SMTP settings, turn on custom SMTP and fill in:
 
 - Sender email: `sign-in@mail.barline.io`. The sending subdomain `mail.barline.io` is verified in Resend on its own, so the root domain's reputation stays separate; add the DKIM, SPF and MX records Resend shows, plus a `_dmarc.barline.io` TXT record starting at `p=none`.
-- Sender name: Barline.
+- Sender name: Bar Line.
 - Host: `smtp.resend.com`
 - Port: `465` (or `587`)
 - Username: `resend`
@@ -123,7 +123,7 @@ Test the whole path from the home-screen app, not a desktop browser, because tha
 
 1. Open the production site on the phone, add it to the home screen, and open it from there. The library should show the person icon top right.
 2. Tap the icon, type your email, tap Send code. The screen should read "Check your email" with your address, and the app behind it should still play charts.
-3. Open the mail app, read the six digits, switch back to Barline and type them. The screen should read "Signed in" with "Synced just now" a moment later.
+3. Open the mail app, read the six digits, switch back to Bar Line and type them. The screen should read "Signed in" with "Synced just now" a moment later.
 4. Set a loop and a tempo on a chart, then open the same account on a laptop. The Continue card should offer that chart with the same loop and tempo.
 5. On the phone, go to Account, type delete and tap Delete account. You should land on the sign-in form with the note that the settings on this device stay. The laptop keeps its session until its token expires (an hour by default); the first sync after that cannot renew it, and the laptop shows the sign-in form with a note that it was signed out. Its local settings stay.
 6. Sign out, tap Send code and then Send again straight away: the button reads "Send again (59)" and counts down for a minute before it works again.

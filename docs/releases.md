@@ -1,4 +1,4 @@
-# Barline releases
+# Bar Line releases
 
 The plan of record for what ships when, and the source the public roadmap page is
 built from. Every open item in `docs/backlog.md` is assigned here to exactly one
@@ -288,7 +288,7 @@ when you save it.", "Sign in and your practice follows you to your other devices
 under the release name Early access.
 
 One thing proposed here was built later, on 8 September with the release record:
-the menu footer carries the version a phone is running ("Barline 1.0.0", read from
+the menu footer carries the version a phone is running ("Bar Line 1.0.0", read from
 `apps/web/package.json`), so a student reporting a problem can say which app they
 have. `CHANGELOG.md` at the root is the release record, newest first, in a drummer's
 words, and says how a version is cut: 1.0.x for a fix to 1.0, 1.1 for the next

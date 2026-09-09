@@ -84,7 +84,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const [kind, setKind] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
   const [note, setNote] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
-  useEffect(() => { document.title = "Library · Barline"; }, []);
+  useEffect(() => { document.title = "Library · Bar Line"; }, []);
   // The library stays mounted across a hash change, so arriving on #/my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
   useEffect(() => { if (focus === "mine") setKind(MINE_FILTER); }, [focus]);

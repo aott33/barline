@@ -386,7 +386,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
    */
   async function pushAll(userId: string, gen: number, beforePull = false): Promise<void> {
     const entries = entriesFor(outbox, userId).filter((e) => !(beforePull && e.type === "practice"));
-    // A chart write that fails must not strand everything else. Charts go through the Barline API,
+    // A chart write that fails must not strand everything else. Charts go through the Bar Line API,
     // while settings, favourites and practice go straight to the database, so the API being down
     // says nothing about whether those can land. They are sent either way and the chart failure is
     // raised after them, which is what puts the sync into its waiting state.

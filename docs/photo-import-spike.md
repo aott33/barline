@@ -1,6 +1,6 @@
 # Photo import spike, first reading
 
-A first check of whether a photo of a paper drum sheet can become a Barline
+A first check of whether a photo of a paper drum sheet can become a Bar Line
 chart. Method: the owner photographed the teacher's beginner beats sheet, the
 one the teacher-beats fixture was transcribed from. A model read the photo
 cold into a per-bar list of kick and snare positions, with hi-hat eighths

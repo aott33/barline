@@ -73,7 +73,7 @@ export function HomeScreenHint({ storage }: { storage: StorageLike | null }) {
     <aside className="landing__hint" aria-label="Add to home screen">
       {canPrompt
         ? <button type="button" className="btn" onClick={install}>Add to home screen</button>
-        : <p>Add Barline to your home screen: {installLine().charAt(0).toLowerCase() + installLine().slice(1)}</p>}
+        : <p>Add Bar Line to your home screen: {installLine().charAt(0).toLowerCase() + installLine().slice(1)}</p>}
       <button type="button" className="btn btn--quiet" onClick={notNow}>Not now</button>
     </aside>
   );

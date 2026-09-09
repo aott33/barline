@@ -156,7 +156,7 @@ async function apiErrorMessage(response: Response): Promise<string> {
  * look for a stored session and answer null without the library when there
  * is none, so a signed-out device never downloads it.
  *
- * `apiUrl` is the Barline API for private chart writes; null means chart
+ * `apiUrl` is the Bar Line API for private chart writes; null means chart
  * sync is off and the two write methods throw without a call.
  */
 function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: string | null, fetchImpl: typeof fetch = (...args) => fetch(...args)): SupabaseServices {

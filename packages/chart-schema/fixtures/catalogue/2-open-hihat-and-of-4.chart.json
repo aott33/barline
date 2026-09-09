@@ -3,7 +3,7 @@
   "id": "01J9YC0G0PENHAT0NAND0F4XK0",
   "title": "Open hi-hat on the and of 4, closed on 1",
   "subtitle": "Let the hats open with the last kick and shut them on the downbeat",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {
     "bpm": 84
   },
@@ -33,7 +33,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1

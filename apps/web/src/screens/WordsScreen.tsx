@@ -41,7 +41,7 @@ interface Level { level: number; label: string; summary: string }
 const LEVELS: Level[] = (taxonomy as { difficulty: Level[] }).difficulty;
 
 export function WordsScreen() {
-  useEffect(() => { document.title = "Drum words · Barline"; }, []);
+  useEffect(() => { document.title = "Drum words · Bar Line"; }, []);
   return (
     <main className="screen practice">
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="words" />

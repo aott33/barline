@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "id": "01J9Y5W0P4X8K3M2R7Q6V1T0ZC",
   "title": "Ghost note groove with triplet fill",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": { "bpm": 84 },
   "timeSignature": { "num": 4, "den": 4 },
   "tags": {
@@ -14,7 +14,7 @@
     "kind": "groove",
     "limbs": ["RH", "LH", "RF"]
   },
-  "rights": { "source": "original", "status": "reviewed", "author": "Barline", "reviewer": "Teacher", "license": "Proprietary" },
+  "rights": { "source": "original", "status": "reviewed", "author": "Bar Line", "reviewer": "Teacher", "license": "Proprietary" },
   "playback": { "kitPreset": "studio", "countInBars": 1 },
   "notes": "Keep the ghost notes barely audible. The open hi-hat on the 'and' of 4 should close exactly on beat 1.",
   "bars": [

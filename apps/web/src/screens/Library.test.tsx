@@ -19,9 +19,9 @@ beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);
 
 describe("Library document", () => {
-  it("titles the page Library · Barline, like the other screens", () => {
+  it("titles the page Library · Bar Line, like the other screens", () => {
     render(<Library charts={CHARTS} />);
-    expect(document.title).toBe("Library · Barline");
+    expect(document.title).toBe("Library · Bar Line");
   });
 });
 
@@ -64,8 +64,8 @@ describe("Library app bar", () => {
   it("leads with the wordmark and carries the Menu button, with no About link or account icon of its own", () => {
     render(<Library charts={[]} />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("heading", { name: "Barline" })).toBeTruthy();
-    expect(within(bar).getByRole("link", { name: "Barline" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("heading", { name: "Bar Line" })).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("#/");
     expect(within(bar).getByRole("button", { name: "Menu" }).getAttribute("aria-expanded")).toBe("false");
     // Both old ways to the account and the landing page now live in the menu.
     expect(screen.queryByRole("link", { name: "About" })).toBeNull();
@@ -76,7 +76,7 @@ describe("Library app bar", () => {
     render(<Library charts={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     expect(screen.getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("link", { name: "About Barline" }).getAttribute("aria-current")).toBeNull();
+    expect(screen.getByRole("link", { name: "About Bar Line" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("carries the sync mark on the Menu button when signed in", () => {

@@ -56,7 +56,7 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
   const rows = useAllPracticeDays(storage);
   const groups = groupByDay(rows);
   const week = weekLine(rows, today);
-  useEffect(() => { document.title = "Practice · Barline"; }, []);
+  useEffect(() => { document.title = "Practice · Bar Line"; }, []);
   return (
     <main className="screen practice practice--all">
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="practice" />

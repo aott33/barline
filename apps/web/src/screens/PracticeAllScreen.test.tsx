@@ -31,7 +31,7 @@ describe("practice across every chart", () => {
     expect(screen.getByText(PRACTICE_ALL_EMPTY)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
     expect(screen.getByRole("link", { name: "Library" })).toBeTruthy(); // the way back, in the app bar
-    expect(document.title).toBe("Practice · Barline");
+    expect(document.title).toBe("Practice · Bar Line");
   });
 
   it("groups the days newest first with one line per chart, the past week summed above, and follows new practice while open", () => {

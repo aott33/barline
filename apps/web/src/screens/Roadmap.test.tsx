@@ -21,7 +21,7 @@ const text = () => document.querySelector<HTMLElement>(".roadmap")!.textContent 
 const bucket = (id: string) => document.querySelector<HTMLElement>(`.roadmap__bucket--${id}`)!;
 
 describe("Roadmap page", () => {
-  it("says who makes Barline, that the order moves, and how to read the marks, in two short lines", () => {
+  it("says who makes Bar Line, that the order moves, and how to read the marks, in two short lines", () => {
     render(<Roadmap />);
     expect(screen.getByRole("heading", { level: 1, name: "What we are building" })).toBeTruthy();
     expect(screen.getByText(HONESTY)).toBeTruthy();
@@ -32,7 +32,7 @@ describe("Roadmap page", () => {
     // Every sentence above the first bucket is read before any of the work, so the page explains
     // itself once and briefly. This guard is the thing that stops the framing growing back.
     expect(HONESTY.length + GLANCE_LINE.length).toBeLessThan(200);
-    expect(document.title).toBe("What we are building · Barline");
+    expect(document.title).toBe("What we are building · Bar Line");
   });
 
   it("carries the way back into the app", () => {

@@ -161,7 +161,7 @@ export interface SyncBackend {
   pushPracticeDays(records: readonly PracticeDayRecord[], userId: string): Promise<void>;
 
   /**
-   * Private charts. Writes go through the Barline API, which runs the schema
+   * Private charts. Writes go through the Bar Line API, which runs the schema
    * and the eight rules and sets the owner from the token; reads come
    * straight from the database under row-level security. `chartSyncEnabled`
    * is false when the build has no API URL (`VITE_BARLINE_API_URL`): My

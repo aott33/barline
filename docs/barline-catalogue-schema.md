@@ -1,4 +1,4 @@
-# Barline catalogue schema and tag taxonomy v1.0
+# Bar Line catalogue schema and tag taxonomy v1.0
 
 Companion to the chart model. This covers how charts are stored, found and governed, and the controlled vocabulary the practice finder runs on. The taxonomy itself ships as `taxonomy.json` so the client, the service and the authoring editor read one file.
 

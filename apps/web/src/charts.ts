@@ -170,7 +170,7 @@ export function chartMeta(chart: Chart): ChartMeta {
     tempoUnit: tempoUnitWords(mark),
     ts: `${ts.num}/${ts.den}`,
     bars: chart.bars.length,
-    author: chart.author?.trim() || "Barline",
+    author: chart.author?.trim() || "Bar Line",
   };
 }
 

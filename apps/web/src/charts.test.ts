@@ -71,7 +71,7 @@ describe("library data", () => {
     const teacherChart = findChart(CHARTS, "01J9YB2G7QZ4N8S5T1KX3M9VWE")!;
     const ghostChart = findChart(CHARTS, "01J9Y5W0P4X8K3M2R7Q6V1T0ZC")!;
     expect(chartMeta(teacherChart)).toEqual({ bpm: 80, tempoGlyph: "♩", tempoUnit: "quarter", ts: "4/4", bars: 6, author: "Teacher" });
-    expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Barline" });
+    expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Bar Line" });
     expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84", "Level 3"]);
   });
   it("shows a compound-meter chart's tempo in its written unit: dotted quarter 64, not quarter 96", () => {

@@ -1,4 +1,4 @@
-# Barline API
+# Bar Line API
 
 FastAPI. Validation of chart documents (no token), Supabase token
 verification, and the validated write path for private charts (the

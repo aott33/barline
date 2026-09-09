@@ -35,4 +35,4 @@ export function useMyCharts(): PrivateChartRecord[] {
 
 /** The line the library shows when a new chart cannot be made. */
 export const MY_CHARTS_FULL = `You have ${MY_CHARTS_CAP} charts, which is as many as one account holds. Delete one to make another.`;
-export const MY_CHARTS_NO_STORAGE = "This browser will not let Barline save anything, so a new chart cannot be kept.";
+export const MY_CHARTS_NO_STORAGE = "This browser will not let Bar Line save anything, so a new chart cannot be kept.";

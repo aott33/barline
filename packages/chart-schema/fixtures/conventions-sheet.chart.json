@@ -3,13 +3,13 @@
   "id": "01J9YF6M2CQ4N8S5T1KX3M9VWF",
   "title": "Conventions sheet",
   "subtitle": "Every notehead, articulation, rhythm and structure the engraver draws, one idea per bar, for the teacher to mark up",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {"bpm": 100},
   "timeSignature": {"num": 4, "den": 4},
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline",
+    "author": "Bar Line",
     "notes": "Reference sheet for the notation review. Not catalogue content."
   },
   "notes": "Read the section label above each bar. Key bars show every standard drum id once at its staff position. Structure bars use the plain eighth-note groove so only the structure changes.",

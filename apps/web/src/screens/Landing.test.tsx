@@ -8,19 +8,19 @@ afterEach(cleanup);
 
 /** Every string in docs/landing-page-brief.md except the user count (M2-39) and the phone-only hint (tested with the hint). */
 const COPY = [
-  "Barline",
+  "Bar Line",
   "Beat 1 from the teacher's lesson sheet.",
   "Play",
   "Stop",
-  "Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
-  "Open Barline",
+  "Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
+  "Open Bar Line",
   "Charts a teacher would write",
   "Proper drum notation: hands up, feet down, counts above the staff.",
   "Loop any bar or beat, with a real counting voice",
   "Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.",
   "Write a beat and hand it over",
   "Write it on your phone, name it, and send one link. Your student opens it with no account, at the tempo and the loop you set.",
-  "Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.",
+  "Free while Bar Line is in early access. Sign in before it ends and everything Bar Line does today stays free for you. No ads, ever.",
   "Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.",
   "Account and privacy",
 ];
@@ -35,9 +35,9 @@ describe("Landing copy", () => {
       expect(i, `missing or out of order: ${s}`).toBeGreaterThanOrEqual(at);
       at = i;
     }
-    expect(screen.getByRole("heading", { level: 1, name: "Barline" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Bar Line" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Account and privacy" }).getAttribute("href")).toBe("#/account");
-    expect(document.title).toBe("Barline");
+    expect(document.title).toBe("Bar Line");
   });
 
   it("points at the roadmap from the footer, where a first-time visitor can reach it", () => {
@@ -58,8 +58,8 @@ describe("Landing copy", () => {
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     expect(within(bar).queryByRole("link", { name: "Library" })).toBeNull();
-    // The wordmark is the heading, so Barline is written once at the top, not in the bar and again under it.
-    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Barline"]);
+    // The wordmark is the heading, so Bar Line is written once at the top, not in the bar and again under it.
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Bar Line"]);
     expect(document.querySelector(".landing__head")).toBeNull();
   });
 
@@ -68,7 +68,7 @@ describe("Landing copy", () => {
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
-    expect(document.querySelector(".landing__head .landing__title")?.textContent).toBe("Barline");
+    expect(document.querySelector(".landing__head .landing__title")?.textContent).toBe("Bar Line");
   });
 
   it("tells the caller when a link in the menu is followed, and not when the page's own links are", () => {
@@ -83,10 +83,10 @@ describe("Landing copy", () => {
 });
 
 describe("Landing document", () => {
-  it("titles the page Barline, with no suffix", () => {
-    document.title = "Library · Barline";
+  it("titles the page Bar Line, with no suffix", () => {
+    document.title = "Library · Bar Line";
     render(<Landing onOpen={() => {}} />);
-    expect(document.title).toBe("Barline");
+    expect(document.title).toBe("Bar Line");
   });
 
   it("carries one WebApplication record as JSON-LD and no executable script", () => {
@@ -100,7 +100,7 @@ describe("Landing document", () => {
     expect(data["@type"]).toBe("WebApplication");
     expect(data.url).toBe("https://barline.io/");
     expect(data.offers.price).toBe("0");
-    expect(data.description).toBe("Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
+    expect(data.description).toBe("Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
   });
 });
 
@@ -131,11 +131,11 @@ describe("Landing hero", () => {
   });
 });
 
-describe("Open Barline", () => {
+describe("Open Bar Line", () => {
   it("hands the click to the app", () => {
     const onOpen = vi.fn();
     render(<Landing onOpen={onOpen} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Barline" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Bar Line" }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

@@ -90,7 +90,7 @@ describe("PracticeScreen", () => {
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
-    expect(document.title).toBe(`Practice · ${chart.title} · Barline`);
+    expect(document.title).toBe(`Practice · ${chart.title} · Bar Line`);
   });
 
   it("lists the days newest first under one total line, and follows passes and account days while open", () => {

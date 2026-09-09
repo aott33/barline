@@ -1,4 +1,4 @@
-# Barline
+# Bar Line
 
 Drum practice with charts that are actually correct.
 

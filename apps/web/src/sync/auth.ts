@@ -31,7 +31,7 @@ export interface AuthBackend {
   onChange(listener: (user: AuthUser | null) => void): () => void;
   /** Deletes the account and every row it owns, then signs out. Local data stays. */
   deleteAccount(): Promise<void>;
-  /** The session's access token for a call to the Barline API, or null when signed out. Never throws. */
+  /** The session's access token for a call to the Bar Line API, or null when signed out. Never throws. */
   accessToken(): Promise<string | null>;
 }
 

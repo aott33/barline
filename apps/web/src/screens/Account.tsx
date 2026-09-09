@@ -65,7 +65,7 @@ export function Account({ charts = CHARTS }: { charts?: Chart[] }) {
   const [deleted, setDeleted] = useState(false);
   const [notice] = useState(takeNotice);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { document.title = "Account · Barline"; }, []);
+  useEffect(() => { document.title = "Account · Bar Line"; }, []);
   // A finished deletion shows its note above the sign-in form until the next sign-in starts.
   useEffect(() => { if (state.status !== "signed_out") setDeleted(false); }, [state.status]);
   // Moving between the email form, the code form and the signed-in view puts focus on the new heading.
@@ -302,7 +302,7 @@ function Privacy() {
     <section className="account__card account__privacy" aria-labelledby="privacy-title">
       <h2 id="privacy-title" className="account__subtitle">Account and privacy</h2>
       <p className="account__note">
-        Signed in, Barline stores your email address and your practice settings: the loop, tempo and count mode for each chart,
+        Signed in, Bar Line stores your email address and your practice settings: the loop, tempo and count mode for each chart,
         your guide level and last chart, your favourites, your practice days (how many passes you played on a chart each
         day, for how long and at what tempos) and any charts you write yourself, which only you can read. That is all, and it is used only to carry those settings and charts between your own devices; you can download it as a file at any time and import that file on another device. Deleting your account removes every one of those records at once. Our email and hosting providers keep delivery and access logs for a short time. No
         analytics, no tracking, no ads, nothing shared.

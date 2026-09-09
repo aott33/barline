@@ -201,9 +201,9 @@ describe("createMyChart and clearMyCharts", () => {
 
 describe("a catalogue chart as the start of a copy", () => {
   const source = (): Chart => ({
-    schemaVersion: "1.0", id: "01J9YCATALOGUE0000000000X", title: "Money beat", subtitle: "The beat", author: "Barline",
+    schemaVersion: "1.0", id: "01J9YCATALOGUE0000000000X", title: "Money beat", subtitle: "The beat", author: "Bar Line",
     tempo: { bpm: 80 }, timeSignature: { num: 4, den: 4 },
-    tags: { difficulty: 1, kind: "groove" }, rights: { source: "original", status: "private", author: "Barline", notes: "Reviewed." },
+    tags: { difficulty: 1, kind: "groove" }, rights: { source: "original", status: "private", author: "Bar Line", notes: "Reviewed." },
     playback: { countInBars: 1 }, notes: "Rated 1 because bar 1 is the whole chart.",
     bars: [
       { section: "Groove", repeatStart: true, voices: [{ stem: "up", events: [{ dur: "1/2", notes: [{ drum: "hihat" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] },

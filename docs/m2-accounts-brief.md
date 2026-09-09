@@ -100,7 +100,7 @@ M2-22 Decision (owner): local data on first sign-in.
 - [ ] Decision recorded in this brief and M2-21's test adjusted if the answer is not (a).
 
 M2-23 Delete account removes everything.
-- As a learner, I want to delete my account and know nothing is left so that trying Barline costs me nothing.
+- As a learner, I want to delete my account and know nothing is left so that trying Bar Line costs me nothing.
 - [ ] Delete account asks for confirmation by typing "delete", then removes the auth user and every row in every account table.
 - [ ] After deletion the device is signed out and keeps its local settings; a note says so.
 - [ ] An API or SQL test creates a user with rows in every table, deletes, and asserts zero rows remain.

@@ -23,9 +23,9 @@ export const HERO_NAME = "Beat 1 from the teacher's lesson sheet, quarter note e
 export const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  name: "Barline",
+  name: "Bar Line",
   url: "https://barline.io/",
-  description: "Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
+  description: "Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
   applicationCategory: "EducationalApplication",
   operatingSystem: "Any",
   offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
@@ -37,7 +37,7 @@ export const structuredDataJson = () => JSON.stringify(STRUCTURED_DATA).replace(
 export interface LandingProps {
   /** Reached from the library (`#/about`): show the Library back link. */
   back?: boolean;
-  /** Open Barline: the caller writes the device record and routes to the library. */
+  /** Open Bar Line: the caller writes the device record and routes to the library. */
   onOpen(): void;
   /**
    * A link in the bar or the menu was followed from the root: the caller writes
@@ -53,7 +53,7 @@ export interface LandingProps {
  * input element, no animation, nothing loaded from anywhere.
  */
 export function Landing({ back = false, onOpen, onLeave }: LandingProps) {
-  useEffect(() => { document.title = "Barline"; }, []);
+  useEffect(() => { document.title = "Bar Line"; }, []);
   const storage = useMemo(() => safeStorage(), []);
   const chart = useMemo(() => findChart(CHARTS, HERO_CHART_ID) ?? CHARTS[0]!, []);
 
@@ -71,18 +71,18 @@ export function Landing({ back = false, onOpen, onLeave }: LandingProps) {
        * The bar and its menu are on this page as on every other, so the first thing anyone sees
        * is not the one screen with no way to the library but the button. Reached from the
        * library the bar carries the Back link and the page keeps its own head; at the root the
-       * bar's wordmark is the head, so Barline is not written twice down the top of the phone.
+       * bar's wordmark is the head, so Bar Line is not written twice down the top of the phone.
        */}
       <AppBar back={back ? { href: LIBRARY_HREF, label: "Library" } : undefined} here="about" />
       {back && (
         <header className="landing__head">
-          <h1 className="landing__title">Barline</h1>
+          <h1 className="landing__title">Bar Line</h1>
         </header>
       )}
       <Hero chart={chart} />
-      <p className="landing__lead">Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.</p>
+      <p className="landing__lead">Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.</p>
       <div>
-        <button type="button" className="btn btn--primary landing__open" onClick={onOpen}>Open Barline</button>
+        <button type="button" className="btn btn--primary landing__open" onClick={onOpen}>Open Bar Line</button>
       </div>
       <ul className="landing__points">
         <li className="landing__point">
@@ -98,7 +98,7 @@ export function Landing({ back = false, onOpen, onLeave }: LandingProps) {
           <p>Write it on your phone, name it, and send one link. Your student opens it with no account, at the tempo and the loop you set.</p>
         </li>
       </ul>
-      <p className="landing__pricing muted">Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.</p>
+      <p className="landing__pricing muted">Free while Bar Line is in early access. Sign in before it ends and everything Bar Line does today stays free for you. No ads, ever.</p>
       <HomeScreenHint storage={storage} />
       <footer className="landing__foot muted">
         <p>Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.</p>

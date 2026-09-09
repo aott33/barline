@@ -115,7 +115,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // The count readout is written straight into the DOM on every beat, like the playhead, to keep React out of the hot path.
   const countEl = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => { document.title = `${chart.title} · Barline`; }, [chart.title]);
+  useEffect(() => { document.title = `${chart.title} · Bar Line`; }, [chart.title]);
   useEffect(() => { saveSettings(storage, chart.id, settings); }, [storage, chart.id, settings]);
   useEffect(() => { saveGlobalSettings(storage, prefs); }, [storage, prefs]);
   // Remember this chart so the library can offer to continue it.

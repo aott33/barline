@@ -1,4 +1,4 @@
-# Barline: what is true of this codebase that nobody decided
+# Bar Line: what is true of this codebase that nobody decided
 
 Tech lead review after the first fortnight. Read `CLAUDE.md`, `docs/architecture.md`,
 `git log --oneline -40`, then the code. Nothing in the repository was changed.

@@ -6,8 +6,8 @@ import { COARSE_POINTER, HomeScreenHint, NARROW_VIEWPORT, STANDALONE } from "./H
 import { captureInstallPrompt, installLine, isApplePhone, resetInstallPrompt } from "../install";
 
 /** jsdom is not an iPhone, so the default text says where Android browsers keep the option. */
-const TEXT = "Add Barline to your home screen: open the browser menu, then tap Add to Home screen or Install app.";
-const TEXT_IOS = "Add Barline to your home screen: tap Share, then Add to Home Screen.";
+const TEXT = "Add Bar Line to your home screen: open the browser menu, then tap Add to Home screen or Install app.";
+const TEXT_IOS = "Add Bar Line to your home screen: tap Share, then Add to Home Screen.";
 
 /** A matchMedia fake: each query answers from `on`, and can be flipped later through the change listeners. */
 function fakeMedia(on: Record<string, boolean>) {
@@ -38,7 +38,7 @@ describe("HomeScreenHint", () => {
     expect(isApplePhone("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe(true); // an iPad reporting as a Mac
     expect(isApplePhone("Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/128", 5)).toBe(false);
     expect(installLine(true)).toBe("Tap Share, then Add to Home Screen.");
-    expect(`Add Barline to your home screen: ${installLine(true).charAt(0).toLowerCase()}${installLine(true).slice(1)}`).toBe(TEXT_IOS);
+    expect(`Add Bar Line to your home screen: ${installLine(true).charAt(0).toLowerCase()}${installLine(true).slice(1)}`).toBe(TEXT_IOS);
   });
 
   it("catches an install event that fired before the hint mounted, which is how Chrome usually fires it on a return visit", () => {

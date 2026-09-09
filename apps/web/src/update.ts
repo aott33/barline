@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
  * writes beside the bundle (vite.config.ts) and the worker never caches: the
  * request goes to the network and answers with the build that is deployed,
  * which is the one waiting. Without it the row still works and reads
- * "Update Barline".
+ * "Update Bar Line".
  *
  * Everything here is written against small interfaces so it can be tested
  * with a fake registration; the real ones are `navigator.serviceWorker` and
@@ -208,5 +208,5 @@ export function useUpdateOffer(): UpdateOffer & { update(): void } {
 /** The row's words: the version when it is known and differs from the one running, else the plain form. */
 export function updateLabel(offer: UpdateOffer, running: string): string {
   if (offer.applying) return "Updating";
-  return offer.version && offer.version !== running ? `Update to ${offer.version}` : "Update Barline";
+  return offer.version && offer.version !== running ? `Update to ${offer.version}` : "Update Bar Line";
 }

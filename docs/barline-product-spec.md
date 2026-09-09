@@ -1,4 +1,4 @@
-# Barline: product spec v0.1
+# Bar Line: product spec v0.1
 
 Drum practice with charts that are actually correct.
 
@@ -6,7 +6,7 @@ Status: v0.4, revised 8 September 2026 after the pricing decision (`docs/pricing
 
 ## One-liner
 
-Barline is a drum practice app that renders proper drum-set notation, gives you the loop, slow-down, count-in and click tools you need to learn a part, and ships with an original catalogue of grooves and fills that you can search by what you want to practice.
+Bar Line is a drum practice app that renders proper drum-set notation, gives you the loop, slow-down, count-in and click tools you need to learn a part, and ships with an original catalogue of grooves and fills that you can search by what you want to practice.
 
 ## Who it's for
 
@@ -20,7 +20,7 @@ Not for v1: pro transcribers, arrangers, notation-software power users.
 
 Songsterr and similar tab sites have the catalogue but treat drums as an afterthought: a guitar tab engine with drum heads bolted on, non-standard notation, and no practice structure. Drumeo has lessons but a weak song-practice experience. Neither lets a learner search for "16th-note hat groove under 90 BPM with ghost notes."
 
-## Why Barline wins
+## Why Bar Line wins
 
 1. Notation that matches what a teacher writes: two-voice engraving (hands up, feet down), correct heads, beat-grouped beams, per-voice rests, articulations.
 2. Practice tools first, media player second: the loop, tempo and click controls are the primary interface, not buried behind a play button. Bar-range loop with draggable handles, smooth playhead, count-in. ~~tempo ramping, click subdivisions, chart-hide mode~~ Moved to the out-of-scope list on 8 September 2026: the ramp was cut (backlog M3-45), the other two were never built.
@@ -119,13 +119,13 @@ Old plan:
 
 Not built as of 8 September 2026. The app plays the synthesised preview kit in `apps/web/src/playback/synthKit.ts`; there is no sample set in the bundle, no second kit and no credits screen, so there is nothing to attribute yet. What follows is the plan as written, kept for when a kit is picked (still an open item below).
 
-Barline's kit sounds are sampled recordings of real drums, one audio file per voice per velocity layer, triggered by the chart. Source options with licences that allow commercial use:
+Bar Line's kit sounds are sampled recordings of real drums, one audio file per voice per velocity layer, triggered by the chart. Source options with licences that allow commercial use:
 
 - CC0 or public domain, no conditions: SM Drums (public domain, deeply sampled), Karoryfer Samples' Big Rusty Drums, Swirly Drums (brushes) and Gogodze Phu (lo-fi to hi-fi)
 - CC-BY 4.0, attribution required: DrumGizmo DRSKit and Muldjord Kit, Wilkinson Audio Naked Drums
 - Avoid: Salamander Drumkit (CC-BY-SA 3.0); share-alike terms on modified samples are a poor fit for a commercial app
 
-Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one tighter studio kit, trimmed to 3 velocity layers and 2 round robins per voice and encoded as Opus so each kit is a few MB. Attribution shown in the app's credits screen (not built). Long term, record a Barline house kit.
+Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one tighter studio kit, trimmed to 3 velocity layers and 2 round robins per voice and encoded as Opus so each kit is a few MB. Attribution shown in the app's credits screen (not built). Long term, record a Bar Line house kit.
 
 ## Free tier limits (proposal, SUPERSEDED 7 September 2026)
 
@@ -153,5 +153,5 @@ paid tier is writing your own charts and sending them by link. No ads, on any ti
 ## Open items
 
 - Catalogue reviewer: the owner's teacher; agree scope and rate
-- Trademark and domain check on Barline (CIPO, USPTO, app stores); not urgent, rename is acceptable
+- Trademark and domain check on Bar Line (CIPO, USPTO, app stores); not urgent, rename is acceptable
 - Pick the two launch kits and confirm attribution text

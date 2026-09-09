@@ -1,4 +1,4 @@
-// Hand-maintained TypeScript types for the Barline chart model 1.0.
+// Hand-maintained TypeScript types for the Bar Line chart model 1.0.
 // Keep in sync with schema/barline-chart.schema.json (a generation step
 // via json-schema-to-typescript is planned; until then the schema is the
 // contract and these types mirror it).

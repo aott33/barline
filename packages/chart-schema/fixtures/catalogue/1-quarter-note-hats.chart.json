@@ -3,7 +3,7 @@
   "id": "01J9YC0AQ4HATS1KCK13SNR24X",
   "title": "Quarter-note hi-hat beat, kick on 1 and 3",
   "subtitle": "One hi-hat per beat: the kick lands on 1 and 3, the snare on 2 and 4",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {
     "bpm": 76
   },
@@ -32,7 +32,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1
