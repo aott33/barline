@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.6, 9 September 2026
+
+Your last eight weeks as squares, and 1.1 is done.
+
 ### Added
 
 - Your last eight weeks as squares, under the list on the Practice screen and
