@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.7, 9 September 2026
+
+The squares, the way a contribution graph draws them.
+
 ### Changed
 
 - In the last eight weeks, every day is a faint tile with a thin edge, the way
