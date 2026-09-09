@@ -338,12 +338,29 @@ export function playChime(): void {
 /** "4:12" from seconds. */
 export const clockLabel = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-/** "4 of 10 min", the timer's line at a glance; "10 minutes done." once the target is reached; ", paused" while it waits. */
-export function timerLine(state: TimerState, now: number): string | null {
-  if (!state.running) return null;
+/**
+ * The timer as a clock, the way a phone's own timer reads: counting down to
+ * the target, "9:59", then, past it, counting up what is over, "+0:12", with
+ * a small label saying the target, "10 min", or "10 min done". Paused is
+ * said in the label.
+ */
+export function timerClock(state: TimerState, now: number): { clock: string; label: string } | null {
+  const r = state.running;
+  if (!r) return null;
+  const elapsed = timerElapsed(r, now, state.target);
+  const left = state.target * 60 - elapsed;
   const paused = timerPaused(state) ? ", paused" : "";
-  if (timerDone(state, now)) return `${state.target} minutes done.${paused}`;
-  return `${Math.floor(timerElapsed(state.running, now, state.target) / 60)} of ${state.target} min${paused}`;
+  return left > 0
+    ? { clock: clockLabel(left), label: `${state.target} min${paused}` }
+    : { clock: `+${clockLabel(-left)}`, label: `${state.target} min done${paused}` };
+}
+
+/** The timer in one line, for the dock's handle: "9:59 left", or "10 min done, +0:12", with ", paused" while it waits. */
+export function timerLine(state: TimerState, now: number): string | null {
+  const c = timerClock(state, now);
+  if (!c) return null;
+  const paused = timerPaused(state) ? ", paused" : "";
+  return timerDone(state, now) ? `${state.target} min done, ${c.clock}${paused}` : `${c.clock} left${paused}`;
 }
 
 /**

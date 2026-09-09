@@ -35,12 +35,13 @@ How it works:
   logged by hand, and a pass later that day takes over. Undo stays beside it
   all day.
 - A practice timer, with a target in minutes. Type the minutes or step them,
-  any whole minute from 1 to 60, then Start; the minutes land on that day's
-  row as they pass. Pause stops the clock, a reset ends the session and keeps
-  what was played. At the target one short sound plays and the timer keeps
-  counting. A timer nobody stopped stops itself at twice its target and asks
-  whether to keep those minutes. It belongs to the chart it started on and
-  shows by name on any other.
+  any whole minute from 1 to 60, then Start; the clock counts down to the
+  target the way a phone's timer does, and the minutes land on that day's row
+  as they pass. Pause stops the clock, a reset ends the session and keeps what
+  was played. At the target one short sound plays and the clock keeps going,
+  counting what is over. A timer nobody stopped stops itself at twice its
+  target and asks whether to keep those minutes. It belongs to the chart it
+  started on and shows by name on any other.
 - Your first month: twelve charts in the order a teacher hands them over,
   starting on the quarter-note hi-hat beat. A chart in the month says where
   it sits above its title, and at the end of the chart a card says when you

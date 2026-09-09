@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEVICE_KEY, localDay, readPracticeDays, type StorageLike } from "./settings";
-import { TIMER_DEFAULT_MINUTES, TIMER_KEY, dismissForgotten, forgottenLine, pauseTimer, readTimer, resetTimer, setTimerTarget, splitByDay, startTimer, subscribeTimer, tickTimer, timerDone, timerLine, undoForgotten } from "./timer";
+import { TIMER_DEFAULT_MINUTES, TIMER_KEY, dismissForgotten, forgottenLine, pauseTimer, readTimer, resetTimer, setTimerTarget, splitByDay, startTimer, subscribeTimer, tickTimer, timerClock, timerDone, timerLine, undoForgotten } from "./timer";
 
 function fakeStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
@@ -73,17 +73,18 @@ describe("the practice timer", () => {
     startTimer(storage, "c1", "Money beat", at(T0));
     pauseTimer(storage, at(T0 + 90_000));
     expect(readTimer(storage).running).toMatchObject({ banked: 90, segmentStart: null });
-    expect(timerLine(readTimer(storage), T0 + 90_000)).toBe("1 of 10 min, paused");
+    expect(timerLine(readTimer(storage), T0 + 90_000)).toBe("8:30 left, paused");
+    expect(timerClock(readTimer(storage), T0 + 90_000)).toEqual({ clock: "8:30", label: "10 min, paused" });
     // A tick while paused writes nothing and changes nothing.
     tickTimer(storage, at(T0 + 10 * MIN), quiet);
     expect(readPracticeDays(storage, "c1")).toEqual([]);
-    expect(timerLine(readTimer(storage), T0 + 10 * MIN)).toBe("1 of 10 min, paused");
+    expect(timerLine(readTimer(storage), T0 + 10 * MIN)).toBe("8:30 left, paused");
     // Start on the same chart resumes from where it paused.
     startTimer(storage, "c1", "Money beat", at(T0 + 10 * MIN));
     expect(readTimer(storage).running).toMatchObject({ banked: 90, segmentStart: T0 + 10 * MIN, written: 0 });
     tickTimer(storage, at(T0 + 10 * MIN + 30_000), quiet);
     expect(seconds(storage, "c1")).toBe(120); // 90 banked plus 30, two whole minutes
-    expect(timerLine(readTimer(storage), T0 + 10 * MIN + 30_000)).toBe("2 of 10 min");
+    expect(timerLine(readTimer(storage), T0 + 10 * MIN + 30_000)).toBe("8:00 left");
     resetTimer(storage, at(T0 + 10 * MIN + 45_000));
     expect(seconds(storage, "c1")).toBe(135);
   });
@@ -97,19 +98,22 @@ describe("the practice timer", () => {
     expect(readPracticeDays(storage, "c2")).toEqual([]);
   });
 
-  it("says the minutes so far, then that the target is done, sounding once and counting on", () => {
+  it("counts down to the target, then up past it, sounding once at the target and counting on", () => {
     const storage = s();
     setTimerTarget(storage, 5);
     startTimer(storage, "c1", "Money beat", at(T0));
-    expect(timerLine(readTimer(storage), T0 + 4 * MIN + 59_000)).toBe("4 of 5 min");
+    expect(timerClock(readTimer(storage), T0)).toEqual({ clock: "5:00", label: "5 min" });
+    expect(timerClock(readTimer(storage), T0 + 4 * MIN + 59_000)).toEqual({ clock: "0:01", label: "5 min" });
+    expect(timerLine(readTimer(storage), T0 + 4 * MIN + 59_000)).toBe("0:01 left");
     expect(timerDone(readTimer(storage), T0 + 4 * MIN + 59_000)).toBe(false);
     const chime = vi.fn();
     tickTimer(storage, at(T0 + 5 * MIN), chime);
     expect(chime).toHaveBeenCalledTimes(1);
-    expect(timerLine(readTimer(storage), T0 + 5 * MIN)).toBe("5 minutes done.");
+    expect(timerClock(readTimer(storage), T0 + 5 * MIN)).toEqual({ clock: "+0:00", label: "5 min done" });
+    expect(timerLine(readTimer(storage), T0 + 5 * MIN)).toBe("5 min done, +0:00");
     tickTimer(storage, at(T0 + 6 * MIN), chime);
     expect(chime).toHaveBeenCalledTimes(1);
-    expect(timerLine(readTimer(storage), T0 + 7 * MIN + 10_000)).toBe("5 minutes done.");
+    expect(timerLine(readTimer(storage), T0 + 7 * MIN + 10_000)).toBe("5 min done, +2:10");
     resetTimer(storage, at(T0 + 7 * MIN + 10_000));
     expect(seconds(storage, "c1")).toBe(430);
     expect(timerLine(readTimer(storage), T0)).toBeNull();

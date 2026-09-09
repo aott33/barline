@@ -892,8 +892,11 @@ input { font: inherit; color: inherit; }
 .practice-row__step:active:not(:disabled) { background: var(--toggle-press); color: var(--text); }
 .practice-row__step:disabled { opacity: 0.4; }
 .practice-row__field { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; align-self: stretch; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); font-size: 16px; font-weight: 600; cursor: text; }
-.practice-row--clock { background: var(--toggle-off); padding: 0 12px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
-.practice-row__chart { font-weight: 500; }
+/* The clock: the big number counting down, the target as a small label beside it; on another chart, that chart's name first. */
+.practice-row--clock { background: var(--toggle-off); padding: 0 12px; gap: 10px; font-variant-numeric: tabular-nums; text-align: center; }
+.practice-row__clock { font-size: 22px; font-weight: 600; letter-spacing: 0.01em; }
+.practice-row__clock-label { font-size: 13px; color: var(--text-muted); }
+.practice-row__chart { font-size: 14px; font-weight: 500; }
 .practice-row__main { flex: 1 1 auto; min-height: 48px; }
 .practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
 .practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
@@ -904,8 +907,7 @@ input { font: inherit; color: inherit; }
   min-width: 2.5ch;
   padding: 0 2px;
   border: 0;
-  border-bottom: 1px solid var(--hairline);
-  border-radius: 4px 4px 0 0;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -913,7 +915,7 @@ input { font: inherit; color: inherit; }
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.numfield__input:focus { outline: none; background: var(--accent-tint); border-bottom-color: var(--accent); }
+.numfield__input:focus { outline: none; background: var(--accent-tint); }
 .numfield__prefix, .numfield__suffix { color: inherit; }
 .numfield__suffix { font-size: 12px; font-weight: 500; color: var(--text-muted); }
 .editor__bpm .numfield__input { font-weight: 500; }

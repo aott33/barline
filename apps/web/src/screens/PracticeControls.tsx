@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, subscribeSettings, unlogPracticeDay, type StorageLike } from "../settings";
-import { TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, clockLabel, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setTimerTarget, startTimer, timerDone, timerElapsed, timerLine, timerPaused, undoForgotten, type TimerState } from "../timer";
+import { TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setTimerTarget, startTimer, timerClock, timerLine, timerPaused, undoForgotten, type TimerState } from "../timer";
 import { NumberField } from "../NumberField";
 import { useHoldStep } from "../dock/holdStep";
 import { CheckIcon, RestartIcon } from "../icons";
@@ -21,7 +21,8 @@ import { CheckIcon, RestartIcon } from "../icons";
  *    pattern. Undo takes the mark off this device's row, so a day marked on
  *    another device shows as logged here with no Undo to offer.
  * 2. The target: minus, the minutes you type, plus. While the timer runs the
- *    row shows the clock instead, "4:12 of 10 min".
+ *    row is the clock instead, counting down to the target with the target
+ *    as a small label, the way a phone's own timer reads.
  * 3. Start, which is Pause while the timer counts, with a small reset beside
  *    it. Reset writes what was played and clears the timer, so it is also how
  *    a session ends. On another chart the row is Start here, which closes the
@@ -72,8 +73,8 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
   const shorter = useHoldStep((by) => setTarget(timer.target + by), -1);
   const longer = useHoldStep((by) => setTarget(timer.target + by), 1);
 
-  /** The middle row while the timer runs: the clock against the target, or the target reached. */
-  const clock = running ? (timerDone(timer, now) ? `${timer.target} minutes done.` : `${clockLabel(timerElapsed(running, now, timer.target))} of ${timer.target} min`) : null;
+  /** The middle row while the timer runs: the clock counting down to the target, then up past it. */
+  const clock = timerClock(timer, now);
 
   return (
     <section className="sheet-section sheet-section--wide sheet-section--practice" aria-labelledby="dock-practice-title">
@@ -91,7 +92,9 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
 
       {running && clock
         ? <div className="practice-row practice-row--clock" role="status" aria-live="off">
-            {here ? clock : <span><span className="practice-row__chart">{running.chartTitle}</span>{`, ${timerLine(timer, now)}`}</span>}
+            {!here && <span className="practice-row__chart">{running.chartTitle}</span>}
+            <span className="practice-row__clock">{clock.clock}</span>
+            <span className="practice-row__clock-label">{clock.label}</span>
           </div>
         : <div className="practice-row practice-row--target" role="group" aria-label="Timer minutes">
             <button type="button" className="practice-row__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>

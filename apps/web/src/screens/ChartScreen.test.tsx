@@ -490,21 +490,25 @@ describe("the practice timer on the chart screen", () => {
       // The target row becomes the clock, Start becomes Pause with a reset beside it, and the handle carries the line.
       act(() => { vi.advanceTimersByTime(1000); });
       expect(sheet().queryByRole("group", { name: "Timer minutes" })).toBeNull();
-      expect(document.querySelector(".practice-row--clock")!.textContent).toBe("0:01 of 5 min");
-      expect(strip()!.textContent).toBe("Timer: 0 of 5 min");
-      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 0 of 5 min"); // the landscape copy
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("4:59");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min");
+      expect(strip()!.textContent).toBe("Timer: 4:59 left");
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 4:59 left"); // the landscape copy
       // Two minutes on: the minutes are on today's row already, with no pass and no tempo.
       act(() => { vi.advanceTimersByTime(2 * 60_000); });
-      expect(strip()!.textContent).toBe("Timer: 2 of 5 min");
+      expect(strip()!.textContent).toBe("Timer: 2:59 left");
       expect(readPracticeDays(localStorage, chart.id)).toMatchObject([{ passes: 0, seconds: 120, bpmLow: null }]);
-      // Pause: the clock stops, the line says so, Start comes back.
+      // Pause: the clock stops, the label says so, Start comes back.
       fireEvent.click(sheet().getByRole("button", { name: "Pause" }));
       act(() => { vi.advanceTimersByTime(60_000); });
-      expect(strip()!.textContent).toBe("Timer: 2 of 5 min, paused");
+      expect(strip()!.textContent).toBe("Timer: 2:59 left, paused");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min, paused");
       fireEvent.click(sheet().getByRole("button", { name: "Start" }));
       // The target: the line says so and the timer keeps counting.
       act(() => { vi.advanceTimersByTime(3 * 60_000 + 30_000); });
-      expect(strip()!.textContent).toBe("Timer: 5 minutes done.");
+      expect(strip()!.textContent).toBe("Timer: 5 min done, +0:31"); // the first second, two minutes, a minute paused, then three and a half
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("+0:31");
+      expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min done");
       fireEvent.click(sheet().getByRole("button", { name: "Reset the timer" }));
       expect(readTimer(localStorage).running).toBeNull();
       expect(readPracticeDays(localStorage, chart.id)[0]!.seconds).toBe(331); // the first second, two minutes, then three and a half
@@ -523,13 +527,14 @@ describe("the practice timer on the chart screen", () => {
       localStorage.setItem(TIMER_KEY, JSON.stringify({ target: 10, running: { chartId: other.id, chartTitle: other.title, banked: 0, segmentStart: Date.now() - 90_000, written: 60, writes: [], chimed: false } }));
       render(<ChartScreen chart={chart} />);
       openSheet();
-      expect(strip()!.textContent).toBe(`Timer: ${other.title}, 1 of 10 min`);
-      expect(document.querySelector(".practice-row--clock")!.textContent).toBe(`${other.title}, 1 of 10 min`);
+      expect(strip()!.textContent).toBe(`Timer: ${other.title}, 8:30 left`);
+      expect(document.querySelector(".practice-row__chart")!.textContent).toBe(other.title);
+      expect(document.querySelector(".practice-row__clock")!.textContent).toBe("8:30");
       fireEvent.click(sheet().getByRole("button", { name: "Start here" }));
       expect(readPracticeDays(localStorage, other.id)[0]!.seconds).toBe(30); // the 60 already written, plus the 30 left over
       expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, written: 0 });
       act(() => { vi.advanceTimersByTime(1000); });
-      expect(strip()!.textContent).toBe("Timer: 0 of 10 min");
+      expect(strip()!.textContent).toBe("Timer: 9:59 left");
     } finally {
       vi.useRealTimers();
     }
