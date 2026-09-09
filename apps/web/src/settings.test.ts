@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
+import { DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -122,9 +122,9 @@ describe("global settings", () => {
     const s = fakeStorage();
     expect(loadGlobalSettings(s)).toEqual(DEFAULT_GLOBAL);
     expect(loadGlobalSettings(null)).toEqual(DEFAULT_GLOBAL);
-    expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100, drumLevel: 100 });
-    saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100 });
-    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100 });
+    expect(DEFAULT_GLOBAL).toEqual({ keepAwake: true, playSide: "right", lastChartId: null, guideLevel: 100, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
+    saveGlobalSettings(s, { keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
+    expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "left", lastChartId: "abc", guideLevel: 35, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
     expect(Object.keys(s.data)).toEqual([PREFS_KEY, LAST_CHART_KEY, DEVICE_KEY]);
   });
 
@@ -157,7 +157,7 @@ describe("v2 layout and migration", () => {
     const s = fakeStorage({ [LEGACY_STORAGE_KEY]: JSON.stringify(v1Settings), [LEGACY_PREFS_KEY]: JSON.stringify(v1Prefs) });
     expect(loadSettings(s, "a", defaults, bars, at(5000))).toEqual({ ...defaults, loop: { a: 1, b: 2 }, bpm: 100, countMode: "click", counts: true, labels: true, barNumbers: false });
     expect(loadSettings(s, "b", defaults, bars, at(6000))).toEqual({ ...defaults, countMode: "beats", labels: false });
-    expect(loadGlobalSettings(s, at(7000))).toEqual({ keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40, drumLevel: 100 });
+    expect(loadGlobalSettings(s, at(7000))).toEqual({ keepAwake: false, playSide: "left", lastChartId: "b", guideLevel: 40, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
     // The v2 records: account fields plus updatedAt, device fields apart, v1 untouched.
     const store = JSON.parse(s.data[STORAGE_KEY]!);
     expect(store.a).toEqual({ loop: { a: 1, b: 2 }, bpm: 100, click: true, counts: true, barNumbers: false, updatedAt: 5000 });
@@ -173,16 +173,31 @@ describe("v2 layout and migration", () => {
     expect(loadGlobalSettings(s, at(8000)).guideLevel).toBe(40);
   });
 
+  it("keeps the timing nudges on the device in tens of milliseconds, absent at zero, held to 150 either way", () => {
+    const s = fakeStorage();
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, voiceNudgeMs: 20, screenNudgeMs: -40 });
+    expect(loadGlobalSettings(s)).toMatchObject({ voiceNudgeMs: 20, screenNudgeMs: -40 });
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toMatchObject({ voiceNudgeMs: 20, screenNudgeMs: -40 });
+    expect(JSON.parse(s.data[PREFS_KEY]!)).not.toHaveProperty("voiceNudgeMs");
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, voiceNudgeMs: 0, screenNudgeMs: 0 });
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("voiceNudgeMs");
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("screenNudgeMs");
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, voiceNudgeMs: 999, screenNudgeMs: -13 });
+    expect(loadGlobalSettings(s)).toMatchObject({ voiceNudgeMs: 150, screenNudgeMs: -10 });
+    expect(clampNudge(Number.NaN)).toBe(0);
+    expect(clampNudge(-160)).toBe(-150);
+  });
+
   it("keeps the drum level on the device, absent at full so an untouched record stays as it was", () => {
     const s = fakeStorage();
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 40 });
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 40, voiceNudgeMs: 0, screenNudgeMs: 0 });
     expect(loadGlobalSettings(s).drumLevel).toBe(40);
     expect(JSON.parse(s.data[DEVICE_KEY]!).drumLevel).toBe(40);
     // The account record knows nothing of it.
     expect(JSON.parse(s.data[PREFS_KEY]!)).not.toHaveProperty("drumLevel");
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 100 });
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
     expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("drumLevel");
-    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 250 });
+    saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: 250, voiceNudgeMs: 0, screenNudgeMs: 0 });
     expect(loadGlobalSettings(s).drumLevel).toBe(100);
     expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("drumLevel");
     saveGlobalSettings(s, { ...DEFAULT_GLOBAL, drumLevel: -3.7 });
@@ -243,7 +258,7 @@ describe("v2 layout and migration", () => {
       expect(JSON.parse(s.data[PREFS_KEY]!).updatedAt).toBe(30);
       expect(JSON.parse(s.data[LAST_CHART_KEY]!).updatedAt).toBe(25);
       expect(changes.at(-1)).toEqual({ kind: "global", source: "local" });
-      expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "b", guideLevel: 50, drumLevel: 100 });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: true, playSide: "right", lastChartId: "b", guideLevel: 50, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
       // A null last chart never erases the record: there is no way to un-open a chart.
       saveGlobalSettings(s, { ...DEFAULT_GLOBAL, guideLevel: 50 }, at(40));
       expect(loadGlobalSettings(s).lastChartId).toBe("b");
@@ -423,7 +438,7 @@ describe("sync bridge", () => {
       expect(applyRemotePreferences(s, { guideLevel: 70, updatedAt: 6_000 })).toBe(true);
       expect(applyRemotePreferences(s, { guideLevel: "loud" as never, updatedAt: 7_000 })).toBe(false);
       expect(changes).toEqual([{ kind: "global", source: "remote" }]);
-      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: null, guideLevel: 70, drumLevel: 100 });
+      expect(loadGlobalSettings(s)).toEqual({ keepAwake: false, playSide: "right", lastChartId: null, guideLevel: 70, drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 });
       expect(JSON.parse(s.data[PREFS_KEY]!)).toEqual({ guideLevel: 70, updatedAt: 6_000 });
       // A device that never saved preferences takes the account's.
       const fresh = fakeStorage();

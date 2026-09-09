@@ -127,6 +127,16 @@ export interface GlobalSettings {
   guideLevel: number;
   /** Level of the drums, 0 to 100 percent. Device only: what this phone plays, like the drum labels. */
   drumLevel: number;
+  /**
+   * Tuning the timing by ear (M3-106), device only, in milliseconds, tens
+   * from -150 to 150. `voiceNudgeMs` moves the counting words against the
+   * click, for a word whose measured onset does not sit where this drummer
+   * hears it. `screenNudgeMs` moves the bar and the count word on screen
+   * against the sound, for headphones or a speaker whose delay the phone does
+   * not report. Positive is later. Zero is the phone's own reckoning.
+   */
+  voiceNudgeMs: number;
+  screenNudgeMs: number;
 }
 
 /** The account-synced part of one chart's settings. One row of `chart_settings` when signed in. */
@@ -238,6 +248,9 @@ export interface DeviceRecord {
   finder?: FinderRecord;
   /** Drum level, 0 to 100. Absent means full, so a device that never touched the slider stores the record it always did. */
   drumLevel?: number;
+  /** The timing nudges in milliseconds, absent at zero for the same reason. */
+  voiceNudgeMs?: number;
+  screenNudgeMs?: number;
 }
 
 /**
@@ -261,7 +274,12 @@ export interface FinderRecord {
 
 export const GUIDE_LEVEL_DEFAULT = 100;
 export const DRUM_LEVEL_DEFAULT = 100;
-export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT };
+export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT, voiceNudgeMs: 0, screenNudgeMs: 0 };
+
+/** The timing nudges move in tens of milliseconds, to 150 either way: past that it is not tuning, it is something else wrong. */
+export const NUDGE_STEP_MS = 10;
+export const NUDGE_MAX_MS = 150;
+export const clampNudge = (ms: number): number => (Number.isFinite(ms) ? Math.min(NUDGE_MAX_MS, Math.max(-NUDGE_MAX_MS, Math.round(ms / NUDGE_STEP_MS) * NUDGE_STEP_MS)) : 0);
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
@@ -393,6 +411,8 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
   if (entry.homeScreenHintDismissed === true) device.homeScreenHintDismissed = true;
   if (isNum(entry.drumLevel) && clampLevel(entry.drumLevel) !== DRUM_LEVEL_DEFAULT) device.drumLevel = clampLevel(entry.drumLevel);
+  if (isNum(entry.voiceNudgeMs) && clampNudge(entry.voiceNudgeMs) !== 0) device.voiceNudgeMs = clampNudge(entry.voiceNudgeMs);
+  if (isNum(entry.screenNudgeMs) && clampNudge(entry.screenNudgeMs) !== 0) device.screenNudgeMs = clampNudge(entry.screenNudgeMs);
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
   return device;
@@ -706,6 +726,8 @@ export function loadGlobalSettings(storage: StorageLike | null | undefined, now:
     lastChartId: readLastChart(storage)?.chartId ?? DEFAULT_GLOBAL.lastChartId,
     guideLevel: prefs ? prefs.guideLevel : DEFAULT_GLOBAL.guideLevel,
     drumLevel: device.drumLevel ?? DRUM_LEVEL_DEFAULT,
+    voiceNudgeMs: device.voiceNudgeMs ?? 0,
+    screenNudgeMs: device.screenNudgeMs ?? 0,
   };
 }
 
@@ -730,10 +752,15 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
     if (prefs.lastChartId !== null && lastChanged) writeJson(storage, LAST_CHART_KEY, { chartId: prefs.lastChartId, updatedAt: now() } satisfies LastChartRecord);
     const device = readDevice(storage);
     const drumLevel = clampLevel(prefs.drumLevel);
-    const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide || (device.drumLevel ?? DRUM_LEVEL_DEFAULT) !== drumLevel;
-    const { drumLevel: _stored, ...rest } = device;
+    const voiceNudgeMs = clampNudge(prefs.voiceNudgeMs);
+    const screenNudgeMs = clampNudge(prefs.screenNudgeMs);
+    const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide || (device.drumLevel ?? DRUM_LEVEL_DEFAULT) !== drumLevel
+      || (device.voiceNudgeMs ?? 0) !== voiceNudgeMs || (device.screenNudgeMs ?? 0) !== screenNudgeMs;
+    const { drumLevel: _stored, voiceNudgeMs: _voice, screenNudgeMs: _screen, ...rest } = device;
     const next: DeviceRecord = { ...rest, keepAwake: prefs.keepAwake, playSide: prefs.playSide };
     if (drumLevel !== DRUM_LEVEL_DEFAULT) next.drumLevel = drumLevel;
+    if (voiceNudgeMs !== 0) next.voiceNudgeMs = voiceNudgeMs;
+    if (screenNudgeMs !== 0) next.screenNudgeMs = screenNudgeMs;
     writeJson(storage, DEVICE_KEY, next satisfies DeviceRecord);
     if (!same || deviceChanged) notifySettings({ kind: "global", source: "local" });
     if (lastChanged) notifySettings({ kind: "lastChart", source: "local" });

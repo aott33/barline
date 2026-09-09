@@ -14,7 +14,7 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampLevel, clampNudge, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -153,6 +153,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     countIn: settings.countIn,
     guideLevel: prefs.guideLevel / 100,
     drumLevel: prefs.drumLevel / 100,
+    voiceNudge: prefs.voiceNudgeMs / 1000,
+    screenNudge: prefs.screenNudgeMs / 1000,
     onFrame: (f) => frameSink.current?.(f),
     onCount: (label) => { if (countEl.current) countEl.current.textContent = label ?? ""; },
   });
@@ -389,6 +391,10 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         onGuideLevel={(level) => setPrefs((q) => ({ ...q, guideLevel: clampLevel(level) }))}
         drumLevel={prefs.drumLevel}
         onDrumLevel={(level) => setPrefs((q) => ({ ...q, drumLevel: clampLevel(level) }))}
+        voiceNudgeMs={prefs.voiceNudgeMs}
+        onVoiceNudge={(ms) => setPrefs((q) => ({ ...q, voiceNudgeMs: clampNudge(ms) }))}
+        screenNudgeMs={prefs.screenNudgeMs}
+        onScreenNudge={(ms) => setPrefs((q) => ({ ...q, screenNudgeMs: clampNudge(ms) }))}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

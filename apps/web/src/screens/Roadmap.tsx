@@ -67,6 +67,7 @@ export const BUCKETS: Bucket[] = [
       "A practice timer that counts down to a target in minutes.",
       "Your first month: an order to work through when you are starting out.",
       "Update in one tap from the menu when a new version is ready.",
+      "Tune the timing of the counting voice and the screen to what you hear.",
       "Read proper drum notation on a phone, with the counts and the drum names showing on a beginner chart.",
       "Loop the bar you cannot play, slow it down, and hear the counts out loud.",
       "Answer three questions and get something to practice.",
@@ -120,7 +121,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-09";
-export const COPY_FINGERPRINT = "89e361f4";
+export const COPY_FINGERPRINT = "0f537342";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

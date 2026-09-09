@@ -95,6 +95,7 @@ transport wrapping round, not the drummer playing.
 **Reading it at the kit**
 - M3-18 Beginner charts open the way the reference render looks (shipped 8 September)
 - M3-44 The app opens with no network (shipped 7 September)
+- M3-106 Tune the timing of the counting voice and the screen by ear (filed and shipped 9 September as 1.1.1, in the 1.1 list on the owner's call)
 
 **Under the hood**
 - M3-39 Security review, scoped to everything since the last one (GATE, done 8 September: one blocking finding, fixed with it; M3-67 and M3-68 before a class is invited)

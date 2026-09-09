@@ -6,6 +6,7 @@ import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { useHoldStep } from "./holdStep";
 import { NumberField } from "../NumberField";
+import { NUDGE_MAX_MS, NUDGE_STEP_MS } from "../settings";
 import { PlayIcon, StopIcon } from "../icons";
 
 export interface PracticeDockProps {
@@ -46,6 +47,11 @@ export interface PracticeDockProps {
   /** Drum level, 0 to 100 percent; 0 is the click or the voice alone. */
   drumLevel: number;
   onDrumLevel(level: number): void;
+  /** The timing nudges in milliseconds (M3-106): the counting words against the click, and the screen against the sound. */
+  voiceNudgeMs: number;
+  onVoiceNudge(ms: number): void;
+  screenNudgeMs: number;
+  onScreenNudge(ms: number): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -288,6 +294,11 @@ export function PracticeDock(p: PracticeDockProps) {
               onChange={(e) => p.onGuideLevel(Number(e.currentTarget.value))}
               aria-valuetext={`${p.guideLevel} percent`}
               tabIndex={p.expanded ? 0 : -1} />
+            {/* Tune the timing by ear (M3-106): two pills in the timer's shape, minus, the value, plus, with no number pad. */}
+            <div className="sheet-field"><span className="sheet-field__label">Timing</span></div>
+            <NudgeRow label="Voice" value={p.voiceNudgeMs} onChange={p.onVoiceNudge} focusable={p.expanded} />
+            <NudgeRow label="Screen" value={p.screenNudgeMs} onChange={p.onScreenNudge} focusable={p.expanded} />
+            <p className="sheet-note">Voice moves the counting words against the click. Screen moves the bar on screen against what you hear, for headphones or a speaker that run late. Change them while a chart plays.</p>
             <p className="sheet-note">Drums down to nothing leaves the click or the counting voice on its own; click and voice down leaves the drums. Both move while playing. The drum sounds and click are made in the browser for now; the counting voice is a set of short clips.</p>
           </section>
         </div>
@@ -346,3 +357,27 @@ function SheetToggle({ label, on, onChange, enabled }: { label: string; on: bool
 }
 
 const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+
+/** "+20 ms", "0 ms", "−20 ms". */
+export const nudgeLabel = (ms: number): string => (ms > 0 ? `+${ms} ms` : ms < 0 ? `\u2212${-ms} ms` : "0 ms");
+
+/**
+ * One timing nudge: minus, the name and the value, plus, in the shape of the
+ * timer's target with no number pad, since a tenth of a second is set by ear
+ * and not typed. A tap moves it by 10 ms, a hold by 50 at a time.
+ */
+function NudgeRow({ label, value, onChange, focusable }: { label: string; value: number; onChange(ms: number): void; focusable: boolean }) {
+  const earlier = useHoldStep((by) => onChange(value + by * NUDGE_STEP_MS), -1);
+  const later = useHoldStep((by) => onChange(value + by * NUDGE_STEP_MS), 1);
+  const tab = focusable ? 0 : -1;
+  return (
+    <div className="practice-row practice-row--target nudge-row" role="group" aria-label={`${label} timing`}>
+      <button type="button" className="practice-row__step" aria-label={`${label} earlier by 10 milliseconds, hold for 50 at a time`} disabled={value <= -NUDGE_MAX_MS} tabIndex={tab} {...earlier}>−</button>
+      <div className="practice-row__field nudge-row__field" aria-live="off">
+        <span className="nudge-row__label">{label}</span>
+        <span className="nudge-row__value">{nudgeLabel(value)}</span>
+      </div>
+      <button type="button" className="practice-row__step" aria-label={`${label} later by 10 milliseconds, hold for 50 at a time`} disabled={value >= NUDGE_MAX_MS} tabIndex={tab} {...later}>+</button>
+    </div>
+  );
+}
