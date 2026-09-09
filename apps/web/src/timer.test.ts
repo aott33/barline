@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEVICE_KEY, localDay, readPracticeDays, type StorageLike } from "./settings";
-import { TIMER_DEFAULT_MINUTES, TIMER_KEY, readTimer, setTimerTarget, startTimer, stopTimer, subscribeTimer, tickTimer, timerDone, timerLine } from "./timer";
+import { TIMER_DEFAULT_MINUTES, TIMER_KEY, TIMER_MAX_SECONDS, dismissForgotten, readTimer, setTimerTarget, splitByDay, startTimer, stopTimer, subscribeTimer, tickTimer, timerDone, timerLine } from "./timer";
 
 function fakeStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
@@ -85,10 +85,31 @@ describe("the practice timer", () => {
     expect(timerLine(readTimer(storage), T0)).toBeNull();
   });
 
-  it("puts the minutes on the day they were written, by the device's calendar", () => {
+  it("puts each minute on the day it was played, splitting at midnight when the phone slept across it", () => {
+    const storage = s();
+    // 23:50 local on one day to 00:10 on the next: ten minutes each side.
+    const night = new Date(2026, 8, 9, 23, 50).getTime();
+    startTimer(storage, "c1", "Money beat", at(night));
+    tickTimer(storage, at(night + 20 * MIN), () => undefined);
+    const days = readPracticeDays(storage, "c1");
+    expect(days.map((d) => [d.day, d.seconds])).toEqual([["2026-09-10", 600], ["2026-09-09", 600]]);
+    expect(splitByDay(night, night + 20 * MIN).map((p) => [localDay(p.at), p.seconds])).toEqual([["2026-09-09", 600], ["2026-09-10", 600]]);
+    expect(splitByDay(T0, T0 + 90_000)).toEqual([{ at: T0 + 90_000, seconds: 90 }]);
+    expect(splitByDay(T0, T0)).toEqual([]);
+  });
+
+  it("stops itself after four hours, writes the four hours and says so until OK or the next start", () => {
     const storage = s();
     startTimer(storage, "c1", "Money beat", at(T0));
-    tickTimer(storage, at(T0 + 2 * MIN), () => undefined);
-    expect(readPracticeDays(storage, "c1")[0]!.day).toBe(localDay(T0 + 2 * MIN));
+    tickTimer(storage, at(T0 + 10 * MIN), () => undefined);
+    // Two days later: a forgotten phone, not a session.
+    tickTimer(storage, at(T0 + 48 * 60 * MIN), () => undefined);
+    expect(readTimer(storage)).toEqual({ target: 10, running: null, forgotten: true });
+    expect(readPracticeDays(storage, "c1").reduce((n, d) => n + d.seconds, 0)).toBe(TIMER_MAX_SECONDS);
+    expect(timerLine(readTimer(storage), T0)).toBeNull();
+    dismissForgotten(storage);
+    expect(readTimer(storage).forgotten).toBeUndefined();
+    startTimer(storage, "c2", "Half-time feel", at(T0 + 49 * 60 * MIN));
+    expect(readTimer(storage).forgotten).toBeUndefined();
   });
 });

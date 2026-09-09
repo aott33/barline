@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CHECK_EVERY_MS, RELOAD_FALLBACK_MS, createUpdateWatcher, updateLabel, type RegistrationLike, type UpdateDeps, type WorkerLike } from "./update";
+import { CHECK_EVERY_MS, RELOAD_FALLBACK_MS, createUpdateWatcher, fetchDeployedVersion, updateLabel, type RegistrationLike, type UpdateDeps, type WorkerLike } from "./update";
 
 /** A worker that can change state and remembers what it was told. */
 function fakeWorker(state = "installing"): WorkerLike & { messages: unknown[]; setState(s: string): void } {
@@ -89,6 +89,20 @@ describe("update from the menu", () => {
     expect(seen).toEqual([{ waiting: true, version: null }, { waiting: true, version: "1.0.9" }]);
   });
 
+  it("withdraws the offer when the waiting worker is discarded before it is taken", async () => {
+    const reg = fakeRegistration();
+    const { watcher } = harness(reg);
+    await settle();
+    const fresh = fakeWorker();
+    reg.arrive(fresh);
+    fresh.setState("installed");
+    await settle();
+    expect(watcher.offer().waiting).toBe(true);
+    reg.installing = null;
+    fresh.setState("redundant");
+    expect(watcher.offer()).toEqual({ waiting: false, version: null, applying: false });
+  });
+
   it("still offers the update when the version cannot be read", async () => {
     const { watcher } = harness(fakeRegistration(fakeWorker("installed")), null);
     await settle();
@@ -151,5 +165,23 @@ describe("update from the menu", () => {
   it("words the row with the version when it is known and is not the one running", () => {
     expect(updateLabel({ waiting: true, version: "1.0.9", applying: false }, "1.0.8")).toBe("Update to 1.0.9");
     expect(updateLabel({ waiting: true, version: "1.0.8", applying: false }, "1.0.8")).toBe("Update Barline");
+  });
+});
+
+describe("the deployed version", () => {
+  it("reads version.json past every cache, and answers null for anything but a version string", async () => {
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    const answer = (status: number, body: unknown) => vi.fn((url: string, init?: RequestInit) => { calls.push([url, init]); return Promise.resolve(new Response(JSON.stringify(body), { status })); });
+    vi.stubGlobal("fetch", answer(200, { version: "1.0.9" }));
+    expect(await fetchDeployedVersion()).toBe("1.0.9");
+    expect(calls[0]![0].endsWith("version.json")).toBe(true);
+    expect(calls[0]![1]).toEqual({ cache: "no-store" });
+    vi.stubGlobal("fetch", answer(404, {}));
+    expect(await fetchDeployedVersion()).toBeNull();
+    vi.stubGlobal("fetch", answer(200, { version: 9 }));
+    expect(await fetchDeployedVersion()).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+    expect(await fetchDeployedVersion()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

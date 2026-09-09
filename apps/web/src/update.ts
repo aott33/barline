@@ -104,11 +104,20 @@ export function createUpdateWatcher(deps: UpdateDeps): UpdateWatcher {
     deps.fetchVersion().then((version) => { if (version) set({ version }); }, () => undefined);
   };
 
-  /** A worker that is installing becomes waiting when its state reaches "installed". */
+  /**
+   * A worker that is installing becomes waiting when its state reaches
+   * "installed". One that becomes "redundant" (a newer build replaced it, or
+   * it was discarded) is no longer an update, so the row follows whatever the
+   * registration says is waiting now.
+   */
   const watchInstalling = (worker: WorkerLike | null) => {
     if (!worker) return;
-    if (worker.state === WAITING_STATE) { foundWaiting(); return; }
-    worker.addEventListener("statechange", () => { if (worker.state === WAITING_STATE) foundWaiting(); });
+    const look = () => {
+      if (worker.state === WAITING_STATE) foundWaiting();
+      else if (worker.state === "redundant" && !offer.applying && !registration?.waiting) set({ waiting: false, version: null });
+    };
+    look();
+    worker.addEventListener("statechange", look);
   };
 
   const check = () => { if (registration) registration.update().catch(() => undefined); };
@@ -135,10 +144,18 @@ export function createUpdateWatcher(deps: UpdateDeps): UpdateWatcher {
       const worker = registration?.waiting;
       if (!worker || !deps.workers || offer.applying) return;
       set({ applying: true });
+      const workers = deps.workers;
       let reloaded = false;
-      const reload = () => { if (!reloaded) { reloaded = true; deps.reload(); } };
-      deps.workers.addEventListener("controllerchange", reload);
+      const reload = () => {
+        if (reloaded) return;
+        reloaded = true;
+        workers.removeEventListener("controllerchange", reload);
+        deps.reload();
+      };
+      workers.addEventListener("controllerchange", reload);
       worker.postMessage({ type: "SKIP_WAITING" });
+      // A worker told to skip waiting activates at once and the controller changes. If that never comes the page
+      // reloads anyway, which at worst comes back on the old build with the row still showing.
       setTimeout(reload, RELOAD_FALLBACK_MS);
     },
   };

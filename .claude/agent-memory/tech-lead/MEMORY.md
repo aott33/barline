@@ -69,3 +69,12 @@
 - The in-memory RateWindow is per Vercel instance and never evicts keys; under load the effective limit is instances x 5. Cross-instance state without a DB: count recent issues with the label via the GitHub search API, or a Vercel WAF rate rule on the path.
 - The honeypot only stops form scrapers; the JSON route is visible in the bundle, so a direct POST skips it. Say so in the module header rather than counting it as a defence.
 - `noteError` keeps the engraver's thrown message (`unknown drum ${id}`, `bad duration ${s}`), which are chart field values, not private prose. Acceptable; watch new throws that interpolate titles or notes.
+
+## Practice that counts review (1.1 first five, 2026-09-09)
+- Practice pushes are one batch per flush and a 4xx (httpErrorKind: 400 -> forbidden -> drop) drops the whole batch and marks every key refused. Any client path that can write a row the DB checks refuse (seconds > 86400, passes > 10000) is therefore a "lose every queued practice row" bug, not a one-row bug. The client validator's `isCount` has no upper bound; the DB caps live only in 0003.
+- vite-plugin-pwa `registerType: "autoUpdate"` with `injectRegister: "script"` still ships client/build/register.js, which reloads on workbox-window `activated` (isUpdate or isExternal). Anything the app adds on controllerchange is a second reload. skipWaiting/clientsClaim are forced only when injectRegister is "auto" or unset (dist/index.js:874).
+- The generated sw.js does have the SKIP_WAITING message handler (dist/sw.js), so posting it from the page works; a plain reload does not activate a waiting worker, so a fallback reload lands back on the old build.
+- Timer pattern: elapsed counted from a stored startedAt with no ceiling means a forgotten timer writes hours or days on the next open. Every "count from a timestamp" feature needs an abandonment cap and a per-row clamp.
+- `PracticeDayRecord.lastAt` now means "last touched by anything" (tap, timer, pass) but `sumPracticeDays` still uses it to choose the last tempo across devices. Overloaded stamps: ask for a second field before the meaning drifts further.
+- Hooks that take `now` from `useTimer` only advance while a timer runs; a chart screen held open with the wake lock across midnight keeps yesterday's `today`. Read the clock inside the hook.
+- An AudioContext created inside a setInterval callback starts suspended on iOS; a chime at a timer target must be unlocked from the Start tap.

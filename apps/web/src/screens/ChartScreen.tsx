@@ -161,7 +161,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
   const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
   // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
-  const todayLog = useTodayLog(chart.id, storage, timer.now);
+  const todayLog = useTodayLog(chart.id, storage);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.

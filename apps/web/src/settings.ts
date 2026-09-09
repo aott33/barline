@@ -167,8 +167,10 @@ export interface LastChartRecord {
  * carries a tempo, the timer is a clock and adds seconds, and I practiced
  * this today is a claim and sets `logged`. So the tempos are null on a row no
  * pass has touched, and only a pass ever moves them. `bpmLast` is the tempo
- * of the last completed pass and `lastAt` when the row was last touched by
- * anything. Two copies of the same device's row merge by larger totals, wider
+ * of the last completed pass and `lastAt` when it completed; on a row with no
+ * pass, `lastAt` is when the tap or the timer last touched it, so the library
+ * can still say the chart was practiced today. Two copies of the same
+ * device's row merge by larger totals, wider
  * range and later last tempo (`mergePracticeDays`), which makes re-pushing a
  * row harmless.
  */
@@ -1028,6 +1030,9 @@ export function localDay(ms: number): string {
 const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const isDay = (v: unknown): v is string => typeof v === "string" && DAY_RE.test(v);
 const isCount = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= 0;
+/** The most one row may hold, the bounds migration 0003 puts on the table: a day has 86400 seconds, and nobody plays ten thousand passes. The client never writes past them, so the account never refuses a row for its size. */
+export const MAX_DAY_SECONDS = 86400;
+export const MAX_DAY_PASSES = 10000;
 
 /**
  * A practice day record checked strictly, as it arrives from the account or
@@ -1045,7 +1050,8 @@ export function validateRemotePracticeDay(value: unknown): PracticeDayRecord | n
   if (!isCount(passes) || !isCount(seconds)) return null;
   if (logged !== undefined && typeof logged !== "boolean") return null;
   if (!isTimestamp(lastAt) || !isTimestamp(updatedAt)) return null;
-  const base = { chartId, day, deviceId, passes, seconds, logged: logged === true, lastAt, updatedAt };
+  // Held to the table's bounds the way the tempos are held to the dial's, rather than dropped.
+  const base = { chartId, day, deviceId, passes: Math.min(passes, MAX_DAY_PASSES), seconds: Math.min(seconds, MAX_DAY_SECONDS), logged: logged === true, lastAt, updatedAt };
   if (bpmLow == null && bpmHigh == null && bpmLast == null) return passes === 0 ? { ...base, bpmLow: null, bpmHigh: null, bpmLast: null } : null;
   if (!isNum(bpmLow) || !isNum(bpmHigh) || !isNum(bpmLast)) return null;
   const low = clampBpm(bpmLow), high = clampBpm(bpmHigh);
@@ -1210,7 +1216,7 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
     const store = readPracticeStore(storage);
     const prev = localPracticeDay(chartId, day, device, store[chartId]?.[day]?.[device]);
     const next: PracticeDayRecord = prev
-      ? { ...prev, passes: prev.passes + 1, seconds: prev.seconds + seconds, bpmLow: minBpm(prev.bpmLow, bpm), bpmHigh: maxBpm(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
+      ? { ...prev, passes: Math.min(prev.passes + 1, MAX_DAY_PASSES), seconds: Math.min(prev.seconds + seconds, MAX_DAY_SECONDS), bpmLow: minBpm(prev.bpmLow, bpm), bpmHigh: maxBpm(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
       : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, logged: false, lastAt: pass.at, updatedAt: now() };
     writePracticeDay(storage, store, next);
     notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
@@ -1250,13 +1256,18 @@ function touchPracticeDay(storage: StorageLike | null | undefined, chartId: stri
  * the day `at` falls on as logged by hand. A claim, not a measurement: no
  * pass, no seconds and no tempo are written, so the line for the day reads
  * "logged by hand" until something plays or the timer runs. Logging a day
- * that is already logged changes nothing. `lastAt` moves to the tap, so the
- * library's Practicing list surfaces the chart.
+ * that is already logged changes nothing. On a day with no pass yet, `lastAt`
+ * moves to the tap, so the library's Practicing list surfaces the chart; a
+ * pass's time is never moved by a tap, because `lastAt` is also how the last
+ * tempo is picked across devices.
  */
 export function logPracticeDay(storage: StorageLike | null | undefined, chartId: string, at: number, now: Clock = Date.now): boolean {
   if (!isTimestamp(at)) return false;
-  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => (prev.logged ? null : { ...prev, logged: true, lastAt: Math.max(prev.lastAt, at) }));
+  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => (prev.logged ? null : { ...prev, logged: true, lastAt: touchedAt(prev, at) }));
 }
+
+/** When a row without a pass was last touched moves with the tap or the timer; a row with a pass keeps its last pass's time. */
+const touchedAt = (prev: PracticeDayRecord, at: number): number => (prev.passes > 0 ? prev.lastAt : Math.max(prev.lastAt, at));
 
 /** Takes the mark off this device's row for the chart and day. The passes and seconds on the row stay; a row left saying nothing is skipped by the screens. */
 export function unlogPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string, now: Clock = Date.now): boolean {
@@ -1273,7 +1284,11 @@ export function addPracticeSeconds(storage: StorageLike | null | undefined, char
   if (!isNum(seconds) || !isTimestamp(at)) return false;
   const whole = Math.max(0, Math.round(seconds));
   if (whole === 0) return false;
-  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => ({ ...prev, seconds: prev.seconds + whole, lastAt: Math.max(prev.lastAt, at) }));
+  // A row never grows past the day's 86400 seconds, which is also the table's bound.
+  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => {
+    const next = Math.min(prev.seconds + whole, MAX_DAY_SECONDS);
+    return next === prev.seconds ? null : { ...prev, seconds: next, lastAt: touchedAt(prev, at) };
+  });
 }
 
 /**

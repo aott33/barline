@@ -225,6 +225,11 @@ describe("practice rows merge per device instead of replacing", () => {
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLow: 76 }))).toBe(false); // a lower tempo
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { bpmLast: 88, lastAt: 9_000 }))).toBe(false); // a later last pass
     expect(coversPracticeDay(theirs, day("c1", sept1, 1, { deviceId: "d2" }))).toBe(false); // another device's row, however small
+    // The hand mark: an undo made later than the account's yes is news and is pushed; a yes the account already holds is not.
+    const marked = { ...theirs, logged: true, updatedAt: 1_000 };
+    expect(coversPracticeDay(marked, { ...theirs, logged: false, updatedAt: 2_000 })).toBe(false);
+    expect(coversPracticeDay(marked, { ...theirs, logged: true, updatedAt: 500 })).toBe(true);
+    expect(coversPracticeDay(theirs, { ...theirs, logged: true, updatedAt: 2_000 })).toBe(false); // a new mark is pushed
   });
 
   it("keeps two devices' rows for the same day apart: each is applied or pushed on its own, never merged into one", () => {

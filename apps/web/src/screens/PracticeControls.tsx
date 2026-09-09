@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, subscribeSettings, unlogPracticeDay, type StorageLike } from "../settings";
-import { TIMER_TARGETS, setTimerTarget, startTimer, stopTimer, timerLine, type TimerState } from "../timer";
+import { FORGOTTEN_LINE, TIMER_TARGETS, dismissForgotten, setTimerTarget, startTimer, stopTimer, timerLine, type TimerState } from "../timer";
 
 /**
  * The two ways to count practice with Play never pressed (docs/releases.md,
@@ -21,10 +21,19 @@ import { TIMER_TARGETS, setTimerTarget, startTimer, stopTimer, timerLine, type T
  * chart's name, and Start here moves it, writing the first chart's minutes.
  */
 
-/** Today's mark for the chart: logged on any device, and whether this device's own row is the one that says so. */
-export function useTodayLog(chartId: string, storage: StorageLike | null, now: number): { today: string; logged: boolean; undoable: boolean } {
-  const today = localDay(now);
-  const read = () => {
+/** How often the day is re-read: a chart left open on the stand crosses midnight, and the button then reads fresh for the new day. */
+const DAY_CHECK_MS = 60_000;
+
+interface TodayLog { today: string; logged: boolean; undoable: boolean }
+
+/**
+ * Today's mark for the chart: logged on any device, and whether this device's
+ * own row is the one that says so. The day is read from the clock each time,
+ * never kept from mount, so a screen open across midnight offers the new day.
+ */
+export function useTodayLog(chartId: string, storage: StorageLike | null, now: () => number = Date.now): TodayLog {
+  const read = (): TodayLog => {
+    const today = localDay(now());
     const day = readPracticeDays(storage, chartId).find((r) => r.day === today);
     const mine = storage ? readPracticeDay(storage, chartId, today, deviceId(storage)) : null;
     return { today, logged: day?.logged === true, undoable: mine?.logged === true };
@@ -32,8 +41,11 @@ export function useTodayLog(chartId: string, storage: StorageLike | null, now: n
   const [state, setState] = useState(read);
   useEffect(() => {
     setState(read());
-    return subscribeSettings((change) => { if (change.kind === "practice" && change.chartId === chartId) setState(read()); });
-  }, [chartId, storage, today]);
+    const off = subscribeSettings((change) => { if (change.kind === "practice" && change.chartId === chartId) setState(read()); });
+    const same = (a: TodayLog, b: TodayLog) => a.today === b.today && a.logged === b.logged && a.undoable === b.undoable;
+    const id = setInterval(() => setState((prev) => { const next = read(); return same(prev, next) ? prev : next; }), DAY_CHECK_MS);
+    return () => { off(); clearInterval(id); };
+  }, [chartId, storage]);
   return state;
 }
 
@@ -42,7 +54,7 @@ export const LOGGED_LABEL = "Logged for today";
 
 export function PracticeControls({ chart, storage, timer, now, focusable }: { chart: Chart; storage: StorageLike | null; timer: TimerState; now: number; focusable: boolean }) {
   const tab = focusable ? 0 : -1;
-  const log = useTodayLog(chart.id, storage, now);
+  const log = useTodayLog(chart.id, storage);
   const running = timer.running;
   const here = running?.chartId === chart.id;
   const line = timerLine(timer, now);
@@ -72,6 +84,9 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
         {running && <button type="button" className="btn" onClick={() => stopTimer(storage)} tabIndex={tab}>Stop</button>}
         {!here && <button type="button" className="btn btn--primary" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>{running ? "Start here" : "Start timer"}</button>}
       </div>
+      {timer.forgotten && !running && (
+        <p className="sheet-note sheet-note--forgotten" role="status">{FORGOTTEN_LINE} <button type="button" className="btn btn--quiet" onClick={() => dismissForgotten(storage)} tabIndex={tab}>OK</button></p>
+      )}
       <p className="sheet-note">The tap counts the day with Play never pressed. The timer counts minutes on this chart, keeps going past the target, and a pass played while it runs adds its tempo but not its time.</p>
     </section>
   );

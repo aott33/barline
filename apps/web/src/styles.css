@@ -873,6 +873,7 @@ input { font: inherit; color: inherit; }
 /* The practice section of the sheet: the mark and the timer's line read as facts, not buttons. */
 .sheet-mark, .sheet-timer { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; padding: 0 4px; }
 .toggle--target { min-width: 56px; font-variant-numeric: tabular-nums; }
+.sheet-note--forgotten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
 
 /* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
 .title-block__month { margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }

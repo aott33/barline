@@ -722,10 +722,10 @@ describe("practice days", () => {
       // A pass later that day keeps the mark and brings the tempo with it; the mark is then absorbed by the line.
       recordPass(s, "c1", { seconds: 6, bpm: 88, at: T0 + 9_000 }, at(T0 + 9_001));
       expect(readPracticeDay(s, "c1", day, ME)).toMatchObject({ passes: 1, seconds: 6, bpmLow: 88, bpmHigh: 88, bpmLast: 88, logged: true, lastAt: T0 + 9_000 });
-      // A tap on a day already played keeps everything the passes wrote.
+      // A tap on a day already played keeps everything the passes wrote, the last pass's time included.
       recordPass(s, "c2", { seconds: 6, bpm: 90, at: T0 }, at(T0));
       expect(logPracticeDay(s, "c2", T0 + 1, at(T0 + 2))).toBe(true);
-      expect(readPracticeDay(s, "c2", day, ME)).toMatchObject({ passes: 1, bpmLast: 90, logged: true, lastAt: T0 + 1 });
+      expect(readPracticeDay(s, "c2", day, ME)).toMatchObject({ passes: 1, bpmLast: 90, logged: true, lastAt: T0 });
       // Nowhere to write, or no chart: refused, never thrown.
       expect(logPracticeDay(null, "c1", T0)).toBe(false);
       expect(logPracticeDay(s, "", T0)).toBe(false);
@@ -749,7 +749,24 @@ describe("practice days", () => {
     recordPass(s, "c1", { seconds: 6, bpm: 88, at: T0 + 100 }, at(T0 + 100));
     logPracticeDay(s, "c1", T0 + 200, at(T0 + 200));
     expect(unlogPracticeDay(s, "c1", day, at(T0 + 300))).toBe(true);
-    expect(readPracticeDays(s, "c1")).toEqual([{ chartId: "c1", day, passes: 1, seconds: 6, bpmLow: 88, bpmHigh: 88, bpmLast: 88, logged: false, lastAt: T0 + 200 }]);
+    expect(readPracticeDays(s, "c1")).toEqual([{ chartId: "c1", day, passes: 1, seconds: 6, bpmLow: 88, bpmHigh: 88, bpmLast: 88, logged: false, lastAt: T0 + 100 }]);
+  });
+
+  it("keeps the last pass's time across devices when a tap comes later, so the last tempo is the later pass's", () => {
+    // Device A played at 84 then tapped later; device B played at 92 in between. The day finished at 92.
+    const a = mine();
+    recordPass(a, "c1", { seconds: 6, bpm: 84, at: T0 + 6_000 }, at(T0 + 6_000));
+    logPracticeDay(a, "c1", T0 + 9_000, at(T0 + 9_000));
+    applyRemotePracticeDay(a, row({ passes: 1, seconds: 6, bpmLow: 92, bpmHigh: 92, bpmLast: 92, lastAt: T0 + 8_000, updatedAt: T0 + 8_000 }));
+    expect(readPracticeDays(a, "c1")[0]).toMatchObject({ passes: 2, bpmLow: 84, bpmHigh: 92, bpmLast: 92, logged: true, lastAt: T0 + 8_000 });
+  });
+
+  it("holds a row to the table's bounds rather than writing what the account would refuse", () => {
+    const s = mine();
+    expect(addPracticeSeconds(s, "c1", 200_000, T0, at(T0))).toBe(true);
+    expect(readPracticeDay(s, "c1", day, ME)!.seconds).toBe(86400);
+    expect(addPracticeSeconds(s, "c1", 60, T0 + 1, at(T0 + 1))).toBe(false); // full: nothing to add
+    expect(validateRemotePracticeDay(row({ seconds: 100_000, passes: 20_000 }))).toMatchObject({ seconds: 86400, passes: 10000 });
   });
 
   it("adds the timer's seconds to the day with no pass and no tempo, and leaves the tempo to the passes", () => {
