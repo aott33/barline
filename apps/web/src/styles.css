@@ -775,6 +775,20 @@ input { font: inherit; color: inherit; }
 .practice__chart-title { font-weight: 500; }
 .practice__chart-record { color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .practice__empty .muted { font-size: 14px; }
+/* The last eight weeks as squares, under the plain list and never in its place. The coach's scale: one hue in
+   four lightness steps, full heat at thirty minutes, an empty day the page background with a hairline, and a day
+   logged by hand an outline with no fill, drawn in the accent so it never reads colder than the lowest band. */
+.practice__weeks { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.practice__weeks-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.practice__weeks-toggle { justify-self: start; }
+.practice__grid { display: grid; grid-template-columns: repeat(8, 12px); gap: 2px; width: max-content; }
+.practice__cell { width: 12px; height: 12px; box-sizing: border-box; border-radius: 2px; background: var(--bg); border: 1px solid var(--hairline); }
+.practice__cell--logged { background: transparent; border: 1.5px solid var(--accent); }
+.practice__cell--1 { background: rgba(245, 165, 36, 0.30); border-color: transparent; }
+.practice__cell--2 { background: rgba(245, 165, 36, 0.50); border-color: transparent; }
+.practice__cell--3 { background: rgba(245, 165, 36, 0.75); border-color: transparent; }
+.practice__cell--4 { background: var(--accent); border-color: transparent; }
+.practice__weeks-line { font-size: 15px; line-height: 1.45; }
 
 /* Chart screen */
 

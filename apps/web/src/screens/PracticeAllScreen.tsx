@@ -4,9 +4,10 @@ import { findChart } from "../charts";
 import { readMyChart } from "../myCharts";
 import { LIBRARY_HREF, practiceHref } from "../route";
 import { ChevronRightIcon } from "../icons";
-import { listPracticeDays, localDay, safeStorage, subscribeSettings, sumPracticeDays, type PracticeDaySummary, type StorageLike } from "../settings";
+import { isEightWeeksShown, listPracticeDays, localDay, safeStorage, setEightWeeksShown, subscribeSettings, sumPracticeDays, type PracticeDaySummary, type StorageLike } from "../settings";
 import { AppBar } from "../nav/AppBar";
 import { dayLabel, practiceTail, weekLine } from "./practiceFormat";
+import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, dayCells, daysWithAnything, returningLine, weekdayRows, weeksAriaLabel, weeksSummary, type DayCell } from "./eightWeeks";
 
 /**
  * Your practice across every chart (M3-20): what was practiced, on which
@@ -19,8 +20,16 @@ import { dayLabel, practiceTail, weekLine } from "./practiceFormat";
  * "what did you do on Tuesday" and a flat list would print Today three times
  * in a row. One line above for the past week, no tempo (it means nothing
  * across charts), and it is simply absent when the week has nothing rather
- * than saying zero. No all-time total, no graph, no streak, no score: the
- * drum-coach's plain list is the standard and stays.
+ * than saying zero. No all-time total, no streak, no score: the drum-coach's
+ * plain list is the standard and stays.
+ *
+ * Under the list, and only there, the last eight weeks as squares (M3-50),
+ * off until the drummer turns them on and remembered on this device only. The
+ * coach ruled on every part of it (the window, the scale, the words, and that
+ * no streak of any kind hangs off it); eightWeeks.ts carries the numbers and
+ * the words. In the week line's place, a drummer back after two weeks away
+ * reads the tempo they left at rather than the days they were gone, whether
+ * the squares are on or off.
  */
 
 export interface PracticeDayGroup { day: string; rows: PracticeDaySummary[] }
@@ -55,7 +64,9 @@ export const PRACTICE_ALL_EMPTY = "Nothing recorded yet. Practice shows here onc
 export function PracticeAllScreen({ charts, today = localDay(Date.now()), storage = safeStorage() }: { charts: Chart[]; today?: string; storage?: StorageLike | null }) {
   const rows = useAllPracticeDays(storage);
   const groups = groupByDay(rows);
-  const week = weekLine(rows, today);
+  const title = (chartId: string) => titleOf(charts, storage, chartId);
+  // The week line when the week has anything; otherwise, after a gap, the tempo you left at. Never both: a gap means the week is empty.
+  const head = weekLine(rows, today) ?? returningLine(rows, today, title);
   useEffect(() => { document.title = "Practice · Bar Line"; }, []);
   return (
     <main className="screen practice practice--all">
@@ -65,7 +76,7 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
         <h1 id="practice-title" className="practice__title">Every chart</h1>
         {groups.length ? (
           <>
-            {week && <p className="practice__total">{week}</p>}
+            {head && <p className="practice__total">{head}</p>}
             {groups.map((g) => (
               <section key={g.day} className="practice__group" aria-labelledby={`practice-day-${g.day}`}>
                 <h2 id={`practice-day-${g.day}`} className="practice__day-head">{dayLabel(g.day, today)}</h2>
@@ -85,6 +96,7 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
                 </ul>
               </section>
             ))}
+            <EightWeeks rows={rows} today={today} storage={storage} titleOf={title} />
           </>
         ) : (
           <div className="practice__empty">
@@ -94,5 +106,36 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
         )}
       </section>
     </main>
+  );
+}
+
+const cellClass = (c: DayCell): string =>
+  c.kind === "practised" ? `practice__cell practice__cell--${c.band}` : c.kind === "logged" ? "practice__cell practice__cell--logged" : "practice__cell";
+
+/**
+ * The squares and their one control. Off, it is the button alone; on, the
+ * heading, the grid (one image to a screen reader, since the list above is
+ * the accessible record), the caption that orients it, the coach's summary
+ * sentence, and the button now reading Hide.
+ */
+function EightWeeks({ rows, today, storage, titleOf: title }: { rows: readonly PracticeDaySummary[]; today: string; storage: StorageLike | null; titleOf: (chartId: string) => string }) {
+  const [on, setOn] = useState(() => isEightWeeksShown(storage));
+  const toggle = () => { setEightWeeksShown(storage, !on); setOn(!on); };
+  const cells = on ? dayCells(rows, today) : null;
+  const summary = cells ? weeksSummary(cells, rows, today, title) : null;
+  return (
+    <div className="practice__weeks">
+      {cells && (
+        <>
+          <h2 className="practice__weeks-head">{WEEKS_HEADING}</h2>
+          <div className="practice__grid" role="img" aria-label={weeksAriaLabel(daysWithAnything(cells))}>
+            {weekdayRows(cells).flat().map((c) => <span key={c.day} className={cellClass(c)} data-day={c.day} />)}
+          </div>
+          <p className="practice__weeks-line muted">{WEEKS_CAPTION}</p>
+          {summary && <p className="practice__weeks-line">{summary}</p>}
+        </>
+      )}
+      <button type="button" className="btn practice__weeks-toggle" aria-pressed={on} onClick={toggle}>{on ? WEEKS_HIDE : WEEKS_SHOW}</button>
+    </div>
   );
 }

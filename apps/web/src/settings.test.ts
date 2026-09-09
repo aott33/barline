@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
+import { isEightWeeksShown, setEightWeeksShown, DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -1011,5 +1011,24 @@ describe("finder answers", () => {
     expect(readFinderPad(null)).toBe(false);
     expect(() => saveFinderPad(broken, true)).not.toThrow();
     expect(() => saveFinderPad(null, true)).not.toThrow();
+  });
+});
+
+describe("the last eight weeks as squares, on this device", () => {
+  it("is off until turned on, stays off on a malformed value, and never touches the account record", () => {
+    const s = fakeStorage();
+    expect(isEightWeeksShown(s)).toBe(false);
+    expect(isEightWeeksShown(null)).toBe(false);
+    s.data[DEVICE_KEY] = JSON.stringify({ eightWeeks: "yes" });
+    expect(isEightWeeksShown(s)).toBe(false);
+    setEightWeeksShown(s, true);
+    expect(isEightWeeksShown(s)).toBe(true);
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toMatchObject({ eightWeeks: true });
+    expect(s.data[PREFS_KEY]).toBeUndefined();
+    // Off is the absence of the field, so the record a device never touched is byte for byte what it was.
+    setEightWeeksShown(s, false);
+    expect(isEightWeeksShown(s)).toBe(false);
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("eightWeeks");
+    setEightWeeksShown(null, true);
   });
 });

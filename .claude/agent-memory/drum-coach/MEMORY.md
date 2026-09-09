@@ -182,3 +182,12 @@ a teacher read.
 - Defect found: styles.css hides .dock__sheet-tools inside the landscape query (line 1284) but the base rule at line 1703 comes later with equal specificity and wins, so the landscape side panel repeats the dock's icon row and loses about 100 px of a 330 px panel.
 - Resolved from the 8 September list: the "Tap a bar" hint left the head; the Loop button's second line says "tap bar". Edit a copy sits under the notation.
 - For the product owner: a forgotten timer writing four hours is a false record a parent reads. Suggest forgotten at twice the target (ceiling one hour at the 30 min target) and an undo of those minutes beside OK.
+
+## Squares copy (9 September 2026, M3-50 copy before build)
+- Spelling in the app is "practiced" (weekLine, the tap button), so the squares copy says practiced too, whatever the backlog line spells.
+- Heading "Last eight weeks"; control is an aria-pressed button, "Show the last eight weeks as squares" / "Hide the squares", sitting where the squares appear, under the list, remembered on this device only.
+- "Moved" is bpmLast on a chart's first passes day in the window to bpmLast on its last, either direction, needs two days with passes. bpmLast not bpmHigh: the finish is the tempo you were willing to play, the high includes the one you fell off at. Not min to max because a range has no direction.
+- One chart per sentence, picked by most days with passes in the window, tie by latest lastAt. Never by passes: a two-bar groove racks up passes four times faster than an eight-bar chart.
+- Shapes: "{days} practiced. {Title} went from {a} to {b} bpm." / "..., and {n} other charts changed tempo." / "{Title} held at {bpm} bpm." / "{Title} is at {bpm} bpm." (one day) / "{days} practiced, {min} min on the timer." / "{days} practiced, logged by hand."
+- Returning line triggers at 14 days since the last day with anything, reads the whole record not the window, sits in the week line's slot above the list whether the squares are on or off: "Last time you finished {Title} at {bpm} bpm. Start a little under that." / "Last time was {Title}. Start at a tempo you can play clean."
+- No weekday or month labels on 12px squares; one caption line orients ("Today is the bottom right square...") and the list below carries the dates.
