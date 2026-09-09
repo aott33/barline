@@ -14,14 +14,16 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { clampBpm, clampLevel, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
 import { useAccount } from "../sync/useAccount";
 import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
+import { useTimer } from "../timer";
+import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
 
 type Sheet = "none" | "settings" | "help";
 
@@ -153,7 +155,13 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // The chart is the music stand: the screen stays on while it is open, playing or not, since a drummer often plays from it to their own metronome.
   useWakeLock(prefs.keepAwake);
   // Every pass the chart or the loop plays through to the end goes into this device's practice row for the chart and day.
-  const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage);
+  // The practice timer (M3-49): while it runs for this chart it owns the minutes, so a pass adds its tempo and no seconds.
+  const timer = useTimer(storage);
+  const timerHere = timer.state.running?.chartId === chart.id;
+  const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
+  const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
+  // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
+  const todayLog = useTodayLog(chart.id, storage, timer.now);
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
@@ -253,6 +261,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <span className="title-block__sep" aria-hidden="true">·</span>
             <span>{meta.tempoGlyph} {meta.bpm}</span>
           </p>
+          {timerHead && <p className="title-block__timer" role="status">{timerHead}</p>}
           {status && <p className="title-block__hint" aria-live="polite">{status}</p>}
           {passLost && <p className="title-block__refusal" role="alert">A pass could not be saved: this device is out of room, so practice here is not being kept.</p>}
         </div>
@@ -338,6 +347,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           of a phone with the dock, sit behind the handle at the top of the sheet, with their words. Settings is
           not among them because the sheet is the settings. Landscape keeps its own row of icons. */}
       <PracticeDock
+        practice={<PracticeControls chart={chart} storage={storage} timer={timer.state} now={timer.now} focusable={sheet === "settings"} />}
         sheetTools={
           <>
             <a className="sheet-tool" href={LIBRARY_HREF} aria-label="Back to library" tabIndex={sheet === "settings" ? 0 : -1}><ChevronLeftIcon /><span>Back</span></a>
@@ -390,6 +400,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <a className="dock__tool" href={LIBRARY_HREF} aria-label="Back to library" title="Back to library"><ChevronLeftIcon /></a>
             <FavouriteButton chartId={chart.id} favourite={favourite} className="dock__tool" />
             <a className="dock__tool" href={practiceHref(chart.id)} aria-label="Practice history" title="Practice history"><CalendarIcon /></a>
+            <button type="button" className="dock__tool" aria-label={todayLog.logged ? LOGGED_LABEL : LOG_LABEL} title={todayLog.logged ? LOGGED_LABEL : LOG_LABEL} aria-pressed={todayLog.logged}
+              onClick={() => { if (!todayLog.logged) logPracticeDay(storage, chart.id, Date.now()); }}><CheckIcon /></button>
             <button type="button" className="dock__tool" aria-label="Notation help" title="Notation help" aria-haspopup="dialog" aria-pressed={sheet === "help"}
               onClick={() => setSheet(sheet === "help" ? "none" : "help")}><span className="dock__tool-word">Key</span></button>
             <button type="button" className="dock__tool" aria-label="Practice settings" title="Practice settings" aria-expanded={sheet === "settings"} aria-controls="dock-sheet" aria-pressed={sheet === "settings"}

@@ -162,10 +162,15 @@ export interface LastChartRecord {
  * local calendar day. `day` is YYYY-MM-DD on the device's calendar and
  * `deviceId` names the device, so two devices practicing the same chart on
  * the same day are two rows, never one; the screens add them up
- * (`sumPracticeDays`). `bpmLast` is the tempo of the last completed pass and
- * `lastAt` when it completed. Two copies of the same device's row merge by
- * larger totals, wider range and later last tempo (`mergePracticeDays`), which
- * makes re-pushing a row harmless.
+ * (`sumPracticeDays`). Three things write a row, and the drum-coach's rule for
+ * 1.1 is that each says only what it knows: a pass is a measurement and
+ * carries a tempo, the timer is a clock and adds seconds, and I practiced
+ * this today is a claim and sets `logged`. So the tempos are null on a row no
+ * pass has touched, and only a pass ever moves them. `bpmLast` is the tempo
+ * of the last completed pass and `lastAt` when the row was last touched by
+ * anything. Two copies of the same device's row merge by larger totals, wider
+ * range and later last tempo (`mergePracticeDays`), which makes re-pushing a
+ * row harmless.
  */
 export interface PracticeDayRecord {
   chartId: string;
@@ -173,9 +178,12 @@ export interface PracticeDayRecord {
   deviceId: string;
   passes: number;
   seconds: number;
-  bpmLow: number;
-  bpmHigh: number;
-  bpmLast: number;
+  /** Null until a pass is played: a tap and the timer know no tempo. */
+  bpmLow: number | null;
+  bpmHigh: number | null;
+  bpmLast: number | null;
+  /** The drummer marked the day by hand, with Play never pressed. */
+  logged: boolean;
   lastAt: number;
   updatedAt: number;
 }
@@ -187,11 +195,14 @@ export interface PracticeDaySummary {
   /** Passes and seconds summed across devices. */
   passes: number;
   seconds: number;
-  /** The lowest low and the highest high of any device. */
-  bpmLow: number;
-  bpmHigh: number;
+  /** The lowest low and the highest high of any device that played a pass; null when none did. */
+  bpmLow: number | null;
+  bpmHigh: number | null;
   /** The last tempo of whichever device's last pass completed latest. */
-  bpmLast: number;
+  bpmLast: number | null;
+  /** Marked by hand on any device. */
+  logged: boolean;
+  /** When any device last touched the day. */
   lastAt: number;
 }
 
@@ -1022,46 +1033,67 @@ const isCount = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && 
  * A practice day record checked strictly, as it arrives from the account or
  * is read back from localStorage: every field present and well typed, whole
  * non-negative counts, tempos within the dial's range and low never above
- * high. Null when rejected.
+ * high. The three tempos may all be null (or absent) only on a row with no
+ * passes; a row that has passes must carry them. `logged` may be absent, and
+ * reads as false: rows written before 1.1 have no such field. Null when
+ * rejected.
  */
 export function validateRemotePracticeDay(value: unknown): PracticeDayRecord | null {
   if (!isRecord(value)) return null;
-  const { chartId, day, deviceId, passes, seconds, bpmLow, bpmHigh, bpmLast, lastAt, updatedAt } = value;
+  const { chartId, day, deviceId, passes, seconds, bpmLow, bpmHigh, bpmLast, logged, lastAt, updatedAt } = value;
   if (typeof chartId !== "string" || !chartId || !isDay(day) || typeof deviceId !== "string" || !deviceId) return null;
-  if (!isCount(passes) || !isCount(seconds) || !isNum(bpmLow) || !isNum(bpmHigh) || !isNum(bpmLast)) return null;
+  if (!isCount(passes) || !isCount(seconds)) return null;
+  if (logged !== undefined && typeof logged !== "boolean") return null;
   if (!isTimestamp(lastAt) || !isTimestamp(updatedAt)) return null;
+  const base = { chartId, day, deviceId, passes, seconds, logged: logged === true, lastAt, updatedAt };
+  if (bpmLow == null && bpmHigh == null && bpmLast == null) return passes === 0 ? { ...base, bpmLow: null, bpmHigh: null, bpmLast: null } : null;
+  if (!isNum(bpmLow) || !isNum(bpmHigh) || !isNum(bpmLast)) return null;
   const low = clampBpm(bpmLow), high = clampBpm(bpmHigh);
   if (low > high) return null;
-  return { chartId, day, deviceId, passes, seconds, bpmLow: low, bpmHigh: high, bpmLast: clampBpm(bpmLast), lastAt, updatedAt };
+  return { ...base, bpmLow: low, bpmHigh: high, bpmLast: clampBpm(bpmLast) };
 }
 
 /** Whether two practice day records say the same thing, the write stamp aside. Rows of different devices never do. */
 export function samePracticeContent(a: PracticeDayRecord, b: PracticeDayRecord): boolean {
   return a.chartId === b.chartId && a.day === b.day && a.deviceId === b.deviceId && a.passes === b.passes && a.seconds === b.seconds
-    && a.bpmLow === b.bpmLow && a.bpmHigh === b.bpmHigh && a.bpmLast === b.bpmLast && a.lastAt === b.lastAt;
+    && a.bpmLow === b.bpmLow && a.bpmHigh === b.bpmHigh && a.bpmLast === b.bpmLast && a.logged === b.logged && a.lastAt === b.lastAt;
 }
+
+/** Whether a row says nothing at all: no passes, no seconds and not logged. Such a row exists only after an undo, and the screens skip it. */
+export const emptyPracticeDay = (r: { passes: number; seconds: number; logged: boolean }): boolean => r.passes === 0 && r.seconds === 0 && !r.logged;
+
+/** The smaller and larger of two tempos that may each be missing. */
+const minBpm = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.min(a, b));
+const maxBpm = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.max(a, b));
 
 /**
  * The merge rule for two copies of the same device's row (the device's own
  * and the account's, say): the larger totals (passes, seconds), the wider
- * tempo range, and the last tempo of whichever pass completed later (by
+ * tempo range, and the last tempo of whichever copy was touched later (by
  * `lastAt`; on the same instant the higher tempo, so the result does not
- * depend on the order of the arguments). The stamp is the later of the two.
- * Commutative and idempotent, so a row pushed twice or pulled back never
- * inflates. Rows of different devices are never merged; `sumPracticeDays`
- * adds them up for display.
+ * depend on the order of the arguments), falling back to the other copy's
+ * when the later one has none. `logged` follows the copy with the later
+ * write stamp, so an undo survives a round trip through the account rather
+ * than being resurrected by the copy that still says yes; on the same stamp
+ * the undo stands. The stamp is the later of the two. Commutative and
+ * idempotent, so a row pushed twice or pulled back never inflates. Rows of
+ * different devices are never merged; `sumPracticeDays` adds them up for
+ * display.
  */
 export function mergePracticeDays(a: PracticeDayRecord, b: PracticeDayRecord): PracticeDayRecord {
-  const later = a.lastAt > b.lastAt || (a.lastAt === b.lastAt && a.bpmLast >= b.bpmLast) ? a : b;
+  const later = a.lastAt > b.lastAt || (a.lastAt === b.lastAt && (a.bpmLast ?? -1) >= (b.bpmLast ?? -1)) ? a : b;
+  const other = later === a ? b : a;
+  const logged = a.updatedAt === b.updatedAt ? a.logged && b.logged : (a.updatedAt > b.updatedAt ? a : b).logged;
   return {
     chartId: a.chartId,
     day: a.day,
     deviceId: a.deviceId,
     passes: Math.max(a.passes, b.passes),
     seconds: Math.max(a.seconds, b.seconds),
-    bpmLow: Math.min(a.bpmLow, b.bpmLow),
-    bpmHigh: Math.max(a.bpmHigh, b.bpmHigh),
-    bpmLast: later.bpmLast,
+    bpmLow: minBpm(a.bpmLow, b.bpmLow),
+    bpmHigh: maxBpm(a.bpmHigh, b.bpmHigh),
+    bpmLast: later.bpmLast ?? other.bpmLast,
+    logged,
     lastAt: later.lastAt,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
@@ -1094,30 +1126,37 @@ const newestFirst = (x: { day: string }, y: { day: string }) => (x.day < y.day ?
 
 /**
  * The rows added up per chart and day, newest day first: passes and seconds
- * are summed across devices, the range is the lowest low to the highest high,
- * and the last tempo is that of whichever device's last pass completed
+ * are summed across devices, logged is true when any device says so, the
+ * range is the lowest low to the highest high of the devices that played a
+ * pass, and the last tempo is that of whichever device's last pass completed
  * latest (on the same instant the higher tempo, so the order of the rows does
- * not matter).
+ * not matter). A row that says nothing, which is what an undo leaves, is
+ * skipped, so a day with only that row is not a day.
  */
 export function sumPracticeDays(rows: readonly PracticeDayRecord[]): PracticeDaySummary[] {
-  const byDay = new Map<string, PracticeDaySummary>();
+  const byDay = new Map<string, PracticeDaySummary & { tempoAt: number }>();
   for (const r of rows) {
+    if (emptyPracticeDay(r)) continue;
     const key = `${r.chartId}\n${r.day}`;
     const s = byDay.get(key);
+    // When this row's tempo was set: a row without a pass has none to offer.
+    const tempoAt = r.bpmLast === null ? -1 : r.lastAt;
     if (!s) {
-      byDay.set(key, { chartId: r.chartId, day: r.day, passes: r.passes, seconds: r.seconds, bpmLow: r.bpmLow, bpmHigh: r.bpmHigh, bpmLast: r.bpmLast, lastAt: r.lastAt });
+      byDay.set(key, { chartId: r.chartId, day: r.day, passes: r.passes, seconds: r.seconds, bpmLow: r.bpmLow, bpmHigh: r.bpmHigh, bpmLast: r.bpmLast, logged: r.logged, lastAt: r.lastAt, tempoAt });
       continue;
     }
     s.passes += r.passes;
     s.seconds += r.seconds;
-    s.bpmLow = Math.min(s.bpmLow, r.bpmLow);
-    s.bpmHigh = Math.max(s.bpmHigh, r.bpmHigh);
-    if (r.lastAt > s.lastAt || (r.lastAt === s.lastAt && r.bpmLast > s.bpmLast)) {
+    s.logged = s.logged || r.logged;
+    s.bpmLow = minBpm(s.bpmLow, r.bpmLow);
+    s.bpmHigh = maxBpm(s.bpmHigh, r.bpmHigh);
+    s.lastAt = Math.max(s.lastAt, r.lastAt);
+    if (r.bpmLast !== null && (tempoAt > s.tempoAt || (tempoAt === s.tempoAt && r.bpmLast > (s.bpmLast ?? -1)))) {
       s.bpmLast = r.bpmLast;
-      s.lastAt = r.lastAt;
+      s.tempoAt = tempoAt;
     }
   }
-  return [...byDay.values()].sort(newestFirst);
+  return [...byDay.values()].sort(newestFirst).map(({ tempoAt: _t, ...summary }) => summary);
 }
 
 /** One chart's practice days as the screens show them: every device added up per day, newest first. */
@@ -1130,10 +1169,11 @@ export function readPracticeDay(storage: StorageLike | null | undefined, chartId
   return localPracticeDay(chartId, day, deviceId, readPracticeStore(storage)[chartId]?.[day]?.[deviceId]);
 }
 
-/** The latest day each chart was practiced on, on any device, with when that day's last pass completed, for the library's Recently practiced order. */
+/** The latest day each chart was practiced on, on any device, with when that day was last touched, for the library's Recently practiced order. A day logged by hand or timed counts; a row an undo emptied does not. */
 export function latestPracticeByChart(storage: StorageLike | null | undefined): Map<string, { day: string; lastAt: number }> {
   const out = new Map<string, { day: string; lastAt: number }>();
   for (const r of listPracticeDays(storage)) {
+    if (emptyPracticeDay(r)) continue;
     const prev = out.get(r.chartId);
     if (!prev || r.day > prev.day || (r.day === prev.day && r.lastAt > prev.lastAt)) out.set(r.chartId, { day: r.day, lastAt: r.lastAt });
   }
@@ -1170,8 +1210,8 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
     const store = readPracticeStore(storage);
     const prev = localPracticeDay(chartId, day, device, store[chartId]?.[day]?.[device]);
     const next: PracticeDayRecord = prev
-      ? { ...prev, passes: prev.passes + 1, seconds: prev.seconds + seconds, bpmLow: Math.min(prev.bpmLow, bpm), bpmHigh: Math.max(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
-      : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, lastAt: pass.at, updatedAt: now() };
+      ? { ...prev, passes: prev.passes + 1, seconds: prev.seconds + seconds, bpmLow: minBpm(prev.bpmLow, bpm), bpmHigh: maxBpm(prev.bpmHigh, bpm), bpmLast: bpm, lastAt: pass.at, updatedAt: now() }
+      : { chartId, day, deviceId: device, passes: 1, seconds, bpmLow: bpm, bpmHigh: bpm, bpmLast: bpm, logged: false, lastAt: pass.at, updatedAt: now() };
     writePracticeDay(storage, store, next);
     notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
     return true;
@@ -1179,6 +1219,61 @@ export function recordPass(storage: StorageLike | null | undefined, chartId: str
     /* quota exceeded, disabled storage: the pass is not remembered, and the caller is told */
     return false;
   }
+}
+
+/**
+ * Changes this device's row for one chart and day with `change`, creating an
+ * empty row (no passes, no seconds, no tempo, not logged, last touched `at`)
+ * for it to work on when there is none, stamping the result with `now()` and telling
+ * subscribers. Returns false when nothing changed or the row could not be
+ * written; never throws. The tap and the timer both come through here.
+ */
+function touchPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string, at: number, now: Clock, change: (prev: PracticeDayRecord) => PracticeDayRecord | null): boolean {
+  if (!storage || !chartId || !isDay(day)) return false;
+  try {
+    const device = deviceId(storage);
+    const store = readPracticeStore(storage);
+    const prev = localPracticeDay(chartId, day, device, store[chartId]?.[day]?.[device])
+      ?? { chartId, day, deviceId: device, passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: false, lastAt: at, updatedAt: at };
+    const changed = change(prev);
+    if (!changed) return false;
+    writePracticeDay(storage, store, { ...changed, updatedAt: now() });
+    notifySettings({ kind: "practice", chartId, day, deviceId: device, source: "local" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * I practiced this today (M3-19): marks this device's row for the chart on
+ * the day `at` falls on as logged by hand. A claim, not a measurement: no
+ * pass, no seconds and no tempo are written, so the line for the day reads
+ * "logged by hand" until something plays or the timer runs. Logging a day
+ * that is already logged changes nothing. `lastAt` moves to the tap, so the
+ * library's Practicing list surfaces the chart.
+ */
+export function logPracticeDay(storage: StorageLike | null | undefined, chartId: string, at: number, now: Clock = Date.now): boolean {
+  if (!isTimestamp(at)) return false;
+  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => (prev.logged ? null : { ...prev, logged: true, lastAt: Math.max(prev.lastAt, at) }));
+}
+
+/** Takes the mark off this device's row for the chart and day. The passes and seconds on the row stay; a row left saying nothing is skipped by the screens. */
+export function unlogPracticeDay(storage: StorageLike | null | undefined, chartId: string, day: string, now: Clock = Date.now): boolean {
+  return touchPracticeDay(storage, chartId, day, now(), now, (prev) => (prev.logged ? { ...prev, logged: false } : null));
+}
+
+/**
+ * The practice timer's minutes (M3-49): adds whole seconds to this device's
+ * row for the chart on the day `at` falls on, with no pass and no tempo. The
+ * timer is a clock, and the dial shows the tempo the drummer set rather than
+ * the one they played at, so the day's range is left to the passes.
+ */
+export function addPracticeSeconds(storage: StorageLike | null | undefined, chartId: string, seconds: number, at: number, now: Clock = Date.now): boolean {
+  if (!isNum(seconds) || !isTimestamp(at)) return false;
+  const whole = Math.max(0, Math.round(seconds));
+  if (whole === 0) return false;
+  return touchPracticeDay(storage, chartId, localDay(at), at, now, (prev) => ({ ...prev, seconds: prev.seconds + whole, lastAt: Math.max(prev.lastAt, at) }));
 }
 
 /**

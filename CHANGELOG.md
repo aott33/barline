@@ -24,6 +24,19 @@ How it works:
 
 ### Added
 
+- See what you have practiced and when, without opening each chart. Practice,
+  in the menu, lists every day newest first with one line per chart under it,
+  and one line above for the past week. Each line opens that chart's own
+  history, and a chart's history now links back to every chart.
+- Log a session in one tap, for the practice you did away from the app. I
+  practiced this today, in the chart's practice sheet and on the landscape
+  icon row, marks the day; it writes no passes and no tempo, so the day reads
+  logged by hand, and a pass later that day takes over. Undo stays beside it
+  all day.
+- A practice timer, with a target in minutes. Pick 5, 10, 15, 20 or 30, start
+  it on a chart, and the minutes land on that day's row as they pass. At the
+  target one short sound plays and the timer keeps counting until you stop
+  it. It belongs to the chart it started on and shows by name on any other.
 - Your first month: twelve charts in the order a teacher hands them over,
   starting on the quarter-note hi-hat beat. A chart in the month says where
   it sits above its title, and at the end of the chart a card says when you

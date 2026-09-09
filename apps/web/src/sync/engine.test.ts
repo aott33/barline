@@ -17,7 +17,7 @@ const last = (chartId: string, updatedAt: number): LastChartRecord => ({ chartId
 const fav = (chartId: string, favourite: boolean, updatedAt: number): FavouriteRecord => ({ chartId, favourite, updatedAt });
 /** A practice row of device "d1" unless `over` names another. */
 const day = (chartId: string, d: string, passes: number, over: Partial<PracticeDayRecord> = {}): PracticeDayRecord =>
-  ({ chartId, day: d, deviceId: "d1", passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, lastAt: 1000, updatedAt: 1000, ...over });
+  ({ chartId, day: d, deviceId: "d1", passes, seconds: passes * 30, bpmLow: 80, bpmHigh: 84, bpmLast: 84, logged: false, lastAt: 1000, updatedAt: 1000, ...over });
 const empty: SyncSnapshot = { preferences: null, lastChart: null, chartSettings: [], favourites: [], practiceDays: [], practiceCursor: null };
 
 const A = "user-a", B = "user-b";

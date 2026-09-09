@@ -22,9 +22,13 @@ decision record differ, this note describes the code.
   settles two devices that disagree.
 - Practice days: one `practice_days` row per chart per local calendar day per
   device, with passes, seconds, the lowest and highest tempo and the last
-  completed pass's tempo. Recorded from the pass counter since slice 4, signed
-  out included. Each device's row is its own record; counts are summed across
-  devices for display, never merged into one row (see below).
+  completed pass's tempo, and since 1.1 a `logged` mark. Recorded from the pass
+  counter since slice 4, signed out included; since 1.1 also from the practice
+  timer (seconds, no pass and no tempo) and from I practiced this today (the
+  mark alone). Only a played pass writes a tempo, so the three tempos are null
+  on a row no pass has touched (migration 0005). Each device's row is its own
+  record; counts are summed across devices for display, never merged into one
+  row (see below).
 - The charts a drummer writes: one `charts` row per chart, the whole document
   with its title, rights source, `updatedAt` and `deletedAt`. Written through
   the API, read from the database, latest write wins per chart, deletion sent
@@ -83,9 +87,15 @@ devices. A row is one chart, one local calendar day, one device (the
 so two devices practicing the same chart on the same day are two rows, and
 neither can lose the other's passes. The practice view and the library add
 the rows up per day on the device (`sumPracticeDays`): passes and seconds are
-summed, the range is the lowest low to the highest high, the last tempo is
-that of whichever device's last pass completed latest, and the library's
-Practicing list takes the latest day on any device. Five passes on the phone and three on the
+summed, logged is true when any device says so, the range is the lowest low to
+the highest high of the devices that played a pass, the last tempo is that of
+whichever device's last pass completed latest, and the library's Practicing
+list takes the latest day on any device. Two copies of the same device's row
+merge by larger totals and wider range; the mark alone follows the later write
+stamp, so an undo of I practiced this today survives a round trip through the
+account instead of being put back by the copy that still says yes. A row an
+undo has emptied (no passes, no seconds, not logged) stays in the store and
+syncs, so the undo reaches the other devices, and every screen skips it. Five passes on the phone and three on the
 laptop read as eight, whichever synced first (tested in both orders).
 
 Two copies of the same device's row can still meet: the device's own and the

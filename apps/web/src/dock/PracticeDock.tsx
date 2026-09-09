@@ -59,6 +59,8 @@ export interface PracticeDockProps {
   tools?: ReactNode;
   /** The same tools with their words, at the top of the sheet: portrait's one dock keeps them behind the handle (M3-73). Hidden in landscape, where the row carries them. */
   sheetTools?: ReactNode;
+  /** The practice section (the tap and the timer), first in the sheet, from the chart screen. */
+  practice?: ReactNode;
 }
 
 /** How far a finger pulls the sheet down before letting go closes it. Under that, a wobble. */
@@ -187,6 +189,7 @@ export function PracticeDock(p: PracticeDockProps) {
       <div id="dock-sheet" ref={sheetEl} className={"dock__sheet" + (p.expanded ? " is-open" : "")} aria-hidden={!p.expanded}>
         <div className="dock__sheet-inner">
           {p.sheetTools && <nav className="dock__sheet-tools" aria-label="Chart tools">{p.sheetTools}</nav>}
+          {p.practice}
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-tempo-title">
             <div className="sheet-section__head">
               <h2 id="dock-tempo-title" className="sheet-section__title">Tempo</h2>

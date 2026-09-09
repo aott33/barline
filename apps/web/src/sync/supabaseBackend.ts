@@ -36,10 +36,15 @@ interface ChartSettingsRow {
   count_in: boolean; counts: boolean; bar_numbers: boolean; updated_at: string;
 }
 interface FavouriteRow { user_id: string; chart_id: string; favourite: boolean; updated_at: string }
-/** `day` is a Postgres date, which PostgREST returns as YYYY-MM-DD; `synced_at` is read for the cursor and never written. */
+/**
+ * `day` is a Postgres date, which PostgREST returns as YYYY-MM-DD; `synced_at`
+ * is read for the cursor and never written. The tempos are null on a row no
+ * pass has touched and `logged` marks a day practiced by hand (0005); a row
+ * written before that migration comes back with `logged` false.
+ */
 interface PracticeDayRow {
   user_id: string; chart_id: string; day: string; device_id: string; passes: number; seconds: number;
-  bpm_low: number; bpm_high: number; bpm_last: number; last_at: string; updated_at: string; synced_at?: string;
+  bpm_low: number | null; bpm_high: number | null; bpm_last: number | null; logged: boolean; last_at: string; updated_at: string; synced_at?: string;
 }
 /** One row of `charts` (0004); read here, written only by the API. */
 interface ChartRow {
@@ -362,7 +367,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
     const uid = await userId(expectedUserId);
     const rows: PracticeDayRow[] = records.map((r) => ({
       user_id: uid, chart_id: r.chartId, day: r.day, device_id: r.deviceId, passes: r.passes, seconds: r.seconds,
-      bpm_low: r.bpmLow, bpm_high: r.bpmHigh, bpm_last: r.bpmLast, last_at: toIso(r.lastAt), updated_at: toIso(r.updatedAt),
+      bpm_low: r.bpmLow, bpm_high: r.bpmHigh, bpm_last: r.bpmLast, logged: r.logged, last_at: toIso(r.lastAt), updated_at: toIso(r.updatedAt),
     }));
     const reply = await (await client()).from("practice_days").upsert(rows, { onConflict: "user_id,chart_id,day,device_id" });
     if (reply.error) throw new SyncError(kindOf(reply.status), `push practice_days: ${reply.error.message}`, reply.status);
@@ -515,6 +520,6 @@ export function privateChartFromRow(row: ChartRow): PrivateChartRecord | null {
 export function practiceDayFromRow(row: PracticeDayRow): PracticeDayRecord | null {
   return validatePracticeDayRecord({
     chartId: row.chart_id, day: row.day, deviceId: row.device_id, passes: row.passes, seconds: row.seconds,
-    bpmLow: row.bpm_low, bpmHigh: row.bpm_high, bpmLast: row.bpm_last, lastAt: fromIso(row.last_at), updatedAt: fromIso(row.updated_at),
+    bpmLow: row.bpm_low, bpmHigh: row.bpm_high, bpmLast: row.bpm_last, logged: row.logged, lastAt: fromIso(row.last_at), updatedAt: fromIso(row.updated_at),
   });
 }

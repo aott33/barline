@@ -901,7 +901,7 @@ describe("practice days", () => {
   const ME = "device-me", OTHER = "device-other";
   const seeded = { [DEVICE_KEY]: JSON.stringify({ id: ME }) };
   const row = (over: Partial<PracticeDayRecord>): PracticeDayRecord =>
-    ({ chartId: "c1", day, deviceId: OTHER, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, lastAt: T0, updatedAt: T0, ...over });
+    ({ chartId: "c1", day, deviceId: OTHER, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, logged: false, lastAt: T0, updatedAt: T0, ...over });
 
   it("queues this device's row per chart and day on each pass, holds it until the pull has run, then pushes it beside the other device's row; the screen sees the sum", async () => {
     const h = harness({ initial: seeded });
@@ -934,14 +934,14 @@ describe("practice days", () => {
     expect(server.find((r) => r.chartId === "c2")).toMatchObject({ deviceId: ME, passes: 1, seconds: 4, bpmLow: 100, bpmHigh: 100 });
     expect(server).toHaveLength(3);
     // What the practice screen shows: 5 and 2 make 7, the widest range, the last tempo of the later pass.
-    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day: today, passes: 7, seconds: 162, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 60_000 }]);
+    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day: today, passes: 7, seconds: 162, bpmLow: 80, bpmHigh: 96, bpmLast: 92, logged: false, lastAt: T0 + 60_000 }]);
     expect(h.controller.outbox()).toEqual([]);
   });
 
   it("two devices recording the same day sum to 8 from 5 and 3, whichever syncs first, and the same device's row pushed again does not inflate", async () => {
     const mine = row({ deviceId: ME, passes: 3, seconds: 90, bpmLow: 80, bpmHigh: 88, bpmLast: 88, lastAt: T0 + 1_000, updatedAt: T0 + 1_000 });
     const theirs = row({ deviceId: OTHER, passes: 5, seconds: 60, bpmLow: 84, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000, updatedAt: T0 + 5_000 });
-    const summed = { chartId: "c1", day, passes: 8, seconds: 150, bpmLow: 80, bpmHigh: 96, bpmLast: 92, lastAt: T0 + 5_000 };
+    const summed = { chartId: "c1", day, passes: 8, seconds: 150, bpmLow: 80, bpmHigh: 96, bpmLast: 92, logged: false, lastAt: T0 + 5_000 };
     for (const [local, remote] of [[mine, theirs], [theirs, mine]] as const) {
       const h = harness({ initial: { [DEVICE_KEY]: JSON.stringify({ id: local.deviceId }) } });
       const changes: SettingsChange[] = [];
@@ -1146,7 +1146,7 @@ describe("practice days", () => {
     expect(h.controller.outbox()).toEqual([]);
     expect(h.data.calls).toEqual(["pullAll", "listCharts"]); // the queued row added nothing to this device's account copy: dropped, not pushed
     expect(readPracticeDay(h.storage, "c1", day, ME)).toMatchObject({ passes: 4, bpmLow: 76, bpmHigh: 90, bpmLast: 90 });
-    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day, passes: 6, seconds: 150, bpmLow: 76, bpmHigh: 90, bpmLast: 90, lastAt: T0 + 9_000 }]);
+    expect(readPracticeDays(h.storage, "c1")).toEqual([{ chartId: "c1", day, passes: 6, seconds: 150, bpmLow: 76, bpmHigh: 90, bpmLast: 90, logged: false, lastAt: T0 + 9_000 }]);
   });
 });
 

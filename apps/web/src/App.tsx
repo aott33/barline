@@ -15,6 +15,7 @@ import { SharedScreen } from "./screens/SharedScreen";
 import { ChartScreen } from "./screens/ChartScreen";
 import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
+import { PracticeAllScreen } from "./screens/PracticeAllScreen";
 import { Account } from "./screens/Account";
 import { AppBar } from "./nav/AppBar";
 
@@ -69,6 +70,7 @@ function Routed() {
 
   if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
+  if (route.screen === "practice_all") return <PracticeAllScreen charts={CHARTS} />;
   if (route.screen === "finder") return <Finder charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;

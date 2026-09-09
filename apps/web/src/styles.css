@@ -764,6 +764,12 @@ input { font: inherit; color: inherit; }
 .practice__day { padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
+/* Every chart on one screen: a heading per day, the chart lines under it, each a link to that chart's own history. */
+.practice__all-link { margin: 16px 0 0; font-size: 14px; }
+.practice__group { display: grid; gap: 6px; margin-top: 14px; }
+.practice__day-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.practice__chart { color: var(--text); text-decoration: none; }
+.practice__chart:hover { text-decoration: underline; }
 .practice__empty .muted { font-size: 14px; }
 
 /* Chart screen */
@@ -861,6 +867,12 @@ input { font: inherit; color: inherit; }
 .chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+
+/* The timer while it runs, in the head where it is read at rest: the minutes so far, or the target done. */
+.title-block__timer { margin: 4px 0 0; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* The practice section of the sheet: the mark and the timer's line read as facts, not buttons. */
+.sheet-mark, .sheet-timer { font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; padding: 0 4px; }
+.toggle--target { min-width: 56px; font-variant-numeric: tabular-nums; }
 
 /* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
 .title-block__month { margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }

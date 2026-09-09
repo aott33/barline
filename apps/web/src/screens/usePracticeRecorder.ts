@@ -58,9 +58,17 @@ export function createPassRecorder(deps: PassRecorderDeps): PassRecorder {
  * reached the account either, so a student practicing for a week saw nothing
  * and was told nothing. True once a pass has been lost on this screen.
  */
-export function usePracticeRecorder(chartId: string, state: TransportState, bpm: number, storage: StorageLike | null = safeStorage()): boolean {
+/**
+ * `timerOwnsSeconds` is true while the practice timer runs for this chart:
+ * the pass and its tempo are still recorded, its seconds are not, because
+ * they are already inside the timer's minute (the drum-coach's rule against
+ * counting the same time twice).
+ */
+export function usePracticeRecorder(chartId: string, state: TransportState, bpm: number, storage: StorageLike | null = safeStorage(), timerOwnsSeconds = false): boolean {
   const [lost, setLost] = useState(false);
-  const recorder = useMemo(() => createPassRecorder({ now: Date.now, record: (pass) => { if (!recordPass(storage, chartId, pass)) setLost(true); } }), [chartId, storage]);
+  const timerRef = useRef(timerOwnsSeconds);
+  timerRef.current = timerOwnsSeconds;
+  const recorder = useMemo(() => createPassRecorder({ now: Date.now, record: (pass) => { if (!recordPass(storage, chartId, timerRef.current ? { ...pass, seconds: 0 } : pass)) setLost(true); } }), [chartId, storage]);
   // The tempo is read when a pass begins, not re-observed when the dial moves mid-pass.
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;

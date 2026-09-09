@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { chartHref } from "../route";
+import { PRACTICE_HREF, chartHref } from "../route";
 import { localDay, readPracticeDays, safeStorage, subscribeSettings, type PracticeDaySummary } from "../settings";
 import { AppBar } from "../nav/AppBar";
 import { practiceLine, practiceTotal } from "./practiceFormat";
@@ -37,10 +37,11 @@ export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart:
             <ul className="practice__days" aria-label="Practice days">
               {rows.map((r) => <li key={r.day} className="practice__day">{practiceLine(r, today)}</li>)}
             </ul>
+            <p className="practice__all-link"><a href={PRACTICE_HREF}>Every chart</a></p>
           </>
         ) : (
           <div className="practice__empty">
-            <p>Nothing recorded yet. Press Play: a pass counts each time the chart or a loop plays through to the end.</p>
+            <p>Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced this today counts the day.</p>
           </div>
         )}
       </section>

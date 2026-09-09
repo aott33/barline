@@ -260,7 +260,7 @@ describe("Library order and the Practicing chip", () => {
     // A pass played now, or a day that arrives from the account, moves that chart up while the library is open.
     act(() => { recordPass(localStorage, a.id, { seconds: 6, bpm: 80, at: T0 + 2 * DAY }, () => T0); });
     expect(titles()).toEqual([a.title, c.title, b.title]);
-    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * DAY), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, lastAt: T0, updatedAt: T0 }); });
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: b.id, day: localDay(T0 + 3 * DAY), deviceId: "another-device", passes: 2, seconds: 60, bpmLow: 90, bpmHigh: 90, bpmLast: 90, logged: false, lastAt: T0, updatedAt: T0 }); });
     expect(titles()).toEqual([b.title, a.title, c.title]); // the latest day on any device counts
     // The search field still narrows what is on screen, and a query that matches nothing inside
     // Practicing falls through to the search empty state rather than the one about practicing.

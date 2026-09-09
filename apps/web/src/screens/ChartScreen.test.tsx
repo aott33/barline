@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
 import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeCopied } from "../myCharts";
-import { applyRemoteFavourite, isFavourite } from "../settings";
+import { DEVICE_KEY, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
+import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
 import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
 
@@ -400,5 +401,103 @@ describe("Your first month on the chart screen", () => {
     render(<ChartScreen chart={byId(AFTER_FIRST_MONTH_ID)} />);
     expect(document.querySelector(".title-block__month")).toBeNull();
     expect(document.querySelector(".chart-next")).toBeNull();
+  });
+});
+
+describe("I practiced this today", () => {
+  const chart = CHARTS[0]!;
+  const today = () => localDay(Date.now());
+  const sheetButton = (name: string) => within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name });
+  const sheetQuery = (name: string) => within(document.querySelector<HTMLElement>("#dock-sheet")!).queryByRole("button", { name });
+
+  const openSheet = () => fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+
+  it("marks today in one tap, writing no pass and no tempo, then offers Undo all day and takes the mark off again", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    fireEvent.click(sheetButton("I practiced this today"));
+    expect(readPracticeDay(localStorage, chart.id, today(), "device-me")).toMatchObject({ passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true });
+    expect(sheetQuery("I practiced this today")).toBeNull();
+    expect(within(document.querySelector<HTMLElement>("#dock-sheet")!).getAllByText("Logged for today").length).toBeGreaterThan(0);
+    // The landscape icon says the same and is pressed.
+    const tools = () => within(document.querySelector<HTMLElement>(".dock__tools")!);
+    expect(tools().getByRole("button", { name: "Logged for today" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(sheetButton("Undo"));
+    expect(readPracticeDay(localStorage, chart.id, today(), "device-me")!.logged).toBe(false);
+    expect(readPracticeDays(localStorage, chart.id)).toEqual([]);
+    expect(sheetButton("I practiced this today")).toBeTruthy();
+    expect(tools().getByRole("button", { name: "I practiced this today" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows a day marked on another device as logged, with no Undo to offer, and follows it while open", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    act(() => { applyRemotePracticeDay(localStorage, { chartId: chart.id, day: today(), deviceId: "device-other", passes: 0, seconds: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true, lastAt: 1, updatedAt: 1 }); });
+    expect(sheetQuery("I practiced this today")).toBeNull();
+    expect(sheetQuery("Undo")).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".dock__tools")!).getByRole("button", { name: "Logged for today" })).toBeTruthy();
+  });
+});
+
+describe("the practice timer on the chart screen", () => {
+  const chart = CHARTS[0]!;
+  const other = CHARTS[1]!;
+  const sheet = () => within(document.querySelector<HTMLElement>("#dock-sheet")!);
+  const openSheet = () => fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+
+  it("offers five targets with ten pressed, remembers the choice, and starts, counts and stops on this chart", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+      render(<ChartScreen chart={chart} />);
+      openSheet();
+      const targets = sheet().getByRole("group", { name: "Timer target" });
+      expect(within(targets).getAllByRole("button").map((b) => b.textContent)).toEqual(["5 min", "10 min", "15 min", "20 min", "30 min"]);
+      expect(within(targets).getByRole("button", { name: "10 min" }).getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(within(targets).getByRole("button", { name: "5 min" }));
+      expect(readTimer(localStorage).target).toBe(5);
+      expect(document.querySelector(".title-block__timer")).toBeNull();
+      fireEvent.click(sheet().getByRole("button", { name: "Start timer" }));
+      expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, chartTitle: chart.title });
+      expect(sheet().queryByRole("button", { name: "Start timer" })).toBeNull();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 0 of 5 min");
+      expect(document.querySelector(".sheet-timer")!.textContent).toBe("0 of 5 min");
+      // Two minutes on: the minutes are on today's row already, with no pass and no tempo.
+      act(() => { vi.advanceTimersByTime(2 * 60_000); });
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 2 of 5 min");
+      expect(readPracticeDays(localStorage, chart.id)).toMatchObject([{ passes: 0, seconds: 120, bpmLow: null }]);
+      // The target: the line says so and the timer keeps counting.
+      act(() => { vi.advanceTimersByTime(3 * 60_000 + 30_000); });
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 5 minutes done.");
+      fireEvent.click(sheet().getByRole("button", { name: "Stop" }));
+      expect(readTimer(localStorage).running).toBeNull();
+      expect(readPracticeDays(localStorage, chart.id)[0]!.seconds).toBe(331); // the first second, two minutes, then three and a half
+      expect(document.querySelector(".title-block__timer")).toBeNull();
+      expect(sheet().getByRole("button", { name: "Start timer" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names the other chart's timer here, and Start here moves it, writing the first chart's minutes", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+      localStorage.setItem(TIMER_KEY, JSON.stringify({ target: 10, running: { chartId: other.id, chartTitle: other.title, startedAt: Date.now() - 90_000, written: 60, chimed: false } }));
+      render(<ChartScreen chart={chart} />);
+      openSheet();
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe(`Timer: ${other.title}, 1 of 10 min`);
+      expect(document.querySelector(".sheet-timer")!.textContent).toBe(`Timer: ${other.title}, 1 of 10 min`);
+      fireEvent.click(sheet().getByRole("button", { name: "Start here" }));
+      expect(readPracticeDays(localStorage, other.id)[0]!.seconds).toBe(30); // the 60 already written, plus the 30 left over
+      expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, written: 0 });
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(document.querySelector(".title-block__timer")!.textContent).toBe("Timer: 0 of 10 min");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

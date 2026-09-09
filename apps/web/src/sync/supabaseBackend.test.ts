@@ -70,8 +70,8 @@ function privateChart(id: string, title = "Lesson beat"): PrivateChartRecord {
 
 const chart = { chartId: "c1", bpm: 90, loop: null, countMode: "off" as const, countIn: true, counts: false, barNumbers: true, updatedAt: 1_700_000_000_000 };
 
-const dayRecord = { chartId: "c1", day: "2026-09-01", deviceId: "dev-1", passes: 4, seconds: 120, bpmLow: 80, bpmHigh: 88, bpmLast: 84, lastAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 };
-const dayRow = { user_id: "u1", chart_id: "c1", day: "2026-09-01", device_id: "dev-1", passes: 4, seconds: 120, bpm_low: 80, bpm_high: 88, bpm_last: 84, last_at: "2023-11-14T22:13:20.000Z", updated_at: "2023-11-14T22:13:20.000Z", synced_at: "2023-11-14T22:13:21.000Z" };
+const dayRecord = { chartId: "c1", day: "2026-09-01", deviceId: "dev-1", passes: 4, seconds: 120, bpmLow: 80, bpmHigh: 88, bpmLast: 84, logged: false, lastAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 };
+const dayRow = { user_id: "u1", chart_id: "c1", day: "2026-09-01", device_id: "dev-1", passes: 4, seconds: 120, bpm_low: 80, bpm_high: 88, bpm_last: 84, logged: false, last_at: "2023-11-14T22:13:20.000Z", updated_at: "2023-11-14T22:13:20.000Z", synced_at: "2023-11-14T22:13:21.000Z" };
 
 beforeEach(() => {
   lib.state.session = null;
@@ -250,6 +250,9 @@ describe("rows from the database are validated like localStorage", () => {
     expect(practiceDayFromRow({ ...dayRow, chart_id: "" })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, device_id: "" })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, device_id: null as never })).toBeNull();
+    // A day logged by hand or timed and never played has no tempo; a played day must have one.
+    expect(practiceDayFromRow({ ...dayRow, passes: 0, bpm_low: null, bpm_high: null, bpm_last: null, logged: true })).toEqual({ ...dayRecord, passes: 0, bpmLow: null, bpmHigh: null, bpmLast: null, logged: true });
+    expect(practiceDayFromRow({ ...dayRow, bpm_low: null, bpm_high: null, bpm_last: null })).toBeNull();
     expect(practiceDayFromRow({ ...dayRow, last_at: "not a date" })).toBeNull();
   });
 });

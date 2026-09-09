@@ -261,6 +261,19 @@ describe("Menu add to home screen row", () => {
   });
 });
 
+describe("the places to go", () => {
+  it("leads to your practice across every chart, between My charts and About", () => {
+    render(<AppBar here="practice" />);
+    open();
+    const labels = within(dialog()).getAllByRole("link").map((a) => a.textContent);
+    expect(labels.indexOf("Practice")).toBe(labels.indexOf("My charts") + 1);
+    expect(labels.indexOf("About Barline")).toBe(labels.indexOf("Practice") + 1);
+    const row = within(dialog()).getByRole("link", { name: "Practice" });
+    expect(row.getAttribute("href")).toBe("#/practice");
+    expect(row.getAttribute("aria-current")).toBe("page");
+  });
+});
+
 describe("Update from the menu", () => {
   it("has no update row while nothing waits", () => {
     render(<AppBar here="library" />);

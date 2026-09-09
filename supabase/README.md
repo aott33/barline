@@ -72,6 +72,10 @@ rows, `authenticated` can neither insert nor update, anon sees nothing, every
 constraint refuses (status other than private, imported and published,
 source, title length, chart size), the cap holds at 200 with an upsert let
 through, a soft delete is visible to its owner only, and the cascade runs.
+`0005_practice_without_play` checks that a practice day with no passes may
+carry no tempo and may be logged by hand, that a day with passes must carry
+all three tempos, and that `logged` defaults to false for a client that does
+not send it.
 
 Without Docker the same files run against any PostgreSQL 17 with the pgTAP
 extension installed: create roles `anon`, `authenticated` and `service_role`
