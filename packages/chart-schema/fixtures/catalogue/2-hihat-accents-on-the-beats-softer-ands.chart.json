@@ -3,7 +3,7 @@
   "id": "01J9YFHHACC2BEATS0FTANDSX0",
   "title": "Eighth-note beat with accented hi-hat on the beats and soft ands",
   "subtitle": "The hi-hat is loud on 1, 2, 3 and 4 and quiet on every and, so the beat breathes instead of running flat",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {
     "bpm": 88
   },
@@ -33,7 +33,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1

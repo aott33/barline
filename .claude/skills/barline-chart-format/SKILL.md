@@ -1,9 +1,9 @@
 ---
 name: barline-chart-format
-description: How to read and write a Barline chart JSON file, the nine validation rules, and how to validate and render one. Load whenever creating, editing or reviewing chart files or fixtures.
+description: How to read and write a Bar Line chart JSON file, the nine validation rules, and how to validate and render one. Load whenever creating, editing or reviewing chart files or fixtures.
 ---
 
-# Barline chart format 1.0
+# Bar Line chart format 1.0
 
 Schema: `packages/chart-schema/schema/barline-chart.schema.json`. Design notes: `docs/barline-chart-model.md`. Types: `packages/chart-schema/src/index.ts`. Fixtures: `packages/chart-schema/fixtures/`.
 

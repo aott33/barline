@@ -3,7 +3,7 @@
   "id": "01J9YDBZ128SHFFC3CRX4T9W2K",
   "title": "Slow blues shuffle in 12/8 with cross-stick",
   "subtitle": "Quarter plus eighth on the ride in every group of three, cross-stick on the second and fourth groups",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": { "bpm": 64, "unit": "1/4", "dots": 1 },
   "timeSignature": {
     "num": 12,
@@ -31,7 +31,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1

@@ -54,7 +54,7 @@ export const LibraryIcon = () => (
   <svg {...base}><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.5 1-3.2 12.5-3.5-1z" /></svg>
 );
 
-/** An i in a circle: about Barline. */
+/** An i in a circle: about Bar Line. */
 export const InfoIcon = () => (
   <svg {...base}><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><circle cx="12" cy="8" r="0.7" fill="currentColor" /></svg>
 );

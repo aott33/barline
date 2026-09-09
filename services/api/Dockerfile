@@ -1,4 +1,4 @@
-# Barline API. Build from the repo root so the chart schema can be copied in:
+# Bar Line API. Build from the repo root so the chart schema can be copied in:
 #   docker build -f services/api/Dockerfile -t barline-api .
 # The schema is the contract shared with the TypeScript side; it is copied
 # beside the service and BARLINE_SCHEMA_PATH points at the copy.

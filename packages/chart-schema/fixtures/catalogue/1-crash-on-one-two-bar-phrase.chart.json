@@ -3,7 +3,7 @@
   "id": "01J9YC0ECRASH0N1TW0BARPHR0",
   "title": "Two-bar phrase with a crash on 1",
   "subtitle": "Crash with the kick on beat 1, then straight back to the hi-hat",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {
     "bpm": 88
   },
@@ -32,7 +32,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1

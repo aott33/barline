@@ -1,7 +1,7 @@
 [project]
 name = "barline-api"
 version = "0.1.0"
-description = "Barline backend: charts, catalogue, imports."
+description = "Bar Line backend: charts, catalogue, imports."
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115",

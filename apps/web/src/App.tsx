@@ -35,7 +35,7 @@ export class ScreenBoundary extends Component<{ children: ReactNode }, { failed:
     if (!this.state.failed) return this.props.children;
     return (
       <main className="screen empty">
-        <p>This screen could not be shown. The chart may be one Barline cannot draw.</p>
+        <p>This screen could not be shown. The chart may be one Bar Line cannot draw.</p>
         <p className="empty__actions"><a className="btn btn--primary" href={LIBRARY_HREF}>Back to the library</a><a className="btn" href={REPORT_HREF}>Report this</a></p>
       </main>
     );
@@ -51,7 +51,7 @@ export function App() {
 function Routed() {
   const route = useRoute();
   const storage = useMemo(() => safeStorage(), []);
-  // Open Barline was tapped, or a link in the landing page's menu followed: `#/` is the library from now on, even where storage cannot remember it.
+  // Open Bar Line was tapped, or a link in the landing page's menu followed: `#/` is the library from now on, even where storage cannot remember it.
   const [opened, setOpened] = useState(false);
   const settle = useCallback(() => {
     touchDevice(storage);
@@ -117,7 +117,7 @@ function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit"; id:
 }
 
 function NotFound() {
-  useEffect(() => { document.title = "Not found · Barline"; }, []);
+  useEffect(() => { document.title = "Not found · Bar Line"; }, []);
   return (
     <main className="screen library">
       <AppBar here="library" />

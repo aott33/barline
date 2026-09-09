@@ -1,4 +1,4 @@
-# Barline chart model v1.0
+# Bar Line chart model v1.0
 
 Companion to `barline-chart.schema.json`. The schema is the contract; this document explains the choices and the rules the schema can't express.
 

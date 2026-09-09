@@ -1,4 +1,4 @@
-# Barline
+# Bar Line
 
 Drum practice app with charts that are actually correct. Monorepo: TypeScript engraver and web app, Python API, and the account database under `supabase` (five migrations, five pgTAP suites, `config.toml` for the local stack). Read `docs/barline-product-spec.md` before proposing features and `docs/barline-chart-model.md` before touching anything that reads or writes a chart.
 

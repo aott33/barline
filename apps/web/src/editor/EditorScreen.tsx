@@ -117,7 +117,7 @@ export interface EditorScreenProps {
  */
 export function EditorScreen({ chart, mine }: EditorScreenProps) {
   const read = useMemo(() => gridFromChart(chart), [chart]);
-  useEffect(() => { document.title = `Editing ${chart.title} · Barline`; }, [chart.title]);
+  useEffect(() => { document.title = `Editing ${chart.title} · Bar Line`; }, [chart.title]);
   if (!mine) return <Refused chart={chart} line="This is a catalogue chart, so it stays as it is. Open it and tap Edit a copy to start your own." />;
   if (!read.ok) return <Refused chart={chart} line={read.message} />;
   return <Editor key={chart.id} chart={chart} grid={read.grid} meta={read.meta} />;
@@ -249,7 +249,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       result === "no_room" ? "There is no room left in this browser. Delete a chart and try again."
       : result === "full" ? `You have ${MY_CHARTS_CAP} charts, which is as many as one account holds. Delete one and save again.`
       : result === "invalid" ? "Something in this chart is wrong, so it was not saved. Undo your last change and try again."
-      : "This browser will not let Barline keep anything. The chart is safe while this page is open, so copy it onto paper before you close it.",
+      : "This browser will not let Bar Line keep anything. The chart is safe while this page is open, so copy it onto paper before you close it.",
     );
   };
 

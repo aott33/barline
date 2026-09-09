@@ -1,10 +1,10 @@
-# Barline architecture
+# Bar Line architecture
 
 A developer's map of the repository. It says what the pieces are, how they fit, and where each decision was made. Read `docs/barline-product-spec.md` for the product and `docs/barline-chart-model.md` for the chart format itself; this note points at both rather than repeating them.
 
-## What Barline is
+## What Bar Line is
 
-Barline is a drum practice app that renders proper drum-set notation, the way a teacher writes it, and wraps it in the loop, slow-down, count-in and click tools a learner needs. It ships with an original catalogue of grooves and fills organised by musical content (feel, subdivision, technique, level) rather than by song. It is local-first: signed out is the complete product, and an optional account syncs loops, tempos, favourites and practice history between devices.
+Bar Line is a drum practice app that renders proper drum-set notation, the way a teacher writes it, and wraps it in the loop, slow-down, count-in and click tools a learner needs. It ships with an original catalogue of grooves and fills organised by musical content (feel, subdivision, technique, level) rather than by song. It is local-first: signed out is the complete product, and an optional account syncs loops, tempos, favourites and practice history between devices.
 
 ## System diagram
 
@@ -267,11 +267,11 @@ record (`settings.ts`) and never synced.
 ## The landing page, the roadmap and the first visit
 
 `screens/Landing.tsx` is the landing page: the first bar of the teacher's
-sheet as the hero, what the app does, Open Barline, and structured data for
+sheet as the hero, what the app does, Open Bar Line, and structured data for
 search engines. `firstRun.ts` decides who sees it at `#/`: a device with no
 `barline.*` key in storage and no stored session (`isFirstVisit`); both
 checks read localStorage only, so first paint never loads the Supabase
-client. Open Barline writes the device record (`touchDevice`) so the next
+client. Open Bar Line writes the device record (`touchDevice`) so the next
 visit lands in the library, and `#/about` reaches the page from anywhere. On a
 phone that has not installed the app the page and the menu offer the home
 screen hint (`screens/HomeScreenHint.tsx`); Not now is remembered in the

@@ -15,7 +15,7 @@ import { DEVICE_KEY, DEFAULT_GLOBAL, saveFinderAnswers, saveGlobalSettings } fro
 import { CHARTS } from "./charts";
 import { AUTH_STORAGE_KEY } from "./sync/supabaseBackend";
 
-const landing = () => screen.queryByRole("button", { name: "Open Barline" });
+const landing = () => screen.queryByRole("button", { name: "Open Bar Line" });
 const library = () => screen.queryByRole("searchbox", { name: "Search charts" });
 
 beforeEach(() => {
@@ -73,7 +73,7 @@ describe("App routing on first visit", () => {
     location.hash = "#/";
     await waitFor(() => expect(library()).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    expect(screen.getByRole("link", { name: "About Barline" }).getAttribute("href")).toBe("#/about");
+    expect(screen.getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
   });
 
   it("renders the roadmap at #/roadmap, from a cold visit, with the menu row marking it", () => {
@@ -89,7 +89,7 @@ describe("App routing on first visit", () => {
     expect(row.getAttribute("aria-current")).toBe("page");
   });
 
-  it("Open Barline writes the device record and routes to #/, and the next visit lands in the library", () => {
+  it("Open Bar Line writes the device record and routes to #/, and the next visit lands in the library", () => {
     render(<App />);
     expect(localStorage.getItem(DEVICE_KEY)).toBeNull();
     fireEvent.click(landing()!);
@@ -104,7 +104,7 @@ describe("App routing on first visit", () => {
     expect(landing()).toBeNull();
   });
 
-  it("Open Barline from #/about reaches the library too", async () => {
+  it("Open Bar Line from #/about reaches the library too", async () => {
     location.hash = "#/about";
     render(<App />);
     fireEvent.click(landing()!);
@@ -123,7 +123,7 @@ describe("App routing for the charts a drummer writes", () => {
     location.hash = `#/chart/${ID}`;
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Lesson beat" })).toBeTruthy();
-    expect(document.title).toBe("Lesson beat · Barline");
+    expect(document.title).toBe("Lesson beat · Bar Line");
     // The chart screen says whose it is, and the dock and the practice link are there as on any chart.
     // Signed out, the meta line says where the chart lives rather than whose it is (M3-21).
     expect(screen.getByText("On this device only")).toBeTruthy();
@@ -135,7 +135,7 @@ describe("App routing for the charts a drummer writes", () => {
     write("Lesson beat");
     location.hash = `#/chart/${ID}/practice`;
     render(<App />);
-    expect(document.title).toBe("Practice · Lesson beat · Barline");
+    expect(document.title).toBe("Practice · Lesson beat · Bar Line");
   });
 
   it("says the chart is not in the library once it is deleted, and follows a deletion from the account", async () => {
@@ -252,7 +252,7 @@ describe("the crash screen and what a report says about a screen", () => {
     } finally {
       quiet.mockRestore();
     }
-    expect(screen.getByText("This screen could not be shown. The chart may be one Barline cannot draw.")).toBeTruthy();
+    expect(screen.getByText("This screen could not be shown. The chart may be one Bar Line cannot draw.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("#/");
     expect(screen.getByRole("link", { name: "Report this" }).getAttribute("href")).toBe("#/report");
     expect(diagnostics().error).toBe("TypeError: no such drum");

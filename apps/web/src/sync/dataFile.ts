@@ -138,4 +138,4 @@ export function importSummary(result: ImportResult): string {
 }
 
 /** The line shown when the file could not be read as a data file. */
-export const NOT_A_DATA_FILE = "That file is not a Barline export.";
+export const NOT_A_DATA_FILE = "That file is not a Bar Line export.";

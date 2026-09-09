@@ -1,6 +1,6 @@
-# Barline agent team
+# Bar Line agent team
 
-How AI agents contribute to Barline, using Claude Code subagents. Nothing here is custom tooling: subagents are Markdown files with YAML frontmatter in `.claude/agents/`, skills are folders in `.claude/skills/`, and Claude Code loads both automatically.
+How AI agents contribute to Bar Line, using Claude Code subagents. Nothing here is custom tooling: subagents are Markdown files with YAML frontmatter in `.claude/agents/`, skills are folders in `.claude/skills/`, and Claude Code loads both automatically.
 
 ## The team
 

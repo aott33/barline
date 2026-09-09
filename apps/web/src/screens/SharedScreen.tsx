@@ -28,7 +28,7 @@ export function SharedScreen({ payload }: { payload: string }) {
 
   useEffect(() => {
     let live = true;
-    document.title = "A chart someone sent · Barline";
+    document.title = "A chart someone sent · Bar Line";
     void decodeShare(payload).then((shared) => { if (live) setState(shared ?? "bad"); });
     return () => { live = false; };
   }, [payload]);
@@ -66,7 +66,7 @@ function Arrived({ shared, problem, setProblem }: { shared: SharedChart; problem
         result === "no_room" ? "There is no room left in this browser. Delete a chart and try again."
         : result === "full" ? `You have ${MY_CHARTS_CAP} charts, which is as many as one account holds. Delete one and save again.`
         : result === "invalid" ? "That chart could not be kept."
-        : "This browser will not let Barline keep anything.",
+        : "This browser will not let Bar Line keep anything.",
       );
       return;
     }

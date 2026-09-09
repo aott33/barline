@@ -46,7 +46,7 @@ export function AppBar({ back, sticky = true, here, actions }: AppBarProps) {
       <div className="appbar__lead">
         {back
           ? <a className="appbar__back" href={back.href}><ChevronLeftIcon /><span>{back.label}</span></a>
-          : <a className="appbar__wordmark" href={LIBRARY_HREF}><h1>Barline</h1></a>}
+          : <a className="appbar__wordmark" href={LIBRARY_HREF}><h1>Bar Line</h1></a>}
       </div>
       <button ref={button} type="button" className="appbar__menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="app-menu"
         aria-label={mark ? `Menu, ${mark}` : undefined} onClick={() => setOpen(true)}>

@@ -409,13 +409,13 @@ describe("Account screen, your data", () => {
     expect(readChartRecord(safeStorage(), TEACHER)).toMatchObject({ bpm: 120 });
   });
 
-  it("says when the file is not a Barline export: corrupt JSON, and JSON of another shape", async () => {
+  it("says when the file is not a Bar Line export: corrupt JSON, and JSON of another shape", async () => {
     setState({ status: "signed_out" });
     render(<Account charts={CHARTS} />);
     await pickFile("{ this is not json");
-    expect(screen.getByRole("alert").textContent).toBe("That file is not a Barline export.");
+    expect(screen.getByRole("alert").textContent).toBe("That file is not a Bar Line export.");
     await pickFile(JSON.stringify({ id: "x", title: "A chart, not an export", bars: [] }), "chart.json");
-    expect(screen.getByRole("alert").textContent).toBe("That file is not a Barline export.");
+    expect(screen.getByRole("alert").textContent).toBe("That file is not a Bar Line export.");
     expect(localStorage.length).toBe(0);
   });
 });

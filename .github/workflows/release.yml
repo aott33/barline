@@ -47,4 +47,4 @@ jobs:
         if: steps.existing.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v${{ steps.version.outputs.version }}" --target "$GITHUB_SHA" --title "Barline ${{ steps.version.outputs.version }}" --notes-file notes.md
+        run: gh release create "v${{ steps.version.outputs.version }}" --target "$GITHUB_SHA" --title "Bar Line ${{ steps.version.outputs.version }}" --notes-file notes.md

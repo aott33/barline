@@ -4,26 +4,26 @@ Written for the owner before the page was built, and kept as the copy of record 
 
 ## Copy, verbatim
 
-- Page title and wordmark (h1): `Barline`
+- Page title and wordmark (h1): `Bar Line`
 - Hero caption: `Beat 1 from the teacher's lesson sheet.` Accessible name adds `, quarter note equals 80`
 - Hero controls (live only): `Play`, `Stop`
-- The sentence: `Barline is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.`
+- The sentence: `Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.`
 - Point 1: `Charts a teacher would write` / `Proper drum notation: hands up, feet down, counts above the staff.`
 - Point 2: `Loop any bar or beat, with a real counting voice` / `Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.`
 - Point 3: `Practice follows you between devices` / `Sign in if you want your loops, tempos, favourites and practice days on your other devices. Signed out, everything works on this one.`
-- Button: `Open Barline`
-- Pricing: `Free while Barline is in early access. Sign in before it ends and everything Barline does today stays free for you. No ads, ever.` (M3-47, 7 September 2026, replacing ~~`Free while Barline is in early access. Early users keep what they have.`~~; the reasoning is in `docs/pricing-and-the-free-tier.md`)
+- Button: `Open Bar Line`
+- Pricing: `Free while Bar Line is in early access. Sign in before it ends and everything Bar Line does today stays free for you. No ads, ever.` (M3-47, 7 September 2026, replacing ~~`Free while Bar Line is in early access. Early users keep what they have.`~~; the reasoning is in `docs/pricing-and-the-free-tier.md`)
 - ~~User count (past the threshold only): `{n} drummers have signed up so far.`~~ Cut with M2-39 on 7 September 2026; there is no count on the page.
-- Home screen hint, where the browser makes no install offer: `Add Barline to your home screen: tap Share, then Add to Home Screen.` on an iPhone or iPad, and `Add Barline to your home screen: open the browser menu, then tap Add to Home screen or Install app.` everywhere else (8 September 2026: the one line had told Android to tap Share, which is the wrong place there). With an install prompt: button `Add to home screen`. Dismiss: `Not now`
+- Home screen hint, where the browser makes no install offer: `Add Bar Line to your home screen: tap Share, then Add to Home Screen.` on an iPhone or iPad, and `Add Bar Line to your home screen: open the browser menu, then tap Add to Home screen or Install app.` everywhere else (8 September 2026: the one line had told Android to tap Share, which is the wrong place there). With an install prompt: button `Add to home screen`. Dismiss: `Not now`
 - Footer: `Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.` Two links: `Account and privacy` (to `#/account`) and `What we are building` (to `#/roadmap`). (Replacing ~~`Nothing is stored about you unless you sign in. No analytics, no tracking.`~~ under M3-47: signed out, the app stores plenty on the device, so "about you" was a claim the old line could not keep.)
-- The app bar with the Menu button, on every visit (added 8 September 2026: the owner reached for the menu on a first visit and found nothing to tap but the button; a link followed from the bar or the menu marks the device as opened, so Library in the menu reaches the library and not this page again). At the root the bar's wordmark is the page's heading; reached via `#/about` the bar carries the Back link `Library` and the page keeps its own `Barline` head. ~~Library header link: `About`~~ Removed by M2-42: the library has no header link any more, About Barline is a row in the menu on every screen.
+- The app bar with the Menu button, on every visit (added 8 September 2026: the owner reached for the menu on a first visit and found nothing to tap but the button; a link followed from the bar or the menu marks the device as opened, so Library in the menu reaches the library and not this page again). At the root the bar's wordmark is the page's heading; reached via `#/about` the bar carries the Back link `Library` and the page keeps its own `Bar Line` head. ~~Library header link: `About`~~ Removed by M2-42: the library has no header link any more, About Bar Line is a row in the menu on every screen.
 
 ## Sections, top to bottom
 
 1. Header: the wordmark; when reached via `#/about`, the app bar with the `Library` back link above it (M2-42).
 2. Hero: bar 1 of `packages/chart-schema/fixtures/teacher-beats.chart.json` with counts and labels, dark notation as on the chart screen. Live: Play and Stop, loop on bar 1, click off.
 3. The sentence.
-4. Open Barline.
+4. Open Bar Line.
 5. The three points, as plain text under the sentence. (8 September 2026: they were three boxes in a row, which is the hero-plus-three-cards page shape people recognise as a template on sight; the hero above is already the product, so the points need no boxes.)
 6. Pricing, muted. ~~then the user count~~ (cut, M2-39).
 7. Home screen hint, phones only, not installed.
@@ -37,7 +37,7 @@ Phone (390px): one column, hero full width with the label column, no horizontal 
 
 Acceptance:
 - `#/` with no `barline.*` key and no signed-in account renders the page; with either present, the library (tested both ways). `#/about` always renders it with the Library back link; the library header carries About.
-- Open Barline writes the device record and routes to `#/`; the next visit lands in the library (tested).
+- Open Bar Line writes the device record and routes to `#/`; the next visit lands in the library (tested).
 - The hero is the engraver's SVG of bar 1; a test finds the four count numbers and the HH, SD and BD labels in it; no raster image.
 - Live Play only if the existing transport mounts without the dock in the session; otherwise static ships and Play is a follow-up line.
 - Every string above appears verbatim (text snapshot); no input element on the page (tested).

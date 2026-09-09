@@ -30,7 +30,7 @@ describe("Drum words", () => {
     expect(within(levels).getAllByText(/^Level \d, /)).toHaveLength(5);
     // The way back, and the way here.
     expect(screen.getByRole("link", { name: "Library" })).toBeTruthy();
-    expect(document.title).toBe("Drum words · Barline");
+    expect(document.title).toBe("Drum words · Bar Line");
   });
 
   it("prints every word that is written, each in exactly one group", () => {

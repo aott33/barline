@@ -1,4 +1,4 @@
-/* Barline web shell: design tokens and global styles.
+/* Bar Line web shell: design tokens and global styles.
    Dark, quiet, notation first. Plain CSS with custom properties; no framework.
    Spacing sits on a 4px scale (4, 8, 12, 16, 20, 24, 32). */
 
@@ -265,7 +265,7 @@ input { font: inherit; color: inherit; }
   padding: 0 8px;
   color: var(--text);
 }
-.appbar__wordmark h1 { font: italic 400 24px/1 var(--font-title); letter-spacing: -0.01em; }
+.appbar__wordmark h1 { font: italic 400 24px/1 var(--font-title); letter-spacing: -0.01em; white-space: nowrap; }
 .appbar__back {
   display: inline-flex;
   align-items: center;
@@ -530,7 +530,7 @@ input { font: inherit; color: inherit; }
 
 .landing { max-width: 720px; padding-top: 20px; padding-bottom: 40px; display: grid; gap: 20px; align-content: start; }
 .landing__head { display: flex; flex-direction: column; gap: 8px; }
-.landing__title { font: italic 400 32px/1.1 var(--font-title); letter-spacing: -0.01em; }
+.landing__title { font: italic 400 32px/1.1 var(--font-title); letter-spacing: -0.01em; white-space: nowrap; }
 .landing__hero { margin: 0; display: grid; gap: 8px; }
 .landing__stage { position: relative; overflow-x: auto; overflow-y: hidden; }
 .landing__caption { font-size: 14px; }

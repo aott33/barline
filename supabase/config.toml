@@ -1,4 +1,4 @@
-# Local Supabase stack for Barline. Only values the docs refer to or that differ
+# Local Supabase stack for Bar Line. Only values the docs refer to or that differ
 # from the CLI defaults are set; everything else takes the CLI default.
 # Schema lives in migrations/, never in the dashboard. See supabase/README.md.
 project_id = "barline"

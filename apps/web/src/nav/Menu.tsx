@@ -79,7 +79,7 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             <Row href={WORDS_HREF} icon={<WordsIcon />} label="Drum words" current={here === "words"} />
             <Row href={MY_CHARTS_HREF} icon={<MyChartsIcon />} label="My charts" current={here === "myCharts"} />
             <Row href={PRACTICE_HREF} icon={<CalendarIcon />} label="Practice" current={here === "practice"} />
-            <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Barline" current={here === "about"} />
+            <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Bar Line" current={here === "about"} />
             <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <Row href={REPORT_HREF} icon={<ReportIcon />} label="Report a problem" current={here === "report"} />
             <HomeScreenRow />
@@ -96,9 +96,9 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             </ul>
           )}
         </div>
-        <p className="menu__foot">Free while Barline is in early access. Nothing is stored on our servers unless you sign in.</p>
+        <p className="menu__foot">Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.</p>
         {/* Which build this phone runs, for a bug report: the version CHANGELOG.md describes. */}
-        <p className="menu__foot menu__version">Barline {__BARLINE_VERSION__}</p>
+        <p className="menu__foot menu__version">Bar Line {__BARLINE_VERSION__}</p>
       </div>
     </>
   );

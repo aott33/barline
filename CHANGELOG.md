@@ -1,4 +1,4 @@
-# Barline changelog
+# Bar Line changelog
 
 What changed for a drummer, release by release. Newest first. This is the record
 a bug report is checked against: the menu footer in the app names the version a
@@ -21,6 +21,17 @@ How it works:
   before 1.0, carries no number by decision.
 
 ## Unreleased
+
+## 1.1.4, 9 September 2026
+
+The app is two words now: Bar Line.
+
+### Changed
+
+- The app is called Bar Line, two words. Run together as one word it was being
+  misread, and it is two words in music anyway: the line at the end of a bar.
+  The web address is unchanged, so every link you have sent and every home
+  screen app keeps working.
 
 ## 1.1.3, 9 September 2026
 

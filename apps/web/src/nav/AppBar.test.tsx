@@ -43,10 +43,10 @@ afterEach(cleanup);
 describe("App bar", () => {
   it("leads with the wordmark when there is no way back, and with the named back link when there is", () => {
     const { unmount } = render(<AppBar here="library" />);
-    expect(screen.getByRole("link", { name: "Barline" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("#/");
     unmount();
     render(<AppBar back={{ href: "#/chart/x", label: "Chart" }} />);
-    expect(screen.queryByRole("link", { name: "Barline" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Bar Line" })).toBeNull();
     expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe("#/chart/x");
   });
 
@@ -153,12 +153,12 @@ describe("Menu contents", () => {
     open();
     const rows = within(dialog()).getByRole("list");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
-    expect(within(rows).getByRole("link", { name: "About Barline" }).getAttribute("href")).toBe("#/about");
-    expect(within(rows).getByRole("link", { name: "About Barline" }).getAttribute("aria-current")).toBe("page");
+    expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
+    expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByText("Free while Barline is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
+    expect(screen.getByText("Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
     // The build a phone runs, so a bug report can name it: the version in apps/web/package.json, which CHANGELOG.md describes.
-    expect(screen.getByText(/^Barline \d+\.\d+\.\d+$/)).toBeTruthy();
+    expect(screen.getByText(/^Bar Line \d+\.\d+\.\d+$/)).toBeTruthy();
   });
 
   it("offers Report a problem, after the roadmap, and marks it when it is the page you are on", () => {
@@ -267,7 +267,7 @@ describe("the places to go", () => {
     open();
     const labels = within(dialog()).getAllByRole("link").map((a) => a.textContent);
     expect(labels.indexOf("Practice")).toBe(labels.indexOf("My charts") + 1);
-    expect(labels.indexOf("About Barline")).toBe(labels.indexOf("Practice") + 1);
+    expect(labels.indexOf("About Bar Line")).toBe(labels.indexOf("Practice") + 1);
     const row = within(dialog()).getByRole("link", { name: "Practice" });
     expect(row.getAttribute("href")).toBe("#/practice");
     expect(row.getAttribute("aria-current")).toBe("page");
@@ -293,11 +293,11 @@ describe("Update from the menu", () => {
     expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 
-  it("reads Update Barline when the version is not known, and Updating once tapped", () => {
+  it("reads Update Bar Line when the version is not known, and Updating once tapped", () => {
     update.offer = { waiting: true, version: null, applying: false };
     render(<AppBar here="library" />);
     open();
-    expect(within(dialog()).getByRole("button", { name: "Update Barline" })).toBeTruthy();
+    expect(within(dialog()).getByRole("button", { name: "Update Bar Line" })).toBeTruthy();
     cleanup();
     update.offer = { waiting: true, version: "1.0.9", applying: true };
     render(<AppBar here="library" />);

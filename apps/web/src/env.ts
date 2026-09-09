@@ -26,7 +26,7 @@ export function supabaseEnv(env: EnvLike = import.meta.env as EnvLike): Supabase
 }
 
 /**
- * The base URL of the Barline API (the validated write path for private
+ * The base URL of the Bar Line API (the validated write path for private
  * charts), or null when `VITE_BARLINE_API_URL` is absent or blank. Null means
  * chart sync is off: My charts stays on the device and no call is made. Any
  * trailing slash is dropped so paths can be appended plainly.

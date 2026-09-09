@@ -1568,7 +1568,7 @@ describe("my charts", () => {
   });
 
   it("the API being down stops the charts and nothing else: settings and favourites still reach the account", async () => {
-    // Charts go through the Barline API, everything else goes straight to the database, so one
+    // Charts go through the Bar Line API, everything else goes straight to the database, so one
     // being down says nothing about the other. A chart write used to throw out of the push before
     // the rest was sent, so a teacher's practice history stopped moving whenever the API did.
     const h = harness();

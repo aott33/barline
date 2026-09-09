@@ -40,9 +40,9 @@ Contents now, in order:
 
 1. Account card. Signed out: `Sign in` and `Your loops, tempos and favourites on your other devices.` Signed in: the email address, then a dot and the account screen's own sync line (`Synced just now`, `Not synced yet`, `Offline, will sync later`, `Sync failed, retrying`). Links to `#/account`.
 2. `Library` (`#/`), `aria-current="page"` on the library.
-3. `About Barline` (`#/about`).
+3. `About Bar Line` (`#/about`).
 4. `Add to home screen`, only where the hint shows today.
-5. Footer, muted: `Free while Barline is in early access. Nothing is stored about you unless you sign in.`
+5. Footer, muted: `Free while Bar Line is in early access. Nothing is stored about you unless you sign in.`
 
 Later, as they ship: `Find something to practice`, `My charts`, `Teacher's picks`, `Settings` (the device options now in the dock sheet), `Help`. Sign out stays on the account screen.
 

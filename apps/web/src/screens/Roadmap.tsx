@@ -153,7 +153,7 @@ export function formatStamp(iso: string): string {
 
 /** The whole page. No state, no network, nothing loaded from anywhere. */
 export function Roadmap({ chartCount = CHARTS.length }: { chartCount?: number } = {}) {
-  useEffect(() => { document.title = "What we are building · Barline"; }, []);
+  useEffect(() => { document.title = "What we are building · Bar Line"; }, []);
 
   return (
     <main className="screen roadmap">

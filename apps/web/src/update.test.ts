@@ -107,7 +107,7 @@ describe("update from the menu", () => {
     const { watcher } = harness(fakeRegistration(fakeWorker("installed")), null);
     await settle();
     expect(watcher.offer()).toEqual({ waiting: true, version: null, applying: false });
-    expect(updateLabel(watcher.offer(), "1.0.8")).toBe("Update Barline");
+    expect(updateLabel(watcher.offer(), "1.0.8")).toBe("Update Bar Line");
   });
 
   it("asks for a new build every hour and when the app comes back to the front", async () => {
@@ -164,7 +164,7 @@ describe("update from the menu", () => {
 
   it("words the row with the version when it is known and is not the one running", () => {
     expect(updateLabel({ waiting: true, version: "1.0.9", applying: false }, "1.0.8")).toBe("Update to 1.0.9");
-    expect(updateLabel({ waiting: true, version: "1.0.8", applying: false }, "1.0.8")).toBe("Update Barline");
+    expect(updateLabel({ waiting: true, version: "1.0.8", applying: false }, "1.0.8")).toBe("Update Bar Line");
   });
 });
 

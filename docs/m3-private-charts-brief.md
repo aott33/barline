@@ -42,7 +42,7 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
 
 - [ ] M3-7 Photo import spike | todo, in Later per `docs/releases.md`, with a condition before it starts: the teacher says retyping sheets is what slows them down | backend dev then drum-coach then owner
   As a teacher, I want to photograph the sheet I handed out, so that it becomes a draft the student confirms rather than retypes.
-  - Benchmark: the teacher's own sheets (ten to fifteen) plus five Barline prints, some in poor light, never in the repo; a `services/api` script scores lines exact, wrong lines flagged, bar count, seconds, cost.
+  - Benchmark: the teacher's own sheets (ten to fifteen) plus five Bar Line prints, some in poor light, never in the repo; a `services/api` script scores lines exact, wrong lines flagged, bar count, seconds, cost.
   - Go line: 80 percent of lines exact on the sheets, 95 on prints, bar count always right, every wrong line flagged, under 30 seconds and the owner's cost cap; otherwise the slot goes to MIDI and MusicXML import. Decider: owner with the drum-coach.
   - On go: the API keeps the photo only for the request; the editor opens on the first uncertain bar with the photo above the grid; Save waits until every bar is confirmed by tap; the chart is `source: imported`, `importedFrom: photo` (enum addition, full contract PR), never shared or published.
 

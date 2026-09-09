@@ -19,7 +19,7 @@ link. A free account can write a small number of its own charts; the number is
 not fixed here, and the cap is on charts you write, never on charts you read.
 
 **D3. Grandfathering is bounded by time, not by headcount.** Anyone signed in
-before early access ends keeps everything Barline does at that moment, free,
+before early access ends keeps everything Bar Line does at that moment, free,
 permanently. Features built later that cost money per use, photo import being the
 one that exists, are outside it.
 
@@ -81,11 +81,11 @@ reason: the tempo ramp was cut from the backlog on 7 September.
 
 ## 4. The copy this decision produces
 
-Landing page, replacing "Free while Barline is in early access. Early users keep
+Landing page, replacing "Free while Bar Line is in early access. Early users keep
 what they have.":
 
-> Free while Barline is in early access. Sign in before it ends and everything
-> Barline does today stays free for you. No ads, ever.
+> Free while Bar Line is in early access. Sign in before it ends and everything
+> Bar Line does today stays free for you. No ads, ever.
 
 Landing footer, replacing "Nothing is stored about you unless you sign in. No
 analytics, no tracking.":
@@ -98,10 +98,10 @@ app stores plenty on your device, and the old wording could be read as denying
 it. The second sentence carries no "unless", on purpose, and that is D5 on the
 page.
 
-Menu, replacing "Free while Barline is in early access. Nothing is stored about
+Menu, replacing "Free while Bar Line is in early access. Nothing is stored about
 you unless you sign in.":
 
-> Free while Barline is in early access. Nothing is stored on our servers unless
+> Free while Bar Line is in early access. Nothing is stored on our servers unless
 > you sign in.
 
 **There is still no pricing page and nothing links to one.** The feature list a

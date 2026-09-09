@@ -3,7 +3,7 @@
   "id": "01J9YGHA1FBARSNRF1LL3AND4X",
   "title": "Three bars of beat, then a half-bar snare fill on 3 and 4",
   "subtitle": "Four snare notes on beats 3 and 4 of the fourth bar, right left right left, then straight back into the beat",
-  "author": "Barline",
+  "author": "Bar Line",
   "tempo": {
     "bpm": 80
   },
@@ -32,7 +32,7 @@
   "rights": {
     "source": "original",
     "status": "private",
-    "author": "Barline"
+    "author": "Bar Line"
   },
   "playback": {
     "countInBars": 1

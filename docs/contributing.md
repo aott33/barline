@@ -1,4 +1,4 @@
-# Contributing to Barline
+# Contributing to Bar Line
 
 How to set up a machine, what the rules are and why, and what done means. `docs/architecture.md` explains how the pieces fit; `docs/tour.md` is a reading order for the first week.
 
@@ -70,7 +70,7 @@ The third argument is the page width; `--numbers` adds bar numbers. Open the SVG
 ## Adding a catalogue chart
 
 1. Write the JSON by hand under `packages/chart-schema/fixtures/catalogue/`, named by level and content: `2-open-hihat-and-of-4.chart.json`. `.claude/skills/barline-chart-format/SKILL.md` has the shape and a minimal beginner bar. The catalogue-author agent does this from a brief.
-2. Title and notes describe the music, never a song or an artist. Tags come only from `packages/chart-schema/taxonomy.json` and every catalogue chart needs them: the library takes only the fixtures that carry tags (`apps/web/src/charts.ts`), so a chart without them validates, renders and is never shown. Difficulty follows the rubric in `docs/barline-catalogue-schema.md`. `rights` is `{ "source": "original", "status": "private", "author": "Barline" }` until reviewed.
+2. Title and notes describe the music, never a song or an artist. Tags come only from `packages/chart-schema/taxonomy.json` and every catalogue chart needs them: the library takes only the fixtures that carry tags (`apps/web/src/charts.ts`), so a chart without them validates, renders and is never shown. Difficulty follows the rubric in `docs/barline-catalogue-schema.md`. `rights` is `{ "source": "original", "status": "private", "author": "Bar Line" }` until reviewed.
 3. Beginner charts (levels 1 and 2) are single voice, stems up, eighths beamed across the half bar. Move to two voices only when kick and hands diverge.
 4. Validate on both sides: `pnpm --filter barline-engrave test` and, in `services/api`, `uv run pytest -q`. Both suites walk the fixtures folder, so a new file is picked up with no registration.
 5. Render it with `pnpm render` at 390 and at 860 and look at it.

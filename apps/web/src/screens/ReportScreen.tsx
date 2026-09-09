@@ -3,7 +3,7 @@ import { AppBar } from "../nav/AppBar";
 import { LIBRARY_HREF } from "../route";
 import { REPORT_TEXT_MAX, buildReport, sendReport, type Report, type SendResult } from "../report";
 
-export const REPORT_LEAD = "Something wrong, or something you wish it did. It goes straight to the person who makes Barline, with the app version and the screen you were on, and nothing else about you.";
+export const REPORT_LEAD = "Something wrong, or something you wish it did. It goes straight to the person who makes Bar Line, with the app version and the screen you were on, and nothing else about you.";
 export const REPORT_OFFLINE = "You are offline. Send it when you are back on a network.";
 export const REPORT_SENT = "Sent. Thank you.";
 export const REPORT_UNSET = "Reports are not set up on this build.";
@@ -19,7 +19,7 @@ const RESULT_LINE: Record<SendResult, string> = { sent: REPORT_SENT, unset: REPO
  * the honeypot: a person never sees it, so a filled one is a bot.
  */
 export function ReportScreen({ send = sendReport }: { send?: (r: Report) => Promise<SendResult> } = {}) {
-  useEffect(() => { document.title = "Report a problem · Barline"; }, []);
+  useEffect(() => { document.title = "Report a problem · Bar Line"; }, []);
   const [kind, setKind] = useState<Report["kind"]>("bug");
   const [text, setText] = useState("");
   const [website, setWebsite] = useState("");

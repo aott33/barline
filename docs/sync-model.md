@@ -214,7 +214,7 @@ uuid, a title, the chart document, `rightsSource` (`original` or
 record per chart, latest write wins on `updatedAt`, with three differences.
 
 - Writes go through the API, not the database. `pushChart` sends the record
-  to `PUT /charts/{id}` on the Barline API with the session's access token as
+  to `PUT /charts/{id}` on the Bar Line API with the session's access token as
   a bearer; the API verifies the token, runs the schema and the nine rules,
   and writes the row as the service role with the owner taken from the
   token. A chart that fails there comes back as 422 naming the rules and
@@ -319,7 +319,7 @@ and dropped when outside (the record is kept), as loading does; for a chart
 this build does not know the loop is kept by shape and bounded when the chart
 is next opened, which is how a pulled record is treated too. The result is
 one line: "Imported 9 records, 3 skipped." A file that is not JSON, or JSON
-of another shape, is "not a Barline export" and nothing is written.
+of another shape, is "not a Bar Line export" and nothing is written.
 
 What the import changed is announced with source "import": screens re-read
 it as they would a remote write, and, signed in, the sync queue sends it as

@@ -1,4 +1,4 @@
-"""The Barline API.
+"""The Bar Line API.
 
 Run locally with `uv run uvicorn barline_api.main:app --reload`. With no
 environment set the health and validation endpoints work and the chart
@@ -44,7 +44,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="Barline API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Bar Line API", version="0.2.0", lifespan=lifespan)
 
 # Only the app's own origin may call the API from a browser. Local development
 # adds the Vite origin through BARLINE_ALLOWED_ORIGINS.

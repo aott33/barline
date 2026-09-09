@@ -24,7 +24,7 @@ function usePracticeDays(chartId: string): PracticeDaySummary[] {
  */
 export function PracticeScreen({ chart, today = localDay(Date.now()) }: { chart: Chart; today?: string }) {
   const rows = usePracticeDays(chart.id);
-  useEffect(() => { document.title = `Practice · ${chart.title} · Barline`; }, [chart.title]);
+  useEffect(() => { document.title = `Practice · ${chart.title} · Bar Line`; }, [chart.title]);
   return (
     <main className="screen practice">
       <AppBar back={{ href: chartHref(chart.id), label: "Chart" }} />

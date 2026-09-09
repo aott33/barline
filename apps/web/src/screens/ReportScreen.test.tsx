@@ -20,7 +20,7 @@ describe("ReportScreen", () => {
     expect(send().hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Idea" }));
     expect(screen.getByRole("textbox", { name: "What would you like?" })).toBeTruthy();
-    expect(document.title).toBe("Report a problem · Barline");
+    expect(document.title).toBe("Report a problem · Bar Line");
   });
 
   it("sends the words with the facts the app knows, and says thank you", async () => {

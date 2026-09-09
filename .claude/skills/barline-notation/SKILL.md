@@ -1,9 +1,9 @@
 ---
 name: barline-notation
-description: Drum-set notation conventions Barline follows (key, voices, beaming, rests, articulations, repeats). Preloaded into the notation and drumming agents; load it whenever a task touches how a chart looks.
+description: Drum-set notation conventions Bar Line follows (key, voices, beaming, rests, articulations, repeats). Preloaded into the notation and drumming agents; load it whenever a task touches how a chart looks.
 ---
 
-# Barline notation conventions
+# Bar Line notation conventions
 
 The full document is `docs/barline-chart-model.md`. This is the working summary.
 

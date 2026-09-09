@@ -1,6 +1,6 @@
 # Conventions sheet
 
-`packages/chart-schema/fixtures/conventions-sheet.chart.json` is a chart that draws every notehead, articulation, rhythm and structure the Barline engraver knows how to draw, one idea per bar, with a section label above each bar. It exists so the teacher can print it, mark it up with a pen, and tell us where our notation differs from what they would write. It is not catalogue content and it is not a practice chart.
+`packages/chart-schema/fixtures/conventions-sheet.chart.json` is a chart that draws every notehead, articulation, rhythm and structure the Bar Line engraver knows how to draw, one idea per bar, with a section label above each bar. It exists so the teacher can print it, mark it up with a pen, and tell us where our notation differs from what they would write. It is not catalogue content and it is not a practice chart.
 
 Backlog story: M1-5. Review questions come from `docs/notation-review-brief-for-teacher.md`.
 

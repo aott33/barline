@@ -52,7 +52,7 @@ describe("importDataFile", () => {
     expect(importDataFile(storage, "{not json", { meterOf })).toBeNull();
     expect(importDataFile(storage, JSON.stringify({ hello: "world" }), { meterOf })).toBeNull();
     expect(storage.data).toEqual({});
-    expect(NOT_A_DATA_FILE).toBe("That file is not a Barline export.");
+    expect(NOT_A_DATA_FILE).toBe("That file is not a Bar Line export.");
   });
 
   it("imports every valid record into an empty device and skips the broken ones", () => {

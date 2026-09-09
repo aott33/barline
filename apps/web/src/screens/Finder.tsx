@@ -79,7 +79,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
 
   useEffect(() => {
     // One screen, so this is the whole finder's title, in the words on the button people tapped.
-    document.title = "Help me choose · Barline";
+    document.title = "Help me choose · Bar Line";
     // The wizard's four routes are aliases now. Landing on one replaces the hash so Back does not
     // bounce between the old route and this one.
     if (location.hash.startsWith("#/find") && location.hash !== FINDER_HREF) location.replace(FINDER_HREF);
