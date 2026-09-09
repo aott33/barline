@@ -15,8 +15,6 @@ import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampLevel, clampNudge, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { chartWords, termFor, type ChartWord } from "../words";
-import { WordSheet } from "./WordSheet";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -46,9 +44,6 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const notes = chart.notes?.trim();
   // Where this chart sits in Your first month, on the twelve charts that are in it (firstMonth.ts).
   const monthLine = firstMonthLine(chart.id);
-  // What this chart teaches, in words a tap explains (M3-48). Under the notation, so the first system never moves.
-  const words = useMemo(() => chartWords(chart), [chart]);
-  const [word, setWord] = useState<ChartWord | null>(null);
   const nextCard = useMemo(() => firstMonthCard(chart, CHARTS), [chart]);
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
@@ -338,17 +333,6 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         </section>
       )}
 
-      {words.length > 0 && (
-        <section className="chart-words" aria-labelledby="chart-words-title">
-          <h2 id="chart-words-title" className="chart-words__title">What this teaches</h2>
-          <div className="chart-words__row">
-            {words.map((w) => (
-              <button key={w.key} type="button" className="chart-words__word" onClick={() => setWord(w)}>{w.label}</button>
-            ))}
-          </div>
-        </section>
-      )}
-
       {notes && (
         <section className={"chart-notes" + (notesOpen ? " is-open" : "")} aria-labelledby="chart-notes-title">
           <h2 id="chart-notes-title" className="chart-notes__title">
@@ -439,7 +423,6 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       />
 
       {sheet === "help" && <NotationHelp chart={chart} onClose={() => setSheet("none")} />}
-      {word && termFor(word.key) && <WordSheet word={word.label} term={termFor(word.key)!} onClose={() => setWord(null)} />}
     </div>
   );
 }

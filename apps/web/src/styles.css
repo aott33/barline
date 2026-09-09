@@ -1162,26 +1162,15 @@ input { font: inherit; color: inherit; }
 .key-row__muted { font-size: 13px; color: var(--text-muted); }
 .key-row__meaning { font-size: 14px; line-height: 1.45; color: var(--text); }
 
-/* What one word means, in the sheet the Key uses. */
-.sheet--word .sheet__body { gap: 10px; padding: 4px 16px 12px; }
-.word-sheet__line { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
-.word-sheet__more { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-muted); }
-
-/* The words under a chart: what it teaches, each one a tap that says what it means. */
-.chart-words { display: grid; gap: 8px; margin-top: 14px; }
-.chart-words__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-.chart-words__row { display: flex; flex-wrap: wrap; gap: 6px; }
-.chart-words__word {
-  min-height: 32px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--hairline);
-  background: var(--toggle-off);
-  color: var(--text);
-  font-size: 14px;
-}
-.chart-words__word:hover { background: var(--toggle-hover); }
-.chart-words__word:active { background: var(--toggle-press); }
+/* The Drum words page: the words grouped the way they are met, one line each with how it feels under it. */
+.words { display: grid; gap: 20px; }
+.words__group { display: grid; gap: 10px; }
+.words__group-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.words__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.words__word { display: grid; gap: 2px; }
+.words__term { font-size: 15px; font-weight: 500; }
+.words__line { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.words__more { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
 
 .scroll-row { position: relative; min-width: 0; max-width: 100%; }
 .scroll-x { overflow-x: auto; padding: 0 16px; scrollbar-width: thin; scrollbar-color: var(--text-faint) transparent; }

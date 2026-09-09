@@ -24,16 +24,18 @@ How it works:
 
 ### Added
 
-- Tap a word you do not know and read what it means. Under the notation, a
-  chart now says what it teaches in words: Straight, Sixteenths, Ghost notes.
-  Tap one and a small sheet says what it means in a line, with a sentence on
-  how it feels or what to do, over the chart so nothing stops playing.
+- Drum words, in the menu: what every word means, from beat and bar to ghost
+  notes and the levels, grouped the way you meet them rather than
+  alphabetically. One line each, with a sentence on how it feels or what to
+  practice under it.
 
 ### Changed
 
 - The Key says what each mark means, not only what it is called. Marks and
   signs are a list now, the drawing beside the words rather than a row you
   scroll sideways.
+- What we are building no longer lists tapping a word on a chart. The words
+  are one page instead.
 
 ## 1.1.2, 9 September 2026
 

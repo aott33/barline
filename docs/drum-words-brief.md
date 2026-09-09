@@ -87,6 +87,12 @@ the student the product is for, and forty one-line entries grouped by where they
 are met is a reference card, not a lecture. Reaching it from every tap sheet as
 well as the menu costs nothing. The owner decides.
 
+Settled, 9 September 2026: the owner took the coach's side on the page and went
+further, dropping the tap altogether as unnecessary at this stage and taking its
+line off the public page. So the words reach a student in two places, the page in
+the menu and the Key, and the staff itself (stage two) is cut rather than
+deferred. Everything else in this brief was built as written.
+
 ## Sizes and the done condition
 
 - Content: half a day, the drum-coach (the appendix is most of it).

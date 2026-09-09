@@ -116,3 +116,8 @@ export const RestartIcon = () => (
 export const CalendarCheckIcon = () => (
   <svg {...base}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M8 3v4M16 3v4" /><path d="M8.5 15.5l2.5 2.5 4.5-5" /></svg>
 );
+
+/** An open book: what the words mean. */
+export const WordsIcon = () => (
+  <svg {...base}><path d="M12 7v13" /><path d="M3 5.5h6a3 3 0 013 3" /><path d="M21 5.5h-6a3 3 0 00-3 3" /><path d="M3 5.5V18h6a3 3 0 013 2" /><path d="M21 5.5V18h-6a3 3 0 00-3 2" /></svg>
+);
