@@ -282,8 +282,11 @@ teaching review: recording a pass from the phone, a printable PDF, a second samp
 kit, and grouping charts by student or lesson. The practice timer moved out of this
 list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
 Google sign in (M2-32, its gate M3-40 already settled), and the rest of M3-55, the
-per-chart line of what your tempo did. None of these should be filed as stories
-until there is a named release to hold them.
+per-chart line of what your tempo did. Also M3-111, a target in passes beside the
+timer's target in minutes, filed by the owner on 9 September as a small enhancement
+after 1.1: the practice controls' next candidate, not a release. None of these
+should be filed as stories until there is a named release to hold them, M3-111
+excepted, since it is one row in a screen that already exists.
 
 ## 5. What is already true but unnamed
 
