@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.5, 9 September 2026
+
+Looping part of a bar on a chart with a repeat.
+
 ### Fixed
 
 - Looping part of a bar works on a chart with a repeat. The loop showed the

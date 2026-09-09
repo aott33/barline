@@ -322,6 +322,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-09 1.1.5: looping part of a bar on a chart with a repeat plays the part, not the bar, and the playhead stops at the loop's edge.
 - 2026-09-09 Looping part of a bar on a chart with a repeat (M3-110, issue 57): the staff showed the two beats and the sound was the whole bar, because a repeated bar is in the loop once per time through and only the last one was being cut. Every playing of the bar is cut now.
 - 2026-09-09 1.1.4: the app is two words, Bar Line, everywhere a person reads it. The address, the storage keys and the package names are untouched.
 - 2026-09-09 The app is two words, Bar Line (M3-109): the one-word name was being misread, so every place a person reads it now says Bar Line, down to the link preview image and the manifest. The address, the storage keys, the schema id and the package names are untouched, so nothing anyone has saved or sent breaks.
