@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Chart } from "@barline/chart-schema";
 import {
   FINDER_QUESTIONS,
+  LEVEL_QUESTION,
   PAD_ANSWER,
   rankCharts,
   resultsLine,
   type FinderQuestion,
 } from "../finder";
-import { FINDER_HREF, LIBRARY_HREF } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref } from "../route";
+import { FIRST_MONTH_NAME, FIRST_MONTH_START } from "../firstMonth";
 import {
   clearFinderAnswers,
   readFinderAnswers,
@@ -89,6 +91,8 @@ export function Finder({ charts }: { charts: Chart[] }) {
   const line = resultsLine(answers, ranking, pad);
   const matched = ranking.charts.slice(0, ranking.genreMatches);
   const rest = ranking.charts.slice(ranking.genreMatches);
+  // Just starting, and nothing narrower asked: the answer is the first chart of Your first month, above the list.
+  const startHere = !pad && startingOnly(answers);
 
   const record = (next: Record<string, string[]>) => {
     setAnswers(next);
@@ -297,6 +301,12 @@ export function Finder({ charts }: { charts: Chart[] }) {
         </div>
       ) : (
         <>
+          {startHere && (
+            <div className="finder__start">
+              <p>{FIRST_MONTH_NAME}: twelve charts in the order a teacher hands them over, one leading to the next.</p>
+              <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
+            </div>
+          )}
           <ul className="list" aria-label="Charts">
             {matched.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
             {ranking.genreMatches === 0 && rest.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} />)}
@@ -450,4 +460,11 @@ function ResultsBar({ countLabel, layout, questions, results, showList }: {
       <button type="button" className="btn finder__bar-action" onClick={jump}>{arrived ? "Change answers" : "See them"}</button>
     </div>
   );
+}
+
+/** Whether the only answer given is the level's first one, "Just starting". A focus or a genre added is a narrower question, and the list answers it. */
+export function startingOnly(answers: Record<string, string[]>): boolean {
+  const first = FINDER_QUESTIONS.find((q) => q.id === LEVEL_QUESTION)?.options[0]?.label;
+  const given = Object.entries(answers).filter(([, labels]) => labels.length > 0);
+  return given.length === 1 && given[0]![0] === LEVEL_QUESTION && given[0]![1].length === 1 && given[0]![1][0] === first;
 }

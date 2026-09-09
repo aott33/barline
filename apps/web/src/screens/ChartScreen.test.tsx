@@ -5,6 +5,7 @@ import { CHARTS } from "../charts";
 import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeCopied } from "../myCharts";
 import { applyRemoteFavourite, isFavourite } from "../settings";
 import { ChartScreen } from "./ChartScreen";
+import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
 
 /**
  * The chart screen renders without audio: the AudioContext is created on
@@ -31,11 +32,13 @@ describe("ChartScreen app bar", () => {
 
 describe("the tempo buttons", () => {
   const bpm = () => document.querySelector(".tempo__bpm")!.textContent;
+  /** A chart written at 80, the number the steps below are counted from. */
+  const eighty = CHARTS.find((c) => c.tempo?.bpm === 80 && c.tags?.difficulty === 1)!;
 
   it("move by one on a tap and by five at a time while held, and the release adds nothing", () => {
     vi.useFakeTimers();
     try {
-      render(<ChartScreen chart={CHARTS[0]!} />);
+      render(<ChartScreen chart={eighty} />);
       expect(bpm()).toBe("\u2669 80");
       const slower = screen.getByRole("button", { name: "Slower by 1 bpm, hold for 5 at a time" });
       fireEvent.click(slower);
@@ -66,7 +69,7 @@ describe("the tempo buttons", () => {
   });
 
   it("nudge by one from the arrow keys, and by five with Shift", () => {
-    render(<ChartScreen chart={CHARTS[0]!} />);
+    render(<ChartScreen chart={eighty} />);
     fireEvent.keyDown(window, { key: "ArrowUp" });
     expect(bpm()).toBe("\u2669 81");
     fireEvent.keyDown(window, { key: "ArrowDown", shiftKey: true });
@@ -283,8 +286,9 @@ describe("ChartScreen teaching", () => {
     // Nothing sits between the title and the staff except the subtitle line: the teacher's buttons
     // moved under the notation, beside the paragraph the teacher reads anyway.
     const head = Array.from(document.querySelector(".title-block")!.children).map((el) => el.className.split(" ")[0]);
-    // The loop hint lives in the Loop button now, so at rest the head is the title, the subtitle and the meta line.
-    expect(head).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta"]);
+    // The loop hint lives in the Loop button now, so at rest the head is the title, the subtitle and the meta line,
+    // with one short line above the title on the twelve charts of Your first month.
+    expect(head.filter((c) => c !== "title-block__month")).toEqual(["title-block__title", "title-block__subtitle", "title-block__meta"]);
     expect(order.indexOf("chart-actions")).toBe(order.indexOf("chart-surface") + 1);
   });
 
@@ -369,5 +373,32 @@ describe("closing the practice sheet", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);
     open();
     expect(within(sheet()).getByText(/^Close this sheet, then tap a bar to start a loop/)).toBeTruthy();
+  });
+});
+
+describe("Your first month on the chart screen", () => {
+  const byId = (id: string) => CHARTS.find((c) => c.id === id)!;
+
+  it("says where the chart sits above the title, and what comes next under the notes, on a chart in the month", () => {
+    render(<ChartScreen chart={byId(FIRST_MONTH[3]!)} />);
+    expect(document.querySelector(".title-block__month")!.textContent).toBe("Your first month, 4 of 12");
+    const card = document.querySelector<HTMLElement>(".chart-next")!;
+    expect(within(card).getByRole("heading", { level: 2, name: "Your first month, 4 of 12" })).toBeTruthy();
+    expect(card.querySelector(".chart-next__body")!.textContent).toBe("When you can play this four times through at 84 without stopping, go on to Eighth-note beat, kick on 1 and the and of 2.");
+    expect(within(card).getByRole("link", { name: "Next chart" }).getAttribute("href")).toBe(`#/chart/${FIRST_MONTH[4]}`);
+    // Under the teacher's paragraph and before the dock.
+    const order = Array.from(document.querySelectorAll(".chart-notes, .chart-next, .dock")).map((el) => el.className.split(" ")[0]);
+    expect(order).toEqual(["chart-notes", "chart-next", "dock"]);
+  });
+
+  it("opens the ride beat from the last chart of the month", () => {
+    render(<ChartScreen chart={byId(FIRST_MONTH[11]!)} />);
+    expect(screen.getByRole("link", { name: "Open the ride beat" }).getAttribute("href")).toBe(`#/chart/${AFTER_FIRST_MONTH_ID}`);
+  });
+
+  it("shows neither on a chart outside the month", () => {
+    render(<ChartScreen chart={byId(AFTER_FIRST_MONTH_ID)} />);
+    expect(document.querySelector(".title-block__month")).toBeNull();
+    expect(document.querySelector(".chart-next")).toBeNull();
   });
 });

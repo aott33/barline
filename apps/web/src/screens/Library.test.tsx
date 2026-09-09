@@ -41,7 +41,8 @@ describe("Library Continue card", () => {
     act(() => { applyRemoteChartSettings(localStorage, { chartId: chart.id, bpm: 72, loop: { a: 0, b: 0 }, countMode: "off", countIn: true, counts: false, barNumbers: true, updatedAt: 2 }); });
     // 72 is not the chart's written tempo, so the card says the tempo it was practiced at.
     const looped = screen.getByRole("link", { name: /^Continue / });
-    const practiced = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72`;
+    // The first chart is chart 1 of Your first month, so the card is also the resume for the month.
+    const practiced = `bar 1 \u00b7 ${chartMeta(chart).tempoGlyph} 72 \u00b7 Your first month, 1 of 12`;
     expect(looped.querySelector(".continue__summary")!.textContent).toBe(practiced);
     expect(looped.getAttribute("aria-label")).toBe(`Continue ${chart.title}, ${practiced}`);
     // Two tempos now, and they are two different facts: the written one and the practiced one.
@@ -209,7 +210,7 @@ describe("the flip at the head of a by-level list", () => {
     const flip = () => screen.getByRole("button", { name: /first\. Change to/ });
     expect(flip().textContent).toBe("Easiest first");
     const rows = () => Array.from(document.querySelectorAll(".list .row__title, .list li")).map((el) => el.textContent ?? "");
-    expect(rows()[0]).toContain("The money beat");
+    expect(rows()[0]).toContain("Quarter-note hi-hat beat");
     fireEvent.click(flip());
     expect(flip().textContent).toBe("Hardest first");
     expect(rows()[0]).toContain("Four-bar phrase with hi-hat foot ostinato");
@@ -368,7 +369,7 @@ describe("Library ways into the practice finder", () => {
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {
-    const card = () => screen.queryByText("New here? Start with the first beat, or answer three questions and get a list to start on.");
+    const card = () => screen.queryByText("New here? Start your first month with the first beat, or answer three questions and get a list to start on.");
     const { unmount } = render(<Library charts={CHARTS} />);
     expect(card()).toBeTruthy();
     // The card is the one way in while it shows; the filter block never offers the finder.

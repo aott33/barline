@@ -24,6 +24,12 @@ How it works:
 
 ### Added
 
+- Your first month: twelve charts in the order a teacher hands them over,
+  starting on the quarter-note hi-hat beat. A chart in the month says where
+  it sits above its title, and at the end of the chart a card says when you
+  are ready to move on and which chart is next, with a button to open it. New
+  here in the library, and Just starting in Help me choose, both start you on
+  chart 1. The library's own list is unchanged.
 - Update in one tap from the menu. A new version installs in the background
   and used to wait until every window of the app was closed, so an app left
   open on a phone looked stuck on the old one. Now the menu's first row reads

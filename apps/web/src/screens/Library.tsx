@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { FAVOURITES_FILTER, FIRST_CHART_ID, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
+import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
@@ -12,6 +12,7 @@ import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
 import { chartHome } from "./chartHome";
+import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -25,8 +26,10 @@ export function continueFrom(charts: Chart[], storage = safeStorage()): { chart:
   // the slider has moved they are two different facts, and the one you were practicing at is the
   // one this card is for.
   const loop = s.loop ? loopLabel(s.loop) : "the whole chart";
-  const summary = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
-  return { chart, summary };
+  const played = s.bpm === meta.bpm ? loop : `${loop} \u00b7 ${meta.tempoGlyph} ${s.bpm}`;
+  // On a chart in Your first month the card also says where in the month you are, so it is the resume.
+  const month = firstMonthLine(chart.id);
+  return { chart, summary: month ? `${played} \u00b7 ${month}` : played };
 }
 
 /** The Continue card's chart, kept up to date: the account may change the last chart or its settings while this screen is open. */
@@ -195,9 +198,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       )}
       {firstRun && (
         <div className="library__first-run">
-          <p>New here? Start with the first beat, or answer three questions and get a list to start on.</p>
+          <p>New here? Start your first month with the first beat, or answer three questions and get a list to start on.</p>
           <div className="library__first-actions">
-            <a className="btn btn--primary" href={chartHref(FIRST_CHART_ID)}>Start with the first beat</a>
+            <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
             <FindLink />
           </div>
         </div>

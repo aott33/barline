@@ -496,6 +496,9 @@ input { font: inherit; color: inherit; }
 .finder__answered-value.is-any { color: var(--text-muted); }
 .finder__answered-action { flex: 0 0 auto; color: var(--text-muted); font-size: 14px; }
 .finder__pad { flex-direction: row; justify-self: start; padding: 0 14px; font-size: 13px; }
+/* Just starting, nothing narrower: the first chart of Your first month, above the list, in the first-run block's shape. */
+.finder__start { display: grid; gap: 10px; justify-items: start; margin: 4px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+.finder__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
 .finder__count { font-size: 18px; font-weight: 600; scroll-margin-top: var(--scroll-margin); }
 .finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .finder__more { margin-top: 12px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
@@ -858,6 +861,23 @@ input { font: inherit; color: inherit; }
 .chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
 
 .title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+
+/* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
+.title-block__month { margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+
+/* What comes next in the month: the same card as the teacher's paragraph, with a button. */
+.chart-next {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.chart-next__title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.chart-next__body { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text); }
+.chart-next__button { justify-self: start; }
 
 
 /* Bottom dock: always visible; the sheet grows upward from behind the control row. */

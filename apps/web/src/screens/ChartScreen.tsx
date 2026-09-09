@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { chartMeta } from "../charts";
+import { CHARTS, chartMeta } from "../charts";
+import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
@@ -35,6 +36,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // a chart written in the editor has neither, and an empty heading would be worse than no heading.
   const subtitle = chart.subtitle?.trim();
   const notes = chart.notes?.trim();
+  // Where this chart sits in Your first month, on the twelve charts that are in it (firstMonth.ts).
+  const monthLine = firstMonthLine(chart.id);
+  const nextCard = useMemo(() => firstMonthCard(chart, CHARTS), [chart]);
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
@@ -232,6 +236,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} sticky={false} />
       <header className="chart-head">
         <div className="title-block">
+          {monthLine && <p className="title-block__month">{monthLine}</p>}
           <h1 className="title-block__title">{chart.title}</h1>
           {/* One line saying what the chart is, under the title where a subtitle belongs. Measured at 390
               wide it moves the first system down 23 to 61px, usually 42: 36 of the 39 library charts still
@@ -316,6 +321,16 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             </button>
           </h2>
           <p id="chart-notes-body" className="chart-notes__body" hidden={!notesOpen}>{notes}</p>
+        </section>
+      )}
+
+      {/* What comes next in Your first month, under the teacher's paragraph where a student is already looking
+          when they stop playing. The card states the coach's condition for moving on and never checks it. */}
+      {nextCard && (
+        <section className="chart-next" aria-labelledby="chart-next-title">
+          <h2 id="chart-next-title" className="chart-next__title">{nextCard.heading}</h2>
+          <p className="chart-next__body">{nextCard.body}</p>
+          <a className="btn btn--primary chart-next__button" href={nextCard.button.href}>{nextCard.button.label}</a>
         </section>
       )}
 
