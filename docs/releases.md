@@ -284,7 +284,11 @@ list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
 Google sign in (M2-32, its gate M3-40 already settled), and the rest of M3-55, the
 per-chart line of what your tempo did. Also M3-111, a target in passes beside the
 timer's target in minutes, filed by the owner on 9 September as a small enhancement
-after 1.1: the practice controls' next candidate, not a release. None of these
+after 1.1: the practice controls' next candidate, not a release. It is deliberately
+not on the public page, on the owner's call of 10 September: the two lines under
+Building now (M3-9 and M3-22) are groomed items with a decided shape, and M3-111
+still has three open questions about how it works, so it goes up when the coach and
+the product owner have sliced it. None of these
 should be filed as stories until there is a named release to hold them, M3-111
 excepted, since it is one row in a screen that already exists.
 
@@ -455,6 +459,15 @@ What replaces them, so the page does not read as vague, is four things:
    it. A page updated last week is not vague; a page with an untouched date from
    four months ago is, which is the real argument for keeping the page short
    enough to update.
+The done condition on the page is one sentence and stays one sentence. It ran to
+three on 9 September, when 1.1 closed, and the two extra sentences said what the
+bucket's own heading (Fixes and small improvements) says directly above them; at 253
+characters it was double the longest other line on the page. Trimmed back on 10
+September on the owner's call. The unslop text scanner reports the page clean either
+way, which is the scanner saying what it says of itself: saying nothing at length is
+the one tell a regex cannot see, so length is measured by eye against the rest of
+the page.
+
 4. **One sentence of honesty at the top.** The page carries the short form, chosen
    on 7 September 2026 when four paragraphs of framing were cut to two lines:
    "Made by a small team. Roughly this order, no dates, and it changes when we

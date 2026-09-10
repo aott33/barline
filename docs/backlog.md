@@ -325,6 +325,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-10 The roadmap page's done condition is one sentence again: at 253 characters it was double the longest other line, and its last two sentences said what the heading above them already said. M3-111 stays off the public page for now, on the owner's call, since its shape is not settled.
 - 2026-09-09 1.1.7: every day in the squares is a tile with a thin ring, a legend runs from less to more under them, and the caption is three sentences rather than four.
 - 2026-09-09 Every day in the squares is a faint tile with a thin ring, the way a contribution graph draws them (M3-50, the owner's call against the coach's ruling that an empty day draws nothing).
 - 2026-09-09 Filed M3-111, a target in passes beside the timer's target in minutes, on the owner's idea: a teacher says play it ten times, and the pass counter only counts up. Completed passes only, never clean ones, since the app cannot hear the difference.
