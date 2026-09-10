@@ -295,8 +295,8 @@ that uses it, and never a sign the chart does not.
 the library, a Back link elsewhere, and the Menu button, which carries a mark
 saying whether the account is synced. `nav/Menu.tsx` is the slide-in menu:
 the account card, the places to go (the library, the finder, My charts,
-about, the roadmap, the account), the home screen offer and the early access
-line. It is a dialog above every other layer: focus moves in on open, stays
+about, the roadmap, the account), the home screen offer and the line saying
+nothing is stored on our servers unless you sign in. It is a dialog above every other layer: focus moves in on open, stays
 inside, and returns to the Menu button on close.
 
 ## The practice dock and tap tempo

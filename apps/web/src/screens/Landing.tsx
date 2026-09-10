@@ -28,7 +28,6 @@ export const STRUCTURED_DATA = {
   description: "Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.",
   applicationCategory: "EducationalApplication",
   operatingSystem: "Any",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
 } as const;
 
 /** The record as JSON safe to sit inside a script tag: no `<` survives, so `</script>` cannot appear. */
@@ -98,7 +97,6 @@ export function Landing({ back = false, onOpen, onLeave }: LandingProps) {
           <p>Write it on your phone, name it, and send one link. Your student opens it with no account, at the tempo and the loop you set.</p>
         </li>
       </ul>
-      <p className="landing__pricing muted">Free while Bar Line is in early access. Sign in before it ends and everything Bar Line does today stays free for you. No ads, ever.</p>
       <HomeScreenHint storage={storage} />
       <footer className="landing__foot muted">
         <p>Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.</p>

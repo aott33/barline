@@ -20,7 +20,6 @@ const COPY = [
   "Set a loop, slow it down, hear the counts spoken, and bump the tempo a few bpm each pass.",
   "Write a beat and hand it over",
   "Write it on your phone, name it, and send one link. Your student opens it with no account, at the tempo and the loop you set.",
-  "Free while Bar Line is in early access. Sign in before it ends and everything Bar Line does today stays free for you. No ads, ever.",
   "Nothing is stored on our servers unless you sign in. No analytics, no tracking, no ads.",
   "Account and privacy",
 ];
@@ -44,6 +43,21 @@ describe("Landing copy", () => {
     render(<Landing onOpen={() => {}} />);
     const foot = document.querySelector<HTMLElement>(".landing__foot")!;
     expect(within(foot).getByRole("link", { name: "What we are building" }).getAttribute("href")).toBe("#/roadmap");
+  });
+
+  it("promises nothing about price, on screen or in the record a search engine reads", () => {
+    // The owner's call of 10 September: the early access pricing line came off every screen
+    // rather than being reworded, because a promise about what happens when it ends is a box
+    // to stand in later. The Offer in the structured data went with it: a machine-readable
+    // price of zero is the same promise, made where nobody would think to look for it. The
+    // privacy line in the footer is a separate promise and stays.
+    const { container } = render(<Landing onOpen={() => {}} />);
+    const seen = (container.querySelector("main")?.textContent ?? "").toLowerCase();
+    for (const promise of ["free", "early access", "price", "no ads, ever"]) {
+      expect(seen).not.toContain(promise);
+    }
+    expect(Object.keys(STRUCTURED_DATA)).not.toContain("offers");
+    expect(JSON.stringify(STRUCTURED_DATA).toLowerCase()).not.toContain("price");
   });
 
   it("has no input element, no image file and no em dash", () => {
@@ -99,7 +113,7 @@ describe("Landing document", () => {
     expect(data).toEqual(STRUCTURED_DATA);
     expect(data["@type"]).toBe("WebApplication");
     expect(data.url).toBe("https://barline.io/");
-    expect(data.offers.price).toBe("0");
+    expect(data.offers).toBeUndefined();
     expect(data.description).toBe("Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
   });
 });

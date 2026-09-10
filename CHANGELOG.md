@@ -22,6 +22,17 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- The line about being free while Bar Line is in early access is off the landing
+  page and the menu. It promised two things at once, that today is free and that
+  signing in before some future date keeps it free for good, and the second one
+  is not a decision that has been made. Nothing about what you pay has changed:
+  there is still nothing to pay and no way to pay it. The menu still says nothing
+  is stored on our servers unless you sign in, because that one is true.
+- The picture that shows up when you send a Bar Line link says practice, the way
+  the rest of the app does.
+
 ## 1.1.9, 10 September 2026
 
 The pass counter counts your passes.

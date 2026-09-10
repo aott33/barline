@@ -148,7 +148,7 @@ describe("Menu opening and closing", () => {
 });
 
 describe("Menu contents", () => {
-  it("offers the library, the about page and the early access line, and marks the page you are on", () => {
+  it("offers the library, the about page and the line about what is stored, and marks the page you are on", () => {
     render(<AppBar here="about" />);
     open();
     const rows = within(dialog()).getByRole("list");
@@ -156,7 +156,7 @@ describe("Menu contents", () => {
     expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
     expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByText("Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
+    expect(screen.getByText("Nothing is stored on our servers unless you sign in.")).toBeTruthy();
     // The build a phone runs, so a bug report can name it: the version in apps/web/package.json, which CHANGELOG.md describes.
     expect(screen.getByText(/^Bar Line \d+\.\d+\.\d+$/)).toBeTruthy();
   });

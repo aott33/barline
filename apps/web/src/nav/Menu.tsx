@@ -16,8 +16,8 @@ export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" 
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
 /**
- * The slide-in menu: the account card, the places to go, and the early access
- * line. A dialog above every other layer, including the dock. Focus moves in
+ * The slide-in menu: the account card, the places to go, and the line about
+ * what is stored. A dialog above every other layer, including the dock. Focus moves in
  * on open, stays inside while it is open and goes back to the Menu button on
  * close; Escape, the scrim and Close all close it.
  */
@@ -96,7 +96,7 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             </ul>
           )}
         </div>
-        <p className="menu__foot">Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.</p>
+        <p className="menu__foot">Nothing is stored on our servers unless you sign in.</p>
         {/* Which build this phone runs, for a bug report: the version CHANGELOG.md describes. */}
         <p className="menu__foot menu__version">Bar Line {__BARLINE_VERSION__}</p>
       </div>
