@@ -85,9 +85,29 @@ class Sound:
     for the speaker. A fraction rather than a gain, so a soft stroke, whose
     beater barely clicks, gets the same help as a hard one.
     """
+    thump: float = 0.0
+    """
+    A short low thump under the stroke, this fraction of its peak: a sine
+    falling from 240 to 110 Hz over 40 ms and gone in 110, the shell's own
+    note an octave or two above where the recording has it. The attack alone
+    was not enough. A click lasts five milliseconds and a snare's wires last
+    a hundred and fifty, so on loudness rather than peak the kick still sat
+    8 dB under the snare through the speaker stand-in. A phone can move air
+    at 200 Hz, and this gives it something there to move. On headphones it
+    is inside the kick's own sound.
+    """
+    limit: float = 0.0
+    """
+    A peak limiter, as a fraction of the stroke's own peak that the attack is
+    held to. The files are normalised by peak, and once the attack is mixed
+    in it is the peak, so every decibel of click cost a decibel of body. A
+    limiter with a half millisecond attack and a forty millisecond release
+    holds the click and lets the body and the thump come up under it, which
+    is what a mix engineer does to a kick.
+    """
 
 
-PRESENCE_HZ = 400
+PRESENCE_HZ = 800
 
 L5 = (0, 2, 4)
 L3 = (0, 1, 2)
@@ -95,8 +115,11 @@ L2 = (0, 1)
 L1 = (0,)
 
 # Read off the library's SFZ tables. The drum names are the app's; the codes are the library's.
+# Levels: the hi-hat sits under the snare, as it does in a room. Through a phone speaker the hats
+# were the loudest thing in the kit, and a kick that is level with the snare there still had to be
+# heard past them.
 SOURCES: dict[str, dict[str, Sound]] = {
-    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2, presence=0.5)},
+    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2, presence=2.0, thump=1.0, limit=0.5)},
     "snare": {
         "hit": Sound((Mic("NDOX"), Mic("1J07", 0.5), Mic("UD4F", 0.3)), L5, 1.5),
         "rimshot": Sound((Mic("1IJA"), Mic("PDJ1", 0.5), Mic("6TJD", 0.3)), L5, 1.5),
@@ -108,11 +131,11 @@ SOURCES: dict[str, dict[str, Sound]] = {
     "floor": {"hit": Sound((Mic("DJ8O"), Mic("MKLJ", 0.35)), L3, 2.0, 0.95, presence=0.3)},
     "floor2": {"hit": Sound((Mic("KH0Z"), Mic("38X2", 0.35)), L3, 2.0, 0.95, presence=0.3)},
     "hihat": {
-        "hit": Sound((Mic("7G28"), Mic("CWG6", 0.3)), L3, 0.6, 0.7),
-        "halfOpen": Sound((Mic("W526"), Mic("6LWM", 0.3)), L3, 1.0, 0.75),
-        "open": Sound((Mic("CP1T"), Mic("UFYV", 0.3)), L3, 1.6, 0.8),
+        "hit": Sound((Mic("7G28"), Mic("CWG6", 0.3)), L3, 0.6, 0.55),
+        "halfOpen": Sound((Mic("W526"), Mic("6LWM", 0.3)), L3, 1.0, 0.6),
+        "open": Sound((Mic("CP1T"), Mic("UFYV", 0.3)), L3, 1.6, 0.65),
     },
-    "hhfoot": {"hit": Sound((Mic("3DLM"), Mic("TCLW", 0.3)), L1, 0.5, 0.5)},
+    "hhfoot": {"hit": Sound((Mic("3DLM"), Mic("TCLW", 0.3)), L1, 0.5, 0.4)},
     "ride": {
         "hit": Sound((Mic("ZAHP"), Mic("KXMA", 0.3)), L3, 3.0, 0.65),
         "bell": Sound((Mic("A5YV"), Mic("DJ89", 0.3)), L1, 2.5, 0.7),
@@ -169,6 +192,32 @@ def high_pass(x: np.ndarray, hz: float) -> np.ndarray:
     f = np.fft.rfftfreq(len(x), 1 / RATE)
     gain = 1 / np.sqrt(1 + (hz / np.maximum(f, 1e-3)) ** 8)
     return np.fft.irfft(spectrum * gain, n=len(x)).astype(np.float32)
+
+
+def thump(n: int, f0: float = 240.0, f1: float = 110.0, decay_s: float = 0.11, sweep_s: float = 0.04) -> np.ndarray:
+    """A falling sine with a fast decay: the low end of a kick at a pitch a small speaker can carry."""
+    t = np.arange(n) / RATE
+    f = f1 + (f0 - f1) * np.exp(-t / sweep_s)
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    return (np.sin(phase) * np.exp(-t / decay_s)).astype(np.float32)
+
+
+def limiter(x: np.ndarray, fraction: float, attack_ms: float = 0.5, release_ms: float = 40.0) -> np.ndarray:
+    """Holds every peak to `fraction` of the loudest, with an envelope follower rather than clipping, so the waveform keeps its shape."""
+    ceiling = fraction * float(np.abs(x).max())
+    attack = np.exp(-1 / (RATE * attack_ms / 1000))
+    release = np.exp(-1 / (RATE * release_ms / 1000))
+    magnitude = np.abs(x)
+    out = np.empty_like(x)
+    envelope = 0.0
+    gain = 1.0
+    for i in range(len(x)):
+        m = float(magnitude[i])
+        envelope = max(m, envelope * attack + m * (1 - attack)) if m > envelope else envelope * release
+        wanted = 1.0 if envelope <= ceiling else ceiling / envelope
+        gain = wanted if wanted < gain else gain + (wanted - gain) * (1 - release)
+        out[i] = x[i] * gain
+    return out
 
 
 def trim(x: np.ndarray, seconds: float) -> np.ndarray:
@@ -229,11 +278,15 @@ def build(library: Path) -> None:
                             n = max(len(mix), len(x))
                             mix = np.pad(mix, (0, n - len(mix))) + np.pad(x, (0, n - len(x)))
                     if mix is not None:
+                        if spec.thump:
+                            mix = mix + thump(len(mix)) * (spec.thump * float(np.abs(mix).max()))
                         if spec.presence:
                             attack = high_pass(mix, PRESENCE_HZ)
                             top = float(np.abs(attack).max())
                             if top > 0:
                                 mix = mix + attack * (spec.presence * float(np.abs(mix).max()) / top)
+                        if spec.limit:
+                            mix = limiter(mix, spec.limit)
                         rr_list.append(trim(mix, spec.seconds))
                 rendered.append(rr_list)
             # One gain for the whole stroke, so the soft layer stays soft against the hard one.

@@ -128,6 +128,17 @@ describe("createSampleStore", () => {
     expect(await store.bytes("cr")).toBeNull();
     expect(await store.bytes("nothing")).toBeNull();
   });
+
+  it("prefetches every file the manifest names, once, so the first bar does not wait on the network", async () => {
+    const { fetch, urls } = fakeFetch();
+    const store = createSampleStore({ fetch, baseUrl: "/", manifest: SMALL });
+    store.prefetch();
+    store.prefetch();
+    await tick(); await tick();
+    expect(urls.length).toBe(store.files().length);
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(urls.every((u) => u.startsWith("/kit/") && u.endsWith(".mp3"))).toBe(true);
+  });
 });
 
 describe("createSampleKit", () => {

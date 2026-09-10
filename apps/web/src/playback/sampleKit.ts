@@ -14,6 +14,8 @@ import manifest from "./nakedDrums.json";
  * did not record (cowbell, tambourine, clap, the two aux voices), and every
  * hit that arrives before its sample has decoded, so a slow network never
  * silences a beat; it plays the placeholder until the real thing lands.
+ * The chart screen prefetches the bytes when it opens, so by the time Play
+ * is tapped only the decode is left and the first kick is the recording.
  *
  * Three things make samples sound like a drummer rather than a drum machine:
  * - Layers: a soft, a middle and a hard recording per drum, chosen by the
@@ -108,6 +110,8 @@ export interface SampleStore {
   bytes(file: string): Promise<ArrayBuffer | null>;
   /** Every file the manifest names. */
   files(): string[];
+  /** Start fetching every sample. Safe to call any number of times. */
+  prefetch(): void;
 }
 
 /** Fetches and caches the encoded samples. Needs no AudioContext, so it can start before the first tap. */
@@ -137,7 +141,7 @@ export function createSampleStore(opts: { fetch?: FetchLike; baseUrl?: string; m
     }
     return p;
   };
-  return { bytes, files: () => [...known] };
+  return { bytes, files: () => [...known], prefetch() { for (const f of known) void bytes(f); } };
 }
 
 let shared: SampleStore | null = null;

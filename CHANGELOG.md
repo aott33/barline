@@ -22,6 +22,23 @@ How it works:
 
 ## Unreleased
 
+## 1.1.12, 10 September 2026
+
+The kick on a phone, second go.
+
+### Fixed
+
+- The kick is louder through a phone speaker. The last fix gave it the
+  beater's click, and a click is over in a few milliseconds while a snare's
+  wires ring on, so the kick still sat well under the snare on a phone. It
+  now carries a short low thump at a pitch a phone can play, tucked inside
+  the recording, more of its own attack, and a limiter so the click no longer
+  holds the body down. The hi-hat sits a touch under the snare now, where it
+  does in a room.
+- The first kick of a chart was the old synthesised sound, because the
+  recording had not arrived yet when Play was tapped. The kit is fetched when
+  the chart opens now, so the first bar is the recording.
+
 ## 1.1.11, 10 September 2026
 
 The kick you could not hear on a phone.
