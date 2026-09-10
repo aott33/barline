@@ -292,6 +292,14 @@ the product owner have sliced it. None of these
 should be filed as stories until there is a named release to hold them, M3-111
 excepted, since it is one row in a screen that already exists.
 
+Opening the repo is not happening for now. The owner asked on 10 September 2026
+whether to open source the project and settled it the same day: not at this
+point. The shape that was worked out, if it ever comes back, was the engraver
+and the chart schema as a separate MIT repo, keeping the app, the API and the
+catalogue closed, and it would need a LICENSE file first, since the repo has
+none and only `packages/engrave/package.json` claims a licence. Nothing is
+filed and nothing is promised.
+
 ## 5. What is already true but unnamed
 
 The live app has no version label anywhere, and the honest retrospective label is

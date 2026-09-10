@@ -23,7 +23,7 @@ interface Group { title: string; words: string[] }
 
 /** The groups, in the order a beginner meets them. Every word written is in exactly one, which the tests hold. */
 export const GROUPS: Group[] = [
-  { title: "Counting", words: ["beat", "bar", "count", "the and", "quarter", "eighth", "sixteenth", "triplet", "sextuplet", "downbeat", "rest", "count-in", "tempo", "metronome", "tempo control", "odd meter"] },
+  { title: "Counting", words: ["beat", "bar", "count", "the and", "quarter", "eighth", "sixteenth", "triplet", "sextuplet", "downbeat", "rest", "count-in", "pass", "tempo", "metronome", "tempo control", "odd meter"] },
   { title: "The beat", words: ["backbeat", "money beat", "four on the floor", "straight", "halfTime", "fill", "phrase", "crash placement", "syncopation", "displacement", "linear"] },
   { title: "Marks on the page", words: ["accents", "ghost notes", "flams", "open hi-hat", "cross-stick", "buzz roll", "sticking", "dynamics", "one stem"] },
   { title: "Hands and feet", words: ["single strokes", "double strokes", "paradiddle", "kick doubles", "hi-hat foot", "ride bell", "hand-foot combinations", "independence"] },

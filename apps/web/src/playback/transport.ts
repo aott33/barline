@@ -199,7 +199,22 @@ export function createTransport(deps: TransportDeps): Transport {
     let headBar = -1, headBeat = 0, tailBar = -1, tailBeat = 0;
     if (loop) {
       const lo = Math.min(loop.a, loop.b), hi = Math.max(loop.a, loop.b);
-      let inLoop = bars.filter((b) => b.bar >= lo && b.bar <= hi);
+      // The timeline has repeats unrolled, so a bar inside one is in it once per time through. Which
+      // of those playings the loop takes is what a pass ends up meaning, on the drum-coach's ruling of
+      // 10 September: a pass is one time round whatever the app has been set to play. Group the
+      // playings into unbroken runs. One run means every repeat the selection touches lies inside it,
+      // so it plays as written and all the times through are the one pass a performance would be.
+      // More than one means the selection cuts into a repeat: the drummer has overridden the chart's
+      // form for those bars, the times through stop applying, and each way round is its own pass.
+      const runs: TimelineBar[][] = [];
+      for (const b of bars.filter((b) => b.bar >= lo && b.bar <= hi)) {
+        const open = runs[runs.length - 1];
+        if (open && b.seq === open[open.length - 1]!.seq + 1) open.push(b);
+        else runs.push([b]);
+      }
+      // Whichever run covers most of the selection, and the latest of those: an ending can make one
+      // way round carry bars another skips, and the fullest is the one the drummer chose.
+      let inLoop = runs.length ? runs.reduce((best, r) => (r.length >= best.length ? r : best)) : [];
       const i = inLoop.findIndex((b) => b.bar === lo);
       if (i > 0) inLoop = inLoop.slice(i);
       let j = inLoop.length - 1;

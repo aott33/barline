@@ -92,13 +92,36 @@ def test_bad_signature_is_refused(keypair, jwks) -> None:
         verify_token("not.a.token")
 
 
-def test_unknown_key_id_triggers_one_refetch_so_rotation_needs_no_deploy(keypair, jwks) -> None:
+def test_unknown_key_id_refetches_once_the_floor_has_passed_so_rotation_needs_no_deploy(keypair, jwks) -> None:
     private, _ = keypair
     assert verify_token(make_token(private)) == USER
     rotated = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     entry = dict(RSAAlgorithm.to_jwk(rotated.public_key(), as_dict=True), kid="key-2", alg="RS256", use="sig")
     jwks["keys"].append(entry)
+    cache = auth.jwks_cache(f"{ISSUER}/.well-known/jwks.json")
+    # Straight after a fetch the new id waits: the id comes from the unverified header, so anyone can write one.
+    with pytest.raises(AuthError, match="does not publish"):
+        verify_token(make_token(rotated, kid="key-2"))
+    assert jwks["fetches"] == 1
+    # Once the floor has passed the rotation is picked up, with no deploy and nothing to configure, and
+    # being refused inside the window does not strand the id: the floor is the only thing holding it.
+    cache.fetched_at -= auth.UNKNOWN_KID_FLOOR_SECONDS
     assert verify_token(make_token(rotated, kid="key-2")) == USER
+    assert jwks["fetches"] == 2
+
+
+def test_made_up_key_ids_cannot_call_the_auth_server_at_the_senders_rate(jwks) -> None:
+    """The finding this floor answers: one refetch per floor however many unknown ids arrive."""
+    now = [1000.0]
+    cache = auth.JwksCache(f"{ISSUER}/.well-known/jwks.json", clock=lambda: now[0])
+    for i in range(50):
+        with pytest.raises(AuthError, match="does not publish"):
+            cache.key_for(f"made-up-{i}")
+        now[0] += 0.1
+    assert jwks["fetches"] == 1  # the first one, when nothing was cached at all
+    now[0] += auth.UNKNOWN_KID_FLOOR_SECONDS
+    with pytest.raises(AuthError, match="does not publish"):
+        cache.key_for("made-up-later")
     assert jwks["fetches"] == 2
 
 
@@ -161,10 +184,32 @@ def test_dependency_is_503_not_401_when_the_api_has_no_project(monkeypatch: pyte
     assert r.status_code == 503
 
 
-def test_validation_and_health_need_no_token(monkeypatch: pytest.MonkeyPatch) -> None:
+def a_valid_chart() -> dict:
+    fixture = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures" / "teacher-beats.chart.json"
+    return json.loads(fixture.read_text())
+
+
+def test_health_and_validation_need_no_token_where_there_is_no_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An API run with no environment set, which is the tour and the contributing steps, asks for nothing."""
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     client = TestClient(app)
     assert client.get("/health").status_code == 200
-    fixture = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures" / "teacher-beats.chart.json"
-    r = client.post("/charts/validate", json=json.loads(fixture.read_text()))
+    r = client.post("/charts/validate", json=a_valid_chart())
     assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def test_validation_needs_a_token_where_there_is_a_project(keypair, jwks) -> None:
+    """M3-112: the deployed API has a project, so validate is not compute anyone can spend."""
+    private, _ = keypair
+    client = TestClient(app)
+    r = client.post("/charts/validate", json=a_valid_chart())
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
+    r = client.post("/charts/validate", json=a_valid_chart(), headers={"Authorization": f"Bearer {make_token(private, expires_in=-1)}"})
+    assert r.status_code == 401 and "expired" in r.json()["detail"]
+    r = client.post("/charts/validate", json=a_valid_chart(), headers={"Authorization": f"Bearer {make_token(private)}"})
+    assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def test_health_still_needs_no_token_where_there_is_a_project(jwks) -> None:
+    """The one endpoint a platform check calls, and it says nothing a caller could not guess."""
+    assert TestClient(app).get("/health").status_code == 200

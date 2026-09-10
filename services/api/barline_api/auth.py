@@ -5,8 +5,10 @@ API checks the signature against the project's published signing keys (the
 JWKS at `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`), the issuer
 (`{SUPABASE_URL}/auth/v1`), the audience (`authenticated`) and the expiry,
 and takes the user id from `sub`. Keys are fetched once and cached, with a
-refetch when an unknown key id arrives, so a key rotation needs no deploy
-and no request ever calls the auth server on its own.
+refetch when an unknown key id arrives, so a key rotation needs no deploy.
+That refetch has a floor on it (`UNKNOWN_KID_FLOOR_SECONDS`), because the id
+is read from the unverified header: without one, anyone could make the API
+call the auth server as fast as they could send made-up ids.
 
 Older projects sign tokens with a shared HS256 secret instead; when
 SUPABASE_JWT_SECRET is set, an HS256 token is checked against it. A token
@@ -16,8 +18,9 @@ set.
 
 `require_user` is the FastAPI dependency: 401 on a missing, malformed,
 expired, wrongly issued, wrongly addressed or badly signed token. Endpoints
-that work without a token (the catalogue, validation) simply do not depend
-on it.
+that work without a token (the catalogue) simply do not depend on it.
+`require_user_where_there_are_users` is the middle case: a token where the API
+has a project to check one against, and none where it has not.
 """
 
 from __future__ import annotations
@@ -45,6 +48,19 @@ SECRET_ALGORITHM = "HS256"
 JWKS_TTL_SECONDS = 600
 """How long a fetched key set is trusted before the next request refetches it."""
 
+UNKNOWN_KID_FLOOR_SECONDS = 30
+"""
+The shortest gap between two fetches made because a key id was unknown.
+
+An unknown id is either a rotation to follow or a made-up id, and the two are
+indistinguishable from the header alone, which anyone can write. Without a
+floor the second case turns an unauthenticated request into a call to the auth
+server at the sender's rate, and every one of those requests waits on the fetch
+before it can answer 401. With one, a rotation is picked up within the floor
+rather than instantly, which costs nothing: a rotation is rare and the tokens
+it signs are refused for at most this long.
+"""
+
 
 class AuthError(Exception):
     """The token was refused; the message is safe to show a client."""
@@ -60,10 +76,11 @@ def fetch_jwks(url: str) -> dict[str, Any]:
 class JwksCache:
     """The project's signing keys by key id, refetched when stale or when an unknown id arrives."""
 
-    def __init__(self, url: str, ttl: float = JWKS_TTL_SECONDS, clock=time.monotonic) -> None:
+    def __init__(self, url: str, ttl: float = JWKS_TTL_SECONDS, clock=time.monotonic, floor: float = UNKNOWN_KID_FLOOR_SECONDS) -> None:
         self.url = url
         self.ttl = ttl
         self.clock = clock
+        self.floor = floor
         self.keys: dict[str, PyJWK] = {}
         self.fetched_at: float | None = None
 
@@ -82,8 +99,13 @@ class JwksCache:
         self.fetched_at = self.clock()
 
     def key_for(self, kid: str) -> PyJWK:
-        stale = self.fetched_at is None or self.clock() - self.fetched_at > self.ttl
-        if stale or kid not in self.keys:
+        now = self.clock()
+        if self.fetched_at is None or now - self.fetched_at > self.ttl:
+            self.refresh()
+        elif kid not in self.keys and now - self.fetched_at >= self.floor:
+            # An id the set does not carry: worth one fetch, and not more often than the floor. Remembering
+            # which ids were missing would buy nothing, since the floor caps fetches whatever id arrives,
+            # and it would strand a rotated id that first arrived inside a window until the whole set aged out.
             self.refresh()
         try:
             return self.keys[kid]
@@ -179,3 +201,20 @@ def require_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
 
 
 CurrentUser = Annotated[str, Depends(require_user)]
+
+
+def require_user_where_there_are_users(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> str | None:
+    """The signed-in user's id where the API has a project, None where it has none (M3-112).
+
+    For an endpoint that is a tool rather than a feature. The deployed API is
+    configured for accounts, so there it asks for a token like everything else
+    and stops being compute anyone can spend. An API run with no environment
+    set, which is how the tour, the contributing steps and the README run it,
+    has nobody to ask, so it asks for nothing and those still work as written.
+    """
+    if not settings().auth_configured:
+        return None
+    return require_user(credentials)
+
+
+MaybeCurrentUser = Annotated[str | None, Depends(require_user_where_there_are_users)]
