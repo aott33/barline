@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.9, 10 September 2026
+
+The pass counter counts your passes.
+
 ### Fixed
 
 - Looping a bar counts every time you play it. On a chart written with a
