@@ -22,6 +22,14 @@ How it works:
 
 ## Unreleased
 
+## 1.1.8, 10 September 2026
+
+Shorter words on What we are building.
+
+### Changed
+
+- What we are building says where 1.1 got to in one line instead of three.
+
 ## 1.1.7, 9 September 2026
 
 The squares, the way a contribution graph draws them.
