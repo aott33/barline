@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.10, 10 September 2026
+
+Real drums.
+
 ### Added
 
 - Real drums. The kit you hear is recorded now, not made up by the phone: a
