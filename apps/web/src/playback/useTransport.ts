@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { createSynthKit } from "./synthKit";
+import { createSampleKit } from "./sampleKit";
 import { createVoiceKit, sharedClipStore, type VoiceKit } from "./voiceKit";
 import { createTransport } from "./transport";
 import type { CountMode, LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
@@ -100,7 +101,10 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
     }
     if (!transportRef.current) {
       const audio = ctx;
-      const kit = createVoiceKit(audio, createSynthKit(audio));
+      // The sampled kit over the synth, which stays for the click, the unsampled drums and any hit before its sample lands.
+      const drums = createSampleKit(audio, createSynthKit(audio));
+      drums.preload();
+      const kit = createVoiceKit(audio, drums);
       kitRef.current = kit;
       const t = createTransport({
         chart,

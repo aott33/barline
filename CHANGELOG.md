@@ -22,6 +22,17 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Real drums. The kit you hear is recorded now, not made up by the phone: a
+  kick, snare, three toms, two floor toms, hi-hat closed, half open and open,
+  the pedal, ride and bell, two crashes, a china and a splash, each with a
+  soft, a middle and a hard stroke, and two recordings of each so a run of
+  eighths does not repeat one hit. A closed hat stops an open one. The
+  recordings are Naked Drums by Wilkinson Audio, and Credits in the menu says
+  so. Cowbell, tambourine and clap are still the old sound, since the library
+  does not have them.
+
 ### Changed
 
 - The line about being free while Bar Line is in early access is off the landing

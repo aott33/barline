@@ -50,6 +50,7 @@ export type Route =
   | { screen: "practice"; id: string }
   | { screen: "practice_all" }
   | { screen: "words" }
+  | { screen: "credits" }
   | { screen: "edit"; id: string }
   | { screen: "finder" }
   | { screen: "account" };
@@ -67,6 +68,8 @@ export const ACCOUNT_HREF = "#/account";
 export const PRACTICE_HREF = "#/practice";
 /** Drum words: what the words mean. */
 export const WORDS_HREF = "#/words";
+/** Credits: whose recordings the kit plays, and the licence that asks for the credit. */
+export const CREDITS_HREF = "#/credits";
 export const FINDER_HREF = "#/find";
 export const chartHref = (id: string) => `#/chart/${encodeURIComponent(id)}`;
 export const practiceHref = (id: string) => `${chartHref(id)}/practice`;
@@ -80,6 +83,7 @@ const REPORT = /^\/report\/?$/;
 const MY_CHARTS = /^\/my-charts\/?$/;
 const PRACTICE_ALL = /^\/practice\/?$/;
 const WORDS = /^\/words\/?$/;
+const CREDITS = /^\/credits\/?$/;
 /** `#/s/<payload>`: base64url, so letters, digits, dash and underscore, and never a slash. */
 const SHARED = /^\/s\/([A-Za-z0-9_-]+)\/?$/;
 /** `#/find`, and the four routes the wizard used, which are aliases for it now. */
@@ -94,6 +98,7 @@ export function parseRoute(hash: string): Route {
   if (MY_CHARTS.test(path)) return { screen: "library", focus: "mine" };
   if (PRACTICE_ALL.test(path)) return { screen: "practice_all" };
   if (WORDS.test(path)) return { screen: "words" };
+  if (CREDITS.test(path)) return { screen: "credits" };
   const shared = SHARED.exec(path);
   if (shared) return { screen: "shared", payload: shared[1]! };
   if (FIND.test(path)) return { screen: "finder" };

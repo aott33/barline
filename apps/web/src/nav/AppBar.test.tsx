@@ -170,6 +170,9 @@ describe("Menu contents", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
     const labels = within(rows).getAllByRole("link").map((a) => a.textContent);
     expect(labels.indexOf("Report a problem")).toBe(labels.indexOf("What we are building") + 1);
+    // Whose recordings the kit plays: the licence asks for the credit, so it is a row on every screen and not a footnote.
+    expect(labels.indexOf("Credits")).toBe(labels.indexOf("Report a problem") + 1);
+    expect(within(dialog()).getByRole("link", { name: "Credits" }).getAttribute("href")).toBe("#/credits");
     unmount();
     render(<AppBar here="report" />);
     open();

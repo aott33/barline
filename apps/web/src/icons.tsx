@@ -121,3 +121,8 @@ export const CalendarCheckIcon = () => (
 export const WordsIcon = () => (
   <svg {...base}><path d="M12 7v13" /><path d="M3 5.5h6a3 3 0 013 3" /><path d="M21 5.5h-6a3 3 0 00-3 3" /><path d="M3 5.5V18h6a3 3 0 013 2" /><path d="M21 5.5V18h-6a3 3 0 00-3 2" /></svg>
 );
+
+/** A record in a sleeve: whose sounds these are. */
+export const CreditsIcon = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /><path d="M12 4a8 8 0 0 1 8 8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+);

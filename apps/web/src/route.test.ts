@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, CREDITS_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
 import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
@@ -60,6 +60,13 @@ describe("parseRoute", () => {
     expect(parseRoute(PRACTICE_HREF)).toEqual({ screen: "practice_all" });
     expect(parseRoute("#/practice/")).toEqual({ screen: "practice_all" });
     expect(parseRoute("#/practice/abc")).toEqual({ screen: "library" });
+  });
+
+  it("parses the credits route", () => {
+    expect(CREDITS_HREF).toBe("#/credits");
+    expect(parseRoute(CREDITS_HREF)).toEqual({ screen: "credits" });
+    expect(parseRoute("#/credits/")).toEqual({ screen: "credits" });
+    expect(parseRoute("#/credits/kit")).toEqual({ screen: "library" });
   });
 
   it("parses the drum words route", () => {

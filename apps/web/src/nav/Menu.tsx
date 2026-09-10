@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
 import { updateLabel, useUpdateOffer } from "../update";
-import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon } from "../icons";
+import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon, CreditsIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
-export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report";
+export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report" | "credits";
 
 /** The iOS wording, for a phone with no install event of its own. */
 
@@ -82,6 +82,7 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Bar Line" current={here === "about"} />
             <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <Row href={REPORT_HREF} icon={<ReportIcon />} label="Report a problem" current={here === "report"} />
+            <Row href={CREDITS_HREF} icon={<CreditsIcon />} label="Credits" current={here === "credits"} />
             <HomeScreenRow />
           </ul>
           {actions && actions.length > 0 && (
