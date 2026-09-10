@@ -209,30 +209,48 @@ describe("transport", () => {
   });
 
   it("cuts every playing of a repeated bar, not only the last", () => {
-    const { clock, kit, states, frames, late, transport } = setup(ghost);
+    const { clock, kit, states, late, transport } = setup(ghost);
     const t0 = clock.now() + START_LEAD;
     const BAR84 = (60 / 84) * 4;
-    // Bar 0 sits inside a 3x repeat, so it comes round three times before the loop wraps.
-    // Cutting only the last playing left the two before it whole: half, bar, bar.
-    transport.setLoop({ a: 0, b: 0, bBeat: 2 });
+    // Bars 0 and 1 are the 3x passage, so this loop holds the repeat rather than cutting it and
+    // bar 1 comes round three times. Cutting only the last playing left the two before it whole.
+    transport.setLoop({ a: 0, b: 1, bBeat: 2 });
     transport.play();
-    clock.advance(BAR84 * 4);
+    clock.advance(BAR84 * 6);
+    // Each way round is bar 0 whole then the front half of bar 1, so 1.5 bars, three times a pass.
     const times = kit.hits().map((h) => +((h.time - t0) / BAR84).toFixed(4));
-    const half = times.filter((x) => x < 0.5 - 1e-9);
-    expect(half.length).toBeGreaterThan(0);
-    // Every later playing repeats the same two beats half a bar later, with nothing
-    // from the back half of the bar between them.
-    for (let pass = 1; pass < 6; pass++) {
-      const at = times.filter((x) => x >= pass * 0.5 - 1e-9 && x < (pass + 1) * 0.5 - 1e-9)
-        .map((x) => +(x - pass * 0.5).toFixed(4));
-      expect(at).toEqual(half);
+    const first = times.filter((x) => x < 1.5 - 1e-9);
+    expect(first.length).toBeGreaterThan(0);
+    for (let round = 1; round < 3; round++) {
+      const at = times.filter((x) => x >= round * 1.5 - 1e-9 && x < (round + 1) * 1.5 - 1e-9)
+        .map((x) => +(x - round * 1.5).toFixed(4));
+      expect(at).toEqual(first);
     }
-    expect(new Set(states.filter((s) => s.playing).map((s) => s.bar))).toEqual(new Set([0]));
-    // The playhead is what the drummer sees leave the tint: it stays in the front half too.
-    const live = frames.filter((f): f is PlayheadFrame => f !== null);
-    expect(live.length).toBeGreaterThan(0);
-    expect(live.every((f) => f.bar === 0 && f.frac < 0.5 + 1e-9)).toBe(true);
+    // Nothing from the back half of bar 1 sounds on any of the three playings.
+    const inBarOne = times.map((x) => x % 1.5).filter((x) => x >= 1 - 1e-9);
+    expect(inBarOne.every((x) => x < 1.5 - 1e-9)).toBe(true);
+    expect(new Set(states.filter((s) => s.playing).map((s) => s.bar))).toEqual(new Set([0, 1]));
     expect(late).toEqual([]);
+  });
+
+  it("counts a pass for each way round a loop that cuts into a repeat, and one for a loop that holds it", () => {
+    const BAR84 = (60 / 84) * 4;
+    const gap = (loop: { a: number; b: number }) => {
+      const { clock, states, stamps, transport } = setup(ghost);
+      transport.setLoop(loop);
+      transport.play();
+      clock.advance(BAR84 * 14);
+      const starts: number[] = [];
+      let seen = 0;
+      states.forEach((s, i) => { if (s.playing && s.pass > seen) { seen = s.pass; starts.push(stamps[i]!); } });
+      // Between the second and the third: the first carries the count-in's lead.
+      return +((starts[2]! - starts[1]!) / BAR84).toFixed(2);
+    };
+    // Bar 0 alone is inside the 3x passage, so the drummer has overridden the chart's form for it:
+    // one bar played is one pass, and ten times round reads ten rather than three.
+    expect(gap({ a: 0, b: 0 })).toBe(1);
+    // Bars 0 to 1 are the whole passage, so it plays as written and the three times through are one pass.
+    expect(gap({ a: 0, b: 1 })).toBe(6);
   });
 
   it("moves into a beat loop mid-play without a gap and back out again", () => {

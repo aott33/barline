@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- Looping a bar counts every time you play it. On a chart written with a
+  repeat, which is nearly all of them, looping one bar used to count one pass
+  for every four times round, so the dock said 2 when you had played it ten
+  times. Practice days from before this keep the numbers they were given.
+
 ## 1.1.8, 10 September 2026
 
 Shorter words on What we are building.

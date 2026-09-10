@@ -185,6 +185,10 @@
     "count-in": {
       "line": "One bar of clicks before the chart starts, so you come in on beat 1 with the beat already going."
     },
+    "pass": {
+      "line": "One time round what you have set the app to play, whether that is the whole chart or the bars you have looped.",
+      "more": "The dock counts them while you play, and your practice history keeps them, so \"play it clean ten times\" is a thing you can check."
+    },
     "metronome": {
       "line": "The click that keeps the beat for you while you play.",
       "more": "Play with it on so you find out whether you rush or drag."
