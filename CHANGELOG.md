@@ -22,6 +22,18 @@ How it works:
 
 ## Unreleased
 
+## 1.1.11, 10 September 2026
+
+The kick you could not hear on a phone.
+
+### Fixed
+
+- The kick drum was missing on a phone. The recording is almost all low end,
+  which a phone speaker cannot play, so a groove came out as hi-hat and snare
+  with nothing underneath. The beater's attack is mixed back in now, and the
+  floor toms get a touch of the same, so they carry on a phone the way they do
+  on headphones.
+
 ## 1.1.10, 10 September 2026
 
 Real drums.

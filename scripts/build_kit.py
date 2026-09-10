@@ -75,7 +75,19 @@ class Sound:
     """Indexes into the source's velocity list, soft to hard. A five layer source keeps 0, 2, 4."""
     seconds: float
     level: float = 1.0
+    presence: float = 0.0
+    """
+    The stroke's own attack, everything above `PRESENCE_HZ`, mixed back in
+    so that its peak is this fraction of the whole stroke's peak. A kick
+    recording is almost all below 150 Hz, and a phone speaker reproduces
+    nothing there, so on a phone the kick vanished: 9 dB under the snare on
+    peak, 15 dB on average, measured through a 300 Hz high pass standing in
+    for the speaker. A fraction rather than a gain, so a soft stroke, whose
+    beater barely clicks, gets the same help as a hard one.
+    """
 
+
+PRESENCE_HZ = 400
 
 L5 = (0, 2, 4)
 L3 = (0, 1, 2)
@@ -84,17 +96,17 @@ L1 = (0,)
 
 # Read off the library's SFZ tables. The drum names are the app's; the codes are the library's.
 SOURCES: dict[str, dict[str, Sound]] = {
-    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2)},
+    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2, presence=0.5)},
     "snare": {
         "hit": Sound((Mic("NDOX"), Mic("1J07", 0.5), Mic("UD4F", 0.3)), L5, 1.5),
         "rimshot": Sound((Mic("1IJA"), Mic("PDJ1", 0.5), Mic("6TJD", 0.3)), L5, 1.5),
         "crossStick": Sound((Mic("94P3"), Mic("T8E0", 0.4), Mic("GMS9", 0.3)), L1, 0.8, 0.8),
     },
-    "tom1": {"hit": Sound((Mic("NU9V"), Mic("K58E", 0.35)), L3, 1.8, 0.95)},
-    "tom2": {"hit": Sound((Mic("NHRO"), Mic("C75T", 0.35)), L3, 1.8, 0.95)},
-    "tom3": {"hit": Sound((Mic("ZNU9"), Mic("9AG1", 0.35)), L3, 1.8, 0.95)},
-    "floor": {"hit": Sound((Mic("DJ8O"), Mic("MKLJ", 0.35)), L3, 2.0, 0.95)},
-    "floor2": {"hit": Sound((Mic("KH0Z"), Mic("38X2", 0.35)), L3, 2.0, 0.95)},
+    "tom1": {"hit": Sound((Mic("NU9V"), Mic("K58E", 0.35)), L3, 1.8, 0.95, presence=0.2)},
+    "tom2": {"hit": Sound((Mic("NHRO"), Mic("C75T", 0.35)), L3, 1.8, 0.95, presence=0.2)},
+    "tom3": {"hit": Sound((Mic("ZNU9"), Mic("9AG1", 0.35)), L3, 1.8, 0.95, presence=0.2)},
+    "floor": {"hit": Sound((Mic("DJ8O"), Mic("MKLJ", 0.35)), L3, 2.0, 0.95, presence=0.3)},
+    "floor2": {"hit": Sound((Mic("KH0Z"), Mic("38X2", 0.35)), L3, 2.0, 0.95, presence=0.3)},
     "hihat": {
         "hit": Sound((Mic("7G28"), Mic("CWG6", 0.3)), L3, 0.6, 0.7),
         "halfOpen": Sound((Mic("W526"), Mic("6LWM", 0.3)), L3, 1.0, 0.75),
@@ -149,6 +161,14 @@ def load_mono(path: Path) -> np.ndarray:
     if rate != RATE:
         raise SystemExit(f"{path.name} is {rate} Hz; the kit is {RATE}")
     return x
+
+
+def high_pass(x: np.ndarray, hz: float) -> np.ndarray:
+    """Everything above `hz`, a fourth order slope, done in the frequency domain since a hit is short."""
+    spectrum = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    gain = 1 / np.sqrt(1 + (hz / np.maximum(f, 1e-3)) ** 8)
+    return np.fft.irfft(spectrum * gain, n=len(x)).astype(np.float32)
 
 
 def trim(x: np.ndarray, seconds: float) -> np.ndarray:
@@ -209,6 +229,11 @@ def build(library: Path) -> None:
                             n = max(len(mix), len(x))
                             mix = np.pad(mix, (0, n - len(mix))) + np.pad(x, (0, n - len(x)))
                     if mix is not None:
+                        if spec.presence:
+                            attack = high_pass(mix, PRESENCE_HZ)
+                            top = float(np.abs(attack).max())
+                            if top > 0:
+                                mix = mix + attack * (spec.presence * float(np.abs(mix).max()) / top)
                         rr_list.append(trim(mix, spec.seconds))
                 rendered.append(rr_list)
             # One gain for the whole stroke, so the soft layer stays soft against the hard one.
