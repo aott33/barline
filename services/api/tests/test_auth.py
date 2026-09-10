@@ -184,10 +184,32 @@ def test_dependency_is_503_not_401_when_the_api_has_no_project(monkeypatch: pyte
     assert r.status_code == 503
 
 
-def test_validation_and_health_need_no_token(monkeypatch: pytest.MonkeyPatch) -> None:
+def a_valid_chart() -> dict:
+    fixture = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures" / "teacher-beats.chart.json"
+    return json.loads(fixture.read_text())
+
+
+def test_health_and_validation_need_no_token_where_there_is_no_project(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An API run with no environment set, which is the tour and the contributing steps, asks for nothing."""
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     client = TestClient(app)
     assert client.get("/health").status_code == 200
-    fixture = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures" / "teacher-beats.chart.json"
-    r = client.post("/charts/validate", json=json.loads(fixture.read_text()))
+    r = client.post("/charts/validate", json=a_valid_chart())
     assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def test_validation_needs_a_token_where_there_is_a_project(keypair, jwks) -> None:
+    """M3-112: the deployed API has a project, so validate is not compute anyone can spend."""
+    private, _ = keypair
+    client = TestClient(app)
+    r = client.post("/charts/validate", json=a_valid_chart())
+    assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
+    r = client.post("/charts/validate", json=a_valid_chart(), headers={"Authorization": f"Bearer {make_token(private, expires_in=-1)}"})
+    assert r.status_code == 401 and "expired" in r.json()["detail"]
+    r = client.post("/charts/validate", json=a_valid_chart(), headers={"Authorization": f"Bearer {make_token(private)}"})
+    assert r.status_code == 200 and r.json()["valid"] is True
+
+
+def test_health_still_needs_no_token_where_there_is_a_project(jwks) -> None:
+    """The one endpoint a platform check calls, and it says nothing a caller could not guess."""
+    assert TestClient(app).get("/health").status_code == 200

@@ -16,8 +16,10 @@ uv run uvicorn barline_api.main:app --reload
 ```
 
 With no environment set, `GET /health` and `POST /charts/validate` work and
-`PUT /charts/{id}` and `DELETE /charts/{id}` answer 503. To exercise those
-two against a Supabase project, set in the shell (never in a committed file):
+`PUT /charts/{id}` and `DELETE /charts/{id}` answer 503. Once `SUPABASE_URL`
+is set there is a project to check a token against, so validate asks for one
+too, the way the deployed API does. To exercise the chart endpoints against a
+Supabase project, set in the shell (never in a committed file):
 
 ```
 export SUPABASE_URL=https://<project>.supabase.co
@@ -33,7 +35,7 @@ is configured and never prints a value.
 ## Endpoints
 
 - `GET /health`: `{"status": "ok", "schema": "<path>"}`.
-- `POST /charts/validate`: a chart document; answers `{"valid", "issues"}`.
+- `POST /charts/validate`: a chart document; answers `{"valid", "issues"}`. Bearer token where `SUPABASE_URL` is set, none where it is not.
 - `PUT /charts/{id}` (bearer token): `{"title", "rightsSource", "rightsStatus": "private", "updatedAt", "chart"}`; validates, then updates the signed-in user's row or inserts it. 401 bad token, 422 invalid (with `rules` and `bars`), 409 an id another account holds or the account at its cap, 503 unconfigured.
 - `DELETE /charts/{id}` (bearer token): soft-deletes the signed-in user's row; 404 for anyone else's.
 

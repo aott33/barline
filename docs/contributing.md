@@ -38,6 +38,7 @@ Python, from `services/api`:
 uv run pytest -q
 uv run ruff check .
 uv run uvicorn barline_api.main:app --reload   # GET /health, POST /charts/validate, PUT and DELETE /charts/{id}
+# with no environment set, health and validate need no token; the chart endpoints answer 503
 ```
 
 The two `/charts/{id}` endpoints need a Supabase access token and the service role key in the environment; with no environment set they answer 503 and the other two keep working. `services/api/README.md` names the variables.

@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from barline_api.auth import MaybeCurrentUser
 from barline_api.chart.validate import schema_path, schema_validator, validate
 from barline_api.charts import router as charts_router
 from barline_api.feedback import router as feedback_router
@@ -70,13 +71,20 @@ def health() -> dict[str, str]:
 
 
 @app.post("/charts/validate")
-def validate_chart(doc: dict[str, Any]) -> dict[str, Any]:
-    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid. No token needed.
+def validate_chart(doc: dict[str, Any], _user: MaybeCurrentUser) -> dict[str, Any]:
+    """Validate a chart document against the schema and the semantic rules. Returns issues, empty when valid. A token where the API has a project.
 
-    Needs no token, so both halves of the cost are bounded: the body by the
-    size middleware before this runs, the reply by `cap_issues`. `omitted`
-    says how many issues were left out rather than letting a short list read
-    as a nearly valid chart.
+    The reply is the same either way; the user id is not read, and nothing is
+    stored. The token is asked for so that a deployed API is not parsing and
+    checking documents for anyone who sends them (M3-112), which is the only
+    endpoint here that would. An API run with no environment set has no
+    project to check a token against, so it asks for none and the tour and the
+    contributing steps run as they read.
+
+    Both halves of the cost are bounded whoever is asking: the body by the size
+    middleware before this runs, the reply by `cap_issues`. `omitted` says how
+    many issues were left out rather than letting a short list read as a nearly
+    valid chart.
     """
     issues = validate(doc)
     shown, omitted = cap_issues(issues)

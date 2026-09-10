@@ -18,8 +18,9 @@ set.
 
 `require_user` is the FastAPI dependency: 401 on a missing, malformed,
 expired, wrongly issued, wrongly addressed or badly signed token. Endpoints
-that work without a token (the catalogue, validation) simply do not depend
-on it.
+that work without a token (the catalogue) simply do not depend on it.
+`require_user_where_there_are_users` is the middle case: a token where the API
+has a project to check one against, and none where it has not.
 """
 
 from __future__ import annotations
@@ -200,3 +201,20 @@ def require_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Dep
 
 
 CurrentUser = Annotated[str, Depends(require_user)]
+
+
+def require_user_where_there_are_users(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]) -> str | None:
+    """The signed-in user's id where the API has a project, None where it has none (M3-112).
+
+    For an endpoint that is a tool rather than a feature. The deployed API is
+    configured for accounts, so there it asks for a token like everything else
+    and stops being compute anyone can spend. An API run with no environment
+    set, which is how the tour, the contributing steps and the README run it,
+    has nobody to ask, so it asks for nothing and those still work as written.
+    """
+    if not settings().auth_configured:
+        return None
+    return require_user(credentials)
+
+
+MaybeCurrentUser = Annotated[str | None, Depends(require_user_where_there_are_users)]
