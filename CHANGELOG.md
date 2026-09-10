@@ -22,6 +22,24 @@ How it works:
 
 ## Unreleased
 
+## 1.1.12, 10 September 2026
+
+The kick on a phone, second go.
+
+### Fixed
+
+- The kick is louder, on a phone and on a desktop. The recording is nearly
+  all sub-bass, which a phone cannot play and a small speaker barely can, so
+  the old made-up kick was easier to hear than the real one. The real one now
+  carries a low note a speaker can hold, at the level the old kick had, with
+  the beater's click on top and a limiter so the click does not hold the rest
+  down. The hi-hat sits a touch under the snare now, where it does in a room.
+  If the kick is now too much, the Drums level in the practice sheet turns the
+  whole kit down.
+- The first kick of a chart was the old synthesised sound, because the
+  recording had not arrived yet when Play was tapped. The kit is fetched when
+  the chart opens now, so the first bar is the recording.
+
 ## 1.1.11, 10 September 2026
 
 The kick you could not hear on a phone.

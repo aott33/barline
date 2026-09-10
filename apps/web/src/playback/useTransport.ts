@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { createSynthKit } from "./synthKit";
-import { createSampleKit } from "./sampleKit";
+import { createSampleKit, sharedSampleStore } from "./sampleKit";
 import { createVoiceKit, sharedClipStore, type VoiceKit } from "./voiceKit";
 import { createTransport } from "./transport";
 import type { CountMode, LoopRange, PlayheadFrame, Transport, TransportState } from "./transport";
@@ -85,6 +85,11 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
     try { sharedClipStore().prefetch(); } catch { /* no fetch here */ }
     kitRef.current?.preload();
   }, [spoken]);
+  // The kit's two megabytes start arriving as soon as a chart is open, whatever the count mode, so the first bar
+  // after Play is the recording and not the placeholder that stands in until a sample has decoded.
+  useEffect(() => {
+    try { sharedSampleStore().prefetch(); } catch { /* no fetch here */ }
+  }, []);
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
   useEffect(() => { if (opts.guideLevel !== undefined) kitRef.current?.setGuideLevel(opts.guideLevel); }, [opts.guideLevel]);
   useEffect(() => { if (opts.drumLevel !== undefined) kitRef.current?.setDrumLevel(opts.drumLevel); }, [opts.drumLevel]);
