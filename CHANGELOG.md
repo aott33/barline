@@ -28,13 +28,14 @@ The kick on a phone, second go.
 
 ### Fixed
 
-- The kick is louder through a phone speaker. The last fix gave it the
-  beater's click, and a click is over in a few milliseconds while a snare's
-  wires ring on, so the kick still sat well under the snare on a phone. It
-  now carries a short low thump at a pitch a phone can play, tucked inside
-  the recording, more of its own attack, and a limiter so the click no longer
-  holds the body down. The hi-hat sits a touch under the snare now, where it
-  does in a room.
+- The kick is louder, on a phone and on a desktop. The recording is nearly
+  all sub-bass, which a phone cannot play and a small speaker barely can, so
+  the old made-up kick was easier to hear than the real one. The real one now
+  carries a low note a speaker can hold, at the level the old kick had, with
+  the beater's click on top and a limiter so the click does not hold the rest
+  down. The hi-hat sits a touch under the snare now, where it does in a room.
+  If the kick is now too much, the Drums level in the practice sheet turns the
+  whole kit down.
 - The first kick of a chart was the old synthesised sound, because the
   recording had not arrived yet when Play was tapped. The kit is fetched when
   the chart opens now, so the first bar is the recording.

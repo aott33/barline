@@ -87,15 +87,17 @@ class Sound:
     """
     thump: float = 0.0
     """
-    A short low thump under the stroke, this fraction of its peak: a sine
-    falling from 240 to 110 Hz over 40 ms and gone in 110, the shell's own
-    note an octave or two above where the recording has it. The attack alone
-    was not enough. A click lasts five milliseconds and a snare's wires last
-    a hundred and fifty, so on loudness rather than peak the kick still sat
-    8 dB under the snare through the speaker stand-in. A phone can move air
-    at 200 Hz, and this gives it something there to move. On headphones it
-    is inside the kick's own sound.
+    A low note under the stroke, this fraction of its peak: a sine falling
+    from 220 to 90 Hz over 40 ms and gone in 150, the shell's own note an
+    octave above where the recording has it. The recording's kick is nearly
+    all below 60 Hz, which a phone cannot play and a desktop speaker barely
+    can. The synthesised kick that everyone could hear was measured as the
+    target: it is 5 dB louder than the snare over the whole band and holds
+    a note between 40 and 150 Hz for a third of a second. This is that note,
+    put under the real drum. On headphones it is inside the kick's sound.
     """
+    sub_hz: float = 0.0
+    """Trim the recording below this, gently: sub-bass nobody's speaker plays, which was setting the peak and holding the rest down."""
     limit: float = 0.0
     """
     A peak limiter, as a fraction of the stroke's own peak that the attack is
@@ -119,7 +121,7 @@ L1 = (0,)
 # were the loudest thing in the kit, and a kick that is level with the snare there still had to be
 # heard past them.
 SOURCES: dict[str, dict[str, Sound]] = {
-    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2, presence=2.0, thump=1.0, limit=0.5)},
+    "kick": {"hit": Sound((Mic("TEQT"), Mic("FHW3", 0.5), Mic("H05H", 0.3)), L5, 1.2, 1.08, presence=2.0, thump=2.5, limit=0.5, sub_hz=60)},
     "snare": {
         "hit": Sound((Mic("NDOX"), Mic("1J07", 0.5), Mic("UD4F", 0.3)), L5, 1.5),
         "rimshot": Sound((Mic("1IJA"), Mic("PDJ1", 0.5), Mic("6TJD", 0.3)), L5, 1.5),
@@ -194,7 +196,15 @@ def high_pass(x: np.ndarray, hz: float) -> np.ndarray:
     return np.fft.irfft(spectrum * gain, n=len(x)).astype(np.float32)
 
 
-def thump(n: int, f0: float = 240.0, f1: float = 110.0, decay_s: float = 0.11, sweep_s: float = 0.04) -> np.ndarray:
+def gentle_high_pass(x: np.ndarray, hz: float) -> np.ndarray:
+    """Everything above `hz` with a second order slope: takes the sub-bass down without a step in the sound."""
+    spectrum = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / RATE)
+    gain = 1 / np.sqrt(1 + (hz / np.maximum(f, 1e-3)) ** 4)
+    return np.fft.irfft(spectrum * gain, n=len(x)).astype(np.float32)
+
+
+def thump(n: int, f0: float = 220.0, f1: float = 90.0, decay_s: float = 0.15, sweep_s: float = 0.04) -> np.ndarray:
     """A falling sine with a fast decay: the low end of a kick at a pitch a small speaker can carry."""
     t = np.arange(n) / RATE
     f = f1 + (f0 - f1) * np.exp(-t / sweep_s)
@@ -278,6 +288,8 @@ def build(library: Path) -> None:
                             n = max(len(mix), len(x))
                             mix = np.pad(mix, (0, n - len(mix))) + np.pad(x, (0, n - len(x)))
                     if mix is not None:
+                        if spec.sub_hz:
+                            mix = gentle_high_pass(mix, spec.sub_hz)
                         if spec.thump:
                             mix = mix + thump(len(mix)) * (spec.thump * float(np.abs(mix).max()))
                         if spec.presence:
