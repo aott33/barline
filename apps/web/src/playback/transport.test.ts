@@ -101,6 +101,28 @@ describe("transport", () => {
     expect(new Set(bars)).toEqual(new Set([0, 1]));
   });
 
+  it("tells each frame which chart bar plays next, through repeats and round the loop back to the top", () => {
+    for (const chart of [teacher, ghost]) {
+      const { clock, frames, transport } = setup(chart);
+      transport.play();
+      clock.advance(chart === teacher ? 24 : 40); // more than one full pass
+      const live = frames.filter((f): f is PlayheadFrame => f !== null);
+      // Every change of bar was announced by the frame before it.
+      let changes = 0;
+      for (let i = 1; i < live.length; i++) {
+        if (live[i]!.seq === live[i - 1]!.seq) continue;
+        expect(live[i - 1]!.next).toBe(live[i]!.bar);
+        changes++;
+      }
+      expect(changes).toBeGreaterThan(chart.bars.length);
+      // The last bar points back at the first, so the view can turn to the top before the loop wraps.
+      const last = live.find((f) => f.bar === chart.bars.length - 1)!;
+      expect(last.next).toBe(0);
+      // A repeat sends the bar before the closing sign back to the opening one until the passes are done.
+      if (chart === ghost) expect(live.filter((f) => f.bar === 1).map((f) => f.next).some((n) => n === 0)).toBe(true);
+    }
+  });
+
   it("loops two beats inside one bar, wrapping every 1.5 s", () => {
     const { clock, kit, states, frames, late, transport } = setup(teacher);
     const t0 = clock.now() + START_LEAD;

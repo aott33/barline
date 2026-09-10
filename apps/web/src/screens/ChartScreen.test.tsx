@@ -585,6 +585,17 @@ describe("what a mark means", () => {
     expect(ghost.querySelector("svg")).toBeTruthy();
   });
 
+  it("names the repeat signs in words under the picture, so two thick bars have a name to look up", () => {
+    const repeated = CHARTS.find((c) => c.bars.some((b) => b.repeatStart) && c.bars.some((b) => b.repeatEnd))!;
+    render(<ChartScreen chart={repeated} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    const row = within(help).getByText("Repeat sign").closest(".key-row")!;
+    expect(row.querySelector(".key-row__muted")!.textContent).toMatch(/^go back to the opening sign, \d+ times in total$/);
+    expect(row.querySelector(".key-row__meaning")!.textContent).toContain("At the closing sign go back to the opening one.");
+  });
+
   it("puts no words of its own on the chart: what a word means is one page, in the menu", () => {
     render(<ChartScreen chart={withWords} />);
     expect(document.querySelector(".chart-words")).toBeNull();

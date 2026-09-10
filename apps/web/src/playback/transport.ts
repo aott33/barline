@@ -19,7 +19,8 @@ export interface TransportState {
   pass: number;
 }
 
-export interface PlayheadFrame { seq: number; bar: number; /** 0..1 through the bar */ frac: number }
+/** One animation frame of the playhead: where it is, and which chart bar sounds after this one (the first again when the loop wraps), so the view can reveal the next system before it starts. */
+export interface PlayheadFrame { seq: number; bar: number; /** 0..1 through the bar */ frac: number; next: number }
 
 /**
  * What sounds on the beat: nothing, the metronome click, a spoken beat number
@@ -382,7 +383,9 @@ export function createTransport(deps: TransportDeps): Transport {
       const span = next ? next.audio - currentBar.audio : (currentBar.span ?? 0) / rate;
       const p = span > 0 ? Math.min(1, Math.max(0, (t - currentBar.audio) / span)) : 0;
       const from = currentBar.from ?? 0, to = currentBar.to ?? 1;
-      onFrame({ seq: currentBar.seq!, bar: currentBar.bar!, frac: from + (to - from) * p });
+      const i = program.bars.findIndex((b) => b.seq === currentBar!.seq);
+      const after = program.bars.length ? program.bars[(Math.max(0, i) + 1) % program.bars.length]!.bar : currentBar.bar!;
+      onFrame({ seq: currentBar.seq!, bar: currentBar.bar!, frac: from + (to - from) * p, next: after });
       lastFrameNull = false;
     } else if (!lastFrameNull) {
       onFrame(null);
