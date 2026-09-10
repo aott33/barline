@@ -287,8 +287,11 @@ timer's target in minutes, filed by the owner on 9 September as a small enhancem
 after 1.1: the practice controls' next candidate, not a release. It is deliberately
 not on the public page, on the owner's call of 10 September: the two lines under
 Building now (M3-9 and M3-22) are groomed items with a decided shape, and M3-111
-still has three open questions about how it works, so it goes up when the coach and
-the product owner have sliced it. None of these
+had three open questions about how it works, so it goes up when the coach and
+the product owner have sliced it. All three were answered later the same day: the
+owner ruled that it replaces the timer rather than sitting beside it, and the coach
+ruled the number, the words and what happens at the target, so the shape is decided
+and whether it goes on the public page is the owner's to say. None of these
 should be filed as stories until there is a named release to hold them, M3-111
 excepted, since it is one row in a screen that already exists.
 
