@@ -81,8 +81,26 @@ reason: the tempo ramp was cut from the backlog on 7 September.
 
 ## 4. The copy this decision produces
 
-Landing page, replacing "Free while Bar Line is in early access. Early users keep
-what they have.":
+**Overturned 10 September 2026 by the owner, for the two lines about price.**
+Every early access pricing line is off the app. The owner's words: "remove the
+early access commitment for now. I don't want to put myself in a box." What was
+on the landing page and in the menu made two promises at once, that today is
+free and that signing in before a date nobody has set keeps it free
+permanently, and the second one is a decision the owner has not made. The lines
+below are what those places used to say, kept so the next person to write pricing
+copy can see what was tried. D1 to D5 still stand as decisions; what changed is
+that they are not on a public page while they are undecided in detail.
+
+The Offer in the landing page's structured data went with them: `price: "0"` in
+JSON-LD is the same promise as the sentence, made in the one place nobody would
+think to look and read by search engines rather than people. The record keeps its
+name, url, description, category and operating system.
+
+The privacy lines are a separate promise and stay, in the landing footer and in
+the menu, unchanged.
+
+WAS on the landing page, replacing "Free while Bar Line is in early access. Early
+users keep what they have.":
 
 > Free while Bar Line is in early access. Sign in before it ends and everything
 > Bar Line does today stays free for you. No ads, ever.
@@ -98,11 +116,15 @@ app stores plenty on your device, and the old wording could be read as denying
 it. The second sentence carries no "unless", on purpose, and that is D5 on the
 page.
 
-Menu, replacing "Free while Bar Line is in early access. Nothing is stored about
-you unless you sign in.":
+Menu, WAS, replacing "Free while Bar Line is in early access. Nothing is stored
+about you unless you sign in.":
 
 > Free while Bar Line is in early access. Nothing is stored on our servers unless
 > you sign in.
+
+The menu now carries the second sentence alone:
+
+> Nothing is stored on our servers unless you sign in.
 
 **There is still no pricing page and nothing links to one.** The feature list a
 paid tier withholds cannot be written until 1.0 is written, and a placeholder

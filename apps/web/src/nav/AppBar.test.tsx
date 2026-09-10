@@ -148,7 +148,7 @@ describe("Menu opening and closing", () => {
 });
 
 describe("Menu contents", () => {
-  it("offers the library, the about page and the early access line, and marks the page you are on", () => {
+  it("offers the library, the about page and the line about what is stored, and marks the page you are on", () => {
     render(<AppBar here="about" />);
     open();
     const rows = within(dialog()).getByRole("list");
@@ -156,7 +156,7 @@ describe("Menu contents", () => {
     expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
     expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
-    expect(screen.getByText("Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.")).toBeTruthy();
+    expect(screen.getByText("Nothing is stored on our servers unless you sign in.")).toBeTruthy();
     // The build a phone runs, so a bug report can name it: the version in apps/web/package.json, which CHANGELOG.md describes.
     expect(screen.getByText(/^Bar Line \d+\.\d+\.\d+$/)).toBeTruthy();
   });
@@ -170,6 +170,9 @@ describe("Menu contents", () => {
     expect(row.getAttribute("aria-current")).toBeNull();
     const labels = within(rows).getAllByRole("link").map((a) => a.textContent);
     expect(labels.indexOf("Report a problem")).toBe(labels.indexOf("What we are building") + 1);
+    // Whose recordings the kit plays: the licence asks for the credit, so it is a row on every screen and not a footnote.
+    expect(labels.indexOf("Credits")).toBe(labels.indexOf("Report a problem") + 1);
+    expect(within(dialog()).getByRole("link", { name: "Credits" }).getAttribute("href")).toBe("#/credits");
     unmount();
     render(<AppBar here="report" />);
     open();

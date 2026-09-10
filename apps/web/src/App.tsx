@@ -17,6 +17,7 @@ import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { PracticeAllScreen } from "./screens/PracticeAllScreen";
 import { WordsScreen } from "./screens/WordsScreen";
+import { CreditsScreen } from "./screens/CreditsScreen";
 import { Account } from "./screens/Account";
 import { AppBar } from "./nav/AppBar";
 
@@ -73,6 +74,7 @@ function Routed() {
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "practice_all") return <PracticeAllScreen charts={CHARTS} />;
   if (route.screen === "words") return <WordsScreen />;
+  if (route.screen === "credits") return <CreditsScreen />;
   if (route.screen === "finder") return <Finder charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;

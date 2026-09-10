@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
 import { updateLabel, useUpdateOffer } from "../update";
-import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon } from "../icons";
+import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon, CreditsIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
-export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report";
+export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report" | "credits";
 
 /** The iOS wording, for a phone with no install event of its own. */
 
@@ -16,8 +16,8 @@ export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" 
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
 /**
- * The slide-in menu: the account card, the places to go, and the early access
- * line. A dialog above every other layer, including the dock. Focus moves in
+ * The slide-in menu: the account card, the places to go, and the line about
+ * what is stored. A dialog above every other layer, including the dock. Focus moves in
  * on open, stays inside while it is open and goes back to the Menu button on
  * close; Escape, the scrim and Close all close it.
  */
@@ -82,6 +82,7 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             <Row href={ABOUT_HREF} icon={<InfoIcon />} label="About Bar Line" current={here === "about"} />
             <Row href={ROADMAP_HREF} icon={<FlagIcon />} label="What we are building" current={here === "roadmap"} />
             <Row href={REPORT_HREF} icon={<ReportIcon />} label="Report a problem" current={here === "report"} />
+            <Row href={CREDITS_HREF} icon={<CreditsIcon />} label="Credits" current={here === "credits"} />
             <HomeScreenRow />
           </ul>
           {actions && actions.length > 0 && (
@@ -96,7 +97,7 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
             </ul>
           )}
         </div>
-        <p className="menu__foot">Free while Bar Line is in early access. Nothing is stored on our servers unless you sign in.</p>
+        <p className="menu__foot">Nothing is stored on our servers unless you sign in.</p>
         {/* Which build this phone runs, for a bug report: the version CHANGELOG.md describes. */}
         <p className="menu__foot menu__version">Bar Line {__BARLINE_VERSION__}</p>
       </div>

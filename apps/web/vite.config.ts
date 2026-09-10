@@ -16,11 +16,12 @@ import pkg from "./package.json" with { type: "json" };
  * already linked from index.html. Generating a second one would leave two
  * manifests disagreeing about the same app.
  *
- * `.wav` is in the glob on purpose. Workbox's defaults do not include it, and
- * the spoken counts are seventeen wav files fetched at runtime from `/counts/`.
- * Without them an offline session would draw the chart and click the metronome
- * while the counting voice silently vanished, which is worse than being plainly
- * offline because two of the three things still work.
+ * `.wav` and `.mp3` are in the glob on purpose. Workbox's defaults do not
+ * include them, and the spoken counts are seventeen wav files fetched at runtime
+ * from `/counts/`, the drum kit a hundred or so mp3 files from `/kit/`. Without
+ * them an offline session would draw the chart and click the metronome while
+ * the counting voice silently vanished and the kit fell back to the synth,
+ * which is worse than being plainly offline because most things still work.
  *
  * `injectRegister: "script"` writes a real file and links it. The CSP is
  * `script-src 'self'` with no `unsafe-inline`, so an inline registration snippet
@@ -69,7 +70,7 @@ export default defineConfig({
       injectRegister: "script",
       manifest: false,
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,wav,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,wav,mp3,webmanifest}"],
         cleanupOutdatedCaches: true,
         skipWaiting: false,
         clientsClaim: false,

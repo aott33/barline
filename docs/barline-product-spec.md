@@ -117,7 +117,7 @@ Old plan:
 
 ## Sample kits
 
-Not built as of 8 September 2026. The app plays the synthesised preview kit in `apps/web/src/playback/synthKit.ts`; there is no sample set in the bundle, no second kit and no credits screen, so there is nothing to attribute yet. What follows is the plan as written, kept for when a kit is picked (still an open item below).
+Built 10 September 2026 (M3-115): one kit, Naked Drums by Wilkinson Audio, CC BY 4.0, chosen by the owner, trimmed to three velocity layers and two round robins per drum and mixed to mono by `scripts/build_kit.py`, with a credits screen at `#/credits` that is a row in the menu. MP3 rather than Opus, because an iPhone will not decode Ogg Opus through the Web Audio API and every browser decodes MP3; about two megabytes. The synthesised kit stays underneath for the click, the five unsampled drums and any hit before its sample lands. The plan below is what it was built from; the second kit is Later.
 
 Bar Line's kit sounds are sampled recordings of real drums, one audio file per voice per velocity layer, triggered by the chart. Source options with licences that allow commercial use:
 

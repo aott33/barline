@@ -9,7 +9,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p .",
-    "render": "tsx scripts/render.ts"
+    "render": "tsx scripts/render.ts",
+    "og": "tsx scripts/og.ts"
   },
   "dependencies": {
     "@barline/chart-schema": "workspace:*"
