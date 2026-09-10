@@ -464,7 +464,9 @@ describe("the practice timer on the chart screen", () => {
   const strip = () => document.querySelector(".dock__status");
 
   it("takes a typed or stepped target, ten by default, then starts, counts on the handle, pauses, and resets on this chart", () => {
-    vi.useFakeTimers();
+    // Midday, so the six and a half minutes this test runs stay on one calendar day: practice is
+    // remembered by local day, and a run that starts just before midnight is rightly two rows.
+    vi.useFakeTimers({ now: new Date(2026, 8, 10, 12, 0, 0) });
     try {
       localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
       render(<ChartScreen chart={chart} />);
