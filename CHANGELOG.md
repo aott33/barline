@@ -22,7 +22,22 @@ How it works:
 
 ## Unreleased
 
-## 1.1.12, 10 September 2026
+## 1.1.13, 10 September 2026
+
+The next bar comes into view before it starts, and the repeat signs have a name.
+
+### Fixed
+
+- On a chart of several lines the page now scrolls to the next line while the
+  bar before it is still playing, about a third of a bar early, and back to
+  the top the same way when the loop goes round. It used to scroll once the
+  new bar had started, so you were reading it late, worst on the way back to
+  bar 1.
+- The two thick bars with dots now have a name and an explanation. Notation
+  help calls the row Repeat sign and says which way to go and that the number
+  above the closing sign is the total; the repeat bar and the endings rows say
+  what to do too. All three are in the words page under Marks on the page.
+
 
 The kick on a phone, second go.
 

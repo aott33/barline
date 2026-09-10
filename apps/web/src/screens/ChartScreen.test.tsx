@@ -464,7 +464,9 @@ describe("the practice timer on the chart screen", () => {
   const strip = () => document.querySelector(".dock__status");
 
   it("takes a typed or stepped target, ten by default, then starts, counts on the handle, pauses, and resets on this chart", () => {
-    vi.useFakeTimers();
+    // Midday, so the six and a half minutes this test runs stay on one calendar day: practice is
+    // remembered by local day, and a run that starts just before midnight is rightly two rows.
+    vi.useFakeTimers({ now: new Date(2026, 8, 10, 12, 0, 0) });
     try {
       localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
       render(<ChartScreen chart={chart} />);
@@ -583,6 +585,17 @@ describe("what a mark means", () => {
     const ghost = within(help).getByText("Ghost note").closest(".key-row")!;
     expect(ghost.querySelector(".key-row__meaning")!.textContent).toBe("A snare note played so soft you barely hear it, written in brackets.");
     expect(ghost.querySelector("svg")).toBeTruthy();
+  });
+
+  it("names the repeat signs in words under the picture, so two thick bars have a name to look up", () => {
+    const repeated = CHARTS.find((c) => c.bars.some((b) => b.repeatStart) && c.bars.some((b) => b.repeatEnd))!;
+    render(<ChartScreen chart={repeated} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    const row = within(help).getByText("Repeat sign").closest(".key-row")!;
+    expect(row.querySelector(".key-row__muted")!.textContent).toMatch(/^go back to the opening sign, \d+ times in total$/);
+    expect(row.querySelector(".key-row__meaning")!.textContent).toContain("At the closing sign go back to the opening one.");
   });
 
   it("puts no words of its own on the chart: what a word means is one page, in the menu", () => {

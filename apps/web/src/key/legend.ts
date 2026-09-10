@@ -142,10 +142,10 @@ const snareHit = (): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", not
 /** Structural signs present in the chart: the repeat-bar sign, repeat sections with their count, endings. */
 export function usedSigns(chart: Chart): SignItem[] {
   const out: SignItem[] = [];
-  if (chart.bars.some((b) => b.simile)) out.push({ label: "Repeat bar", muted: "play the bar before again", bar: { ...quarterRest(), simile: true } });
-  if (chart.bars.some((b) => b.ending)) out.push({ label: "Endings", muted: "1st time, then 2nd time", bar: { ...snareHit(), ending: 1 } });
+  if (chart.bars.some((b) => b.simile)) out.push({ label: "Repeat bar", muted: "play the bar before it again", bar: { ...quarterRest(), simile: true } });
+  if (chart.bars.some((b) => b.ending)) out.push({ label: "Endings", muted: "play 1. the first time, 2. instead of it the second", bar: { ...snareHit(), ending: 1 } });
   const times = Math.max(0, ...chart.bars.map((b) => b.repeatEnd ?? 0));
-  if (times >= 2) out.push({ label: "Repeat section", muted: `play it ${times} times in total`, bar: { ...snareHit(), repeatStart: true, repeatEnd: times } });
+  if (times >= 2) out.push({ label: "Repeat sign", muted: `go back to the opening sign, ${times} times in total`, bar: { ...snareHit(), repeatStart: true, repeatEnd: times } });
   return out;
 }
 

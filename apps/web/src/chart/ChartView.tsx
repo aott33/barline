@@ -5,6 +5,7 @@ import { barContexts, engrave, type BarBox, placeVoice, type Frac } from "barlin
 import type { LoopRange, PlayheadFrame } from "../playback";
 import { ShapeEl } from "./ShapeEl";
 import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, playheadX, sameLoop, type LoopEnd } from "./loop";
+import { systemToShow } from "./follow";
 
 /** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
 export const MIN_WIDTH = 320;
@@ -75,28 +76,11 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   // fit at legible spacing; the surface then scrolls sideways instead of clipping.
   const pageW = engraved.width;
 
-  // Playhead: moved imperatively from the transport's frame callback.
-  useEffect(() => {
-    frameSink.current = (f) => {
-      const r = playhead.current;
-      if (!r) return;
-      const box = f ? boxes[f.bar] : undefined;
-      if (!f || !box) { r.setAttribute("visibility", "hidden"); return; }
-      r.setAttribute("x", String(playheadX(box, f.bar, f.frac, loop, ctx, onsets) - 1));
-      r.setAttribute("y", String(box.y));
-      r.setAttribute("height", String(box.h));
-      r.setAttribute("visibility", "visible");
-    };
-    return () => { frameSink.current = null; };
-  }, [boxes, frameSink, loop?.a, loop?.b, loop?.aBeat, loop?.bBeat, ctx, onsets]);
-
-  // Keep the sounding system in view above whatever fixed chrome covers the bottom of the
+  // Scroll a system into view above whatever fixed chrome covers the bottom of the
   // viewport: the dock, and on phone the floating toolbar pill that sits above it.
-  useEffect(() => {
-    if (!playing || currentBar < 0) return;
-    const box = boxes[currentBar];
+  const reveal = (box: BarBox) => {
     const svg = svgRef.current;
-    if (!box || !svg) return;
+    if (!svg) return;
     const rect = svg.getBoundingClientRect();
     const scale = rect.height / Math.max(1, height);
     const top = rect.top + box.y * scale;
@@ -114,6 +98,34 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
     if (top >= margin - 16 && bottom <= limit - 12) return;
     const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: window.scrollY + top - margin, behavior: reduce ? "auto" : "smooth" });
+  };
+
+  // Playhead: moved imperatively from the transport's frame callback. The same frames say
+  // which bar plays next, so the system it sits on is revealed before its beat 1 rather than
+  // after (once per system, so a smooth scroll is asked for once, not sixty times a second).
+  const shown = useRef(-1);
+  useEffect(() => {
+    frameSink.current = (f) => {
+      const r = playhead.current;
+      if (!r) return;
+      const box = f ? boxes[f.bar] : undefined;
+      if (!f || !box) { r.setAttribute("visibility", "hidden"); shown.current = -1; return; }
+      r.setAttribute("x", String(playheadX(box, f.bar, f.frac, loop, ctx, onsets) - 1));
+      r.setAttribute("y", String(box.y));
+      r.setAttribute("height", String(box.h));
+      r.setAttribute("visibility", "visible");
+      const show = systemToShow(f, boxes);
+      if (show !== shown.current) { shown.current = show; reveal(boxes[show]!); }
+    };
+    return () => { frameSink.current = null; };
+  }, [boxes, height, frameSink, loop?.a, loop?.b, loop?.aBeat, loop?.bBeat, ctx, onsets]);
+
+  // Keep the sounding system in view when the bar changes by other means: a tap on a bar, a
+  // loop moved while playing, or a layout that changed under the playhead.
+  useEffect(() => {
+    if (!playing || currentBar < 0) return;
+    const box = boxes[currentBar];
+    if (box) reveal(box);
   }, [playing, currentBar, boxes, height]);
 
   const toSvg = (clientX: number, clientY: number) => {

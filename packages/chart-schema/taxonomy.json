@@ -219,6 +219,18 @@
       "line": "The line on a note; beginner charts put every note in a beat on one stem.",
       "more": "Kick, snare and hi-hat that land together read as one thing."
     },
+    "repeat sign": {
+      "line": "Two signs around a passage you play more than once: a thick bar and a thin bar with two dots at each end, the dots facing the music they repeat. At the closing sign go back to the opening one.",
+      "more": "The x4 above the closing sign is the total: four times through, then carry on. No number means twice."
+    },
+    "repeat bar": {
+      "line": "The bar before it played again: a slash with a dot each side, filling the bar on its own, exactly the same notes as the bar it follows.",
+      "more": "A run of them is that same bar again each time; count the bar numbers so you know where you are."
+    },
+    "endings": {
+      "line": "Brackets marked 1. and 2. over the last bar of a repeated passage: play the 1. bar the first time through, and the 2. bar instead of it the second time.",
+      "more": "After the 1. bar go back to the opening sign; after the 2. bar carry on."
+    },
     "single-voice": {
       "line": "Everything written on one stem, the way teachers write beginner beats."
     },

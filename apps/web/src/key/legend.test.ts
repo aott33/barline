@@ -12,8 +12,8 @@ describe("notation help legends", () => {
   });
   it("explains the repeat-bar sign and the repeat count when the chart uses them", () => {
     const signs = usedSigns(fixture("example-ghost-groove.chart.json"));
-    expect(signs.map((s) => s.label)).toEqual(["Repeat bar", "Repeat section"]);
-    expect(signs[1]!.muted).toBe("play it 3 times in total");
+    expect(signs.map((s) => s.label)).toEqual(["Repeat bar", "Repeat sign"]);
+    expect(signs[1]!.muted).toBe("go back to the opening sign, 3 times in total");
     const legend = signsExcerpt(fixture("example-ghost-groove.chart.json"))!;
     expect(legend.labels.length).toBe(2);
     // the x3 count survives the crop so the reader sees the sign they see in the chart
