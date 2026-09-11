@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isEightWeeksShown, setEightWeeksShown, DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
+import { isEightWeeksShown, setEightWeeksShown, DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, DRUM_LEVELS, stepDrumLevel, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -171,6 +171,29 @@ describe("v2 layout and migration", () => {
     // A later change to the v1 key is not picked up: the migration ran once.
     s.data[LEGACY_PREFS_KEY] = JSON.stringify({ guideLevel: 5 });
     expect(loadGlobalSettings(s, at(8000)).guideLevel).toBe(40);
+  });
+
+  it("keeps each chart's drum levels on the device, only the drums off the kit's balance, snapped to the scale", () => {
+    const s = fakeStorage();
+    const defaults = defaultSettings(80, true);
+    expect(DRUM_LEVELS).toEqual([0, 35, 100, 125, 150, 175, 200]);
+    expect(stepDrumLevel(100, -1)).toBe(35);
+    expect(stepDrumLevel(35, -1)).toBe(0);
+    expect(stepDrumLevel(0, -5)).toBe(0);
+    expect(stepDrumLevel(100, 1)).toBe(125);
+    expect(stepDrumLevel(200, 5)).toBe(200);
+    expect(loadSettings(s, "a", defaults, bars).drumLevels).toEqual({});
+    saveSettings(s, "a", { ...defaults, drumLevels: { kick: 0, snare: 47, hihat: 100, tom1: 160 } });
+    expect(loadSettings(s, "a", defaults, bars).drumLevels).toEqual({ kick: 0, snare: 35, tom1: 150 });
+    expect(JSON.parse(s.data[DEVICE_KEY]!).drumLevels).toEqual({ a: { kick: 0, snare: 35, tom1: 150 } });
+    expect(JSON.parse(s.data[STORAGE_KEY]!).a).not.toHaveProperty("drumLevels"); // never in the account record
+    // Another chart is untouched, and a chart back at full loses its entry, and the field with it.
+    expect(loadSettings(s, "b", defaults, bars).drumLevels).toEqual({});
+    saveSettings(s, "a", { ...defaults, drumLevels: { kick: 100 } });
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("drumLevels");
+    // Nonsense in the record is a drum at full, never a silent one.
+    s.data[DEVICE_KEY] = JSON.stringify({ drumLevels: { a: { kick: "quiet", snare: 20, tom1: 500 } } });
+    expect(loadSettings(s, "a", defaults, bars).drumLevels).toEqual({ snare: 35, tom1: 200 });
   });
 
   it("keeps how early the next line turns on the device in tenths of a second, absent at the default second, held from 0 to 3 s", () => {

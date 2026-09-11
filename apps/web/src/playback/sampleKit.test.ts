@@ -174,6 +174,24 @@ describe("createSampleKit", () => {
     expect(base.calls.filter((c) => c.type === "hit")).toEqual([]);
   });
 
+  it("scales one drum's hit by its own level, hands the map to the base kit, and plays nothing for a drum turned off", async () => {
+    const f = fakeAudioContext();
+    const base = createNoopKit();
+    const kit = createSampleKit(f.ctx, base, createSampleStore({ fetch: fakeFetch().fetch, manifest: SMALL }), SMALL);
+    await readyAll(f, kit, 0.02);
+    kit.setDrumLevels({ snare: 0.5, kick: 0 });
+    expect(base.calls.at(-1)).toEqual({ type: "drumLevels", levels: { snare: 0.5, kick: 0 } });
+    kit.hit("snare", 1, 0.85, []);
+    expect(f.started.length).toBe(1);
+    expect(f.started[0]!.gain).toBeCloseTo(hitGain(0.85) * 0.5);
+    kit.hit("kick", 2, 0.85, []);
+    expect(f.started.length).toBe(1);
+    expect(base.hits()).toEqual([]); // off is off, not handed to the placeholder either
+    kit.hit("hihat", 3, 0.85, []);
+    expect(f.started.length).toBe(2);
+    expect(f.started[1]!.gain).toBeCloseTo(hitGain(0.85));
+  });
+
   it("chooses the layer by velocity and alternates the round robins", async () => {
     const f = fakeAudioContext();
     const kit = createSampleKit(f.ctx, createNoopKit(), createSampleStore({ fetch: fakeFetch().fetch, manifest: SMALL }), SMALL);

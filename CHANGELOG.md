@@ -22,6 +22,19 @@ How it works:
 
 ## Unreleased
 
+## 1.1.16, 11 September 2026
+
+Each drum has its own level.
+
+### Added
+
+- Each drum in the chart has its own level under Sound: Off, Quiet, Full,
+  then boosts up to twice Full for a drum that sits too far back. Turn the
+  kick off to play it yourself, or everything but the snare down to hear the
+  ghost notes. Remembered for that chart on this device, and the drums you
+  moved are named at the top of the section. The whole-kit slider is called
+  Kit.
+
 ## 1.1.15, 11 September 2026
 
 The practice sheet, tidied.

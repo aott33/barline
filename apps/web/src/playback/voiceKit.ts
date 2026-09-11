@@ -223,6 +223,7 @@ export function createVoiceKit(ctx: VoiceAudioContext, base: Kit, clips: ClipSto
       base.setGuideLevel(level);
     },
     setDrumLevel(level) { base.setDrumLevel(level); },
+    setDrumLevels(levels) { base.setDrumLevels(levels); },
     setVoiceNudge(seconds) { nudge = Number.isFinite(seconds) ? Math.min(0.5, Math.max(-0.5, seconds)) : 0; },
     preload() { if (!disposed) for (const w of Object.keys(CLIP_WORDS)) load(w); },
     ready() { return Object.keys(CLIP_WORDS).filter((w) => decoded.has(CLIP_WORDS[w]!)); },

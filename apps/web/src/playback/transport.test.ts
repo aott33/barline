@@ -26,6 +26,7 @@ function setup(chart: Chart, visibility?: VisibilitySource, outputLatency?: () =
     say(word, time, accent) { if (time < clock.now() - 1e-9) late.push(time); kit.say(word, time, accent); },
     setGuideLevel(level) { kit.setGuideLevel(level); },
     setDrumLevel(level) { kit.setDrumLevel(level); },
+    setDrumLevels(levels) { kit.setDrumLevels(levels); },
     dispose() { kit.dispose(); },
   };
   const counts: (string | null)[] = [];

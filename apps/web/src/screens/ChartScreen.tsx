@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
-import { barContexts } from "barline-engrave";
+import { barContexts, drumDef } from "barline-engrave";
+import { usedDrums } from "../key/legend";
 import { CHARTS, chartMeta } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
@@ -13,8 +14,8 @@ import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop
 import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
-import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, clampNudge, clampTurnEarly, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { drumLevelKey, useTransport, useWakeLock, type LoopRange } from "../playback";
+import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -122,6 +123,19 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   useEffect(() => { setPrefs((q) => (q.lastChartId === chart.id ? q : { ...q, lastChartId: chart.id })); }, [chart.id]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
+  // The drums this chart strikes, low to high as the key lists them, the hi-hat foot folded into the hi-hat (M3-119).
+  const drums = useMemo(() => {
+    const ids = [...new Set(usedDrums(chart).map(drumLevelKey))];
+    return ids.map((id) => ({ id, def: drumDef(chart, id) })).sort((p, q) => q.def.staffPosition - p.def.staffPosition).map((d) => ({ id: d.id, label: d.def.label }));
+  }, [chart]);
+  const setDrumLevel = useCallback((id: string, level: number) => setSettings((s) => {
+    const next = { ...s.drumLevels };
+    const v = clampDrumLevel(level);
+    if (v === 100) delete next[id]; else next[id] = v;
+    return { ...s, drumLevels: next };
+  }), []);
+  // The kit takes 0..1; the same object while nothing changed, so the hook applies it only on a change.
+  const drumLevels = useMemo(() => Object.fromEntries(Object.entries(settings.drumLevels).map(([d, v]) => [d, v / 100])), [settings.drumLevels]);
   // Every loop is stored in normal form, so whole-bar and beat loops compare and persist consistently.
   const setLoop = useCallback((next: LoopRange | null) => {
     const loop = next ? normalizeLoop(next, ctx) : null;
@@ -153,6 +167,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     countIn: settings.countIn,
     guideLevel: prefs.guideLevel / 100,
     drumLevel: prefs.drumLevel / 100,
+    drumLevels,
     voiceNudge: prefs.voiceNudgeMs / 1000,
     screenNudge: prefs.screenNudgeMs / 1000,
     onFrame: (f) => frameSink.current?.(f),
@@ -398,6 +413,9 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         onScreenNudge={(ms) => setPrefs((q) => ({ ...q, screenNudgeMs: clampNudge(ms) }))}
         turnEarlyMs={prefs.turnEarlyMs}
         onTurnEarly={(ms) => setPrefs((q) => ({ ...q, turnEarlyMs: clampTurnEarly(ms) }))}
+        drums={drums}
+        drumLevels={settings.drumLevels}
+        onDrumLevelFor={setDrumLevel}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

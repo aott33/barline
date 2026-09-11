@@ -13,3 +13,4 @@ export { useWakeLock, createWakeLockController } from "./useWakeLock";
 export type { WakeLockDeps, WakeLockController } from "./useWakeLock";
 export { useTransport } from "./useTransport";
 export type { UseTransport, UseTransportOptions } from "./useTransport";
+export { drumLevelFor, drumLevelKey } from "./kit";

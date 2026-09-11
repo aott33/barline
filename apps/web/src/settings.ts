@@ -42,6 +42,12 @@ export interface ChartSettings {
   counts: boolean;
   labels: boolean;
   barNumbers: boolean;
+  /**
+   * Level per drum id as a percentage of the kit's balance, a drum not named at full (M3-119).
+   * Device only and per chart, like the labels: the groove you are working
+   * the kick on opens that way tomorrow, another groove opens at full.
+   */
+  drumLevels: Record<string, number>;
 }
 
 export interface StorageLike {
@@ -259,6 +265,8 @@ export interface DeviceRecord {
   screenNudgeMs?: number;
   /** How early the next line is turned to, in milliseconds, absent at the default second. */
   turnEarlyMs?: number;
+  /** Per chart id, the drums not at full and their level, 0 to 200; a chart with every drum at full has no entry. */
+  drumLevels?: Record<string, Record<string, number>>;
   /** True while the last eight weeks show as squares on the practice screen. Off by default, on the coach's ruling, and on this device only. */
   eightWeeks?: boolean;
 }
@@ -301,6 +309,38 @@ export const clampNudge = (ms: number): number => (Number.isFinite(ms) ? Math.mi
 export const TURN_EARLY_DEFAULT_MS = 1000;
 export const TURN_EARLY_STEP_MS = 100;
 export const TURN_EARLY_MAX_MS = 3000;
+/**
+ * The steps a drum's level moves through, as a percentage of the kit's own
+ * balance: off, quiet (a third, a safety net while the part is learned), full,
+ * and four boosts above full for a drum that sits too far back on a phone,
+ * the kick most of all. Full is the recommended level, not the top, so there
+ * is room to go up. A stored level snaps to the nearest step; nonsense is
+ * full, so a bad record never silences a drum.
+ */
+export const DRUM_LEVELS: readonly number[] = [0, 35, 100, 125, 150, 175, 200];
+export const DRUM_LEVEL_FULL = 100;
+export const clampDrumLevel = (v: number): number => {
+  if (!Number.isFinite(v)) return DRUM_LEVEL_FULL;
+  let best = DRUM_LEVELS[0]!;
+  for (const step of DRUM_LEVELS) if (Math.abs(step - v) < Math.abs(best - v)) best = step;
+  return best;
+};
+/** The level `by` steps along the scale from `level` (negative is softer), held at the ends. */
+export const stepDrumLevel = (level: number, by: number): number => {
+  const i = DRUM_LEVELS.indexOf(clampDrumLevel(level));
+  return DRUM_LEVELS[Math.min(DRUM_LEVELS.length - 1, Math.max(0, i + (by < 0 ? -1 : 1)))]!;
+};
+/** The levels worth storing: every drum that is not at full, clamped. */
+export function prunedDrumLevels(levels: Readonly<Record<string, number>> | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (levels) for (const [drum, v] of Object.entries(levels)) { const c = clampDrumLevel(v); if (c !== DRUM_LEVEL_FULL) out[drum] = c; }
+  return out;
+}
+export const sameDrumLevels = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>): boolean => {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => a[k] === b[k]);
+};
+
 export const clampTurnEarly = (ms: number): number => (Number.isFinite(ms) ? Math.min(TURN_EARLY_MAX_MS, Math.max(0, Math.round(ms / TURN_EARLY_STEP_MS) * TURN_EARLY_STEP_MS)) : TURN_EARLY_DEFAULT_MS);
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
@@ -318,7 +358,7 @@ export const clampLevel = (n: number) => Math.min(100, Math.max(0, Math.round(n)
  * counts start off.
  */
 export function defaultSettings(chartBpm: number, wide: boolean, beginner = false): ChartSettings {
-  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: beginner, labels: wide || beginner, barNumbers: true };
+  return { loop: null, bpm: clampBpm(chartBpm), countMode: "off", countIn: true, counts: beginner, labels: wide || beginner, barNumbers: true, drumLevels: {} };
 }
 
 /** localStorage when it exists and is usable; null otherwise (private mode, SSR, tests). */
@@ -436,6 +476,17 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (isNum(entry.voiceNudgeMs) && clampNudge(entry.voiceNudgeMs) !== 0) device.voiceNudgeMs = clampNudge(entry.voiceNudgeMs);
   if (isNum(entry.screenNudgeMs) && clampNudge(entry.screenNudgeMs) !== 0) device.screenNudgeMs = clampNudge(entry.screenNudgeMs);
   if (isNum(entry.turnEarlyMs) && clampTurnEarly(entry.turnEarlyMs) !== TURN_EARLY_DEFAULT_MS) device.turnEarlyMs = clampTurnEarly(entry.turnEarlyMs);
+  if (isRecord(entry.drumLevels)) {
+    const all: Record<string, Record<string, number>> = {};
+    for (const [chartId, raw] of Object.entries(entry.drumLevels)) {
+      if (!isRecord(raw)) continue;
+      const nums: Record<string, number> = {};
+      for (const [drum, v] of Object.entries(raw)) if (isNum(v)) nums[drum] = v;
+      const kept = prunedDrumLevels(nums);
+      if (Object.keys(kept).length) all[chartId] = kept;
+    }
+    if (Object.keys(all).length) device.drumLevels = all;
+  }
   if (entry.eightWeeks === true) device.eightWeeks = true;
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
@@ -720,9 +771,10 @@ function migrate(storage: StorageLike, now: Clock): void {
 export function loadSettings(storage: StorageLike | null | undefined, chartId: string, defaults: ChartSettings, ctx: BarMeter, now: Clock = Date.now): ChartSettings {
   if (storage) migrate(storage, now);
   const entry = readStore(storage)[chartId];
-  const labels = readDevice(storage).labels[chartId];
+  const device = readDevice(storage);
+  const labels = device.labels[chartId];
   const fields = entry && typeof entry === "object" ? chartFieldsOf(entry, defaults, ctx) : accountFields(defaults);
-  return { ...fields, labels: isBool(labels) ? labels : defaults.labels };
+  return { ...fields, labels: isBool(labels) ? labels : defaults.labels, drumLevels: { ...(device.drumLevels?.[chartId] ?? {}) } };
 }
 
 /**
@@ -745,11 +797,16 @@ export function saveSettings(storage: StorageLike | null | undefined, chartId: s
     writeJson(storage, STORAGE_KEY, store);
     const device = readDevice(storage);
     const labelsChanged = device.labels[chartId] !== settings.labels;
-    if (labelsChanged) {
+    const levels = prunedDrumLevels(settings.drumLevels);
+    const levelsChanged = !sameDrumLevels(device.drumLevels?.[chartId] ?? {}, levels);
+    if (labelsChanged || levelsChanged) {
       device.labels[chartId] = settings.labels;
+      const all = { ...(device.drumLevels ?? {}) };
+      if (Object.keys(levels).length) all[chartId] = levels; else delete all[chartId];
+      if (Object.keys(all).length) device.drumLevels = all; else delete device.drumLevels;
       writeJson(storage, DEVICE_KEY, device);
     }
-    if (!keep || labelsChanged) notifySettings({ kind: "chart", chartId, source: "local" });
+    if (!keep || labelsChanged || levelsChanged) notifySettings({ kind: "chart", chartId, source: "local" });
   } catch {
     /* quota exceeded, disabled storage: settings simply do not persist */
   }
