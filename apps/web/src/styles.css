@@ -1120,6 +1120,10 @@ button.practice__cell { cursor: pointer; }
 .sheet-section__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
 .sheet-section__value { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .sheet-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* A row of buttons edge to edge in equal units: a wide button takes two, so Written, 50%, 75%, Tap share the width 2:1:1:2. */
+.sheet-row--grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.sheet-row--grid .btn { min-width: 0; padding: 0 8px; white-space: nowrap; }
+.sheet-row--grid .btn--wide { grid-column: span 2; }
 .sheet-row .toggle { flex-direction: row; gap: 8px; font-size: 14px; padding: 0 16px; }
 .sheet-note { color: var(--text-muted); font-size: 13px; line-height: 1.45; }
 /* A labelled slider: the label on the left, its live value on the right, the slider below. */
@@ -1127,7 +1131,7 @@ button.practice__cell { cursor: pointer; }
 .sheet-field__label { font-size: 14px; color: var(--text); }
 .sheet-field__value { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* Tap tempo button: a steady width so the row does not jump between "Tap tempo" and "Tap · 120". */
-.btn--tap { min-width: 112px; font-variant-numeric: tabular-nums; }
+.btn--tap { font-variant-numeric: tabular-nums; }
 .btn--tap.is-live { background: var(--accent-soft); color: var(--accent); }
 .btn--tap .btn__sep { color: var(--text-faint); }
 .btn--tap.is-live .btn__sep { color: var(--accent); opacity: 0.6; }

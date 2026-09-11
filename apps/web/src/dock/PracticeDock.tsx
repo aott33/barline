@@ -225,16 +225,17 @@ export function PracticeDock(p: PracticeDockProps) {
               </label>
               <button type="button" className="practice-row__step" aria-label="Tempo faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} tabIndex={p.expanded ? 0 : -1} {...faster}>+</button>
             </div>
-            <div className="sheet-row">
-              <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written {p.tempoGlyph} {p.chartBpm}</button>
-              <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>
+            {/* One row edge to edge: Written and Tap the same width, the two fractions half that, slowest first. */}
+            <div className="sheet-row sheet-row--grid">
+              <button type="button" className="btn btn--wide" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written {p.tempoGlyph} {p.chartBpm}</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.5))} tabIndex={p.expanded ? 0 : -1}>50%</button>
-              <button type="button" className={"btn btn--tap" + (p.tapBpm !== null ? " is-live" : "")} onClick={p.onTap} tabIndex={p.expanded ? 0 : -1}
+              <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>
+              <button type="button" className={"btn btn--wide btn--tap" + (p.tapBpm !== null ? " is-live" : "")} onClick={p.onTap} tabIndex={p.expanded ? 0 : -1}
                 aria-label={p.tapBpm !== null ? `Tap tempo, ${p.tapBpm} ${beats} per minute so far. Tap again on the beat` : "Tap tempo. Tap three or more times on the beat"}>
                 {p.tapBpm !== null ? <>Tap <span className="btn__sep" aria-hidden="true">·</span> <span className="btn__num">{p.tapBpm}</span></> : "Tap tempo"}
               </button>
             </div>
-            <p className="sheet-note">Tap on the beat, three times or more, to set the tempo. The − and + buttons move by 1, or by 5 at a time while held. Keys: T taps, the up and down arrows nudge by 1, with Shift by 5.</p>
+            <p className="sheet-note">Tap three or more times on the beat to set the tempo. Hold − or + to move by 5.</p>
           </section>
 
           <section className="sheet-section" aria-labelledby="dock-loop-title">
@@ -242,11 +243,11 @@ export function PracticeDock(p: PracticeDockProps) {
               <h2 id="dock-loop-title" className="sheet-section__title">Loop</h2>
               <span className="sheet-section__value">{p.loop ? capitalize(loopLabel(p.loop)) : "Off"}</span>
             </div>
-            <div className="sheet-row">
+            <div className="sheet-row sheet-row--grid">
               <button type="button" className="btn" onClick={p.onLoopWhole} tabIndex={p.expanded ? 0 : -1}>Whole chart</button>
               <button type="button" className="btn" onClick={p.onLoopClear} disabled={!p.loop} tabIndex={p.expanded ? 0 : -1}>Clear loop</button>
             </div>
-            <p className="sheet-note">Close this sheet, then tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
+            <p className="sheet-note">Tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
           </section>
 
           <section className="sheet-section" aria-labelledby="dock-turn-title">
@@ -255,7 +256,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <span className="sheet-section__value">{turnEarlyLabel(p.turnEarlyMs)}</span>
             </div>
             <TurnEarlyRow value={p.turnEarlyMs} onChange={p.onTurnEarly} focusable={p.expanded} />
-            <p className="sheet-note">On a chart of several lines, how long before a line starts the page turns to it, and back to the top when the loop goes round. Zero turns as the bar starts.</p>
+            <p className="sheet-note">How early the page turns to the next line. Zero turns as the bar starts.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-count-title">
@@ -287,13 +288,12 @@ export function PracticeDock(p: PracticeDockProps) {
               <SheetToggle label="Keep screen on" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
               <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
-            <p className="sheet-note">Space and Bluetooth page-turner pedals also start and stop playback.</p>
+            <p className="sheet-note">Space or a Bluetooth page pedal starts and stops. T taps the tempo, the arrows nudge it.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
             <div className="sheet-section__head">
               <h2 id="dock-kit-title" className="sheet-section__title">Sound</h2>
-              <span className="sheet-section__value">Preview kit</span>
             </div>
             <div className="sheet-field">
               <label className="sheet-field__label" htmlFor="dock-drum-level">Drums</label>
@@ -315,8 +315,7 @@ export function PracticeDock(p: PracticeDockProps) {
             <div className="sheet-field"><span className="sheet-field__label">Timing</span></div>
             <NudgeRow label="Voice" value={p.voiceNudgeMs} onChange={p.onVoiceNudge} focusable={p.expanded} />
             <NudgeRow label="Screen" value={p.screenNudgeMs} onChange={p.onScreenNudge} focusable={p.expanded} />
-            <p className="sheet-note">Voice moves the counting words against the click. Screen moves the bar on screen against what you hear, for headphones or a speaker that run late. Change them while a chart plays.</p>
-            <p className="sheet-note">Drums down to nothing leaves the click or the counting voice on its own; click and voice down leaves the drums. Both move while playing. The drum sounds and click are made in the browser for now; the counting voice is a set of short clips.</p>
+            <p className="sheet-note">Voice moves the counting words against the click. Screen moves the playhead against the sound, for headphones that run late.</p>
           </section>
         </div>
       </div>
