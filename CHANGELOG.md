@@ -22,6 +22,23 @@ How it works:
 
 ## Unreleased
 
+## 1.1.15, 11 September 2026
+
+The practice sheet, tidied.
+
+### Changed
+
+- The practice sheet reads faster. Each note under a control is a line or
+  two, the keyboard hints sit together under Screen, and the Sound section
+  no longer calls the kit a preview or says the drums are made in the
+  browser, which stopped being true in 1.1.10.
+- The tempo buttons run edge to edge as one row: Written and Tap tempo the
+  same width, 50% and 75% between them, slowest first. Whole chart and
+  Clear loop are one row the same way.
+- The View and Screen switches match the dock's: the name with ON or OFF
+  under it, three across for View and two for Screen, edge to edge. "Play
+  button on the right" is "Play on the right".
+
 ## 1.1.14, 11 September 2026
 
 How early the page turns is yours to set.

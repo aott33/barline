@@ -402,7 +402,7 @@ describe("closing the practice sheet", () => {
   it("tells a drummer to close it before tapping a bar for a loop", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);
     open();
-    expect(within(sheet()).getByText(/^Close this sheet, then tap a bar to start a loop/)).toBeTruthy();
+    expect(within(sheet()).getByText(/^Tap a bar to start a loop/)).toBeTruthy();
   });
 });
 

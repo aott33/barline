@@ -384,6 +384,9 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-11 1.1.15 cut on the owner's word: the practice sheet tidy, shorter notes and rows edge to edge.
+- 2026-09-11 The View and Screen switches in the practice sheet wrapped to a ragged second row on a phone. They stack the state under the name now, the dock's shape, three across for View and two for Screen, on the owner's ask.
+- 2026-09-11 The owner read the practice sheet on the phone after 1.1.14: the notes were long, the tempo buttons ragged with a gap after Tap, and 75% came before 50%. Every note is a line or two now, the keyboard hints are one line under Screen, the stale Preview kit label and the made-in-the-browser line are gone, and the tempo and loop buttons are grid rows edge to edge, Written and Tap the same width.
 - 2026-09-11 M3-118, from the owner's test of the 1.1.14 preview: scrolling the practice sheet kept brushing the tempo slider. It is the timer's row now, minus, a typed number, plus, in the same release.
 - 2026-09-11 1.1.14 cut with M3-117 in it, on the owner's word: the Next line setting, one second by default.
 - 2026-09-11 M3-117: the owner tried the early turn in 1.1.13, liked it, and asked to set the time themselves to experiment. It is a Next line section after Loop in the dock sheet, in seconds (one by default, tenths from 0 to 3) rather than a share of the bar, so a second is a second at 60 and at 160 bpm; the transport now tells each frame the seconds left in the bar. Kept on the device with the timing nudges.
