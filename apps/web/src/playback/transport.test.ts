@@ -115,6 +115,12 @@ describe("transport", () => {
         changes++;
       }
       expect(changes).toBeGreaterThan(chart.bars.length);
+      // Each frame counts down the seconds to that bar, never below zero, reaching under a frame at the change.
+      for (let i = 1; i < live.length; i++) {
+        expect(live[i]!.left).toBeGreaterThanOrEqual(0);
+        if (live[i]!.seq === live[i - 1]!.seq) expect(live[i]!.left).toBeLessThanOrEqual(live[i - 1]!.left + 1e-9);
+        else expect(live[i - 1]!.left).toBeLessThan(0.05);
+      }
       // The last bar points back at the first, so the view can turn to the top before the loop wraps.
       const last = live.find((f) => f.bar === chart.bars.length - 1)!;
       expect(last.next).toBe(0);

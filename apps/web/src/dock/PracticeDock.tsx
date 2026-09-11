@@ -6,7 +6,7 @@ import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { useHoldStep } from "./holdStep";
 import { NumberField } from "../NumberField";
-import { NUDGE_MAX_MS, NUDGE_STEP_MS } from "../settings";
+import { NUDGE_MAX_MS, NUDGE_STEP_MS, TURN_EARLY_MAX_MS, TURN_EARLY_STEP_MS } from "../settings";
 import { PlayIcon, StopIcon } from "../icons";
 
 export interface PracticeDockProps {
@@ -52,6 +52,9 @@ export interface PracticeDockProps {
   onVoiceNudge(ms: number): void;
   screenNudgeMs: number;
   onScreenNudge(ms: number): void;
+  /** How early the chart turns to the next line, in milliseconds. */
+  turnEarlyMs: number;
+  onTurnEarly(ms: number): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -144,7 +147,7 @@ export function PracticeDock(p: PracticeDockProps) {
    * the top, which it would otherwise take as pull-to-refresh and reload the
    * page. So a downward pull at the top is claimed here with preventDefault,
    * which needs a non-passive listener, which needs a ref. A touch that starts
-   * on a slider or a field is left alone, so the tempo slider can be dragged
+   * on a slider or a field is left alone, so a level slider can be dragged
    * without the sheet reading it as a pull.
    */
   const sheetEl = useRef<HTMLDivElement>(null);
@@ -213,10 +216,15 @@ export function PracticeDock(p: PracticeDockProps) {
               <h2 id="dock-tempo-title" className="sheet-section__title">Tempo</h2>
               <span className="sheet-section__value">{p.tempoGlyph} {p.bpm} · {pct}% of written</span>
             </div>
-            <input className="slider" type="range" min={BPM_MIN} max={BPM_MAX} step={1} value={p.bpm}
-              onChange={(e) => p.onBpm(Number(e.currentTarget.value))}
-              aria-label={`Tempo in ${beats} per minute`} aria-valuetext={`${p.bpm} ${beats} per minute, ${pct} percent of the written tempo`}
-              tabIndex={p.expanded ? 0 : -1} />
+            {/* The timer's shape rather than a slider (M3-118): a slider under a thumb scrolling through the
+                sheet changed the tempo by accident; a row of minus, a typed number and plus cannot be brushed. */}
+            <div className="practice-row practice-row--target" role="group" aria-label="Tempo">
+              <button type="button" className="practice-row__step" aria-label="Tempo slower by 1 bpm, hold for 5 at a time" disabled={p.bpm <= BPM_MIN} tabIndex={p.expanded ? 0 : -1} {...slower}>−</button>
+              <label className="practice-row__field" htmlFor="sheet-bpm">
+                <NumberField id="sheet-bpm" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={p.onBpm} label={`Tempo in ${beats} per minute`} prefix={p.tempoGlyph} tabIndex={p.expanded ? 0 : -1} onFocusChange={setTyping} />
+              </label>
+              <button type="button" className="practice-row__step" aria-label="Tempo faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} tabIndex={p.expanded ? 0 : -1} {...faster}>+</button>
+            </div>
             <div className="sheet-row">
               <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written {p.tempoGlyph} {p.chartBpm}</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>
@@ -239,6 +247,15 @@ export function PracticeDock(p: PracticeDockProps) {
               <button type="button" className="btn" onClick={p.onLoopClear} disabled={!p.loop} tabIndex={p.expanded ? 0 : -1}>Clear loop</button>
             </div>
             <p className="sheet-note">Close this sheet, then tap a bar to start a loop and another to end it. Drag the amber handles to trim it to beats.</p>
+          </section>
+
+          <section className="sheet-section" aria-labelledby="dock-turn-title">
+            <div className="sheet-section__head">
+              <h2 id="dock-turn-title" className="sheet-section__title">Next line</h2>
+              <span className="sheet-section__value">{turnEarlyLabel(p.turnEarlyMs)}</span>
+            </div>
+            <TurnEarlyRow value={p.turnEarlyMs} onChange={p.onTurnEarly} focusable={p.expanded} />
+            <p className="sheet-note">On a chart of several lines, how long before a line starts the page turns to it, and back to the top when the loop goes round. Zero turns as the bar starts.</p>
           </section>
 
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-count-title">
@@ -360,6 +377,26 @@ const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** "+20 ms", "0 ms", "−20 ms". */
 export const nudgeLabel = (ms: number): string => (ms > 0 ? `+${ms} ms` : ms < 0 ? `\u2212${-ms} ms` : "0 ms");
+
+/** How early the next line turns, as the drummer reads it: one decimal, "early" so the value says which way. */
+export const turnEarlyLabel = (ms: number): string => `${(ms / 1000).toFixed(1)} s early`;
+
+/** The Next line control in the nudges' shape: minus, the value, plus, a tenth of a second a tap, half a second held. */
+function TurnEarlyRow({ value, onChange, focusable }: { value: number; onChange(ms: number): void; focusable: boolean }) {
+  const less = useHoldStep((by) => onChange(value + by * TURN_EARLY_STEP_MS), -1);
+  const more = useHoldStep((by) => onChange(value + by * TURN_EARLY_STEP_MS), 1);
+  const tab = focusable ? 0 : -1;
+  return (
+    <div className="practice-row practice-row--target nudge-row" role="group" aria-label="Next line, how early it turns">
+      <button type="button" className="practice-row__step" aria-label="Turn later by a tenth of a second, hold for half a second at a time" disabled={value <= 0} tabIndex={tab} {...less}>−</button>
+      <div className="practice-row__field nudge-row__field" aria-live="off">
+        <span className="nudge-row__label">Turn</span>
+        <span className="nudge-row__value">{turnEarlyLabel(value)}</span>
+      </div>
+      <button type="button" className="practice-row__step" aria-label="Turn earlier by a tenth of a second, hold for half a second at a time" disabled={value >= TURN_EARLY_MAX_MS} tabIndex={tab} {...more}>+</button>
+    </div>
+  );
+}
 
 /**
  * One timing nudge: minus, the name and the value, plus, in the shape of the

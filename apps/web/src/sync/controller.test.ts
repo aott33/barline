@@ -1274,7 +1274,7 @@ describe("a shared device", () => {
     h.controller.start();
     const a = await h.signIn("a@example.com");
     saveSettings(h.storage, "c1", { ...defaults, bpm: 100, labels: true }, () => 1_000);
-    saveGlobalSettings(h.storage, { keepAwake: false, playSide: "left", guideLevel: 35, lastChartId: "c1", drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 }, () => 1_000);
+    saveGlobalSettings(h.storage, { keepAwake: false, playSide: "left", guideLevel: 35, lastChartId: "c1", drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0, turnEarlyMs: 1000 }, () => 1_000);
     setFavourite(h.storage, "c1", true, () => 1_000);
     recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
     const me = deviceId(h.storage);
@@ -1494,7 +1494,7 @@ describe("sign out and clear this device", () => {
     h.controller.start();
     const user = await h.signIn();
     saveSettings(h.storage, "c1", { ...defaults, bpm: 100, labels: true }, h.time.clock);
-    saveGlobalSettings(h.storage, { keepAwake: false, playSide: "left", guideLevel: 35, lastChartId: "c1", drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0 }, h.time.clock);
+    saveGlobalSettings(h.storage, { keepAwake: false, playSide: "left", guideLevel: 35, lastChartId: "c1", drumLevel: 100, voiceNudgeMs: 0, screenNudgeMs: 0, turnEarlyMs: 1000 }, h.time.clock);
     setFavourite(h.storage, "c1", true, h.time.clock);
     recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
     const me = deviceId(h.storage);

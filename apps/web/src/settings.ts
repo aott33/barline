@@ -137,6 +137,12 @@ export interface GlobalSettings {
    */
   voiceNudgeMs: number;
   screenNudgeMs: number;
+  /**
+   * How early the chart turns to the next line, in milliseconds before that
+   * line's first bar (M3-117). Device only, tenths of a second from 0 to 3,
+   * one second by default. Zero turns the page as the bar starts.
+   */
+  turnEarlyMs: number;
 }
 
 /** The account-synced part of one chart's settings. One row of `chart_settings` when signed in. */
@@ -251,6 +257,8 @@ export interface DeviceRecord {
   /** The timing nudges in milliseconds, absent at zero for the same reason. */
   voiceNudgeMs?: number;
   screenNudgeMs?: number;
+  /** How early the next line is turned to, in milliseconds, absent at the default second. */
+  turnEarlyMs?: number;
   /** True while the last eight weeks show as squares on the practice screen. Off by default, on the coach's ruling, and on this device only. */
   eightWeeks?: boolean;
 }
@@ -276,7 +284,7 @@ export interface FinderRecord {
 
 export const GUIDE_LEVEL_DEFAULT = 100;
 export const DRUM_LEVEL_DEFAULT = 100;
-export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT, voiceNudgeMs: 0, screenNudgeMs: 0 };
+export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "right", lastChartId: null, guideLevel: GUIDE_LEVEL_DEFAULT, drumLevel: DRUM_LEVEL_DEFAULT, voiceNudgeMs: 0, screenNudgeMs: 0, turnEarlyMs: 1000 };
 
 /**
  * The timing nudges move in tens of milliseconds, to 300 either way. The
@@ -288,6 +296,12 @@ export const DEFAULT_GLOBAL: GlobalSettings = { keepAwake: true, playSide: "righ
 export const NUDGE_STEP_MS = 10;
 export const NUDGE_MAX_MS = 300;
 export const clampNudge = (ms: number): number => (Number.isFinite(ms) ? Math.min(NUDGE_MAX_MS, Math.max(-NUDGE_MAX_MS, Math.round(ms / NUDGE_STEP_MS) * NUDGE_STEP_MS)) : 0);
+
+/** The next line turns this early, in tenths of a second, at most three seconds: more than a bar at most tempos is the bar's start anyway. */
+export const TURN_EARLY_DEFAULT_MS = 1000;
+export const TURN_EARLY_STEP_MS = 100;
+export const TURN_EARLY_MAX_MS = 3000;
+export const clampTurnEarly = (ms: number): number => (Number.isFinite(ms) ? Math.min(TURN_EARLY_MAX_MS, Math.max(0, Math.round(ms / TURN_EARLY_STEP_MS) * TURN_EARLY_STEP_MS)) : TURN_EARLY_DEFAULT_MS);
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
@@ -421,6 +435,7 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (isNum(entry.drumLevel) && clampLevel(entry.drumLevel) !== DRUM_LEVEL_DEFAULT) device.drumLevel = clampLevel(entry.drumLevel);
   if (isNum(entry.voiceNudgeMs) && clampNudge(entry.voiceNudgeMs) !== 0) device.voiceNudgeMs = clampNudge(entry.voiceNudgeMs);
   if (isNum(entry.screenNudgeMs) && clampNudge(entry.screenNudgeMs) !== 0) device.screenNudgeMs = clampNudge(entry.screenNudgeMs);
+  if (isNum(entry.turnEarlyMs) && clampTurnEarly(entry.turnEarlyMs) !== TURN_EARLY_DEFAULT_MS) device.turnEarlyMs = clampTurnEarly(entry.turnEarlyMs);
   if (entry.eightWeeks === true) device.eightWeeks = true;
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
@@ -753,6 +768,7 @@ export function loadGlobalSettings(storage: StorageLike | null | undefined, now:
     drumLevel: device.drumLevel ?? DRUM_LEVEL_DEFAULT,
     voiceNudgeMs: device.voiceNudgeMs ?? 0,
     screenNudgeMs: device.screenNudgeMs ?? 0,
+    turnEarlyMs: device.turnEarlyMs ?? TURN_EARLY_DEFAULT_MS,
   };
 }
 
@@ -779,13 +795,15 @@ export function saveGlobalSettings(storage: StorageLike | null | undefined, pref
     const drumLevel = clampLevel(prefs.drumLevel);
     const voiceNudgeMs = clampNudge(prefs.voiceNudgeMs);
     const screenNudgeMs = clampNudge(prefs.screenNudgeMs);
+    const turnEarlyMs = clampTurnEarly(prefs.turnEarlyMs);
     const deviceChanged = device.keepAwake !== prefs.keepAwake || device.playSide !== prefs.playSide || (device.drumLevel ?? DRUM_LEVEL_DEFAULT) !== drumLevel
-      || (device.voiceNudgeMs ?? 0) !== voiceNudgeMs || (device.screenNudgeMs ?? 0) !== screenNudgeMs;
-    const { drumLevel: _stored, voiceNudgeMs: _voice, screenNudgeMs: _screen, ...rest } = device;
+      || (device.voiceNudgeMs ?? 0) !== voiceNudgeMs || (device.screenNudgeMs ?? 0) !== screenNudgeMs || (device.turnEarlyMs ?? TURN_EARLY_DEFAULT_MS) !== turnEarlyMs;
+    const { drumLevel: _stored, voiceNudgeMs: _voice, screenNudgeMs: _screen, turnEarlyMs: _turn, ...rest } = device;
     const next: DeviceRecord = { ...rest, keepAwake: prefs.keepAwake, playSide: prefs.playSide };
     if (drumLevel !== DRUM_LEVEL_DEFAULT) next.drumLevel = drumLevel;
     if (voiceNudgeMs !== 0) next.voiceNudgeMs = voiceNudgeMs;
     if (screenNudgeMs !== 0) next.screenNudgeMs = screenNudgeMs;
+    if (turnEarlyMs !== TURN_EARLY_DEFAULT_MS) next.turnEarlyMs = turnEarlyMs;
     writeJson(storage, DEVICE_KEY, next satisfies DeviceRecord);
     if (!same || deviceChanged) notifySettings({ kind: "global", source: "local" });
     if (lastChanged) notifySettings({ kind: "lastChart", source: "local" });
