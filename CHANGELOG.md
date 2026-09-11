@@ -33,6 +33,13 @@ How early the page turns is yours to set.
   a second up to three, and zero turns as the bar starts. It is kept on this
   device.
 
+### Changed
+
+- The tempo control in the practice sheet is a row like the timer's, minus,
+  the number, plus, instead of a slider. A thumb scrolling through the sheet
+  could brush the slider and change the tempo without meaning to. Tap the
+  number to type one.
+
 ## 1.1.13, 10 September 2026
 
 The next bar comes into view before it starts, and the repeat signs have a name.

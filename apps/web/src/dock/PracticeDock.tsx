@@ -147,7 +147,7 @@ export function PracticeDock(p: PracticeDockProps) {
    * the top, which it would otherwise take as pull-to-refresh and reload the
    * page. So a downward pull at the top is claimed here with preventDefault,
    * which needs a non-passive listener, which needs a ref. A touch that starts
-   * on a slider or a field is left alone, so the tempo slider can be dragged
+   * on a slider or a field is left alone, so a level slider can be dragged
    * without the sheet reading it as a pull.
    */
   const sheetEl = useRef<HTMLDivElement>(null);
@@ -216,10 +216,15 @@ export function PracticeDock(p: PracticeDockProps) {
               <h2 id="dock-tempo-title" className="sheet-section__title">Tempo</h2>
               <span className="sheet-section__value">{p.tempoGlyph} {p.bpm} · {pct}% of written</span>
             </div>
-            <input className="slider" type="range" min={BPM_MIN} max={BPM_MAX} step={1} value={p.bpm}
-              onChange={(e) => p.onBpm(Number(e.currentTarget.value))}
-              aria-label={`Tempo in ${beats} per minute`} aria-valuetext={`${p.bpm} ${beats} per minute, ${pct} percent of the written tempo`}
-              tabIndex={p.expanded ? 0 : -1} />
+            {/* The timer's shape rather than a slider (M3-118): a slider under a thumb scrolling through the
+                sheet changed the tempo by accident; a row of minus, a typed number and plus cannot be brushed. */}
+            <div className="practice-row practice-row--target" role="group" aria-label="Tempo">
+              <button type="button" className="practice-row__step" aria-label="Tempo slower by 1 bpm, hold for 5 at a time" disabled={p.bpm <= BPM_MIN} tabIndex={p.expanded ? 0 : -1} {...slower}>−</button>
+              <label className="practice-row__field" htmlFor="sheet-bpm">
+                <NumberField id="sheet-bpm" value={p.bpm} min={BPM_MIN} max={BPM_MAX} onChange={p.onBpm} label={`Tempo in ${beats} per minute`} prefix={p.tempoGlyph} tabIndex={p.expanded ? 0 : -1} onFocusChange={setTyping} />
+              </label>
+              <button type="button" className="practice-row__step" aria-label="Tempo faster by 1 bpm, hold for 5 at a time" disabled={p.bpm >= BPM_MAX} tabIndex={p.expanded ? 0 : -1} {...faster}>+</button>
+            </div>
             <div className="sheet-row">
               <button type="button" className="btn" onClick={() => p.onBpm(p.chartBpm)} disabled={p.bpm === p.chartBpm} tabIndex={p.expanded ? 0 : -1}>Written {p.tempoGlyph} {p.chartBpm}</button>
               <button type="button" className="btn" onClick={() => p.onBpm(Math.round(p.chartBpm * 0.75))} tabIndex={p.expanded ? 0 : -1}>75%</button>

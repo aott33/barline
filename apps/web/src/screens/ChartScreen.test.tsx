@@ -121,14 +121,13 @@ describe("ChartScreen tempo unit", () => {
     expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("drumLevel");
   });
 
-  it("shows a 12/8 chart's tempo as a dotted quarter and moves the slider in that unit", () => {
+  it("shows a 12/8 chart's tempo as a dotted quarter and the sheet's tempo row in that unit", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
     render(<ChartScreen chart={shuffle} />);
     const bpm = () => `${document.querySelector(".tempo__bpm .numfield__prefix")!.textContent} ${document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value}`;
     expect(bpm()).toBe("\u2669. 64");
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
-    const slider = screen.getByRole("slider", { name: "Tempo in dotted quarter beats per minute" });
-    expect(slider.getAttribute("aria-valuetext")).toBe("64 dotted quarter beats per minute, 100 percent of the written tempo");
+    expect((screen.getByRole("textbox", { name: "Tempo in dotted quarter beats per minute" }) as HTMLInputElement).value).toBe("64");
     fireEvent.click(screen.getByRole("button", { name: "Faster by 1 bpm, hold for 5 at a time" }));
     expect(bpm()).toBe("\u2669. 65");
     expect(screen.getByRole("button", { name: "Written \u2669. 64" })).toBeTruthy();
@@ -139,7 +138,25 @@ describe("ChartScreen tempo unit", () => {
     expect(document.querySelector(".tempo__bpm .numfield__prefix")!.textContent).toBe("\u2669");
     expect(document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value).toMatch(/^\d+$/);
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
-    expect(screen.getByRole("slider", { name: "Tempo in beats per minute" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Tempo in beats per minute" })).toBeTruthy();
+  });
+  it("sets the tempo in the sheet from a typed number or the steps, in the timer's shape, with no slider to brush", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    const sheet = document.querySelector<HTMLElement>("#dock-sheet")!;
+    expect(sheet.querySelector("input[type=range][aria-label^='Tempo']")).toBeNull();
+    const row = within(sheet).getByRole("group", { name: "Tempo" });
+    expect(row.className).toContain("practice-row--target");
+    const field = within(row).getByRole("textbox", { name: "Tempo in beats per minute" }) as HTMLInputElement;
+    const was = Number(field.value);
+    fireEvent.click(within(row).getByRole("button", { name: "Tempo faster by 1 bpm, hold for 5 at a time" }));
+    expect(Number(field.value)).toBe(was + 1);
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "96" } });
+    fireEvent.blur(field);
+    expect(field.value).toBe("96");
+    expect(document.querySelector<HTMLInputElement>(".tempo__bpm input")!.value).toBe("96"); // the dock's own readout follows
+    expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[CHARTS[0]!.id].bpm).toBe(96);
   });
 });
 
@@ -369,10 +386,16 @@ describe("closing the practice sheet", () => {
     expect(grab().getAttribute("aria-expanded")).toBe("true");
     el.scrollTop = 0;
 
-    const slider = within(el).getByRole("slider", { name: /beats per minute/ });
+    const slider = within(el).getByRole("slider", { name: "Drums" });
     fireEvent.touchStart(slider, touch(300));
     fireEvent.touchMove(slider, touch(400));
     fireEvent.touchEnd(slider);
+    expect(grab().getAttribute("aria-expanded")).toBe("true");
+    // A pull that starts on the tempo field is the field's too.
+    const field = within(el).getByRole("textbox", { name: /beats per minute/ });
+    fireEvent.touchStart(field, touch(300));
+    fireEvent.touchMove(field, touch(400));
+    fireEvent.touchEnd(field);
     expect(grab().getAttribute("aria-expanded")).toBe("true");
   });
 
