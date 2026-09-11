@@ -34,7 +34,8 @@ The versions, in full: three named releases and one horizon list.
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6 |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.17 |
+| **2.0 Paper to phone** | A photo of a paper sheet becomes a chart, and writing is what you pay for | Named 11 September 2026, not started |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -140,10 +141,21 @@ transport wrapping round, not the drummer playing.
 - M3-38 A check that the deployed database is at the migration the code expects
 - M3-46 Bring the drum-coach's memory file up to date
 
+### 2.0 Paper to phone (named 11 September 2026)
+
+**Write a beat**
+- M3-7 Photo import spike (the first reading is in `docs/photo-import-spike.md`; the spike now leads straight into M3-121)
+- M3-121 A photo of a paper sheet becomes a chart, for one account while testing (the owner's, by an allow list held in the API's environment, never in the repo)
+- M3-9 Tag your own charts, by asking almost nothing (moved in from the 1.1 small enhancements on the owner's call)
+
+**Hand it to someone**
+- M3-22 One offer to sign in, once there is something worth keeping (moved in from the 1.1 small enhancements on the owner's call)
+
+**Under the hood**
+- M3-52 One entitlement flag on an account, then M3-53 Take payment: the subscription, on the M3-47 decision that you pay to write and reading is free
+
 ### Later
 
-- M3-52 One entitlement flag on an account (Under the hood), then M3-53 Take payment. Both follow the M3-47 decision and neither is 1.0. There is nothing to gate until 1.0 exists, and the free number is still open.
-- M3-7 Photo import spike (Write a beat). Condition before it starts, from the product review: the teacher says that retyping sheets is what slows them down, and there is a cost cap and a go line. It cannot deliver anything to a student, so it does not compete with a release that can.
 - M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
 - M3-59 Triplets in the editor (Write a beat). Split out of M3-17 on measurement: 8 charts carry a tuplet and exactly one, the shuffle, is blocked by nothing else, so it is worth less than its place in the old item suggested. Still wanted, because the shuffle and the 12/8 blues are month-two material. Moved off the public page's 1.0 list on 7 September, since leaving it there promised a release it is no longer in.
 
@@ -276,8 +288,9 @@ that day. M2-32 must not start before M3-40 is answered.
 
 ### Later
 
-Named so they are not forgotten and not promised: photo import of a paper sheet
-(M3-7) and organic reach (M3-x). Also sitting here without backlog ids, from the
+Named so they are not forgotten and not promised: organic reach (M3-x). Photo
+import of a paper sheet (M3-7) sat here until 11 September 2026, when the owner
+named 2.0 and it became that release's point. Also sitting here without backlog ids, from the
 teaching review: recording a pass from the phone, a printable PDF, a second sampled
 kit, and grouping charts by student or lesson. The practice timer moved out of this
 list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
@@ -293,7 +306,63 @@ owner ruled that it replaces the timer rather than sitting beside it, and the co
 ruled the number, the words and what happens at the target, so the shape is decided
 and whether it goes on the public page is the owner's to say. None of these
 should be filed as stories until there is a named release to hold them, M3-111
-excepted, since it is one row in a screen that already exists.
+excepted, since it is one row in a screen that already exists. M3-9 and M3-22
+left this list on 11 September 2026 for 2.0.
+
+### 2.0 Paper to phone (named 11 September 2026)
+
+In one line, a teacher photographs the paper sheet they already wrote, it opens
+as a chart the student can loop and play, and writing is what Bar Line charges
+for.
+
+Named by the owner on 11 September 2026, after 1.1.17. The owner weighed 1.2
+against 2.0 and chose 2.0: a version a drummer can feel, the way section 1
+argues V1 had to be. Reading a chart from a photo is the thing the teacher asked
+for at the first review (retyping sheets is what slows them down), and taking
+payment is the model settled in `docs/pricing-and-the-free-tier.md`, so the two
+belong to the same release: the paid side exists so the expensive thing can.
+
+The two items that are the point are these:
+- **M3-121 A photo of a paper sheet becomes a chart.** The spike (M3-7, first
+  reading in `docs/photo-import-spike.md`) read eleven of twelve drum lines of
+  the teacher's sheet exactly, cold. The build is the spike done properly: the
+  photo goes to the API, the API asks a model, the answer comes back as a chart
+  the validators accept and the editor can correct, and nothing is stored that
+  the drummer did not keep. While it is being tested it is switched on for one
+  account only, the owner's, by an allow list the API reads from its own
+  environment; the address is never in the repo, and nobody else sees the
+  button. Every call has a cost cap and a go line, the condition the product
+  review set on M3-7.
+- **M3-52 and M3-53, the subscription.** One entitlement flag on an account,
+  then a checkout that sets it. You pay to write; reading stays free for
+  everyone, signed in or not, on every decision in the pricing note. Photo
+  import is outside the early access grandfather clause by that note's D3,
+  since it costs money per use.
+
+Riding along, on the owner's call of 11 September: M3-9, so a chart you wrote
+or photographed turns up in Help me choose without a tagging chore, and M3-22,
+one offer to sign in once there is something worth keeping, which a photographed
+chart is.
+
+2.0 does not include:
+- Photo import for anyone but the owner until the testing period ends. The
+  public page does not carry it until then; a promise of a feature one person
+  can use is not a promise.
+- Reading a photo into anything the chart schema cannot hold. A sheet with
+  notation the engraver does not draw is refused with a plain reason, not
+  half imported.
+- Google sign in (M2-32), organic reach (M3-x), a second kit, a printable PDF.
+  Later stays Later.
+- Ads, on any tier, ever (D4).
+
+The gates are the ones already written for the pieces: M3-47 is settled, and
+M3-53's own disclosure (a checkout provider sets cookies and fingerprints the
+device) goes on the privacy card before the checkout ships, on D5. The free
+number of charts a free account may write is still open and is 2.0's to close.
+
+The public page changes when the product owner has sliced the release, not
+before: the two lines already under Building now (M3-9 and M3-22) stay, and the
+photo and the subscription go up when there is something a visitor could try.
 
 Opening the repo is not happening for now. The owner asked on 10 September 2026
 whether to open source the project and settled it the same day: not at this

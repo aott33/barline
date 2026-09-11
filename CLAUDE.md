@@ -35,7 +35,7 @@ Drum practice app with charts that are actually correct. Monorepo: TypeScript en
 ## Releases
 
 - `CHANGELOG.md` at the root is the release record, in a drummer's words, newest first. Every merged change adds a line under Unreleased (Added, Changed or Fixed) and a dated entry in the backlog's changelog; the release record never names a backlog id.
-- A release is one commit: move the Unreleased lines under a heading with the version and the date, and set the same version in `apps/web/package.json` (the menu footer shows it). Merging it to main runs `.github/workflows/release.yml`, which tags the merge `v<version>` and publishes a GitHub release with that changelog section as its notes; no tags by hand. 1.0.x is a fix to 1.0; 1.1 is the next named release in `docs/releases.md`.
+- A release is one commit: move the Unreleased lines under a heading with the version and the date, and set the same version in `apps/web/package.json` (the menu footer shows it). Merging it to main runs `.github/workflows/release.yml`, which tags the merge `v<version>` and publishes a GitHub release with that changelog section as its notes; no tags by hand. 1.1.x is a fix or a small improvement to 1.1; 2.0 is the next named release in `docs/releases.md`.
 
 ## Definition of done
 
