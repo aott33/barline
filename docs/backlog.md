@@ -392,6 +392,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-11 1.1.18 cut on the owner's word: the Update row fix.
 - 2026-09-11 2.0 named by the owner, Paper to phone: photo import of a paper sheet (M3-7 then M3-121, on for the owner's account only while testing, by an allow list in the API's environment), the subscription (M3-52, M3-53), and M3-9 and M3-22 moved in from the 1.1 small enhancements. The owner weighed 1.2 and chose 2.0. Nothing is sliced yet and the public page does not change until it is.
 - 2026-09-11 The owner tapped Update after 1.1.17 and nothing happened. Driven in headless Chromium between the 1.1.16 and 1.1.17 builds: a page no worker controls lets the new worker activate at once, the row appears on its installed state, and the tap finds nothing waiting. The tap now reloads when the new build is already active. The fix rides the next update; this one needs a close and reopen.
 - 2026-09-11 1.1.17 cut on the owner's word: clean addresses.
