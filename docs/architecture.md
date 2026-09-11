@@ -11,9 +11,9 @@ Bar Line is a drum practice app that renders proper drum-set notation, the way a
 ```
                      +---------------------------------------------+
    phone / laptop    |  Web app (Vite + React, PWA)  on Vercel     |
-   browser --------->|  apps/web                                    |
-                     |   engraver  playback  settings  sync         |
-                     +-----|-----------------------|----------------+
+   browser --------->|  apps/web                                   |
+                     |   engraver  playback  settings  sync        |
+                     +-----|-----------------------|---------------+
                            | private chart writes  | lazy, signed in only:
                            | (bearer token)        | reads and every other write
                            v                       v
