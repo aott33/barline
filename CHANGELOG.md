@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.14, 11 September 2026
+
+How early the page turns is yours to set.
+
 ### Added
 
 - You can set how early the page turns to the next line. It is under Next
