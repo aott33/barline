@@ -324,7 +324,7 @@ export function PracticeDock(p: PracticeDockProps) {
               <>
                 <div className="sheet-field"><span className="sheet-field__label">Drums</span></div>
                 {p.drums.map((d) => <DrumRow key={d.id} id={d.id} label={d.label} value={p.drumLevels[d.id] ?? 100} onChange={p.onDrumLevelFor} focusable={p.expanded} />)}
-                <p className="sheet-note">Turn a drum down or off to play that part yourself, or to hear the part you are learning. Above Full is a boost for a drum that sits too far back.</p>
+                <p className="sheet-note">Turn a drum down to play that part yourself. Above Full is a boost.</p>
               </>
             )}
             {/* Tune the timing by ear (M3-106): two pills in the timer's shape, minus, the value, plus, with no number pad. */}
