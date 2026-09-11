@@ -30,7 +30,7 @@ describe("practice across every chart", () => {
     render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
     expect(screen.getByRole("heading", { level: 1, name: "Every chart" })).toBeTruthy();
     expect(screen.getByText(PRACTICE_ALL_EMPTY)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("/");
     expect(screen.getByRole("link", { name: "Library" })).toBeTruthy(); // the way back, in the app bar
     expect(document.title).toBe("Practice · Bar Line");
   });
@@ -50,7 +50,7 @@ describe("practice across every chart", () => {
     const rows = today.getAllByRole("link");
     expect(rows.map((l) => l.querySelector(".practice__chart-title")!.textContent)).toEqual([b.title, a.title]);
     expect(rows.map((l) => l.querySelector(".practice__chart-record")!.textContent)).toEqual(["6 passes, 80 to 84 bpm, 4 min", "14 passes, 88 to 96 bpm, 6 min"]);
-    expect(rows[0]!.getAttribute("href")).toBe(`#/chart/${b.id}/practice`);
+    expect(rows[0]!.getAttribute("href")).toBe(`/chart/${b.id}/practice`);
     expect(rows[0]!.querySelector(".list__chevron")).toBeTruthy();
     expect(screen.getByText("10 min on the timer")).toBeTruthy();
     expect(screen.getByText("logged by hand")).toBeTruthy();
@@ -157,7 +157,7 @@ describe("the last eight weeks as squares", () => {
     const links = within(card()!).getAllByRole("link");
     expect(links.map((l) => l.querySelector(".practice__chart-title")!.textContent)).toEqual([b.title, a.title]);
     expect(links.map((l) => l.querySelector(".practice__chart-record")!.textContent)).toEqual(["6 passes, 80 to 84 bpm, 4 min", "14 passes, 88 to 96 bpm, 6 min"]);
-    expect(links[0]!.getAttribute("href")).toBe(`#/chart/${b.id}/practice`);
+    expect(links[0]!.getAttribute("href")).toBe(`/chart/${b.id}/practice`);
     // Another square switches the card; the first is no longer pressed.
     act(() => { within(grid).getByRole("button", { name: "Tuesday 1 Sep, logged by hand" }).click(); });
     expect(within(card()!).getByRole("heading", { level: 3 }).textContent).toBe("Tuesday 1 Sep");

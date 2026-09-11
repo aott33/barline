@@ -35,7 +35,7 @@ const titles = () => rows().map((r) => r.querySelector(".list__title")!.textCont
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
 const newChart = () => within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" });
 
-beforeEach(() => { fake.state = base; localStorage.clear(); location.hash = "#/"; });
+beforeEach(() => { fake.state = base; localStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the Mine filter", () => {
@@ -72,7 +72,7 @@ describe("the Mine filter", () => {
     expect(titles()).toEqual(["Second beat", "Lesson beat"]);
     expect(list().getAttribute("aria-label")).toBe("Mine");
     const row = rows()[0]!;
-    expect(row.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${OTHER}`);
+    expect(row.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`/chart/${OTHER}`);
     // An untagged chart reads bars, meter and tempo where a catalogue chart reads feel and subdivision.
     expect(row.querySelector(".list__meta")!.textContent).toContain("1 bar");
     expect(row.querySelector(".list__meta")!.textContent).toContain("4/4");
@@ -147,11 +147,11 @@ describe("the Mine filter", () => {
     localStorage.setItem("barline.lastchart.v1", JSON.stringify({ chartId: ID, updatedAt: 2_000 }));
     render(<Library charts={CHARTS} />);
     const card = screen.getByRole("link", { name: /^Continue / });
-    expect(card.getAttribute("href")).toBe(`#/chart/${ID}`);
+    expect(card.getAttribute("href")).toBe(`/chart/${ID}`);
     expect(card.getAttribute("aria-label")).toContain("Lesson beat");
     // The shortcut past the list is not part of the list: the filter leaves it alone.
     fireEvent.click(chip("Grooves"));
-    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`#/chart/${ID}`);
+    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${ID}`);
   });
 });
 
@@ -177,7 +177,7 @@ describe("New chart", () => {
     expect(made[0]!.title).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
     expect(made[0]!.chart.bars).toHaveLength(1);
     // Straight into the editor, so the fastest beat is six taps: New chart, kick on 1 and 3, snare on 2 and 4, Save.
-    expect(location.hash).toBe(`#/chart/${made[0]!.id}/edit`);
+    expect(location.pathname).toBe(`/chart/${made[0]!.id}/edit`);
   });
 
   it("does the same from the Mine empty state", () => {
@@ -185,7 +185,7 @@ describe("New chart", () => {
     fireEvent.click(chip("Mine"));
     fireEvent.click(within(document.querySelector<HTMLElement>(".empty")!).getByRole("button", { name: "New chart" }));
     expect(listMyCharts(localStorage)).toHaveLength(1);
-    expect(location.hash).toBe(`#/chart/${listMyCharts(localStorage)[0]!.id}/edit`);
+    expect(location.pathname).toBe(`/chart/${listMyCharts(localStorage)[0]!.id}/edit`);
   });
 
   it("says what is wrong when the device already holds as many charts as an account can", () => {
@@ -196,7 +196,7 @@ describe("New chart", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.click(newChart());
     expect(screen.getByRole("alert").textContent).toContain(`You have ${MY_CHARTS_CAP} charts`);
-    expect(location.hash).toBe("#/");
+    expect(location.pathname).toBe("/");
   });
 });
 

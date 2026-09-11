@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- One page. Charts, practice and the account screen live behind hash routes (#/chart/<id>), which are
-     not separate pages to a crawler. Path routes and pre-rendered chart pages are a later story (M3). -->
+<!-- The pages about the app. Charts, practice and the account are the app itself and are not listed. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://barline.io/</loc>
-  </url>
+  <url><loc>https://barline.io/</loc></url>
+  <url><loc>https://barline.io/about</loc></url>
+  <url><loc>https://barline.io/roadmap</loc></url>
+  <url><loc>https://barline.io/words</loc></url>
+  <url><loc>https://barline.io/credits</loc></url>
 </urlset>

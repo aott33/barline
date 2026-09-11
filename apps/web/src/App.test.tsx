@@ -22,7 +22,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubEnv("VITE_SUPABASE_URL", "");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "");
-  location.hash = "#/";
+  history.replaceState(null, "", "/");
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
@@ -41,7 +41,7 @@ describe("App routing on first visit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     // The row's href is the hash the page is already at, so nothing else would move the visitor on.
     const row = within(document.querySelector<HTMLElement>("#app-menu")!).getByRole("link", { name: "Library" });
-    expect(row.getAttribute("href")).toBe("#/");
+    expect(row.getAttribute("href")).toBe("/");
     fireEvent.click(row);
     expect(library()).toBeTruthy();
     expect(landing()).toBeNull();
@@ -65,27 +65,27 @@ describe("App routing on first visit", () => {
 
   it("always renders the landing page at #/about, with the Library back link, and the library reaches About through the menu", async () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
-    location.hash = "#/about";
+    location.hash = "/about";
     render(<App />);
     expect(landing()).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     // jsdom delivers hashchange as a queued task, so the library arrives a tick later.
-    location.hash = "#/";
+    history.replaceState(null, "", "/");
     await waitFor(() => expect(library()).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    expect(screen.getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
+    expect(screen.getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("/about");
   });
 
   it("renders the roadmap at #/roadmap, from a cold visit, with the menu row marking it", () => {
-    location.hash = "#/roadmap";
+    location.hash = "/roadmap";
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "What we are building" })).toBeTruthy();
     expect(landing()).toBeNull();
     expect(library()).toBeNull();
-    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const row = screen.getByRole("link", { name: "What we are building" });
-    expect(row.getAttribute("href")).toBe("#/roadmap");
+    expect(row.getAttribute("href")).toBe("/roadmap");
     expect(row.getAttribute("aria-current")).toBe("page");
   });
 
@@ -93,7 +93,7 @@ describe("App routing on first visit", () => {
     render(<App />);
     expect(localStorage.getItem(DEVICE_KEY)).toBeNull();
     fireEvent.click(landing()!);
-    expect(location.hash).toBe("#/");
+    expect(location.pathname).toBe("/");
     expect(JSON.parse(localStorage.getItem(DEVICE_KEY)!)).toMatchObject({ keepAwake: true, playSide: "right", labels: {} });
     expect(library()).toBeTruthy();
     expect(landing()).toBeNull();
@@ -105,10 +105,10 @@ describe("App routing on first visit", () => {
   });
 
   it("Open Bar Line from #/about reaches the library too", async () => {
-    location.hash = "#/about";
+    location.hash = "/about";
     render(<App />);
     fireEvent.click(landing()!);
-    expect(location.hash).toBe("#/");
+    expect(location.pathname).toBe("/");
     await waitFor(() => expect(library()).toBeTruthy());
     expect(localStorage.getItem(DEVICE_KEY)).not.toBeNull();
   });
@@ -120,26 +120,26 @@ describe("App routing for the charts a drummer writes", () => {
 
   it("opens one of your own charts at #/chart/<id>, with the full chart screen", async () => {
     write("Lesson beat");
-    location.hash = `#/chart/${ID}`;
+    location.hash = `/chart/${ID}`;
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Lesson beat" })).toBeTruthy();
     expect(document.title).toBe("Lesson beat · Bar Line");
     // The chart screen says whose it is, and the dock and the practice link are there as on any chart.
     // Signed out, the meta line says where the chart lives rather than whose it is (M3-21).
     expect(screen.getByText("On this device only")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Practice history" })[0]!.getAttribute("href")).toBe(`#/chart/${ID}/practice`);
+    expect(screen.getAllByRole("link", { name: "Practice history" })[0]!.getAttribute("href")).toBe(`/chart/${ID}/practice`);
     expect(document.querySelector("svg.chart-svg")).toBeTruthy();
   });
 
   it("shows its practice history at #/chart/<id>/practice", () => {
     write("Lesson beat");
-    location.hash = `#/chart/${ID}/practice`;
+    location.hash = `/chart/${ID}/practice`;
     render(<App />);
     expect(document.title).toBe("Practice · Lesson beat · Bar Line");
   });
 
   it("says the chart is not in the library once it is deleted, and follows a deletion from the account", async () => {
-    location.hash = `#/chart/${ID}`;
+    location.hash = `/chart/${ID}`;
     render(<App />);
     expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
     cleanup();
@@ -151,9 +151,9 @@ describe("App routing for the charts a drummer writes", () => {
     expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
   });
 
-  it("#/my-charts is the library with Mine pressed, and the menu says so", async () => {
+  it("/my-charts is the library with Mine pressed, and the menu says so", async () => {
     write("Lesson beat");
-    location.hash = "#/my-charts";
+    location.hash = "/my-charts";
     render(<App />);
     expect(library()).toBeTruthy();
     const chips = within(screen.getByRole("group", { name: "Which charts" }));
@@ -165,7 +165,7 @@ describe("App routing for the charts a drummer writes", () => {
     // The menu row for it says it is the page you are on.
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const row = screen.getByRole("link", { name: "My charts" });
-    expect(row.getAttribute("href")).toBe("#/my-charts");
+    expect(row.getAttribute("href")).toBe("/my-charts");
     expect(row.getAttribute("aria-current")).toBe("page");
   });
 
@@ -175,13 +175,13 @@ describe("App routing for the charts a drummer writes", () => {
     const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
     // The menu row is a link, so the screen behind it is never remounted: only a hashchange arrives.
-    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
     // Tapping another chip changes the list and stands the hash down, because #/my-charts names a
     // list that is no longer on screen.
     fireEvent.click(chip("Catalogue"));
-    expect(location.hash).toBe("#/");
+    expect(location.pathname).toBe("/");
     expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -189,24 +189,24 @@ describe("App routing for the charts a drummer writes", () => {
     write("Lesson beat");
     render(<App />);
     const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
-    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(chip("Catalogue"));
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
     // The second tap of the menu row. It used to do nothing at all: the hash still read
     // #/my-charts, so following the link fired no hashchange and the filter never moved.
-    act(() => { location.hash = "#/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("a chip that is not Mine leaves the hash alone when it was never #/my-charts", () => {
     write("Lesson beat");
-    location.hash = "#/";
+    history.replaceState(null, "", "/");
     render(<App />);
     const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
     fireEvent.click(chip("Favourites"));
-    expect(location.hash).toBe("#/");
+    expect(location.pathname).toBe("/");
   });
 });
 
@@ -215,7 +215,7 @@ describe("App routing to the practice finder", () => {
 
   it("opens the finder at #/find, with the questions and the results on one screen", async () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
-    location.hash = "#/find";
+    history.replaceState(null, "", "/find");
     const { unmount } = render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "What can you already play?" })).toBeTruthy();
@@ -224,15 +224,15 @@ describe("App routing to the practice finder", () => {
 
     // The wizard's routes are aliases: a bookmark lands on the finder and the hash is replaced.
     saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    location.hash = "#/find/focus";
+    location.hash = "/find/focus";
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    await waitFor(() => expect(location.hash).toBe("#/find"));
+    await waitFor(() => expect(location.pathname).toBe("/find"));
   });
 
   it("lists the catalogue only: a chart of your own is not in the results", () => {
     saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
-    location.hash = "#/find";
+    history.replaceState(null, "", "/find");
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
     expect(screen.queryByText("My own beat")).toBeNull();
@@ -253,8 +253,8 @@ describe("the crash screen and what a report says about a screen", () => {
       quiet.mockRestore();
     }
     expect(screen.getByText("This screen could not be shown. The chart may be one Bar Line cannot draw.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("#/");
-    expect(screen.getByRole("link", { name: "Report this" }).getAttribute("href")).toBe("#/report");
+    expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("/");
+    expect(screen.getByRole("link", { name: "Report this" }).getAttribute("href")).toBe("/report");
     expect(diagnostics().error).toBe("TypeError: no such drum");
   });
 

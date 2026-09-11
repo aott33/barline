@@ -87,7 +87,7 @@ describe("Account screen, unavailable", () => {
     setState({ status: "unavailable" });
     render(<Account />);
     expect(screen.getByText(/Sign-in is not set up on this build/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toBe("/");
     expect(screen.queryByRole("textbox")).toBeNull();
     // The app bar's Menu button is the only one; the screen itself offers nothing to press.
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Menu"]);
@@ -100,7 +100,7 @@ describe("Account screen app bar", () => {
     setState({ status: "signed_out" });
     render(<Account />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     expect(within(bar).queryByRole("heading")).toBeNull();
   });

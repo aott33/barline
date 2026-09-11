@@ -22,7 +22,7 @@ describe("ChartScreen app bar", () => {
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(bar.className).toBe("appbar appbar--scrolls"); // not sticky: the notation keeps the height
     expect(bar.nextElementSibling!.className).toBe("chart-head");
-    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     // One dock: Back is behind the handle in the sheet, and the dock is there.
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
@@ -185,7 +185,7 @@ describe("ChartScreen favourite", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
     const links = screen.getAllByRole("link", { name: "Practice history" });
     expect(links).toHaveLength(2);
-    expect(links.every((a) => a.getAttribute("href") === `#/chart/${chart.id}/practice`)).toBe(true);
+    expect(links.every((a) => a.getAttribute("href") === `/chart/${chart.id}/practice`)).toBe(true);
     const toolbar = document.querySelector<HTMLElement>(".dock__sheet-tools")!;
     const order = Array.from(toolbar.children).map((el) => el.textContent);
     expect(order.indexOf("History")).toBe(order.indexOf("Favourite") + 1);
@@ -246,7 +246,7 @@ describe("ChartScreen copying", () => {
     // The row is kept with deletedAt set, so the deletion reaches the account like any other write.
     expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
     expect(listMyCharts(localStorage)).toEqual([]);
-    expect(location.hash).toBe("#/my-charts");
+    expect(location.pathname).toBe("/my-charts");
   });
 
   it("copies the chart into My charts under its own title and opens the editor on it", () => {
@@ -261,7 +261,7 @@ describe("ChartScreen copying", () => {
     expect(copy.chart.notes).toBeUndefined();
     expect(copy.chart.tags).toBeUndefined();
     expect(copy.rightsSource).toBe("original");
-    expect(location.hash).toBe(`#/chart/${copy.id}/edit`);
+    expect(location.pathname).toBe(`/chart/${copy.id}/edit`);
     expect(takeCopied(copy.id)).toBe(true);
   });
 
@@ -418,7 +418,7 @@ describe("Your first month on the chart screen", () => {
     expect(next.querySelector(".chart-notes__next-label")!.textContent).toBe("Next in your first month");
     expect(next.querySelector(".chart-notes__next-body")!.textContent).toBe("When you can play this four times through at 84 without stopping, go on to Eighth-note beat, kick on 1 and the and of 2.");
     const button = within(next).getByRole("link", { name: "Next chart" });
-    expect(button.getAttribute("href")).toBe(`#/chart/${FIRST_MONTH[4]}`);
+    expect(button.getAttribute("href")).toBe(`/chart/${FIRST_MONTH[4]}`);
     expect(button.className).toBe("btn");
     // It stays when the paragraph folds.
     fireEvent.click(screen.getByRole("button", { name: "How to practice this" }));
@@ -429,7 +429,7 @@ describe("Your first month on the chart screen", () => {
   it("opens the ride beat from the last chart of the month", () => {
     render(<ChartScreen chart={byId(FIRST_MONTH[11]!)} />);
     expect(document.querySelector(".chart-notes__next-label")!.textContent).toBe("After your first month");
-    expect(screen.getByRole("link", { name: "Open the ride beat" }).getAttribute("href")).toBe(`#/chart/${AFTER_FIRST_MONTH_ID}`);
+    expect(screen.getByRole("link", { name: "Open the ride beat" }).getAttribute("href")).toBe(`/chart/${AFTER_FIRST_MONTH_ID}`);
   });
 
   it("shows neither on a chart outside the month", () => {

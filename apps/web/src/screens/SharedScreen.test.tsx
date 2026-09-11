@@ -11,7 +11,7 @@ import { SharedScreen } from "./SharedScreen";
 const ID = "11111111-0000-0000-0000-000000000001";
 const chart = () => newChartDocument(ID, "Lesson beat");
 
-beforeEach(() => { localStorage.clear(); location.hash = "#/"; });
+beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("a chart that arrived in a link", () => {
@@ -49,7 +49,7 @@ describe("a chart that arrived in a link", () => {
     const settings = loadSettings(safeStorage(), kept[0]!.id, defaultSettings(80, false), barContexts(chart()));
     expect(settings.bpm).toBe(70);
     expect(settings.loop).toEqual({ a: 0, b: 0 });
-    expect(location.hash).toBe(`#/chart/${kept[0]!.id}`);
+    expect(location.pathname).toBe(`/chart/${kept[0]!.id}`);
   });
 
   it("says so plainly when a link does not open, and keeps nothing", async () => {

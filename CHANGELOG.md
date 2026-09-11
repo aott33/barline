@@ -22,6 +22,14 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- Links no longer carry a # in the middle. A chart is at barline.io/chart/...
+  and every screen has a plain address, so a link you send reads as finished
+  and a refresh stays where you were. Every old link with the # keeps
+  working. A shared chart keeps its # on purpose: the chart travels inside
+  the link and never reaches our server.
+
 ## 1.1.16, 11 September 2026
 
 Each drum has its own level.

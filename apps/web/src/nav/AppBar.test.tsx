@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ROUTE_EVENT } from "../route";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { COARSE_POINTER, NARROW_VIEWPORT, STANDALONE } from "../screens/HomeScreenHint";
@@ -43,18 +44,18 @@ afterEach(cleanup);
 describe("App bar", () => {
   it("leads with the wordmark when there is no way back, and with the named back link when there is", () => {
     const { unmount } = render(<AppBar here="library" />);
-    expect(screen.getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("/");
     unmount();
-    render(<AppBar back={{ href: "#/chart/x", label: "Chart" }} />);
+    render(<AppBar back={{ href: "/chart/x", label: "Chart" }} />);
     expect(screen.queryByRole("link", { name: "Bar Line" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe("#/chart/x");
+    expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe("/chart/x");
   });
 
   it("sticks by default and scrolls with the page where the screen asks it to", () => {
     const { unmount } = render(<AppBar here="library" />);
     expect(document.querySelector(".appbar")!.className).toBe("appbar");
     unmount();
-    render(<AppBar back={{ href: "#/", label: "Library" }} sticky={false} />);
+    render(<AppBar back={{ href: "/", label: "Library" }} sticky={false} />);
     expect(document.querySelector(".appbar")!.className).toBe("appbar appbar--scrolls");
   });
 
@@ -131,7 +132,7 @@ describe("Menu opening and closing", () => {
   it("closes when a row takes the page somewhere else", () => {
     render(<AppBar here="library" />);
     open();
-    act(() => { window.dispatchEvent(new Event("hashchange")); });
+    act(() => { window.dispatchEvent(new Event(ROUTE_EVENT)); });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -139,7 +140,7 @@ describe("Menu opening and closing", () => {
     const keys: string[] = [];
     const onKey = (e: KeyboardEvent) => keys.push(e.key);
     window.addEventListener("keydown", onKey);
-    render(<AppBar back={{ href: "#/", label: "Library" }} sticky={false} />);
+    render(<AppBar back={{ href: "/", label: "Library" }} sticky={false} />);
     open();
     fireEvent.keyDown(dialog(), { key: " " });
     window.removeEventListener("keydown", onKey);
@@ -152,8 +153,8 @@ describe("Menu contents", () => {
     render(<AppBar here="about" />);
     open();
     const rows = within(dialog()).getByRole("list");
-    expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
-    expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("#/about");
+    expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
+    expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("href")).toBe("/about");
     expect(within(rows).getByRole("link", { name: "About Bar Line" }).getAttribute("aria-current")).toBe("page");
     expect(within(rows).getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByText("Nothing is stored on our servers unless you sign in.")).toBeTruthy();
@@ -166,13 +167,13 @@ describe("Menu contents", () => {
     open();
     const rows = within(dialog()).getByRole("list");
     const row = within(rows).getByRole("link", { name: "Report a problem" });
-    expect(row.getAttribute("href")).toBe("#/report");
+    expect(row.getAttribute("href")).toBe("/report");
     expect(row.getAttribute("aria-current")).toBeNull();
     const labels = within(rows).getAllByRole("link").map((a) => a.textContent);
     expect(labels.indexOf("Report a problem")).toBe(labels.indexOf("What we are building") + 1);
     // Whose recordings the kit plays: the licence asks for the credit, so it is a row on every screen and not a footnote.
     expect(labels.indexOf("Credits")).toBe(labels.indexOf("Report a problem") + 1);
-    expect(within(dialog()).getByRole("link", { name: "Credits" }).getAttribute("href")).toBe("#/credits");
+    expect(within(dialog()).getByRole("link", { name: "Credits" }).getAttribute("href")).toBe("/credits");
     unmount();
     render(<AppBar here="report" />);
     open();
@@ -183,7 +184,7 @@ describe("Menu contents", () => {
     const { unmount } = render(<AppBar here="library" />);
     open();
     const row = within(dialog()).getByRole("link", { name: "What we are building" });
-    expect(row.getAttribute("href")).toBe("#/roadmap");
+    expect(row.getAttribute("href")).toBe("/roadmap");
     expect(row.getAttribute("aria-current")).toBeNull();
     unmount();
     render(<AppBar here="roadmap" />);
@@ -195,7 +196,7 @@ describe("Menu contents", () => {
     render(<AppBar here="library" />);
     open();
     const card = document.querySelector<HTMLElement>(".menu__account")!;
-    expect(card.getAttribute("href")).toBe("#/account");
+    expect(card.getAttribute("href")).toBe("/account");
     expect(within(card).getByText("Sign in")).toBeTruthy();
     expect(within(card).getByText("Your loops, tempos and favourites on your other devices.")).toBeTruthy();
     expect(card.querySelector(".menu__dot")).toBeNull();
@@ -272,7 +273,7 @@ describe("the places to go", () => {
     expect(labels.indexOf("Practice")).toBe(labels.indexOf("My charts") + 1);
     expect(labels.indexOf("About Bar Line")).toBe(labels.indexOf("Practice") + 1);
     const row = within(dialog()).getByRole("link", { name: "Practice" });
-    expect(row.getAttribute("href")).toBe("#/practice");
+    expect(row.getAttribute("href")).toBe("/practice");
     expect(row.getAttribute("aria-current")).toBe("page");
   });
 });

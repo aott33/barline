@@ -3,7 +3,7 @@ import { hasStoredSession } from "./sync/supabaseBackend";
 
 /**
  * Whether this device has used Bar Line before. The landing page shows at
- * `#/` only to a first-time visitor: no `barline.*` key in storage (every
+ * `/` only to a first-time visitor: no `barline.*` key in storage (every
  * store the app writes uses that prefix) and no stored session. Both checks
  * read localStorage and nothing else, so first paint never loads the
  * Supabase client.

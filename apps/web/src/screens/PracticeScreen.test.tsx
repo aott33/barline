@@ -88,7 +88,7 @@ describe("PracticeScreen", () => {
     expect(screen.getByText("Nothing recorded yet. A pass counts each time the chart or a loop plays through to the end, the timer counts minutes, and I practiced today counts the day.")).toBeTruthy();
     expect(screen.queryByRole("list")).toBeNull();
     const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
+    expect(within(bar).getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`/chart/${chart.id}`);
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     expect(document.title).toBe(`Practice · ${chart.title} · Bar Line`);
   });
@@ -99,7 +99,7 @@ describe("PracticeScreen", () => {
     applyRemotePracticeDay(localStorage, row("2026-09-03", { chartId: "another", passes: 99 })); // another chart's day is not shown
     render(<PracticeScreen chart={chart} today={TODAY} />);
     expect(screen.getByText("32 passes over 2 days, 80 to 96 bpm, 16 min.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Every chart" }).getAttribute("href")).toBe("#/practice");
+    expect(screen.getByRole("link", { name: "Every chart" }).getAttribute("href")).toBe("/practice");
     const lines = () => within(screen.getByRole("list", { name: "Practice days" })).getAllByRole("listitem").map((li) => li.textContent);
     expect(lines()).toEqual([
       "Yesterday, 20 passes, 80 to 92 bpm, 10 min",

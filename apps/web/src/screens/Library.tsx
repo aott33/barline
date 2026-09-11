@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
-import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref, navigate } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
@@ -72,7 +72,7 @@ function useLatestPractice(): Map<string, LastPractice> {
  * Mine by the newest change. Order is not a state a person sets, so it is
  * spoken with the list rather than shown as a button.
  *
- * `focus` is set by `#/my-charts` from the menu, which is this screen opened on
+ * `focus` is set by `/my-charts` from the menu, which is this screen opened on
  * Mine. It says where to look first, and Mine is the one chip the hash can name,
  * so it is the one chip the hash has to keep up with: see `pickKind`.
  */
@@ -85,7 +85,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const [note, setNote] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => { document.title = "Library · Bar Line"; }, []);
-  // The library stays mounted across a hash change, so arriving on #/my-charts from the library
+  // The library stays mounted across a route change, so arriving on /my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
   useEffect(() => { if (focus === "mine") setKind(MINE_FILTER); }, [focus]);
   const kinds = useMemo(() => kindsOf(charts), [charts]);
@@ -139,21 +139,19 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // First run: nothing opened and nothing practiced on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
   /**
-   * Moving off Mine replaces `#/my-charts` with the library's own hash. Without
+   * Moving off Mine replaces `/my-charts` with the library's own path. Without
    * it the route goes on claiming a list that is no longer on screen, and the
    * menu's My charts row then does nothing at all the next time it is tapped,
-   * because the hash it points at is the hash we are already on. Replaced rather
+   * because the path it points at is the path we are already on. Replaced rather
    * than pushed, so Back still means back to the screen before rather than back
-   * through five filter taps, and the router is told by hand because
-   * replaceState fires no hashchange of its own. Only Mine needs this: `#/` is
-   * the library, and every other chip is a cut of the library, so the hash saying
-   * so is true whichever one is pressed.
+   * through five filter taps. Only Mine needs this: `/` is the library, and
+   * every other chip is a cut of the library, so the path saying so is true
+   * whichever one is pressed.
    */
   const pickKind = (next: string) => {
     setKind(next);
     if (focus === "mine" && next !== MINE_FILTER) {
-      history.replaceState(null, "", `${location.pathname}${location.search}${LIBRARY_HREF}`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      navigate(LIBRARY_HREF, { replace: true });
     }
   };
   const showAll = () => { setQuery(""); pickKind("all"); };
@@ -179,7 +177,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       return;
     }
     setNote(null);
-    location.hash = editHref(record.id).slice(1);
+    navigate(editHref(record.id));
   };
 
   return (
@@ -340,7 +338,7 @@ function ListAnnouncement({ text }: { text: string }) {
  * Mine are the two sources, Favourites and Practicing are cuts across both,
  * and the kinds are the catalogue's own words. It is wider than a phone and
  * scrolls sideways, so the pressed chip is brought into view whenever it
- * changes. Arriving at `#/my-charts` otherwise shows a row reading Catalogue
+ * changes. Arriving at `/my-charts` otherwise shows a row reading Catalogue
  * beside a list of the drummer's own charts, which is the state the whole
  * design is meant to make visible.
  */
