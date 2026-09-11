@@ -1,4 +1,4 @@
-import { guideGain, type Kit } from "./kit";
+import { drumLevelFor, guideGain, type Kit } from "./kit";
 import type { VoiceAudioContext } from "./voiceKit";
 import manifest from "./nakedDrums.json";
 
@@ -169,6 +169,7 @@ export function createSampleKit(ctx: VoiceAudioContext, base: Kit, store: Sample
   /** Sounds still ringing that a choke could stop, by group. */
   const ringing: Ringing[] = [];
 
+  let levels: Readonly<Record<string, number>> = {};
   const bus = ctx.createGain();
   bus.gain.value = SAMPLE_BUS_GAIN;
   bus.connect(ctx.destination);
@@ -218,6 +219,9 @@ export function createSampleKit(ctx: VoiceAudioContext, base: Kit, store: Sample
 
   const hit = (drum: string, time: number, velocity: number, art: readonly string[]) => {
     if (disposed) return;
+    // A drum turned off is silent whichever kit would have played it.
+    const level = drumLevelFor(levels, drum);
+    if (!(level > 0)) return;
     const entry = manifest.drums[drum];
     if (!entry) { base.hit(drum, time, velocity, art); return; }
     const sound = soundFor(entry, art);
@@ -236,7 +240,7 @@ export function createSampleKit(ctx: VoiceAudioContext, base: Kit, store: Sample
     if (rule) choke(rule.stops, time);
     try {
       const g = ctx.createGain();
-      g.gain.value = hitGain(velocity);
+      g.gain.value = hitGain(velocity) * level;
       g.connect(bus);
       const src = ctx.createBufferSource();
       src.buffer = ready.buf;
@@ -277,6 +281,7 @@ export function createSampleKit(ctx: VoiceAudioContext, base: Kit, store: Sample
     say: (word, t, accent) => base.say(word, t, accent),
     setGuideLevel: (level) => base.setGuideLevel(level),
     setDrumLevel,
+    setDrumLevels: (next) => { levels = next ?? {}; base.setDrumLevels(next); },
     dispose,
     preload,
     ready: () => [...decoded.keys()],

@@ -6,7 +6,7 @@ import { BPM_MAX, BPM_MIN, type PlaySide } from "../settings";
 import { loopLabel, loopShort } from "../chart/loop";
 import { useHoldStep } from "./holdStep";
 import { NumberField } from "../NumberField";
-import { NUDGE_MAX_MS, NUDGE_STEP_MS, TURN_EARLY_MAX_MS, TURN_EARLY_STEP_MS } from "../settings";
+import { DRUM_LEVELS, DRUM_LEVEL_FULL, NUDGE_MAX_MS, NUDGE_STEP_MS, TURN_EARLY_MAX_MS, TURN_EARLY_STEP_MS, stepDrumLevel } from "../settings";
 import { PlayIcon, StopIcon } from "../icons";
 
 export interface PracticeDockProps {
@@ -55,6 +55,11 @@ export interface PracticeDockProps {
   /** How early the chart turns to the next line, in milliseconds. */
   turnEarlyMs: number;
   onTurnEarly(ms: number): void;
+  /** The drums this chart strikes, low to high as the key lists them, the hi-hat foot folded into the hi-hat. */
+  drums: readonly { id: string; label: string }[];
+  /** Level per drum id, 0 to 100; a drum not named is at full. */
+  drumLevels: Readonly<Record<string, number>>;
+  onDrumLevelFor(id: string, level: number): void;
   countInOn: boolean;
   onCountIn(on: boolean): void;
   counts: boolean;
@@ -104,6 +109,8 @@ export const nextCountMode = (mode: CountMode): CountMode => COUNT_MODES[(COUNT_
  */
 export function PracticeDock(p: PracticeDockProps) {
   const pct = p.chartBpm > 0 ? Math.round((p.bpm / p.chartBpm) * 100) : 100;
+  // The drums not at full, named in the section head so a kick left off is not forgotten a week later.
+  const turnedDown = p.drums.filter((d) => (p.drumLevels[d.id] ?? 100) !== 100).map((d) => `${d.label} ${drumLevelLabel(p.drumLevels[d.id] ?? 100)}`);
   // Spoken labels name the unit only when it is not the plain quarter: "64 dotted quarter beats per minute".
   const beats = p.tempoUnit === "quarter" ? "beats" : `${p.tempoUnit} beats`;
   const counting = p.countIn > 0;
@@ -294,9 +301,10 @@ export function PracticeDock(p: PracticeDockProps) {
           <section className="sheet-section sheet-section--wide" aria-labelledby="dock-kit-title">
             <div className="sheet-section__head">
               <h2 id="dock-kit-title" className="sheet-section__title">Sound</h2>
+              {turnedDown.length > 0 && <span className="sheet-section__value">{turnedDown.join(" · ")}</span>}
             </div>
             <div className="sheet-field">
-              <label className="sheet-field__label" htmlFor="dock-drum-level">Drums</label>
+              <label className="sheet-field__label" htmlFor="dock-drum-level">Kit</label>
               <output className="sheet-field__value" htmlFor="dock-drum-level" aria-live="off">{p.drumLevel}%</output>
             </div>
             <input id="dock-drum-level" className="slider" type="range" min={0} max={100} step={1} value={p.drumLevel}
@@ -311,6 +319,14 @@ export function PracticeDock(p: PracticeDockProps) {
               onChange={(e) => p.onGuideLevel(Number(e.currentTarget.value))}
               aria-valuetext={`${p.guideLevel} percent`}
               tabIndex={p.expanded ? 0 : -1} />
+            {/* Each drum on its own (M3-119), in the timer's shape: down to nothing to play that part yourself. */}
+            {p.drums.length > 0 && (
+              <>
+                <div className="sheet-field"><span className="sheet-field__label">Drums</span></div>
+                {p.drums.map((d) => <DrumRow key={d.id} id={d.id} label={d.label} value={p.drumLevels[d.id] ?? 100} onChange={p.onDrumLevelFor} focusable={p.expanded} />)}
+                <p className="sheet-note">Turn a drum down or off to play that part yourself, or to hear the part you are learning. Above Full is a boost for a drum that sits too far back.</p>
+              </>
+            )}
             {/* Tune the timing by ear (M3-106): two pills in the timer's shape, minus, the value, plus, with no number pad. */}
             <div className="sheet-field"><span className="sheet-field__label">Timing</span></div>
             <NudgeRow label="Voice" value={p.voiceNudgeMs} onChange={p.onVoiceNudge} focusable={p.expanded} />
@@ -376,6 +392,27 @@ const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** "+20 ms", "0 ms", "−20 ms". */
 export const nudgeLabel = (ms: number): string => (ms > 0 ? `+${ms} ms` : ms < 0 ? `\u2212${-ms} ms` : "0 ms");
+
+/** A drum's level as the drummer reads it: Off, Quiet and Full by name, a boost above full as a percentage. */
+export const drumLevelLabel = (level: number): string => (level <= 0 ? "Off" : level < DRUM_LEVEL_FULL ? "Quiet" : level === DRUM_LEVEL_FULL ? "Full" : `${level}%`);
+
+/** One drum's level in the nudges' shape: minus, the name and the value, plus, one step of the scale a tap, held or not. */
+function DrumRow({ id, label, value, onChange, focusable }: { id: string; label: string; value: number; onChange(id: string, level: number): void; focusable: boolean }) {
+  const softer = useHoldStep((by) => onChange(id, stepDrumLevel(value, by)), -1);
+  const louder = useHoldStep((by) => onChange(id, stepDrumLevel(value, by)), 1);
+  const tab = focusable ? 0 : -1;
+  const top = DRUM_LEVELS[DRUM_LEVELS.length - 1]!;
+  return (
+    <div className="practice-row practice-row--target nudge-row" role="group" aria-label={`${label} level`}>
+      <button type="button" className="practice-row__step" aria-label={`${label} softer`} disabled={value <= 0} tabIndex={tab} {...softer}>−</button>
+      <div className="practice-row__field nudge-row__field" aria-live="off">
+        <span className="nudge-row__label">{label}</span>
+        <span className="nudge-row__value">{drumLevelLabel(value)}</span>
+      </div>
+      <button type="button" className="practice-row__step" aria-label={`${label} louder`} disabled={value >= top} tabIndex={tab} {...louder}>+</button>
+    </div>
+  );
+}
 
 /** How early the next line turns, as the drummer reads it: one decimal, "early" so the value says which way. */
 export const turnEarlyLabel = (ms: number): string => `${(ms / 1000).toFixed(1)} s early`;

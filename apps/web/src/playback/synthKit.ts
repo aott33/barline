@@ -1,4 +1,4 @@
-import { guideGain, type Kit } from "./kit";
+import { drumLevelFor, guideGain, type Kit } from "./kit";
 
 /** Gain of the drum bus. The guide bus starts at the same level, so click and kit balance by default. */
 export const KIT_GAIN = 0.8;
@@ -58,8 +58,11 @@ export function createSynthKit(ctx: AudioContext): Kit {
     o.stop(t + dur + 0.05);
   };
 
-  const hit = (drum: string, t: number, v: number, art: readonly string[]) => {
+  let levels: Readonly<Record<string, number>> = {};
+  const hit = (drum: string, t: number, velocity: number, art: readonly string[]) => {
     if (disposed) return;
+    const v = velocity * drumLevelFor(levels, drum);
+    if (!(v > 0)) return;
     const has = (a: string) => art.includes(a);
     switch (drum) {
       case "kick":
@@ -146,5 +149,7 @@ export function createSynthKit(ctx: AudioContext): Kit {
     try { guide.disconnect(); } catch { /* already gone */ }
   };
 
-  return { hit, click, say, setGuideLevel, setDrumLevel, dispose };
+  const setDrumLevels = (next: Readonly<Record<string, number>>) => { levels = next ?? {}; };
+
+  return { hit, click, say, setGuideLevel, setDrumLevel, setDrumLevels, dispose };
 }

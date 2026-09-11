@@ -110,7 +110,7 @@ describe("ChartScreen tempo unit", () => {
   it("has a drums slider beside the click and voice one, kept on this device and full by default", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);
     fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
-    const drums = screen.getByRole("slider", { name: "Drums" });
+    const drums = screen.getByRole("slider", { name: "Kit" });
     const guide = screen.getByRole("slider", { name: "Click and voice" });
     expect(drums.getAttribute("aria-valuetext")).toBe("100 percent");
     expect(guide.getAttribute("aria-valuetext")).toBe("100 percent");
@@ -386,7 +386,7 @@ describe("closing the practice sheet", () => {
     expect(grab().getAttribute("aria-expanded")).toBe("true");
     el.scrollTop = 0;
 
-    const slider = within(el).getByRole("slider", { name: "Drums" });
+    const slider = within(el).getByRole("slider", { name: "Kit" });
     fireEvent.touchStart(slider, touch(300));
     fireEvent.touchMove(slider, touch(400));
     fireEvent.touchEnd(slider);
@@ -576,6 +576,41 @@ describe("the practice timer on the chart screen", () => {
     fireEvent.click(sheet().getByRole("button", { name: "Take them off" }));
     expect(readPracticeDays(localStorage, chart.id)).toEqual([]);
     expect(sheet().queryByRole("button", { name: "Keep them" })).toBeNull();
+  });
+});
+
+describe("each drum's level", () => {
+  it("lists the chart's drums low to high in the timer's shape, steps Off, Quiet, Full and the boosts, and keeps it on this device for this chart", () => {
+    const chart = CHARTS[0]!;
+    render(<ChartScreen chart={chart} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    const sheet = document.querySelector<HTMLElement>("#dock-sheet")!;
+    expect(within(sheet).getByText("Kit")).toBeTruthy(); // the whole-kit slider, renamed so the rows below read as its parts
+    const rows = Array.from(sheet.querySelectorAll<HTMLElement>("[role=group][aria-label$=' level']"));
+    expect(rows.map((r) => r.querySelector(".nudge-row__label")!.textContent)).toEqual(["Kick", "Snare", "Hi-hat"]);
+    for (const r of rows) expect(r.querySelector(".nudge-row__value")!.textContent).toBe("Full");
+    const kick = within(sheet).getByRole("group", { name: "Kick level" });
+    const value = () => kick.querySelector(".nudge-row__value")!.textContent;
+    const softer = () => fireEvent.click(within(kick).getByRole("button", { name: "Kick softer" }));
+    const louder = () => fireEvent.click(within(kick).getByRole("button", { name: "Kick louder" }));
+    softer();
+    expect(value()).toBe("Quiet");
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!).drumLevels).toEqual({ [chart.id]: { kick: 35 } });
+    expect(within(sheet).getByText("Kick Quiet")).toBeTruthy(); // named in the section head so it is not forgotten
+    softer();
+    expect(value()).toBe("Off");
+    expect((within(kick).getByRole("button", { name: "Kick softer" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(JSON.parse(localStorage.getItem("barline.settings.v2")!)[chart.id]).not.toHaveProperty("drumLevels");
+    // Up through Full into the boosts, which stop at twice.
+    louder(); louder();
+    expect(value()).toBe("Full");
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!)).not.toHaveProperty("drumLevels");
+    louder();
+    expect(value()).toBe("125%");
+    for (let i = 0; i < 5; i++) louder();
+    expect(value()).toBe("200%");
+    expect((within(kick).getByRole("button", { name: "Kick louder" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!).drumLevels).toEqual({ [chart.id]: { kick: 200 } });
   });
 });
 

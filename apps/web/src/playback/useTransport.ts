@@ -17,6 +17,8 @@ export interface UseTransportOptions {
   guideLevel?: number;
   /** Level of the drums, 0 to 1; 0 leaves the click or the voice alone. */
   drumLevel?: number;
+  /** Level per drum id, 0 to 1, a drum not named at full; the hi-hat foot follows the hi-hat. */
+  drumLevels?: Readonly<Record<string, number>>;
   /** Seconds the counting words move against the click, positive later: the drummer's ear over the measured onset. */
   voiceNudge?: number;
   /** Seconds added to the phone's reported delay before the screen follows the sound, positive later; negative takes back an over-report, never more. */
@@ -93,6 +95,8 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
   useEffect(() => { transportRef.current?.setCountIn(opts.countIn); }, [opts.countIn]);
   useEffect(() => { if (opts.guideLevel !== undefined) kitRef.current?.setGuideLevel(opts.guideLevel); }, [opts.guideLevel]);
   useEffect(() => { if (opts.drumLevel !== undefined) kitRef.current?.setDrumLevel(opts.drumLevel); }, [opts.drumLevel]);
+  const drumLevelsKey = JSON.stringify(opts.drumLevels ?? {});
+  useEffect(() => { if (optsRef.current.drumLevels) kitRef.current?.setDrumLevels(optsRef.current.drumLevels); }, [drumLevelsKey]);
   useEffect(() => { kitRef.current?.setVoiceNudge(opts.voiceNudge ?? 0); }, [opts.voiceNudge]);
 
   const play = useCallback(() => {
@@ -135,6 +139,7 @@ export function useTransport(chart: Chart, opts: UseTransportOptions): UseTransp
       t.setCountIn(o.countIn);
       if (o.guideLevel !== undefined) kit.setGuideLevel(o.guideLevel);
       if (o.drumLevel !== undefined) kit.setDrumLevel(o.drumLevel);
+      if (o.drumLevels) kit.setDrumLevels(o.drumLevels);
       kit.setVoiceNudge(o.voiceNudge ?? 0);
       transportRef.current = t;
     }

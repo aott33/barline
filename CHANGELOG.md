@@ -22,6 +22,17 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Each drum in the chart has its own level, under Sound in the practice
+  sheet: minus, the value, plus, stepping Off, Quiet, Full and then four
+  boosts up to twice Full, for a drum that sits too far back on a phone.
+  Turn the kick off to play it yourself against the hands, or everything but
+  the snare down to hear the ghost notes. The hi-hat foot follows the
+  hi-hat. It is remembered for that chart on this device, and the drums you
+  moved are named at the top of the section so you do not forget them. The
+  slider for the whole kit is called Kit.
+
 ## 1.1.15, 11 September 2026
 
 The practice sheet, tidied.

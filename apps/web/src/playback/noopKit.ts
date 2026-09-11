@@ -6,6 +6,7 @@ export type KitCall =
   | { type: "say"; word: string; time: number; accent: boolean }
   | { type: "guide"; level: number }
   | { type: "drums"; level: number }
+  | { type: "drumLevels"; levels: Record<string, number> }
   | { type: "dispose" };
 
 export interface RecordingKit extends Kit {
@@ -32,6 +33,7 @@ export function createNoopKit(): RecordingKit {
     say(word, time, accent) { calls.push({ type: "say", word, time, accent }); },
     setGuideLevel(level) { calls.push({ type: "guide", level }); },
     setDrumLevel(level) { calls.push({ type: "drums", level }); },
+    setDrumLevels(levels) { calls.push({ type: "drumLevels", levels: { ...levels } }); },
     dispose() { calls.push({ type: "dispose" }); },
     hits() { return calls.filter((c): c is Extract<KitCall, { type: "hit" }> => c.type === "hit"); },
     clicks() { return calls.filter((c): c is Extract<KitCall, { type: "click" }> => c.type === "click"); },

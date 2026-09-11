@@ -37,3 +37,18 @@ describe("recording kit", () => {
     expect(kit.calls.filter((c) => c.type === "guide")).toEqual([{ type: "guide", level: 0.8 }, { type: "guide", level: 0.25 }]);
   });
 });
+
+describe("per-drum levels", () => {
+  it("plays a drum not named at full, folds the hi-hat foot into the hi-hat, and makes nonsense silent", async () => {
+    const { drumLevelFor, drumLevelKey } = await import("./kit");
+    expect(drumLevelFor({}, "kick")).toBe(1);
+    expect(drumLevelFor({ kick: 0.5 }, "kick")).toBe(0.5);
+    expect(drumLevelFor({ kick: 0 }, "kick")).toBe(0);
+    expect(drumLevelFor({ hihat: 0.3 }, "hhfoot")).toBe(0.3);
+    expect(drumLevelKey("hhfoot")).toBe("hihat");
+    expect(drumLevelKey("snare")).toBe("snare");
+    expect(drumLevelFor({ kick: Number.NaN }, "kick")).toBe(0);
+    expect(drumLevelFor({ kick: 1.5 }, "kick")).toBe(1.5); // a boost above the kit's balance
+    expect(drumLevelFor({ kick: 7 }, "kick")).toBe(2);
+  });
+});

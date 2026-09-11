@@ -34,6 +34,22 @@ function fakeAudioContext() {
 }
 
 describe("createSynthKit", () => {
+  it("leaves a drum turned off silent, the hi-hat foot with the hi-hat, and the rest as they were", () => {
+    const ctx = fakeAudioContext();
+    const kit = createSynthKit(ctx as unknown as AudioContext);
+    kit.setDrumLevels({ kick: 0, hihat: 0 });
+    const before = ctx.count();
+    kit.hit("kick", 0, 0.85, []);
+    kit.hit("hhfoot", 0.5, 0.85, []);
+    expect(ctx.count()).toBe(before); // nothing made for a silent drum
+    kit.hit("snare", 1, 0.85, []);
+    expect(ctx.count()).toBeGreaterThan(before);
+    kit.setDrumLevels({});
+    const full = ctx.count();
+    kit.hit("kick", 2, 0.85, []);
+    expect(ctx.count()).toBeGreaterThan(full);
+  });
+
   it("creates nodes for every drum in the key without throwing", () => {
     const ctx = fakeAudioContext();
     const kit = createSynthKit(ctx as unknown as AudioContext);
