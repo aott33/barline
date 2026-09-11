@@ -34,13 +34,13 @@ export const STRUCTURED_DATA = {
 export const structuredDataJson = () => JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c");
 
 export interface LandingProps {
-  /** Reached from the library (`#/about`): show the Library back link. */
+  /** Reached from the library (`/about`): show the Library back link. */
   back?: boolean;
   /** Open Bar Line: the caller writes the device record and routes to the library. */
   onOpen(): void;
   /**
    * A link in the bar or the menu was followed from the root: the caller writes
-   * the device record, so `#/` is the library from now on and the Library row
+   * the device record, so `/` is the library from now on and the Library row
    * in the menu reaches it rather than this page again.
    */
   onLeave?(): void;

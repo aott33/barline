@@ -38,7 +38,7 @@ describe("Roadmap page", () => {
   it("carries the way back into the app", () => {
     render(<Roadmap />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
   });
 });
@@ -156,7 +156,7 @@ describe("Roadmap and the work that stays off it", () => {
     render(<Roadmap />);
     expect(text()).not.toMatch(/\bpricing\b|\bprice\b|\bfree\b|\bbilling\b|\bsubscription\b|\btrial\b|\bper month\b|[£$]/i);
     const hrefs = Array.from(document.querySelectorAll(".roadmap a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#/"]);
+    expect(hrefs).toEqual(["/"]);
   });
 });
 

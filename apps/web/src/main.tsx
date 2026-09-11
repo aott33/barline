@@ -46,7 +46,7 @@ async function start(): Promise<void> {
     }
     // Neither the tokens nor the PKCE code may stay in the address bar or reach the router.
     // Under PKCE the code sits in the query string, so the search has to be cleaned too.
-    history.replaceState(null, "", `${location.pathname}${withoutSignInParams(location.search)}${toAccount ? ACCOUNT_HREF : LIBRARY_HREF}`);
+    history.replaceState(null, "", `${toAccount ? ACCOUNT_HREF : LIBRARY_HREF}${withoutSignInParams(location.search)}`);
   }
   createRoot(document.getElementById("root")!).render(<App />);
   // Once a screen is up: watch for a new build waiting behind this one, for the menu's Update row.

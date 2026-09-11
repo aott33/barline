@@ -8,7 +8,7 @@ import { safeStorage, subscribeSettings } from "../settings";
  * section any more. They are one value of the library's filter row (Mine, see
  * `MINE_FILTER`), so the drummer chooses which list they are looking at
  * instead of scrolling past one to reach the other. They open at
- * `#/chart/<id>` like any other chart, so the dock, the loop, the tempo, the
+ * `/chart/<id>` like any other chart, so the dock, the loop, the tempo, the
  * heart and the practice history all work on them by id.
  *
  * What is left here is what the library needs: the store as a hook, and the

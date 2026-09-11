@@ -62,7 +62,7 @@ const scrolledInto = () => (Element.prototype.scrollIntoView as unknown as { moc
 beforeEach(() => {
   fake.state = base;
   localStorage.clear();
-  location.hash = "#/find";
+  history.replaceState(null, "", "/find");
   resultsTop = 900;
   questionsTop = 127;
   headingTop = 127;
@@ -352,7 +352,7 @@ describe("Finder questions", () => {
   it("carries a named Back link to the library and says the finder is the page you are on", () => {
     render(<Finder charts={CHARTS} />);
     const appbar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(appbar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(appbar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     fireEvent.click(within(appbar).getByRole("button", { name: "Menu" }));
     const menu = within(screen.getByRole("dialog"));
     expect(menu.getByRole("link", { name: "Help me choose" }).getAttribute("aria-current")).toBe("page");
@@ -360,9 +360,9 @@ describe("Finder questions", () => {
   });
 
   it("lands on #/find from a bookmark of one of the wizard's routes", () => {
-    location.hash = "#/find/genre";
+    location.hash = "/find/genre";
     render(<Finder charts={CHARTS} />);
-    expect(location.hash).toBe("#/find");
+    expect(location.pathname).toBe("/find");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Help me choose");
   });
 });
@@ -374,7 +374,7 @@ describe("Finder results", () => {
     fireEvent.click(screen.getByRole("button", { name: "Just starting" }));
     const start = document.querySelector<HTMLElement>(".finder__start")!;
     expect(start.textContent).toContain("Your first month");
-    expect(within(start).getByRole("link", { name: "Start here" }).getAttribute("href")).toBe(`#/chart/${FIRST_MONTH_START}`);
+    expect(within(start).getByRole("link", { name: "Start here" }).getAttribute("href")).toBe(`/chart/${FIRST_MONTH_START}`);
     // The list is still there under it.
     expect(titles().length).toBe(rankCharts(CHARTS, { level: ["Just starting"] }).charts.length);
     // A narrower question gets the list alone.
@@ -518,14 +518,14 @@ describe("Finder results", () => {
     render(<Finder charts={[]} />);
     expect(screen.getByText("No charts to practice yet.")).toBeTruthy();
     expect(screen.queryByText("Nothing in the library for a pad yet.")).toBeNull();
-    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("/");
   });
 
   it("opens a chart at #/chart/<id>, like a library row", () => {
     render(<Finder charts={CHARTS} />);
     const first = rankCharts(CHARTS, {}).charts[0]!;
     const first_row = screen.getAllByRole("listitem")[0]!;
-    expect(within(first_row).getByRole("link").getAttribute("href")).toBe(`#/chart/${first.id}`);
+    expect(within(first_row).getByRole("link").getAttribute("href")).toBe(`/chart/${first.id}`);
     expect(within(first_row).getByRole("button", { name: /favourite/i })).toBeTruthy();
   });
 

@@ -100,7 +100,7 @@ pnpm --filter @barline/web exec vitest run src/editor/grid.test.ts
 
 Open `apps/web/src/finder.ts` and `apps/web/src/screens/Finder.tsx`. The questions are content, `taxonomy.json` under `finder`; `matchesAnswer` is the filter, `rankCharts` puts the genre matches first and drops answers in a fixed order rather than show an empty list, and `resultsLine` writes the line above the results. The screen is one accordion: choosing an answer changes the count and never the layout, and only the footer button moves the flow on. `docs/finder-screen-brief.md` has the measurements behind that.
 
-To try it, open `#/find`, answer the first question and watch the count change without the page moving. Then change one answer's filters in `taxonomy.json` and see the count follow it with no code change.
+To try it, open `/find`, answer the first question and watch the count change without the page moving. Then change one answer's filters in `taxonomy.json` and see the count follow it with no code change.
 
 Open `apps/web/src/share.ts` and `apps/web/src/screens/SharedScreen.tsx`. The chart travels compressed in the URL fragment, `#/s/<payload>` in `route.ts`: deflate-raw, base64url, a version character. Nothing is fetched and nothing is stored, because a fragment never reaches a server. A link is input from anyone, so read the two caps at the top and notice the document goes through the same validator that guards localStorage.
 

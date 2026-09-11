@@ -29,7 +29,7 @@ const hold = (target: HTMLElement, ms = LONG_PRESS_MS) => {
 };
 const disabled = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
 
-beforeEach(() => { localStorage.clear(); location.hash = "#/"; });
+beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the six-tap path", () => {
@@ -38,7 +38,7 @@ describe("the six-tap path", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.click(screen.getByRole("button", { name: "New chart" }));
     const id = Object.keys(JSON.parse(localStorage.getItem("barline.charts.v1")!))[0]!;
-    expect(location.hash).toBe(`#/chart/${id}/edit`);
+    expect(location.pathname).toBe(`/chart/${id}/edit`);
     cleanup();
 
     render(<EditorScreen chart={stored(id)!.chart} mine />);
@@ -80,7 +80,7 @@ describe("the six-tap path", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
     const rows = within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem");
     expect(rows[0]!.querySelector(".list__title")!.textContent).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
-    expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`#/chart/${ID}`);
+    expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`/chart/${ID}`);
   });
 });
 
@@ -342,7 +342,7 @@ describe("refusing what it cannot edit", () => {
     const catalogue = CHARTS[0]!;
     render(<EditorScreen chart={catalogue} mine={false} />);
     expect(screen.getByRole("alert").textContent).toContain("catalogue chart");
-    expect(screen.getByRole("link", { name: "Back to the chart" }).getAttribute("href")).toBe(`#/chart/${catalogue.id}`);
+    expect(screen.getByRole("link", { name: "Back to the chart" }).getAttribute("href")).toBe(`/chart/${catalogue.id}`);
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 

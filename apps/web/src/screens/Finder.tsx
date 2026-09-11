@@ -8,7 +8,7 @@ import {
   resultsLine,
   type FinderQuestion,
 } from "../finder";
-import { FINDER_HREF, LIBRARY_HREF, chartHref } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref, navigate } from "../route";
 import { FIRST_MONTH_NAME, FIRST_MONTH_START } from "../firstMonth";
 import {
   clearFinderAnswers,
@@ -80,9 +80,10 @@ export function Finder({ charts }: { charts: Chart[] }) {
   useEffect(() => {
     // One screen, so this is the whole finder's title, in the words on the button people tapped.
     document.title = "Help me choose · Bar Line";
-    // The wizard's four routes are aliases now. Landing on one replaces the hash so Back does not
-    // bounce between the old route and this one.
-    if (location.hash.startsWith("#/find") && location.hash !== FINDER_HREF) location.replace(FINDER_HREF);
+    // The wizard's four routes are aliases now. Landing on one replaces the path so Back does not
+    // bounce between the old route and this one. An old hash link is read before the router settles it.
+    const here = /^#\//.test(location.hash) ? location.hash.slice(1) : location.pathname;
+    if (here.startsWith("/find") && here.replace(/\/$/, "") !== FINDER_HREF) navigate(FINDER_HREF, { replace: true });
   }, []);
 
   const ranking = useMemo(() => rankCharts(charts, answers, pad ? [PAD_ANSWER] : []), [charts, answers, pad]);

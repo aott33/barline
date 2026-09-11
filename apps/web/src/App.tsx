@@ -3,7 +3,7 @@ import type { Chart } from "@barline/chart-schema";
 import { CHARTS, findChart } from "./charts";
 import { isFirstVisit } from "./firstRun";
 import { readMyChart } from "./myCharts";
-import { LIBRARY_HREF, REPORT_HREF, useRoute, type Route } from "./route";
+import { LIBRARY_HREF, REPORT_HREF, useRoute, type Route, navigate } from "./route";
 import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
 import { Finder } from "./screens/Finder";
@@ -52,7 +52,7 @@ export function App() {
 function Routed() {
   const route = useRoute();
   const storage = useMemo(() => safeStorage(), []);
-  // Open Bar Line was tapped, or a link in the landing page's menu followed: `#/` is the library from now on, even where storage cannot remember it.
+  // Open Bar Line was tapped, or a link in the landing page's menu followed: `/` is the library from now on, even where storage cannot remember it.
   const [opened, setOpened] = useState(false);
   const settle = useCallback(() => {
     touchDevice(storage);
@@ -60,7 +60,7 @@ function Routed() {
   }, [storage]);
   const open = useCallback(() => {
     settle();
-    location.hash = LIBRARY_HREF;
+    navigate(LIBRARY_HREF);
   }, [settle]);
 
   const key = "id" in route ? `${route.screen}:${route.id}` : route.screen;
@@ -96,7 +96,7 @@ export function describeRoute(route: Route): [string, string] {
 
 /**
  * The chart at an id: the catalogue first, then the charts the drummer wrote
- * (`barline.charts.v1`), so a private chart opens at `#/chart/<id>` like any
+ * (`barline.charts.v1`), so a private chart opens at `/chart/<id>` like any
  * other and the dock, the per-chart settings, the heart and the practice
  * history all keep working by id. The store is watched while the screen is
  * open, so a chart the account changed or deleted on another device is

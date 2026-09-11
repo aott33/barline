@@ -34,7 +34,7 @@ describe("Your first month", () => {
     const four = firstMonthCard(chart(FIRST_MONTH[3]!), CHARTS)!;
     expect(four.heading).toBe("Next in your first month");
     expect(four.body).toBe("When you can play this four times through at 84 without stopping, go on to Eighth-note beat, kick on 1 and the and of 2.");
-    expect(four.button).toEqual({ label: "Next chart", href: `#/chart/${FIRST_MONTH[4]}` });
+    expect(four.button).toEqual({ label: "Next chart", href: `/chart/${FIRST_MONTH[4]}` });
     const twice = firstMonthCard(chart(FIRST_MONTH[5]!), CHARTS)!;
     expect(twice.body.startsWith("When you can play this twice through at 80 without stopping, go on to ")).toBe(true);
     const phrase = firstMonthCard(chart(FIRST_MONTH[9]!), CHARTS)!;
@@ -50,7 +50,7 @@ describe("Your first month", () => {
     const last = firstMonthCard(chart(FIRST_MONTH[11]!), CHARTS)!;
     expect(last.heading).toBe("After your first month");
     expect(last.body).toBe("When this is steady at 76 you have a beat, a fill and a crash, which is what a first song asks for. Next is the ride cymbal beat with the hi-hat foot on 2 and 4, your fourth limb.");
-    expect(last.button).toEqual({ label: "Open the ride beat", href: `#/chart/${AFTER_FIRST_MONTH_ID}` });
+    expect(last.button).toEqual({ label: "Open the ride beat", href: `/chart/${AFTER_FIRST_MONTH_ID}` });
   });
 
   it("has no card off the sequence, or when the next chart is not in the list handed in", () => {

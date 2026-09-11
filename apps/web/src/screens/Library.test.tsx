@@ -34,7 +34,7 @@ describe("Library Continue card", () => {
     expect(screen.queryByRole("link", { name: /^Continue / })).toBeNull();
     act(() => { applyRemoteLastChart(localStorage, { chartId: chart.id, updatedAt: 1 }); });
     const card = screen.getByRole("link", { name: /^Continue / });
-    expect(card.getAttribute("href")).toBe(`#/chart/${chart.id}`);
+    expect(card.getAttribute("href")).toBe(`/chart/${chart.id}`);
     // The first chart is chart 1 of Your first month, so the month leads the summary: it is the resume cue.
     expect(card.getAttribute("aria-label")!.startsWith(`Continue ${chart.title}, Your first month, 1 of 12 \u00b7 the whole chart`)).toBe(true);
     // At the written tempo the card would otherwise say the same number twice, so it says it once.
@@ -50,13 +50,13 @@ describe("Library Continue card", () => {
     expect(looped.textContent!.match(/♩/g)).toHaveLength(2);
     expect(looped.textContent).toContain(`${chartMeta(chart).tempoGlyph} ${chartMeta(chart).bpm}`);
     act(() => { applyRemoteLastChart(localStorage, { chartId: other.id, updatedAt: 3 }); });
-    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`#/chart/${other.id}`);
+    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${other.id}`);
   });
 
   it("reads the stored last chart on first paint", () => {
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: chart.id });
     render(<Library charts={CHARTS} />);
-    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`#/chart/${chart.id}`);
+    expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${chart.id}`);
   });
 });
 
@@ -65,7 +65,7 @@ describe("Library app bar", () => {
     render(<Library charts={[]} />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(bar).getByRole("heading", { name: "Bar Line" })).toBeTruthy();
-    expect(within(bar).getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("link", { name: "Bar Line" }).getAttribute("href")).toBe("/");
     expect(within(bar).getByRole("button", { name: "Menu" }).getAttribute("aria-expanded")).toBe("false");
     // Both old ways to the account and the landing page now live in the menu.
     expect(screen.queryByRole("link", { name: "About" })).toBeNull();
@@ -127,7 +127,7 @@ describe("Library favourites", () => {
     fireEvent.click(heart);
     expect(isFavourite(localStorage, chart.id)).toBe(true);
     expect(within(row).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
-    expect(location.hash).toBe("");
+    expect(location.pathname).toBe("/");
     // Only the favourited chart shows under the filter; the card there can remove it, and the empty state returns.
     fireEvent.click(filter("Favourites"));
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
@@ -360,13 +360,13 @@ describe("Library ways into the practice finder", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing matches this" } });
     const noMatch = document.querySelector<HTMLElement>(".empty")!;
     expect(within(noMatch).getByRole("button", { name: "Show all charts" })).toBeTruthy();
-    expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+    expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
     fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
 
     fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Favourites" }));
     const noFavourites = document.querySelector<HTMLElement>(".empty")!;
     expect(noFavourites.textContent).toContain("No favourites yet");
-    expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("#/find");
+    expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {

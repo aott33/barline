@@ -35,7 +35,7 @@ describe("ReportScreen", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "bug", text: "The count trails the snare.", screen: "chart", chart: "The money beat", error: "TypeError: boom", website: "", display: "browser" });
     expect(sent[0]!.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("link", { name: "Back to the library" }).getAttribute("href")).toBe("/");
   });
 
   it("says the other outcomes in one line each and keeps the words", async () => {

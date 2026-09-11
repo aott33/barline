@@ -7,7 +7,7 @@ import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, practiceHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -77,7 +77,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       setSent(result === "full" ? MY_CHARTS_FULL : result === "no_room" ? "This device is out of room, so the copy could not be kept." : MY_CHARTS_NO_STORAGE);
       return;
     }
-    location.hash = editHref(record.id).slice(1);
+    navigate(editHref(record.id));
   };
 
   /**
@@ -91,7 +91,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   /** Soft delete, as the editor did: the chart leaves every list, the deletion travels to the account, and the screen goes to My charts. */
   const remove = () => {
     deleteMyChart(storage, chart.id);
-    location.hash = MY_CHARTS_HREF.slice(1);
+    navigate(MY_CHARTS_HREF);
   };
 
   const share = async () => {

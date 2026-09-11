@@ -114,9 +114,10 @@ function authError(error: AuthFailure, what: string, unauthorizedStatuses: reado
 const userOf = (u: { id: string; email?: string } | null | undefined): AuthUser | null => (u ? { id: u.id, email: u.email ?? null } : null);
 
 /** Where the sign-in link should land: this app, without whatever route or tokens the page currently has. */
+/** The link comes back to the root, whichever screen asked: the one address the auth project is told to allow. */
 function redirectTarget(): string | undefined {
   if (typeof location === "undefined") return undefined;
-  return `${location.origin}${location.pathname}`;
+  return `${location.origin}/`;
 }
 
 export interface SupabaseServices {

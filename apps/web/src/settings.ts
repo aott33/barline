@@ -565,7 +565,7 @@ export function clearFinderAnswers(storage: StorageLike | null | undefined): voi
  * Writes the device record as it stands (the defaults, on a fresh device) so
  * the key exists. The landing page calls this from Open Bar Line: any
  * `barline.*` key means the device has used the app, and the next visit to
- * `#/` lands in the library. Never throws.
+ * `/` lands in the library. Never throws.
  */
 export function touchDevice(storage: StorageLike | null | undefined): void {
   if (!storage) return;

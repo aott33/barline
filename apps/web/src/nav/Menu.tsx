@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF, ROUTE_EVENT } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
@@ -40,8 +40,12 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
 
   // Following a row leaves the menu open when the screen behind it stays mounted, for example Library from the library.
   useEffect(() => {
-    window.addEventListener("hashchange", onClose);
-    return () => window.removeEventListener("hashchange", onClose);
+    window.addEventListener(ROUTE_EVENT, onClose);
+    window.addEventListener("popstate", onClose);
+    return () => {
+      window.removeEventListener(ROUTE_EVENT, onClose);
+      window.removeEventListener("popstate", onClose);
+    };
   }, [onClose]);
 
   /**

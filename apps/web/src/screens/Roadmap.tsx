@@ -5,7 +5,7 @@ import { CheckIcon } from "../icons";
 import { LIBRARY_HREF } from "../route";
 
 /**
- * The public roadmap at `#/roadmap`: what the app does today, what is being
+ * The public roadmap at `/roadmap`: what the app does today, what is being
  * written now, what comes after it, and what is only an idea. Built from
  * docs/releases.md, for someone who has never seen the repository.
  *

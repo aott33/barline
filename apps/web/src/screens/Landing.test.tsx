@@ -35,14 +35,14 @@ describe("Landing copy", () => {
       at = i;
     }
     expect(screen.getByRole("heading", { level: 1, name: "Bar Line" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Account and privacy" }).getAttribute("href")).toBe("#/account");
+    expect(screen.getByRole("link", { name: "Account and privacy" }).getAttribute("href")).toBe("/account");
     expect(document.title).toBe("Bar Line");
   });
 
   it("points at the roadmap from the footer, where a first-time visitor can reach it", () => {
     render(<Landing onOpen={() => {}} />);
     const foot = document.querySelector<HTMLElement>(".landing__foot")!;
-    expect(within(foot).getByRole("link", { name: "What we are building" }).getAttribute("href")).toBe("#/roadmap");
+    expect(within(foot).getByRole("link", { name: "What we are building" }).getAttribute("href")).toBe("/roadmap");
   });
 
   it("promises nothing about price, on screen or in the record a search engine reads", () => {
@@ -80,7 +80,7 @@ describe("Landing copy", () => {
   it("carries the Library back link in the bar when reached from the library, and keeps its own head", () => {
     render(<Landing back onOpen={() => {}} />);
     const bar = document.querySelector<HTMLElement>(".appbar")!;
-    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("#/");
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
     expect(document.querySelector(".landing__head .landing__title")?.textContent).toBe("Bar Line");
   });

@@ -3,7 +3,7 @@ import type { Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopLabel } from "../chart/loop";
 import { chartMeta } from "../charts";
-import { MY_CHARTS_HREF, chartHref } from "../route";
+import { MY_CHARTS_HREF, chartHref, navigate } from "../route";
 import { decodeShare, type SharedChart } from "../share";
 import { saveMyChart, newChartId, MY_CHARTS_CAP } from "../myCharts";
 import { safeStorage, saveSettings, defaultSettings } from "../settings";
@@ -72,7 +72,7 @@ function Arrived({ shared, problem, setProblem }: { shared: SharedChart; problem
     }
     // The tempo and the loop travelled with the chart, so they are what it opens on.
     saveSettings(safeStorage(), id, { ...defaultSettings(meta.bpm, false), bpm, loop: shared.loop ?? null });
-    location.hash = chartHref(id).slice(1);
+    navigate(chartHref(id));
   };
 
   return (
