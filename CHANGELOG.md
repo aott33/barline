@@ -22,6 +22,18 @@ How it works:
 
 ## Unreleased
 
+## 1.1.18, 11 September 2026
+
+The Update row works on a page nothing was holding back.
+
+### Fixed
+
+- The menu's Update row could show a new build and then do nothing when
+  tapped. It happened when the page was not under a worker's control, so the
+  new build did not have to wait and had already taken over. The tap now
+  reloads onto it. Older builds still have the old row, so for this one
+  update close the app and open it again.
+
 ## 1.1.17, 11 September 2026
 
 Clean addresses.
