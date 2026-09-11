@@ -1125,6 +1125,8 @@ button.practice__cell { cursor: pointer; }
 .sheet-row--grid .btn { min-width: 0; padding: 0 8px; white-space: nowrap; }
 .sheet-row--grid .btn--wide { grid-column: span 2; }
 .sheet-row .toggle { flex-direction: row; gap: 8px; font-size: 14px; padding: 0 16px; }
+/* Toggles in a grid row stack the state under the name, the dock's shape, so three fit across a phone. */
+.sheet-row--grid .toggle { flex-direction: column; gap: 3px; padding: 0 6px; font-size: 13px; min-height: 52px; }
 .sheet-note { color: var(--text-muted); font-size: 13px; line-height: 1.45; }
 /* A labelled slider: the label on the left, its live value on the right, the slider below. */
 .sheet-field { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

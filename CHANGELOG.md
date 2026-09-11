@@ -31,6 +31,9 @@ How it works:
 - The tempo buttons run edge to edge as one row: Written and Tap tempo the
   same width, 50% and 75% between them, slowest first. Whole chart and
   Clear loop are one row the same way.
+- The View and Screen switches match the dock's: the name with ON or OFF
+  under it, three across for View and two for Screen, edge to edge. "Play
+  button on the right" is "Play on the right".
 
 ## 1.1.14, 11 September 2026
 

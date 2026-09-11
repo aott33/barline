@@ -275,7 +275,7 @@ export function PracticeDock(p: PracticeDockProps) {
 
           <section className="sheet-section" aria-labelledby="dock-view-title">
             <div className="sheet-section__head"><h2 id="dock-view-title" className="sheet-section__title">View</h2></div>
-            <div className="sheet-row">
+            <div className="sheet-row sheet-row--grid">
               <SheetToggle label="Counts" on={p.counts} onChange={p.onCounts} enabled={p.expanded} />
               <SheetToggle label="Drum labels" on={p.labels} onChange={p.onLabels} enabled={p.expanded} />
               <SheetToggle label="Bar numbers" on={p.barNumbers} onChange={p.onBarNumbers} enabled={p.expanded} />
@@ -284,9 +284,9 @@ export function PracticeDock(p: PracticeDockProps) {
 
           <section className="sheet-section" aria-labelledby="dock-screen-title">
             <div className="sheet-section__head"><h2 id="dock-screen-title" className="sheet-section__title">Screen</h2></div>
-            <div className="sheet-row">
+            <div className="sheet-row sheet-row--grid">
               <SheetToggle label="Keep screen on" on={p.keepAwake} onChange={p.onKeepAwake} enabled={p.expanded} />
-              <SheetToggle label="Play button on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
+              <SheetToggle label="Play on the right" on={p.playSide === "right"} onChange={(on) => p.onPlaySide(on ? "right" : "left")} enabled={p.expanded} />
             </div>
             <p className="sheet-note">Space or a Bluetooth page pedal starts and stops. T taps the tempo, the arrows nudge it.</p>
           </section>
