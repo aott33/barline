@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.15, 11 September 2026
+
+The practice sheet, tidied.
+
 ### Changed
 
 - The practice sheet reads faster. Each note under a control is a line or
