@@ -108,12 +108,15 @@ export function createUpdateWatcher(deps: UpdateDeps): UpdateWatcher {
    * A worker that is installing becomes waiting when its state reaches
    * "installed". One that becomes "redundant" (a newer build replaced it, or
    * it was discarded) is no longer an update, so the row follows whatever the
-   * registration says is waiting now.
+   * registration says is waiting now. One that goes on to "activated" while
+   * the page is still up (a page no worker controls does not hold a new build
+   * back, so it skips the wait) is the new build already: the row stays, and
+   * the tap is a plain reload onto it.
    */
   const watchInstalling = (worker: WorkerLike | null) => {
     if (!worker) return;
     const look = () => {
-      if (worker.state === WAITING_STATE) foundWaiting();
+      if (worker.state === WAITING_STATE || worker.state === "activating" || worker.state === "activated") foundWaiting();
       else if (worker.state === "redundant" && !offer.applying && !registration?.waiting) set({ waiting: false, version: null });
     };
     look();
@@ -141,9 +144,12 @@ export function createUpdateWatcher(deps: UpdateDeps): UpdateWatcher {
     },
     check,
     apply() {
+      if (!deps.workers || offer.applying || !offer.waiting) return;
       const worker = registration?.waiting;
-      if (!worker || !deps.workers || offer.applying) return;
       set({ applying: true });
+      // Nothing waiting means the new build is already the active worker (the page was not controlled, so it
+      // did not have to wait, or another window let it through): a reload is the whole update.
+      if (!worker) { deps.reload(); return; }
       const workers = deps.workers;
       let reloaded = false;
       const reload = () => {

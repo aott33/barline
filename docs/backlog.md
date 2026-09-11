@@ -386,6 +386,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-11 The owner tapped Update after 1.1.17 and nothing happened. Driven in headless Chromium between the 1.1.16 and 1.1.17 builds: a page no worker controls lets the new worker activate at once, the row appears on its installed state, and the tap finds nothing waiting. The tap now reloads when the new build is already active. The fix rides the next update; this one needs a close and reopen.
 - 2026-09-11 1.1.17 cut on the owner's word: clean addresses.
 - 2026-09-11 Clean addresses (M3-120): the owner asked what the # in the address was for and whether it was a bug. It was the hash router. Every screen has a path now, links are taken in the page rather than loading it, old hash links are replaced with their path on arrival, and the shared chart stays in the fragment on the owner's word since that is what keeps it off the server.
 - 2026-09-11 1.1.16 cut on the owner's word: a level per drum, with the note under the rows cut to two short sentences.

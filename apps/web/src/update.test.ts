@@ -149,6 +149,25 @@ describe("update from the menu", () => {
     }
   });
 
+  it("keeps the offer when the new build activates without waiting, and the tap is a plain reload", async () => {
+    // A page no worker controls does not hold a new build back: it installs and activates at once.
+    const reg = fakeRegistration();
+    const { watcher, deps } = harness(reg);
+    await settle();
+    const worker = fakeWorker();
+    reg.arrive(worker);
+    worker.setState("installed");
+    reg.installing = null;
+    worker.setState("activating");
+    worker.setState("activated");
+    await settle();
+    expect(watcher.offer()).toMatchObject({ waiting: true, version: "1.0.9" });
+    watcher.apply();
+    expect(watcher.offer().applying).toBe(true);
+    expect(deps.reload).toHaveBeenCalledTimes(1);
+    expect(worker.messages).toEqual([]); // nothing to tell a worker that is already active
+  });
+
   it("reloads anyway when the new worker has not taken over in time", async () => {
     vi.useFakeTimers();
     try {
