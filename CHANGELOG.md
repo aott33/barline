@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.17, 11 September 2026
+
+Clean addresses.
+
 ### Changed
 
 - Links no longer carry a # in the middle. A chart is at barline.io/chart/...

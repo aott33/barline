@@ -386,6 +386,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-11 1.1.17 cut on the owner's word: clean addresses.
 - 2026-09-11 Clean addresses (M3-120): the owner asked what the # in the address was for and whether it was a bug. It was the hash router. Every screen has a path now, links are taken in the page rather than loading it, old hash links are replaced with their path on arrival, and the shared chart stays in the fragment on the owner's word since that is what keeps it off the server.
 - 2026-09-11 1.1.16 cut on the owner's word: a level per drum, with the note under the rows cut to two short sentences.
 - 2026-09-11 A level per drum (M3-119): the owner asked for volume per drum and the coach ruled what it is for at the kit, taking a limb away to play it yourself or bringing the part you are learning forward, and what not to build, a mixer. The owner chose the timer's row over a slider and asked for room above Full, since the kick still sits back on a phone: Off, Quiet, Full, then 125 to 200 percent. Per chart on the device, like the labels; the kit interface gained one call and both kits honour it, the sampled kit scaling the hit's gain and keeping the layer by velocity.
