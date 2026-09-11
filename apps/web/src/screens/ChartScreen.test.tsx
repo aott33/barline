@@ -556,6 +556,27 @@ describe("the practice timer on the chart screen", () => {
   });
 });
 
+describe("how early the next line turns", () => {
+  it("is a second by default, steps by a tenth in the nudges' shape next to the loop, and is kept on this device only", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    const row = screen.getByRole("group", { name: "Next line, how early it turns" });
+    expect(row.querySelector(".nudge-row__value")!.textContent).toBe("1.0 s early");
+    expect(row.querySelector("input")).toBeNull();
+    // The section sits right after Loop in the sheet.
+    const titles = Array.from(document.querySelectorAll("#dock-sheet .sheet-section__title")).map((h) => h.textContent);
+    expect(titles.indexOf("Next line")).toBe(titles.indexOf("Loop") + 1);
+    fireEvent.click(within(row).getByRole("button", { name: "Turn earlier by a tenth of a second, hold for half a second at a time" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Turn earlier by a tenth of a second, hold for half a second at a time" }));
+    expect(row.querySelector(".nudge-row__value")!.textContent).toBe("1.2 s early");
+    expect(JSON.parse(localStorage.getItem("barline.device.v1")!)).toMatchObject({ turnEarlyMs: 1200 });
+    expect(JSON.parse(localStorage.getItem("barline.prefs.v2")!)).not.toHaveProperty("turnEarlyMs");
+    for (let i = 0; i < 12; i++) fireEvent.click(within(row).getByRole("button", { name: "Turn later by a tenth of a second, hold for half a second at a time" }));
+    expect(row.querySelector(".nudge-row__value")!.textContent).toBe("0.0 s early");
+    expect((within(row).getByRole("button", { name: "Turn later by a tenth of a second, hold for half a second at a time" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe("tuning the timing by ear", () => {
   it("steps the voice and the screen by ten milliseconds, on this device only, in the timer's shape with no number pad", () => {
     render(<ChartScreen chart={CHARTS[0]!} />);

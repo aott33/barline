@@ -14,7 +14,7 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampLevel, clampNudge, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampLevel, clampNudge, clampTurnEarly, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -289,6 +289,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           selected={selected}
           currentBar={transport.state.bar}
           playing={transport.state.playing}
+          turnEarly={prefs.turnEarlyMs / 1000}
           onTapBar={onTapBar}
           onLoopChange={setLoop}
           frameSink={frameSink}
@@ -395,6 +396,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         onVoiceNudge={(ms) => setPrefs((q) => ({ ...q, voiceNudgeMs: clampNudge(ms) }))}
         screenNudgeMs={prefs.screenNudgeMs}
         onScreenNudge={(ms) => setPrefs((q) => ({ ...q, screenNudgeMs: clampNudge(ms) }))}
+        turnEarlyMs={prefs.turnEarlyMs}
+        onTurnEarly={(ms) => setPrefs((q) => ({ ...q, turnEarlyMs: clampTurnEarly(ms) }))}
         countInOn={settings.countIn}
         onCountIn={(v) => update({ countIn: v })}
         counts={settings.counts}

@@ -6,6 +6,7 @@ import type { LoopRange, PlayheadFrame } from "../playback";
 import { ShapeEl } from "./ShapeEl";
 import { barAt, loopEdgeX, loopLabel, loopSpans, moveLoopEnd, nearestBeatBoundary, playheadX, sameLoop, type LoopEnd } from "./loop";
 import { systemToShow } from "./follow";
+import { TURN_EARLY_DEFAULT_MS } from "../settings";
 
 /** Narrowest engraving; below this the surface scrolls horizontally instead of clipping. */
 export const MIN_WIDTH = 320;
@@ -26,6 +27,8 @@ export interface ChartViewProps {
   /** Chart bar index sounding now; -1 when idle or counting in. */
   currentBar: number;
   playing: boolean;
+  /** Seconds before a bar on another system starts that the view turns to that system; the default second where there is no setting to read. */
+  turnEarly?: number;
   onTapBar(bar: number): void;
   onLoopChange(loop: LoopRange): void;
   frameSink: FrameSink;
@@ -59,7 +62,7 @@ export function ChartView(props: ChartViewProps) {
   );
 }
 
-function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, onTapBar, onLoopChange, frameSink, width }: ChartViewProps & { width: number }) {
+function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, turnEarly, onTapBar, onLoopChange, frameSink, width }: ChartViewProps & { width: number }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const playhead = useRef<SVGRectElement>(null);
 
@@ -101,9 +104,12 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   };
 
   // Playhead: moved imperatively from the transport's frame callback. The same frames say
-  // which bar plays next, so the system it sits on is revealed before its beat 1 rather than
-  // after (once per system, so a smooth scroll is asked for once, not sixty times a second).
+  // which bar plays next and how soon, so the system it sits on is revealed that early rather
+  // than after its beat 1 (once per system, so a smooth scroll is asked for once, not sixty
+  // times a second). The lead is read through a ref so a change mid-play needs no new sink.
   const shown = useRef(-1);
+  const early = useRef(turnEarly ?? TURN_EARLY_DEFAULT_MS / 1000);
+  early.current = turnEarly ?? TURN_EARLY_DEFAULT_MS / 1000;
   useEffect(() => {
     frameSink.current = (f) => {
       const r = playhead.current;
@@ -114,7 +120,7 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
       r.setAttribute("y", String(box.y));
       r.setAttribute("height", String(box.h));
       r.setAttribute("visibility", "visible");
-      const show = systemToShow(f, boxes);
+      const show = systemToShow(f, boxes, early.current);
       if (show !== shown.current) { shown.current = show; reveal(boxes[show]!); }
     };
     return () => { frameSink.current = null; };

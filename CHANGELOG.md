@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- You can set how early the page turns to the next line. It is under Next
+  line in the practice sheet, after Loop: a second by default, in tenths of
+  a second up to three, and zero turns as the bar starts. It is kept on this
+  device.
+
 ## 1.1.13, 10 September 2026
 
 The next bar comes into view before it starts, and the repeat signs have a name.
