@@ -144,7 +144,7 @@ transport wrapping round, not the drummer playing.
 ### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
 Cut on the owner's decision. M3-7 and M3-121 are in the Cut list below. M3-52 and
-M3-53 move to Later, blocked on D3 rather than on anything about the editor. M3-9
+M3-53 move to Later, on a thin paid box rather than on anything about the editor. M3-9
 and M3-22 are already public under Building now and are recommended for 1.2, with
 M3-122, M3-123 and M3-124. The reasoning is in section 4.
 
@@ -332,19 +332,19 @@ that turns out to be triplets and a code on the screen teaches people that the
 numbers mean nothing. Keep it for the next step change.
 
 **What the subscription does now.** M3-52 and M3-53 move to Later rather than
-into the next release, and the reason is D3 rather than anything about what the
-editor is worth. D3 says anyone signed in before early access ends keeps
-everything Bar Line does at that moment, free, permanently, and the only
-carve-out the pricing note ever wrote was for features that cost money per use,
-naming photo import as the one that existed. The editor exists now, so it sits
-inside the clause for every account that exists now. Remove photo import and the
-carve-out is empty. The paid side is not under-justified, it is unsellable to the
-people actually using the app until early access has an end date. Four things
-have to be true before payment is taken, all of them rather than a menu: early
-access has an end date, there is a feature built after that date or a bill that
-grows with users instead of a flat one, more than one person writes charts weekly
-so the free allowance is a measurement rather than a guess, and the privacy card
-carries the checkout provider sentence, per D5.
+into the next release, and the reason is that there is not yet enough in the paid
+box to charge for. What photo import carried was the moral argument for charging,
+a cost per use, and with it gone the bills left are flat.
+
+An earlier draft of this section blamed D3, the grandfather clause, and that was
+wrong. D3 was struck on 12 September: the owner had already withdrawn the early
+access commitment on 10 September, so nothing is promised permanently to existing
+accounts and there is no class of user who could not be asked to pay. The reasons
+to wait do not need it. Four of the six paid features are unbuilt. Storage cannot
+be sold honestly until the database tier has backups, because the current one has
+none. One person writes charts, so a free allowance set now would be a guess. And
+the privacy card needs the checkout provider sentence before payment goes live,
+per D5.
 
 **What the paid axis is, when it returns.** The count of charts stored in an
 account, never editor capability. Three reasons, and the first settles it. A
@@ -565,6 +565,7 @@ the page.
    one drummer, and the site speaks as a team.
 
 The only place a date is worth writing is the one the owner controls completely:
-the day early access ends. M3-47 is now decided and that date is what closes its
-grandfather clause, so it is still unset on purpose. It belongs on the pricing note
+the day early access ends. It is still unset on purpose. It no longer closes a
+grandfather clause, since D3 was struck on 12 September, but it is the one date
+the owner controls and it bounds any price meant for new accounts only. It belongs on the pricing note
 rather than the roadmap.
