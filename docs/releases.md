@@ -35,7 +35,7 @@ The versions, in full: three named releases and one horizon list.
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.17 |
-| **2.0 Paper to phone** | A photo of a paper sheet becomes a chart, and writing is what you pay for | Named 11 September 2026, not started |
+| ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
 Four buckets is as few as this work honestly needs. Two would force the practice
@@ -141,18 +141,12 @@ transport wrapping round, not the drummer playing.
 - M3-38 A check that the deployed database is at the migration the code expects
 - M3-46 Bring the drum-coach's memory file up to date
 
-### 2.0 Paper to phone (named 11 September 2026)
+### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
-**Write a beat**
-- M3-7 Photo import spike (the first reading is in `docs/photo-import-spike.md`; the spike now leads straight into M3-121)
-- M3-121 A photo of a paper sheet becomes a chart, for one account while testing (the owner's, by an allow list held in the API's environment, never in the repo)
-- M3-9 Tag your own charts, by asking almost nothing (moved in from the 1.1 small enhancements on the owner's call)
-
-**Hand it to someone**
-- M3-22 One offer to sign in, once there is something worth keeping (moved in from the 1.1 small enhancements on the owner's call)
-
-**Under the hood**
-- M3-52 One entitlement flag on an account, then M3-53 Take payment: the subscription, on the M3-47 decision that you pay to write and reading is free
+Cut on the owner's decision. M3-7 and M3-121 are in the Cut list below. M3-52 and
+M3-53 move to Later, on a thin paid box rather than on anything about the editor. M3-9
+and M3-22 are already public under Building now. The next release is not named;
+section 4 gives the strongest candidate and the owner has not settled it.
 
 ### Later
 
@@ -165,6 +159,7 @@ transport wrapping round, not the drummer playing.
 - **M2-2 Accounts with email magic link.** Same: shipped as M2-20. Close the box.
 - **M2-37 Teacher's picks.** Replaced by M3-27. A beginner handed a library this size does not need a badge on some of them, they need an order with a next at the end of each chart. Do not build both.
 - **M2-39 Public user count.** A migration, a trigger, a security definer function and a threshold constant, to render a line that shows nothing under fifty users. With one teacher's class it may never render at all. The landing page is not a reason to build database plumbing.
+- **M3-7 and M3-121, photo import.** Cut 12 September 2026 on the owner's decision, after being built and tested rather than on paper. The spike read eleven of twelve drum lines exactly, the build was switched on for the owner's account, real sheets were photographed, and it came back out in PR 84. The workshop that followed found the reading was never the weak part: four separate losses sat between the model and the editor, all four were fixed, and the sheet still did not read reliably (`docs/photo-import-findings.md`). A commercial recognition engine was then evaluated and ruled out, because it does not support handwritten music and the teacher's handwritten sheets are the whole benchmark set (`docs/photo-import-opuscan.md`). Chart import of any kind is now out of the product, which also closes the MIDI, MusicXML and Guitar Pro paths for good rather than leaving them unplanned. Two findings outlive the feature and are not cut with it: a reader of any page should answer the chart format rather than the editor's grid, and the pickup bar needs `bar.pickup` in the format and the editor whatever reads the page, which no longer waits on a reader at all.
 
 Two related cuts that are not top level ids, recorded so they are not rediscovered
 as gaps: the `profiles` table named inside M2-17 is dropped on purpose (the email
@@ -290,9 +285,17 @@ that day. M2-32 must not start before M3-40 is answered.
 
 Named so they are not forgotten and not promised: organic reach (M3-x). Photo
 import of a paper sheet (M3-7) sat here until 11 September 2026, when the owner
-named 2.0 and it became that release's point. Also sitting here without backlog ids, from the
-teaching review: recording a pass from the phone, a printable PDF, a second sampled
-kit, and grouping charts by student or lesson. The practice timer moved out of this
+named 2.0 and it became that release's point. It was built, tested on real
+sheets, taken back out in PR 84 and cut from the product on 12 September 2026.
+It is not here any more and it is not anywhere: see the Cut list below. Four of these got ids on 12 September 2026, because they are what the paid plan
+would be selling beyond storage and sync, and the owner will not charge for a box
+that is mostly empty: M3-125 a chart you can print, which had been promised on the
+public page since before it had an id, M3-126 duplicate a chart and change one
+thing, M3-127 sets of your own charts and a set in one link, and M3-128 what you
+sent and when. The Later entry used to say "grouping charts by student", and the
+wording went with the id: a set is a folder of your own charts with a name you
+typed, never a roster. Still sitting here without backlog ids, from the teaching
+review: recording a pass from the phone, and a second sampled kit. The practice timer moved out of this
 list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
 Google sign in (M2-32, its gate M3-40 already settled), and the rest of M3-55, the
 per-chart line of what your tempo did. Also M3-111, a target in passes beside the
@@ -309,68 +312,82 @@ should be filed as stories until there is a named release to hold them, M3-111
 excepted, since it is one row in a screen that already exists. M3-9 and M3-22
 left this list on 11 September 2026 for 2.0.
 
-### 2.0 Paper to phone (named 11 September 2026)
+### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
-In one line, a teacher photographs the paper sheet they already wrote, it opens
-as a chart the student can loop and play, and writing is what Bar Line charges
-for.
+**Cut. The release this was is gone, and the number is not spent.**
 
-Named by the owner on 11 September 2026, after 1.1.17. The owner weighed 1.2
-against 2.0 and chose 2.0: a version a drummer can feel, the way section 1
-argues V1 had to be. Reading a chart from a photo is the thing the teacher asked
-for at the first review (retyping sheets is what slows them down), and taking
-payment is the model settled in `docs/pricing-and-the-free-tier.md`, so the two
-belong to the same release: the paid side exists so the expensive thing can.
+2.0 was photo import plus the subscription. On 12 September 2026 the owner
+decided that photo import is out of the product, so the release lost the thing it
+was named for. The history is worth keeping, because it was cut on evidence
+rather than on a guess.
 
-The two items that are the point are these:
-- **M3-121 A photo of a paper sheet becomes a chart.** The spike (M3-7, first
-  reading in `docs/photo-import-spike.md`) read eleven of twelve drum lines of
-  the teacher's sheet exactly, cold. The build is the spike done properly: the
-  photo goes to the API, the API asks a model, the answer comes back as a chart
-  the validators accept and the editor can correct, and nothing is stored that
-  the drummer did not keep. While it is being tested it is switched on for one
-  account only, the owner's, by an allow list the API reads from its own
-  environment; the address is never in the repo, and nobody else sees the
-  button. Every call has a cost cap and a go line, the condition the product
-  review set on M3-7.
-- **M3-52 and M3-53, the subscription.** One entitlement flag on an account,
-  then a checkout that sets it. You pay to write; reading stays free for
-  everyone, signed in or not, on every decision in the pricing note. Photo
-  import is outside the early access grandfather clause by that note's D3,
-  since it costs money per use.
+What happened, in order. The spike read a real sheet well, eleven of twelve drum
+lines exactly and cold. The build went up behind an allow list for one account.
+The owner photographed their own sheets, Bar Line refused them, and the same
+photograph read almost perfectly in an ordinary chat window. So the reading was
+never the weak part. Four losses sat between the model and the editor, each
+hidden behind the last, all four were fixed in one morning, and the sheet still
+did not read reliably (`docs/photo-import-findings.md`). The feature came back out
+in PR 84. A commercial recognition engine was evaluated after that and ruled out,
+because it does not support handwritten music and the teacher's handwritten
+sheets are the whole benchmark set (`docs/photo-import-opuscan.md`).
 
-Riding along, on the owner's call of 11 September: M3-9, so a chart you wrote
-or photographed turns up in Help me choose without a tagging chore, and M3-22,
-one offer to sign in once there is something worth keeping, which a photographed
-chart is.
+**The number stays free.** 2.0 is not re-used for smaller work. Section 1's test
+is that a drummer can feel the version, and that test works in reverse: a 2.0
+that turns out to be triplets and a code on the screen teaches people that the
+numbers mean nothing. Keep it for the next step change.
 
-2.0 does not include:
-- Photo import for anyone but the owner until the testing period ends. The
-  public page does not carry it until then; a promise of a feature one person
-  can use is not a promise.
-- Reading a photo into anything the chart schema cannot hold. A sheet with
-  notation the engraver does not draw is refused with a plain reason, not
-  half imported.
-- Google sign in (M2-32), organic reach (M3-x), a second kit, a printable PDF.
-  Later stays Later.
-- Ads, on any tier, ever (D4).
+**What the subscription does now.** M3-52 and M3-53 move to Later rather than
+into the next release, and the reason is that there is not yet enough in the paid
+box to charge for. What photo import carried was the moral argument for charging,
+a cost per use, and with it gone the bills left are flat.
 
-The gates are the ones already written for the pieces: M3-47 is settled, and
-M3-53's own disclosure (a checkout provider sets cookies and fingerprints the
-device) goes on the privacy card before the checkout ships, on D5. The free
-number of charts a free account may write is still open and is 2.0's to close.
+An earlier draft of this section blamed D3, the grandfather clause, and that was
+wrong. D3 was struck on 12 September: the owner had already withdrawn the early
+access commitment on 10 September, so nothing is promised permanently to existing
+accounts and there is no class of user who could not be asked to pay. The reasons
+to wait do not need it. Four of the six paid features are unbuilt. Storage cannot
+be sold honestly until the database tier has backups, because the current one has
+none. One person writes charts, so a free allowance set now would be a guess. And
+the privacy card needs the checkout provider sentence before payment goes live,
+per D5.
 
-The public page changes when the product owner has sliced the release, not
-before: the two lines already under Building now (M3-9 and M3-22) stay, and the
-photo and the subscription go up when there is something a visitor could try.
+**What the paid axis is, when it returns.** The count of charts stored in an
+account, never editor capability. Three reasons, and the first settles it. A
+paywall on the editor cannot be enforced: the editor ships in the bundle and a
+shared chart travels in the link with no server of ours involved, so the wall is
+a client-side flag in front of a client-side feature, which is the theatre the
+pricing note already rejected when it killed the catalogue cap. The one place a
+wall can stand is the API's write to the `charts` table. Second, a capability
+split contradicts D2's own sentence, which says a free account writes a small
+number of charts rather than none. Third, there is no full editor to sell: what
+shipped is a deliberate first cut, scoped as the minimum a teacher needs, and
+every available split removes something this plan has already argued a beginner
+chart needs, so it would downgrade the chart a student reads rather than withhold
+a luxury.
 
-Opening the repo is not happening for now. The owner asked on 10 September 2026
-whether to open source the project and settled it the same day: not at this
-point. The shape that was worked out, if it ever comes back, was the engraver
-and the chart schema as a separate MIT repo, keeping the app, the API and the
-catalogue closed, and it would need a LICENSE file first, since the repo has
-none and only `packages/engrave/package.json` claims a licence. Nothing is
-filed and nothing is promised.
+**The next release is not named, and no number is claimed.** The owner has not
+settled it as of 12 September 2026, so nothing below is assigned and nothing is
+promised. What follows is the strongest candidate and the reasoning for it, to be
+accepted, changed or dropped.
+
+That candidate is triplets (M3-59) as the lead. It is already on the public page
+as "Triplets, so you can write a shuffle", so it promises nothing new, and a
+teacher who could not write a shuffle or a 12/8 blues could. Around it: M3-63
+catalogue batch 5, M3-116 the code so a chart is handed over in the room, M3-75
+so a corrected link updates the copy the student kept, and M3-9 and M3-22, which
+are already public under Building now.
+
+The honest case against it is that it would be smaller than 1.0 and 1.1, and the
+brief for M3-59 measures its catalogue value as modest. Its value is on the
+writing side, which is the side the paid plan is about, so it is a reasonable
+place to spend a release whether or not it gets a number of its own.
+
+
+**Three things the dead photo work leaves behind**, none of which needs a reader
+and all of which are filed rather than lost with the photo docs: `bar.pickup` on
+bar 1 (M3-122), an `art` value of `buzz` so `tremolo` means measured (M3-123),
+and `simile` able to say two or four bars (M3-124).
 
 ## 5. What is already true but unnamed
 
@@ -558,6 +575,7 @@ the page.
    one drummer, and the site speaks as a team.
 
 The only place a date is worth writing is the one the owner controls completely:
-the day early access ends. M3-47 is now decided and that date is what closes its
-grandfather clause, so it is still unset on purpose. It belongs on the pricing note
+the day early access ends. It is still unset on purpose. It no longer closes a
+grandfather clause, since D3 was struck on 12 September, but it is the one date
+the owner controls and it bounds any price meant for new accounts only. It belongs on the pricing note
 rather than the roadmap.

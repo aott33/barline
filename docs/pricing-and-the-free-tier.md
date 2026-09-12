@@ -18,10 +18,31 @@ signed in or not, permanently. Not a sample of it, not fifteen of them.
 link. A free account can write a small number of its own charts; the number is
 not fixed here, and the cap is on charts you write, never on charts you read.
 
-**D3. Grandfathering is bounded by time, not by headcount.** Anyone signed in
+**D3. ~~Grandfathering is bounded by time, not by headcount. Anyone signed in
 before early access ends keeps everything Bar Line does at that moment, free,
 permanently. Features built later that cost money per use, photo import being the
-one that exists, are outside it.
+one that exists, are outside it.~~**
+
+**STRUCK 12 September 2026 by the owner.** There is no grandfather clause. The
+number stays so the references to it elsewhere still resolve, and so nobody
+reinstates this by accident.
+
+It was already dead in substance and nothing had reconciled the two halves of
+this document. On 10 September the owner withdrew the commitment in their own
+words, recorded in section 4: "remove the early access commitment for now. I
+don't want to put myself in a box", and that section says plainly that the
+permanent-free promise "is a decision the owner has not made". Every early access
+line came off the app the same day. This decision sat here for two more days
+saying the opposite, and on 12 September it was read as live and used to argue
+that a subscription was unsellable. It is struck rather than revised so that
+cannot happen again.
+
+What this changes: nothing is promised permanently to the accounts that already
+exist, so there is no class of user who could not be asked to pay. The reasons
+not to charge yet are the ones below that never depended on this clause. One
+trace survives in public, a line inside the shipped 1.0 section of
+`CHANGELOG.md`, which is published as those release notes; rewriting a shipped
+section is the owner's call.
 
 **D4. No ads. Ever. On any tier.** Not a growth lever held in reserve.
 
@@ -70,9 +91,11 @@ and 7 days of practice history on the free tier. All three are dropped:
 - **The practice history cap is dropped.** A student's own history is the thing
   they came back for. Deleting it to sell it back is the worst available first
   impression.
-- **The import cap stays available as a lever** but is about cost rather than
+- ~~**The import cap stays available as a lever** but is about cost rather than
   scarcity: photo import calls a model API and costs money per use, so it is the
-  natural premium feature.
+  natural premium feature.~~ Gone with the feature on 12 September 2026. There
+  is no import of any kind to cap, so the only lever left is the one D2 already
+  names, the number of charts a free account may write.
 
 The spec's line that the tempo ramp is subscription only is stale for a different
 reason: the tempo ramp was cut from the backlog on 7 September.
@@ -154,8 +177,37 @@ See section 2, and `docs/releases.md`: sharing is a link, not a relationship.
 - How many charts a free account can write. Needs a real number before any
   enforcement is built, and it is worth watching what the teacher actually writes
   in a month first.
-- When early access ends, which is what closes D3.
+- When early access ends. It no longer closes a grandfather clause, since D3 is struck, but it is still the one date the owner controls and it bounds any price that applies to new accounts only.
 - The payment provider, which brings its own security surface and its own
   disclosure. Whoever it is will set cookies and fingerprint the device at
   checkout. That is normal, and the privacy card needs a sentence about it before
   payments go live, per D5.
+
+Four more, opened on 12 September 2026 when photo import was cut. Named so they
+are settled once rather than relitigated every time money comes up. Decider on
+all four: the owner.
+
+- **Whether the subscription is deferred rather than re-justified.** The
+  recommendation is yes. Photo import was never what justified charging, since D2
+  settled the axis on 7 September, four days before 2.0 was named. What photo
+  import carried was the moral argument, a cost per use. That is gone, the bills
+  left are flat, and one person writes charts. Three things independent of any
+  grandfather clause say wait: four of the six paid features are unbuilt, storage
+  cannot be sold honestly until the database tier has backups, and a free
+  allowance set now would be a guess. Four things have to be true before payment is taken, all of them: early
+  access has an end date, there is a feature built after that date or a bill that
+  grows with users, more than one person writes charts weekly, and the privacy
+  card carries the checkout provider sentence.
+- **That the paid axis is the number of charts stored in an account, never editor
+  capability.** The editor ships in the bundle and a shared chart travels in the
+  link with no server of ours involved, so a wall in front of writing or sending
+  is a client-side flag guarding a client-side feature, which is the theatre this
+  note already rejected when it killed the catalogue cap. The one enforceable
+  point is the API's write to the `charts` table, where the database already
+  counts rows per account. A capability split also contradicts D2, which says a
+  free account writes a small number of charts rather than none.
+- **That no cap ever reaches a chart already written.** The practice history cap
+  was dropped because deleting a student's own record to sell it back is the worst
+  available first impression. A teacher's own charts are the same thing, so a cap
+  applies to accounts made after early access ends and never locks what is
+  already there.

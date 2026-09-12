@@ -1,6 +1,6 @@
 # M3 brief: private charts and the editor
 
-Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends the student a link; the student has it before they get home. Each account sees only its own charts; photo import gets a go or no-go. Local-first: a chart is written locally and syncs like settings; the editor works signed out. See `docs/photo-import-spike.md`. Supersedes M2-3, M2-5, M2-30 and M2-31. Brought in line with what shipped on 8 September 2026: every story below is marked with what happened to it, and the questions at the end carry their answers.
+Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends the student a link; the student has it before they get home. Each account sees only its own charts. ~~Photo import gets a go or no-go.~~ It got a no-go: built, taken out in PR 84, and cut on 12 September 2026. Local-first: a chart is written locally and syncs like settings; the editor works signed out. See `docs/photo-import-spike.md`. Supersedes M2-3, M2-5, M2-30 and M2-31. Brought in line with what shipped on 8 September 2026: every story below is marked with what happened to it, and the questions at the end carry their answers.
 
 ## Stories in build order
 
@@ -13,7 +13,7 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
 - [x] M3-2 Validated write path | done (client seam only; the UI and queue wiring are M3-3) | backend dev then tech-lead
   As a learner, I want a chart saved to my account only when it is valid, so that every device can render and play it.
   - M2-19 first. `PUT` and `DELETE /charts/{id}` on FastAPI as Vercel Python functions run the schema and the rules (eight then; nine since rule 9, the size bound, came with the second security review); 422 names the rule and bar; owner from the token; tests for valid, invalid, wrong owner, expired token.
-  - Recommendation: FastAPI on Vercel over a Supabase Edge Function, because the Python service already holds the generated models, validator and JWT design, and the photo model call is Python; an Edge Function is a second runtime.
+  - Recommendation: FastAPI on Vercel over a Supabase Edge Function, because the Python service already holds the generated models, validator and JWT design; an Edge Function is a second runtime. The photo model call was a fourth reason at the time and is gone with the feature.
   - Server secrets in Vercel server env, never `VITE_` (CLAUDE.md amended in the PR); `pushCharts` calls the API, pulls read Supabase, the client validates first.
 
 - [x] M3-3 My charts in the library | done | frontend dev then tech-lead
@@ -40,7 +40,7 @@ Goal: a teacher writes a two-bar beat on a phone in a lesson, plays it and sends
   - Why the change: the proposal below needed a backend dev, a migration, a token store and an expiry, all to move a document a few hundred characters long. Putting the chart in the fragment removed the backend from the story entirely, and with it the trigger refusing a share of an imported chart: a kept chart can be sent on, because the link is the grant and there is no relationship to police. The security review covered the link as input from anyone: a length cap, a bound on what decompression may produce, and the same validator that guards localStorage.
   - As proposed: ~~Share only on an owned chart with `source = original`; a trigger refuses a share for an imported chart. Migration 0005: `chart_shares` (token, chart, owner, thirty-day expiry) on the RLS pattern; anon reads only the chart for a live token. `#/share/<token>` shows the chart read-only; Save to my charts copies it under a new id, carrying `x.sharedFrom.chartId` and no names.~~
 
-- [ ] M3-7 Photo import spike | todo, in Later per `docs/releases.md`, with a condition before it starts: the teacher says retyping sheets is what slows them down | backend dev then drum-coach then owner
+- [x] M3-7 Photo import spike | CUT 12 September 2026 on the owner's decision. The spike ran, the build shipped behind an allow list, the owner tested it on real sheets and it was taken back out (PR 84). The workshop that followed is in `docs/photo-import-findings.md` and `docs/photo-import-opuscan.md`. Chart import of any kind is out. The story below is kept as history
   As a teacher, I want to photograph the sheet I handed out, so that it becomes a draft the student confirms rather than retypes.
   - Benchmark: the teacher's own sheets (ten to fifteen) plus five Bar Line prints, some in poor light, never in the repo; a `services/api` script scores lines exact, wrong lines flagged, bar count, seconds, cost.
   - Go line: 80 percent of lines exact on the sheets, 95 on prints, bar count always right, every wrong line flagged, under 30 seconds and the owner's cost cap; otherwise the slot goes to MIDI and MusicXML import. Decider: owner with the drum-coach.
@@ -66,7 +66,7 @@ All answered; the rulings are in `.claude/agent-memory/notation-expert/MEMORY.md
 
 - The version one subset: single voice stem up only, or two voices when the kick falls alone; which articulations. Answered: single voice by default, two voices as a per-chart control rather than inferred (M3-60), and the marks are accent, ghost, flam, cross-stick, open and closed hi-hat (`KEPT_ART` in `grid.ts`).
 - Gap-to-next on a sixteenth grid gives a dotted eighth for a hit on the beat followed by the "a": right, or an eighth and a sixteenth rest? Rests at an empty beat? Answered, and written at the top of `grid.ts`: a hit on the beat followed by a hit on the "a" is a dotted eighth; a hit on the "e" followed by nothing is a sixteenth plus an eighth rest; an empty beat is one quarter rest, never a half rest joining two beats.
-- The 3/4 and 12/8 grids; which fixtures must round-trip; whether `importedFrom: photo` is right. Answered for the meters (M3-5 ruling: 2/4, 3/4, 6/8 and 12/8 accepted with the compound rule, 5/4 and 7/8 refused until there is a grouping control) and for the fixtures (every chart the editor can hold round-trips identically, 39 of 48 on 8 September). `importedFrom: photo` was not ruled on and waits on M3-7.
+- The 3/4 and 12/8 grids; which fixtures must round-trip; whether `importedFrom: photo` is right. Answered for the meters (M3-5 ruling: 2/4, 3/4, 6/8 and 12/8 accepted with the compound rule, 5/4 and 7/8 refused until there is a grouping control) and for the fixtures (every chart the editor can hold round-trips identically, 39 of 48 on 8 September). `importedFrom: photo` was never ruled on and is moot: M3-7 is cut and no enum addition is needed.
 
 ## Owner decisions, proposed defaults
 

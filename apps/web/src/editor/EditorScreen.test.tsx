@@ -493,9 +493,9 @@ describe("a chart that came from somewhere else", () => {
     // saved" for ever, and the save that line invited would have rewritten its rights.
     // The record validator requires the document's own rights to agree with the record's,
     // which is the invariant save() now respects instead of overwriting.
-    const base = newChartDocument(ID, "From a photo");
+    const base = newChartDocument(ID, "Kept from a link");
     const chart = { ...base, rights: { source: "imported" as const, status: "private" as const } };
-    expect(saveMyChart(localStorage, { id: ID, title: "From a photo", chart, rightsSource: "imported" })).toBe("saved");
+    expect(saveMyChart(localStorage, { id: ID, title: "Kept from a link", chart, rightsSource: "imported" })).toBe("saved");
     render(<EditorScreen chart={readMyChart(localStorage, ID)!.chart} mine />);
     expect(line()).toMatch(/^Saved /);
     fireEvent.click(cell("Kick", "beat 1"));

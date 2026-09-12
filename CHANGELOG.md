@@ -22,6 +22,19 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- The promise that signing in during early access keeps everything free
+  permanently is withdrawn. Nothing is charged for today and no date is set for
+  anything to be. Reading the whole catalogue, writing your own charts and
+  sending them by link are free. The 1.0 notes said otherwise and that line is
+  corrected.
+- The roadmap no longer lists reading a chart from a photo of a paper sheet.
+  It was built, tried on real handwritten sheets and it did not read them well
+  enough to keep, so it is off the plan rather than sitting under Later as
+  something to wait for. Nothing in the app changes: the ways a chart gets in
+  are still writing one yourself and keeping one someone sent you.
+
 ## 1.1.18, 11 September 2026
 
 The Update row works on a page nothing was holding back.
@@ -512,7 +525,11 @@ their phone with the tempo and the loop already set, with no account and no sign
 - The teacher's buttons sit under the notation, so the first system comes up the
   phone first.
 - What free means, in writing: you pay to write, reading is free, and everyone
-  who signs in during early access keeps everything Barline does today.
+  who signs in during early access keeps everything Bar Line does today.
+  No longer true, corrected 12 September 2026. The early access commitment was
+  withdrawn on 10 September and the permanent promise struck on 12 September.
+  Nothing is charged for and no date is set. The published 1.0 notes still carry
+  the original sentence, because a tagged release is not rewritten.
 - Practice, not practise, everywhere.
 
 ### Fixed
