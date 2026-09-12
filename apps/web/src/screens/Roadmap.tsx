@@ -102,7 +102,6 @@ export const BUCKETS: Bucket[] = [
     release: "No order yet",
     done: null,
     items: [
-      "Take a photo of a paper sheet and get a chart you can play.",
       "Record a pass from the phone and listen back.",
       "A chart you can print.",
       "A second kit to play the charts through.",
@@ -123,8 +122,8 @@ export const BUCKETS: Bucket[] = [
  * it is to set both. A build date would move on every deploy and say nothing;
  * this moves when, and only when, the page says something new.
  */
-export const LAST_UPDATED = "2026-09-10";
-export const COPY_FINGERPRINT = "a4de283c";
+export const LAST_UPDATED = "2026-09-12";
+export const COPY_FINGERPRINT = "13f22a7c";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

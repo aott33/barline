@@ -22,6 +22,14 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- The roadmap no longer lists reading a chart from a photo of a paper sheet.
+  It was built, tried on real handwritten sheets and it did not read them well
+  enough to keep, so it is off the plan rather than sitting under Later as
+  something to wait for. Nothing in the app changes: the ways a chart gets in
+  are still writing one yourself and keeping one someone sent you.
+
 ## 1.1.18, 11 September 2026
 
 The Update row works on a page nothing was holding back.

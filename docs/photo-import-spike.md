@@ -1,5 +1,11 @@
 # Photo import spike, first reading
 
+**Photo import was cut from the product on 12 September 2026, on the owner's
+decision. Chart import of any kind is out. This file is archive: it records what
+was tried and what was learned, and it is not a plan for a second attempt. The
+three findings that outlived the feature are filed as M3-122, M3-123 and M3-124.**
+
+
 A first check of whether a photo of a paper drum sheet can become a Bar Line
 chart. Method: the owner photographed the teacher's beginner beats sheet, the
 one the teacher-beats fixture was transcribed from. A model read the photo

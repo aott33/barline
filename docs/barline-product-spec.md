@@ -41,7 +41,7 @@ In:
 - Catalogue: 60 to 80 original grooves and fills across six genres, vetted by a paid working drummer; beginner charts written in single-voice teaching style. Where it stands on 8 September 2026: 45 catalogue charts, 47 in the library counting the teacher's lesson sheet and the ghost groove example, across 13 genres, with the taxonomy declaring 15. Reviewed so far by the drum-coach agent and the owner's teacher; the paid reviewer is still an open item.
 - Library: search and filter by tag taxonomy, sort by difficulty, favourites, recently practiced
 - Practice finder: one screen for learners who don't know the vocabulary, three questions in an accordion above the results (what can you already play, what do you want to work on, what kind of music do you want to play), each answer mapped to tag filters, the line above the list explaining the term it picked. `apps/web/src/screens/Finder.tsx`, `apps/web/src/finder.ts`, `docs/finder-screen-brief.md`. ~~a short guided wizard (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable)~~ Revised 8 September 2026: it was a wizard for a day, the owner used it and it became one screen; playing time and comfortable tempo were dropped as questions because neither predicts what a student can play.
-- ~~Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account~~ Not built and not planned for 1.0 or 1.1 (`docs/releases.md`). The only ways a chart gets in from outside are a chart in a link (`#/s/<payload>`, kept into My charts) and Import my data on the account screen. Photo import is a spike under conditions (M3-7) in Later. Moved to the out-of-scope list on 8 September 2026.
+- ~~Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account~~ Not built and not planned for 1.0 or 1.1 (`docs/releases.md`). The only ways a chart gets in from outside are a chart in a link (`#/s/<payload>`, kept into My charts) and Import my data on the account screen. Moved to the out-of-scope list on 8 September 2026. ~~Photo import is a spike under conditions (M3-7) in Later.~~ Cut on 12 September 2026 on the owner's decision: photo import was built, tested on real sheets and taken back out (PR 84), and the workshop that followed found that no reader reaches the teacher's handwritten sheets reliably (`docs/photo-import-findings.md`, `docs/photo-import-opuscan.md`). Chart import of any kind is now out, so the two ways in above are the only ways in.
 - Accounts: email plus magic link
 - Billing: free tier and monthly subscription. Superseded on what the free tier holds: see `docs/pricing-and-the-free-tier.md`
 - In-app chart editor good enough for the catalogue authors
@@ -53,7 +53,7 @@ Out (explicit non-goals for v1):
 - Click subdivisions and chart-hide mode (never built, never asked for)
 - Section jump (never built; tapping a bar to loop it is what the app does instead)
 - Sampled kits and a mixer (not built; see Sample kits below)
-- MIDI, MusicXML and Guitar Pro import (not built, not planned for 1.0 or 1.1)
+- Chart import of any kind: MIDI, MusicXML and Guitar Pro (never built, never planned for 1.0 or 1.1) and photo import, cut on 12 September 2026 after it was built and taken out (`docs/photo-import-findings.md`)
 - MIDI input from e-kits and hit scoring
 - Own-audio sync and stem separation
 - Native iOS and Android apps
@@ -69,7 +69,7 @@ Out (explicit non-goals for v1):
 
 ## Business model
 
-Superseded 7 September 2026 by the owner's decision under M3-47, written up in `docs/pricing-and-the-free-tier.md`. One line: you pay to write, reading is free. The whole catalogue is free for everyone, signed in or not; the paid tier is writing your own charts past a small free allowance and sending them by link; grandfathering is bounded by when early access ends, not by headcount; no ads, on any tier. There is no pricing page yet and nothing links to one. The number of charts a free account can write and the end of early access are still the owner's to settle.
+Superseded 7 September 2026 by the owner's decision under M3-47, written up in `docs/pricing-and-the-free-tier.md`. One line: you pay to write, reading is free. The whole catalogue is free for everyone, signed in or not; the paid tier is writing your own charts past a small free allowance and sending them by link; grandfathering is bounded by when early access ends, not by headcount; no ads, on any tier. There is no pricing page yet and nothing links to one. The number of charts a free account can write and the end of early access are still the owner's to settle. Revised 12 September 2026: with photo import cut, nothing in the product costs money per use, so the subscription (M3-52, M3-53) moves to Later rather than into a release. The axis is unchanged and was never photo import's to justify; what changed is that D3 leaves nothing outside the grandfather clause, so there is nothing a current account could be asked to pay for. The four conditions for taking payment are in the pricing note, section 6.
 
 What this section said before, kept for the record:
 
@@ -105,8 +105,8 @@ Old plan:
 
 - A beginner can open a chart and start a loop in under 30 seconds without instructions
 - Weekly active practice sessions per subscriber
-- Free to paid conversion
-- Import success rate on real-world MIDI and MusicXML files (no importer is built, so this cannot be measured yet)
+- Free to paid conversion, once there is anything to convert to. Nothing is charged for today and the subscription is in Later
+- ~~Import success rate on real-world MIDI and MusicXML files (no importer is built, so this cannot be measured yet)~~ Gone 12 September 2026: chart import of any kind is out of the product, so there is no rate to measure
 
 ## Risks
 

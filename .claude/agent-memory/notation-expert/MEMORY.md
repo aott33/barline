@@ -106,6 +106,7 @@ Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts produ
 - 12/8 time signature at 420px: "12" sits 4px from the start-repeat thick bar (padL treats every signature as 28px). Style only.
 
 ## Photo import second attempt: reader target and the pickup (2026-09-12)
+Photo import was cut from the product later the same day. What stands without a reader: the pickup ruling (filed as M3-122), the buzz collision (M3-123), the two-bar simile (M3-124), and the MusicXML traps if an importer is ever built again. The reader-target ruling is archive unless one is.
 Asked to rule on MusicXML vs the chart format as the thing a photo reader answers, plus the pickup bar.
 - MUSICXML IS NOT A DRUM-FAITHFUL CARRIER. It is faithful for written values (`<type>`+`<dot>`+`<time-modification>`,
   never `<duration>`/divisions, which are integer ticks and inexact for 5- and 7-tuplets), tuplets, ties, beams (explicit,

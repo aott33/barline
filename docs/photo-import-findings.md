@@ -1,5 +1,11 @@
 # Photo import: what the first attempt learned
 
+**Photo import was cut from the product on 12 September 2026, on the owner's
+decision. Chart import of any kind is out. This file is archive: it records what
+was tried and what was learned, and it is not a plan for a second attempt. The
+three findings that outlived the feature are filed as M3-122, M3-123 and M3-124.**
+
+
 Written 12 September 2026, the day photo import was taken back out of the
 trunk (PR 84). The code is on the branch `photo-import-workshop`; this is what
 was learned from it, so the second attempt starts from the findings rather

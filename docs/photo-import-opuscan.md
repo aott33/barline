@@ -1,5 +1,11 @@
 # Photo import: should a recognition engine read the sheet instead?
 
+**Photo import was cut from the product on 12 September 2026, on the owner's
+decision. Chart import of any kind is out. This file is archive: it records what
+was tried and what was learned, and it is not a plan for a second attempt. The
+three findings that outlived the feature are filed as M3-122, M3-123 and M3-124.**
+
+
 Written 12 September 2026, the same day photo import came out of the trunk
 (PR 84) and the findings were written down. The owner asked whether to call
 Opuscan, by Tutteo, instead of a general model, on the grounds that the model
