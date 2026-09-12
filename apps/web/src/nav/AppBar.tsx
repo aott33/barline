@@ -9,7 +9,15 @@ export interface AppBarProps {
    * The way back from this screen, with the destination's name. Absent on the
    * library, where the wordmark takes the left instead.
    */
-  back?: { href: string; label: string };
+  back?: {
+    href: string;
+    label: string;
+    /**
+     * Asked before the link is followed. False keeps the screen, so a screen
+     * holding work nobody has saved can say so rather than lose it to one tap.
+     */
+    confirm?(): boolean;
+  };
   /** Actions the screen puts in the menu, under the app's own rows. */
   actions?: MenuAction[];
   /**
@@ -45,7 +53,16 @@ export function AppBar({ back, sticky = true, here, actions }: AppBarProps) {
     <header className={sticky ? "appbar" : "appbar appbar--scrolls"}>
       <div className="appbar__lead">
         {back
-          ? <a className="appbar__back" href={back.href}><ChevronLeftIcon /><span>{back.label}</span></a>
+          ? (
+            <a
+              className="appbar__back"
+              href={back.href}
+              onClick={(e) => { if (back.confirm && !back.confirm()) e.preventDefault(); }}
+            >
+              <ChevronLeftIcon />
+              <span>{back.label}</span>
+            </a>
+          )
           : <a className="appbar__wordmark" href={LIBRARY_HREF}><h1>Bar Line</h1></a>}
       </div>
       <button ref={button} type="button" className="appbar__menu" aria-haspopup="dialog" aria-expanded={open} aria-controls="app-menu"

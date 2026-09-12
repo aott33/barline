@@ -1652,6 +1652,15 @@ button.practice__cell { cursor: pointer; }
   border-radius: 18px 18px 0 0;
   box-shadow: 0 -1px 0 var(--hairline), 0 -12px 32px rgba(0, 0, 0, 0.35);
 }
+/* The question before leaving work nobody saved. It takes the dock's place rather than sitting under it:
+   the dock is fixed to the bottom above everything, so a question drawn anywhere else is half behind it. */
+.editor__dock--asking { flex-direction: column; align-items: stretch; gap: 10px; }
+.editor__leaving { display: grid; gap: 10px; width: 100%; }
+.editor__leaving-ask { margin: 0; font-size: 14px; line-height: 1.45; }
+.editor__leaving-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor__leaving-ways .btn { flex: 1 1 auto; min-width: 0; }
+/* The way out that loses work is last and full width, so it is never the one a thumb finds by accident. */
+.editor__leaving-go { flex-basis: 100%; }
 .editor__tool {
   flex: 0 0 auto;
   min-height: var(--target);
