@@ -1829,6 +1829,22 @@ describe("photo import", () => {
     expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: "This sheet has triplets, which the editor cannot hold yet." });
   });
 
+  it("shows the API's sentence only for the two answers that carry one, never raw HTTP wording", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setPhotoReading(reading());
+    // A 404 after the probe was cached, or a 400: the message is ours, not a teacher's.
+    for (const status of [400, 403, 404, 500]) {
+      h.data.failWith(status, { methods: ["readPhoto"], times: 1 });
+      const read = await h.controller.actions.readSheet("Zm9v", "image/jpeg");
+      expect(read).toEqual({ ok: false, line: "The reader could not be reached. Try again in a minute." });
+    }
+    h.data.failWith(null);
+  });
+
   it("says it needs the network when the reader cannot be reached, and nothing signed out", async () => {
     const h = harness();
     h.controller.start();

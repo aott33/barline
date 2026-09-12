@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { listMyChartRecords } from "../myCharts";
 import type { ReadSheetResult } from "../sync/useAccount";
 import { clearDrafts, peekDraft } from "./draft";
-import { NOT_A_PICTURE, NOT_CONFIRMED, PhotoSheet, READING_LINE } from "./PhotoSheet";
+import { MAX_FILE_BYTES, NOT_A_PICTURE, NOT_CONFIRMED, PhotoSheet, READING_LINE, TOO_BIG } from "./PhotoSheet";
 import { DRAFT_REFUSED, type PhotoBar, type PhotoReading } from "./reading";
 import type { Picture } from "./resize";
 
@@ -52,7 +52,7 @@ function setup({ read = { ok: true, reading: reading() }, confirmed = true, deco
 
 /** Picks a photo in the hidden file input, the way the camera hands one back. */
 async function pick(name = "sheet.jpg") {
-  const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+  const input = screen.getByLabelText("Photo a sheet") as HTMLInputElement;
   const file = new File([new Uint8Array([0xff, 0xd8])], name, { type: "image/jpeg" });
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => { fireEvent.change(input); });
@@ -65,7 +65,7 @@ describe("Photo a sheet", () => {
   it("is a button that opens the camera, with nothing said until it is tapped", () => {
     const { notes } = setup();
     expect(screen.getByRole("button", { name: "Photo a sheet" })).toBeTruthy();
-    const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+    const input = screen.getByLabelText("Photo a sheet") as HTMLInputElement;
     expect(input.getAttribute("accept")).toBe("image/*");
     expect(input.getAttribute("capture")).toBe("environment");
     expect(notes).toEqual([]);
@@ -128,7 +128,7 @@ describe("Photo a sheet", () => {
     let release: (r: ReadSheetResult) => void = () => {};
     const readSheet = vi.fn(() => new Promise<ReadSheetResult>((resolve) => { release = resolve; }));
     render(<PhotoSheet readSheet={readSheet} checkChart={async () => true} onNote={() => {}} decode={decode} makeId={() => ID} />);
-    const input = screen.getAllByLabelText("Photo of a sheet").at(-1) as HTMLInputElement;
+    const input = screen.getAllByLabelText("Photo a sheet").at(-1) as HTMLInputElement;
     Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1])], "s.jpg", { type: "image/jpeg" })], configurable: true });
     await act(async () => { fireEvent.change(input); });
     expect((screen.getAllByRole("button", { name: "Photo a sheet" }).at(-1) as HTMLButtonElement).disabled).toBe(true);
@@ -137,9 +137,30 @@ describe("Photo a sheet", () => {
     expect(readSheet).toHaveBeenCalledTimes(1);
   });
 
+  it("refuses a file far too big to be one sheet before the device decodes it", async () => {
+    const { notes, readSheet } = setup();
+    const input = screen.getByLabelText("Photo a sheet") as HTMLInputElement;
+    const huge = new File([new Uint8Array([1])], "video.jpg", { type: "image/jpeg" });
+    Object.defineProperty(huge, "size", { value: MAX_FILE_BYTES + 1 });
+    Object.defineProperty(input, "files", { value: [huge], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    expect(notes).toEqual([TOO_BIG]);
+    expect(readSheet).not.toHaveBeenCalled();
+  });
+
+  it("says so rather than reading for ever when a call throws", async () => {
+    const notes: (string | null)[] = [];
+    render(<PhotoSheet readSheet={() => { throw new Error("boom"); }} checkChart={async () => true} onNote={(l) => notes.push(l)} decode={decode} makeId={() => ID} />);
+    const input = screen.getAllByLabelText("Photo a sheet").at(-1) as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1])], "s.jpg", { type: "image/jpeg" })], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    expect(notes).toEqual([READING_LINE, NOT_CONFIRMED]);
+    expect((screen.getAllByRole("button", { name: "Photo a sheet" }).at(-1) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("does nothing when the picker is closed without a photo", async () => {
     const { notes, readSheet } = setup();
-    const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+    const input = screen.getByLabelText("Photo a sheet") as HTMLInputElement;
     Object.defineProperty(input, "files", { value: [], configurable: true });
     await act(async () => { fireEvent.change(input); });
     expect(notes).toEqual([]);

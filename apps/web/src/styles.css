@@ -1487,13 +1487,18 @@ button.practice__cell { cursor: pointer; }
 .editor__counts { font-size: 13px; }
 .editor__counts.is-on { background: var(--accent-soft); color: var(--accent); }
 
-.editor__preview {
+/* The preview and, for a photo draft, the count line: pinned as one block, so the progress meter
+   stays on screen while the teacher works down the grid. */
+.editor__pinned {
   position: sticky;
   top: 0;
   z-index: 5;
   /* Opaque: the page scrolls under the pinned preview, and a translucent panel showed the rows through it. */
   background: var(--surface);
   box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.5);
+}
+.editor__preview {
+  background: var(--surface);
   overflow-x: auto;
   overflow-y: auto;
   max-height: 40vh;
@@ -1704,6 +1709,25 @@ button.practice__cell { cursor: pointer; }
   font-size: 13px;
   color: var(--text-muted);
 }
+/* A chart read from a photo: what to do, then how many bars are left. Quieter than the notation,
+   which is the thing being read; the count carries the check colour and is the way to the next bar. */
+.editor__photo { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.editor__photo-count {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--check, #7CC0EE);
+  cursor: pointer;
+}
+.editor__photo-count:hover { background: var(--toggle-off); }
+.editor__photo-count:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The naming nudge. A tint and weight rather than a dialogue, because it must cost nothing to ignore. */
 .editor__saved--ask { color: var(--accent); font-weight: 600; }
 .editor__title[data-asking="true"] { border-color: var(--accent); }

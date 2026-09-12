@@ -58,6 +58,13 @@ export interface PhotoImportMark {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const isIndex = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+/**
+ * The most bars one reading may carry. Deliberately above the editor's own
+ * `MAX_BARS`, which is the ceiling on the Add bar control rather than on the
+ * model: a teacher's handout runs to twelve or sixteen bars, and refusing one
+ * because the editor will not add a ninth by hand would refuse the sheets the
+ * feature exists for. A draft this long opens and edits; only Add bar is out.
+ */
 const MAX_BARS_READ = 32;
 const SLOTS = /^[x.]+$/;
 const MARKS = new Set<string>([...KEPT_ART, "R", "L"]);
@@ -76,9 +83,15 @@ function readBar(value: unknown, ts: TimeSignature): PhotoBar | null {
     if (line.includes("x")) cells[row] = line;
   }
   const readMarks: PhotoBar["marks"] = [];
+  const seen = new Set<string>();
   for (const m of Array.isArray(marks) ? marks : []) {
     if (!isRecord(m) || typeof m.row !== "string" || !isIndex(m.slot) || typeof m.mark !== "string") return null;
     if (m.slot >= slots || !MARKS.has(m.mark) || cells[m.row]?.[m.slot] !== "x") return null;
+    // The same mark twice on one note is a document the schema refuses (`art` is a set), so it is
+    // refused here rather than written and caught two validators later.
+    const key = `${m.row}:${m.slot}:${m.mark}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
     readMarks.push({ row: m.row, slot: m.slot, mark: m.mark });
   }
   if (label !== undefined && label !== null && (typeof label !== "string" || label.length > 40)) return null;
@@ -140,8 +153,18 @@ function cellsOf(bar: PhotoBar, rows: RowId[], ts: TimeSignature): Record<RowId,
   for (const m of bar.marks) {
     const cell = cells[m.row]?.[m.slot];
     if (!cell || !cell.on) continue;
-    if (m.mark === "R" || m.mark === "L") cell.sticking = m.mark as Sticking;
-    else if ((m.mark === "open" || m.mark === "closed") ? isCymbalRow(m.row) : m.mark === "crossStick" ? m.row === "snare" : m.mark === "accent" || !isCymbalRow(m.row)) cell.art.push(m.mark as Articulation);
+    if (m.mark === "R" || m.mark === "L") {
+      cell.sticking = m.mark as Sticking;
+      continue;
+    }
+    const fits = (m.mark === "open" || m.mark === "closed") ? isCymbalRow(m.row) : m.mark === "crossStick" ? m.row === "snare" : m.mark === "accent" || !isCymbalRow(m.row);
+    if (!fits) continue;
+    // Marks that cannot both be true of one note give way to the last one read, the way the editor's
+    // own palette does: a hi-hat is open or closed, never both, and a note is accented or ghosted.
+    for (const pair of [["open", "closed"], ["accent", "ghost"]]) {
+      if (pair.includes(m.mark)) cell.art = cell.art.filter((a) => !pair.includes(a));
+    }
+    if (!cell.art.includes(m.mark as Articulation)) cell.art.push(m.mark as Articulation);
   }
   return cells;
 }
@@ -204,7 +227,7 @@ export function withUncertainBars(chart: Chart, bars: number[]): Chart {
 export type DraftCheck = { ok: true; record: PrivateChartRecord } | { ok: false; line: string };
 
 /** The line shown when a reply cannot be opened: never the model's words, and never half a sheet. */
-export const DRAFT_REFUSED = "The reader's answer did not pass the chart checks. Try the photo again.";
+export const DRAFT_REFUSED = "That reading did not come out as a chart Bar Line can hold. Try the photo again, or type the bars.";
 
 /**
  * The two checks this side runs before the editor may open: the record

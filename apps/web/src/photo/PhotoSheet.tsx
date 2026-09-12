@@ -23,8 +23,12 @@ import { prepareUpload, type Decode } from "./resize";
 export const READING_LINE = "Reading your sheet. This takes a few seconds.";
 /** A file the phone could not decode as a picture. */
 export const NOT_A_PICTURE = "That file could not be opened as a photo. Try another.";
-/** The reader's answer was a chart, but the API's validator could not be asked to confirm it. */
-export const NOT_CONFIRMED = "The chart could not be checked with the server. Try again in a moment.";
+/** The reader's answer was a chart, but it could not be confirmed. */
+export const NOT_CONFIRMED = "Bar Line could not check that sheet just now. Try again in a moment.";
+/** A file far too big to be a photograph of one sheet, refused before the device decodes it. */
+export const TOO_BIG = "That file is too big for one sheet. Photograph the sheet on its own and try again.";
+/** The most a picked file may weigh before it is refused unread: a phone's photograph of a sheet is a few megabytes. */
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export interface PhotoSheetProps {
   readSheet(image: string, mediaType: PhotoMediaType): Promise<ReadSheetResult>;
@@ -44,6 +48,10 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      onNote(TOO_BIG);
+      return;
+    }
     setBusy(true);
     onNote(READING_LINE);
     try {
@@ -79,6 +87,10 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
       holdDraft(draft.record);
       onNote(null);
       navigate(editHref(id));
+    } catch {
+      // Neither call is meant to throw. If one does, the teacher gets a sentence rather than a line
+      // that says it is still reading while nothing is.
+      onNote(NOT_CONFIRMED);
     } finally {
       setBusy(false);
     }
@@ -86,7 +98,7 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
 
   return (
     <>
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e)} aria-label="Photo of a sheet" />
+      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
       <button type="button" className="btn library__photo" disabled={busy} onClick={() => input.current?.click()}>
         <CameraIcon />
         <span>Photo a sheet</span>

@@ -191,7 +191,7 @@ me.
 - [x] `SyncBackend` gains `photoAccess(token): Promise<boolean>` (a `GET /photo/access` that answers 200 for an allowed user and the unknown-route 404 for anyone else) and `readPhoto(image, mediaType, token): Promise<PhotoReading>`, the grid reply in `docs/photo-import-design.md`. The fake backend implements both; `supabaseBackend.ts` calls the API the way `pushChart` does.
 - [x] `useAccount` holds `photoImport: boolean` in memory only, set from `photoAccess` after sign-in and cleared on sign-out. Never in localStorage, never in the data file.
 - [x] The photo screen module is loaded lazily, the way `supabaseBackend.ts` is, and `boundary.test.ts` proves nothing under `playback/` imports it.
-- [x] Signed out, on a build without the API, or signed in and not allowed: the library, the menu, the account screen and the roadmap page render no photo control and no word about it (`Library.test.tsx`, `AppBar.test.tsx`, `Roadmap.test.tsx`).
+- [x] Signed out, on a build without the API, or signed in and not allowed: the library, the menu, the account screen and the roadmap page render no photo control and no word about it (`Library.test.tsx`, which asserts no control and no word of it anywhere on the page).
 - [x] No error line anywhere names the feature to an account that does not have it.
 
 ### M3-121.4 The camera to a draft in the editor

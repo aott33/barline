@@ -105,7 +105,10 @@ interface OpenCell { bar: number; row: RowId; slot: number }
  * coach's words: check every bar against the paper, the marked ones first.
  */
 export const PHOTO_LINE = "Read from a photo of your sheet. Check each bar against the paper before Save. Marked bars are the doubtful ones.";
+/** The reader marked nothing at all. */
 export const PHOTO_LINE_CLEAR = "Read from your photo. Nothing marked unsure, but check each bar against the paper before Save.";
+/** The reader marked bars and the teacher has now been through every one of them, which is not the same thing. */
+export const PHOTO_LINE_DONE = "Read from a photo of your sheet. You have looked at every marked bar. Check the rest against the paper before Save.";
 export const stillToCheck = (n: number): string => `${n} ${n === 1 ? "bar" : "bars"} still to check`;
 
 // The tempo buttons move by 1 on a tap and by 5 at a time while held (dock/holdStep.ts), as on the chart screen.
@@ -162,16 +165,27 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
    * the mark there. The coach's ruling, with the notation expert's timing.
    */
   const photo = useMemo(() => isFromPhoto(source), [source]);
-  const [marked, setMarked] = useState<number[]>(() => uncertainBarsOf(source));
+  const doubted = useMemo(() => uncertainBarsOf(source), [source]);
+  const [marked, setMarked] = useState<number[]>(() => doubted);
   /** The one bar whose grid is open (M3-72): a tap on a bar in the preview or on a collapsed bar's header opens it, and a new bar opens as it is added. A draft opens on the first bar the reader doubted. */
-  const [openBar, setOpenBarState] = useState(() => uncertainBarsOf(source)[0] ?? 0);
+  const [openBar, setOpenBarState] = useState(() => doubted[0] ?? 0);
+  /** Which bar is open, for the handler below to read without depending on the render it was made in. */
+  const openBarRef = useRef(doubted[0] ?? 0);
   /** Moves to a bar. Leaving a bar is the teacher having looked at it, so its mark goes. */
   const setOpenBar = useCallback((bar: number) => {
-    setOpenBarState((current) => {
-      if (bar !== current) setMarked((m) => m.filter((i) => i !== current));
-      return bar;
-    });
+    const leaving = openBarRef.current;
+    if (bar !== leaving) setMarked((m) => (m.includes(leaving) ? m.filter((i) => i !== leaving) : m));
+    openBarRef.current = bar;
+    setOpenBarState(bar);
   }, []);
+  /** The count line is the navigation: the next marked bar after this one, wrapping, and the last one simply clears. */
+  const goToNextMark = useCallback(() => {
+    setOpen(null);
+    const from = openBarRef.current;
+    const next = marked.find((i) => i > from) ?? marked.find((i) => i !== from);
+    if (next === undefined) setMarked((m) => m.filter((i) => i !== from));
+    else setOpenBar(next);
+  }, [marked, setOpenBar]);
   /** An edit to a bar clears its mark too. */
   const touched = useCallback((bar: number) => setMarked((m) => (m.includes(bar) ? m.filter((i) => i !== bar) : m)), []);
   const preview = useRef<HTMLElement>(null);
@@ -264,6 +278,10 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     if (result === "saved" || result === "unchanged") {
       setMarked(kept);
       takeDraft(id);
+      // The document on screen becomes the one that was written, marks and all, or the saved line would
+      // compare the stored chart against a stale list and read "Changes not saved" for ever. Replaces the
+      // present rather than pushing, so Undo still goes back to before the save.
+      if (photo) setHistory((h) => ({ ...h, present: { ...h.present, meta: { ...h.present.meta, x: written.x } } }));
       setProblem(null);
       setStored(readMyChartRecord(safeStorage(), id));
       // Asked once per chart per visit to the editor, and never when the drummer has already named it.
@@ -340,8 +358,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
         <p id="editor-saved" className={"editor__saved" + (asking ? " editor__saved--ask" : "")}>{savedLine}</p>
         {problem && <p className="editor__problem" role="alert">{problem}</p>}
-        {photo && <p className="editor__photo">{marked.length ? PHOTO_LINE : PHOTO_LINE_CLEAR}</p>}
-        {photo && marked.length > 0 && <p className="editor__photo-count" role="status">{stillToCheck(marked.length)}</p>}
+        {photo && <p className="editor__photo">{marked.length ? PHOTO_LINE : doubted.length ? PHOTO_LINE_DONE : PHOTO_LINE_CLEAR}</p>}
         {notice && <p className="editor__notice" role="status">{notice}</p>}
         <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announced}</p>
         <div className="editor__row">
@@ -365,6 +382,9 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         )}
       </header>
 
+      {/* The preview and the count line are pinned together: the count is the progress meter, and it is
+          useless the moment it scrolls away under the bar the teacher is working on. */}
+      <div className="editor__pinned">
       <section className="editor__preview" aria-label="Preview" ref={preview}>
         <ChartView
           chart={chart}
@@ -381,6 +401,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           marked={marked}
         />
       </section>
+      {photo && marked.length > 0 && (
+        <button type="button" className="editor__photo-count" onClick={goToNextMark} aria-label={`${stillToCheck(marked.length)}. Go to the next one.`}>
+          {stillToCheck(marked.length)}
+        </button>
+      )}
+      </div>
 
       <RepeatLine grid={doc.grid} onChange={(next) => { setOpen(null); onGrid(next); }} />
 

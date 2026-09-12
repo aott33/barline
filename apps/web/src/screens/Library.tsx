@@ -20,6 +20,8 @@ import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
  * once per sign-in, here, because this is the screen that would show it.
  */
 const PhotoSheet = lazy(() => import("../photo/PhotoSheet").then((m) => ({ default: m.PhotoSheet })));
+/** The one line the photo control says that is not a problem, so the note can be a status while it shows. */
+const READING_LINE = "Reading your sheet. This takes a few seconds.";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -239,7 +241,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             </Suspense>
           )}
         </div>
-        {note && <p className="library__note" role="alert">{note}</p>}
+        {/* Reading a sheet is a status, not an alert: only the line that says something went wrong interrupts. */}
+        {note && <p className="library__note" role={note === READING_LINE ? "status" : "alert"}>{note}</p>}
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />

@@ -170,6 +170,7 @@ describe("validatePhotoReading", () => {
     expect(bad((r) => { bar(r).marks = [{ row: "snare", slot: 0, mark: "accent" }]; })).toBeNull(); // not struck there
     expect(bad((r) => { bar(r).marks = [{ row: "snare", slot: 2, mark: "marcato" }]; })).toBeNull(); // not a mark the editor has
     expect(bad((r) => { bar(r).marks = [{ row: "snare", slot: 9, mark: "accent" }]; })).toBeNull(); // off the bar
+    expect(bad((r) => { bar(r).marks = [{ row: "snare", slot: 2, mark: "accent" }, { row: "snare", slot: 2, mark: "accent" }]; })).toBeNull(); // the same mark twice on one note
     expect(bad((r) => { bar(r).label = "x".repeat(41); })).toBeNull();
     expect(bad((r) => { bar(r).repeatEnd = 9; })).toBeNull();
     expect(bad((r) => { r.title = "x".repeat(121); })).toBeNull();
@@ -180,6 +181,21 @@ describe("validatePhotoReading", () => {
     expect(bad((r) => { r.costCents = -1; })).toBeNull();
     // And the good one still passes, so the checks above failed for their own reasons.
     expect(bad(() => undefined)).not.toBeNull();
+  });
+
+  it("lets marks that cannot both be true of one note give way rather than writing both", () => {
+    // The schema draws whatever it is given, so a hi-hat that is open and closed at once has to be
+    // settled here: the last mark read wins, as a tap in the editor's own palette does.
+    const both = teacherReading();
+    both.grid.bars[0]!.marks = [{ row: "hihat", slot: 0, mark: "open" }, { row: "hihat", slot: 0, mark: "closed" }];
+    const record = draftFromReading(both, ID, NOW);
+    const first = (record.chart.bars[0]!.voices[0]!.events as { notes?: { drum: string; art?: string[] }[] }[])[0]!.notes!.find((n) => n.drum === "hihat")!;
+    expect(first.art).toEqual(["closed"]);
+    expect(validateChart(record.chart)).toEqual([]);
+    const accent = teacherReading();
+    accent.grid.bars[0]!.marks = [{ row: "snare", slot: 2, mark: "ghost" }, { row: "snare", slot: 2, mark: "accent" }];
+    const snare = draftFromReading(accent, ID, NOW).chart.bars[0]!.voices[0]!.events as { notes?: { drum: string; art?: string[] }[] }[];
+    expect(snare.flatMap((e) => e.notes ?? []).find((n) => n.drum === "snare")!.art).toEqual(["accent"]);
   });
 
   it("takes a bar with the repeat fields and a mark with sticking", () => {

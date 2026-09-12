@@ -14,8 +14,9 @@ import type { PrivateChartRecord } from "../sync/backend";
 
 const drafts = new Map<string, PrivateChartRecord>();
 
-/** Puts a draft on the shelf under its id. */
+/** Puts a draft on the shelf, which holds one: a second photo replaces the first, since one sheet is being read at a time. */
 export function holdDraft(record: PrivateChartRecord): void {
+  drafts.clear();
   drafts.set(record.id, record);
 }
 

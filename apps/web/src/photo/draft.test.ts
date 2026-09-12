@@ -29,14 +29,14 @@ describe("the drafts shelf", () => {
     expect(peekDraft(ID)).toBeNull();
   });
 
-  it("holds one draft per id, and a second photo replaces the one with the same id", () => {
+  it("holds one draft at a time, so a second photo replaces the first rather than piling up", () => {
     const other = "55555555-0000-0000-0000-000000000005";
     holdDraft(record());
     holdDraft(record(other));
-    expect(peekDraft(ID)).not.toBeNull();
+    expect(peekDraft(ID)).toBeNull();
     expect(peekDraft(other)).not.toBeNull();
-    holdDraft({ ...record(), title: "Read again" });
-    expect(peekDraft(ID)?.title).toBe("Read again");
+    holdDraft({ ...record(other), title: "Read again" });
+    expect(peekDraft(other)?.title).toBe("Read again");
   });
 
   it("keeps nothing in storage, which is the whole point", () => {

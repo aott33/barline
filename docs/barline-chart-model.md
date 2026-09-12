@@ -149,6 +149,12 @@ MusicXML: percussion parts map by `instrument` name and `notehead`; tuplets, tie
 
 Guitar Pro: drum tracks use GM numbers, so they map like MIDI but with explicit durations and no quantization.
 
+Photo (M3-121): a chart read from a photograph of a paper sheet carries
+`x.import` as `{ source: "photo", uncertainBars: [...] }`, the bar indexes the
+reader was not sure of, which the editor bands and rewrites on save as the
+bars the drummer has not looked at. It sits beside the MIDI importer's
+`x.import.warnings` in the same bag and is read by the editor alone.
+
 ## Versioning
 
 `schemaVersion` is a string. Minor versions (1.1) add optional fields only and readers must ignore unknown fields in `x`; strict readers reject unknown fields elsewhere. Major versions get a migration function in both languages, tested against a fixture set. Stored charts are migrated on read, never in place, until an explicit rewrite job runs.

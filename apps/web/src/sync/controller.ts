@@ -243,11 +243,15 @@ export function createAccountController(deps: ControllerDeps): AccountController
     return await auth.accessToken();
   }
 
-  /** The API's sentence for a sheet it would not hand over, or the line for the way the call failed. */
+  /**
+   * The API's own sentence for a sheet it would not hand over, or the line for the way the call
+   * failed. Only the two statuses that carry a sentence for the drummer are read from: a 422 is a
+   * refusal the reader wrote in plain words, a 429 is the wait. Every other 4xx maps to the same
+   * "forbidden" kind and carries the raw HTTP wording, which is ours and not a teacher's.
+   */
   function readSheetLine(e: unknown): string {
-    const kind = kindOf(e);
-    if (kind === "offline") return READ_SHEET_OFFLINE;
-    const detail = e instanceof SyncError && (kind === "forbidden" || kind === "busy") ? e.message.trim() : "";
+    if (kindOf(e) === "offline") return READ_SHEET_OFFLINE;
+    const detail = e instanceof SyncError && (e.status === 422 || e.status === 429) ? e.message.trim() : "";
     return detail || MESSAGES.readerFailed;
   }
 

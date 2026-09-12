@@ -7,7 +7,7 @@ import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
 import { copyMyChart, createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
-import { EditorScreen, PHOTO_LINE, PHOTO_LINE_CLEAR, stillToCheck } from "./EditorScreen";
+import { EditorScreen, PHOTO_LINE, PHOTO_LINE_CLEAR, PHOTO_LINE_DONE, stillToCheck } from "./EditorScreen";
 import { holdDraft, peekDraft } from "../photo/draft";
 import { draftFromReading, uncertainBarsOf, type PhotoReading } from "../photo/reading";
 
@@ -660,11 +660,12 @@ describe("a chart read from a photo", () => {
   const banded = () => document.querySelectorAll(".bar-check").length;
   const openBarName = () => document.querySelector(".pad__bar.is-open")!.getAttribute("aria-label");
   const toCheck = () => document.querySelector(".editor__photo-count")?.textContent ?? null;
+  const photoLine = () => document.querySelector(".editor__photo")!.textContent;
 
   it("opens on the first bar the reader doubted, with that bar marked and the line the coach wrote", () => {
     render(<EditorScreen chart={draft()} mine />);
     expect(openBarName()).toBe("Bar 5");
-    expect(document.querySelector(".editor__photo")!.textContent).toBe(PHOTO_LINE);
+    expect(photoLine()).toBe(PHOTO_LINE);
     expect(toCheck()).toBe(stillToCheck(1));
     // The open bar keeps its mark until the teacher leaves it, so the bar it opened on is banded.
     expect(banded()).toBe(1);
@@ -674,7 +675,7 @@ describe("a chart read from a photo", () => {
   it("opens on bar 1 with the clear line when the reader doubted nothing", () => {
     render(<EditorScreen chart={draft([])} mine />);
     expect(openBarName()).toBe("Bar 1");
-    expect(document.querySelector(".editor__photo")!.textContent).toBe(PHOTO_LINE_CLEAR);
+    expect(photoLine()).toBe(PHOTO_LINE_CLEAR);
     expect(toCheck()).toBeNull();
     expect(banded()).toBe(0);
   });
@@ -701,8 +702,26 @@ describe("a chart read from a photo", () => {
     // Bar 5 is the open one, so its cells are the ones on screen.
     fireEvent.click(cell("Kick", "beat 2", 5));
     expect(toCheck()).toBeNull();
+    // Every mark is gone, but the reader did doubt one, so the line is not the one for a sheet it read cleanly.
+    expect(photoLine()).toBe(PHOTO_LINE_DONE);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(toCheck()).toBeNull();
+  });
+
+  it("the count line is the way to the next marked bar, and the last one clears on the way past", () => {
+    render(<EditorScreen chart={draft([1, 3, 5])} mine />);
+    expect(openBarName()).toBe("Bar 2");
+    const next = () => screen.getByRole("button", { name: /still to check\. Go to the next one\./ });
+    fireEvent.click(next());
+    expect(openBarName()).toBe("Bar 4");
+    expect(toCheck()).toBe(stillToCheck(2));
+    fireEvent.click(next());
+    expect(openBarName()).toBe("Bar 6");
+    expect(toCheck()).toBe(stillToCheck(1));
+    // The last marked bar is the open one: going past it is having looked at it.
+    fireEvent.click(next());
+    expect(toCheck()).toBeNull();
+    expect(photoLine()).toBe(PHOTO_LINE_DONE);
   });
 
   it("keeps the marks on their own bars when a bar is added or deleted", () => {
