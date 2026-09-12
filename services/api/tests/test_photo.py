@@ -40,12 +40,14 @@ from barline_api.photo.reader import (
     MODEL_BASE_URL,
     OUTPUT_SCHEMA,
     PROMPT_TOKENS,
+    REFUSAL_BARLINES,
     REFUSAL_COST,
     REFUSAL_DARK,
+    REFUSAL_DRUM_LOST,
+    REFUSAL_LOST,
     REFUSAL_NOT_A_PHOTO,
     REFUSAL_NOT_A_SHEET,
     REFUSAL_NOT_FINISHED,
-    REFUSAL_NOT_SURE,
     REFUSAL_TAB,
     REFUSAL_TOO_LARGE,
     STREAM_SECONDS,
@@ -273,8 +275,9 @@ def test_a_sheet_comes_back_as_the_grid_with_what_it_cost(signer) -> None:
 def test_uncertain_bars_are_the_ones_the_model_doubted_and_the_ones_it_got_wrong(signer) -> None:
     data = teacher_read()
     data["bars"][1]["rows"]["kick"] = "x...xx.."  # right length
-    data["bars"][2]["rows"]["kick"] = "xx..xx"  # wrong length: dropped, and the bar is marked
-    data["bars"][3]["marks"] = [{"row": "snare", "slot": 0, "mark": "accent"}]  # not struck there: dropped, and the bar is marked
+    data["bars"][2]["rows"]["kick"] = "xx..xx"  # wrong length and not a half of one: dropped, and the bar is marked
+    data["bars"][2]["marks"] = [{"row": "snare", "slot": 0, "mark": "accent"}]  # not struck there: dropped too
+    data["bars"][3]["confident"] = False  # doubted rather than damaged, and still marked
     data["bars"][0]["marks"] = [{"row": "hihat", "slot": 0, "mark": "open"}, {"row": "snare", "slot": 2, "mark": "R"}, {"row": "snare", "slot": 2, "mark": "accent"}]
     data["bars"][5]["rows"]["floor"] = "........"  # struck nowhere: not a row, and not a doubt either
     data["bars"][5]["rows"]["tom1"] = None  # left null, as the schema allows
@@ -284,7 +287,7 @@ def test_uncertain_bars_are_the_ones_the_model_doubted_and_the_ones_it_got_wrong
     body = r.json()
     assert body["uncertainBars"] == [2, 3]
     bars = body["grid"]["bars"]
-    assert "kick" not in bars[2]["rows"] and bars[3]["marks"] == [] and set(bars[5]["rows"]) == {"hihat", "snare", "kick"}
+    assert "kick" not in bars[2]["rows"] and bars[2]["marks"] == [] and set(bars[5]["rows"]) == {"hihat", "snare", "kick"}
     assert bars[0]["marks"] == [{"row": "hihat", "slot": 0, "mark": "open"}, {"row": "snare", "slot": 2, "mark": "R"}, {"row": "snare", "slot": 2, "mark": "accent"}]
 
 
@@ -300,14 +303,145 @@ def test_a_mark_that_cannot_sit_on_its_row_is_dropped_and_a_row_or_mark_outside_
             reading_from(json.dumps(broken))
 
 
-def test_the_go_line_refuses_a_sheet_the_reader_mostly_doubted() -> None:
+def test_doubt_never_refuses_a_sheet_however_much_of_it_the_reader_doubted() -> None:
+    # The coach's ruling, 12 September 2026. A doubted bar was read: the editor bands it and the teacher
+    # checks it against the paper, which is the whole design. Refusing on doubt turned a sheet that was
+    # mostly right into nothing at all, and told the teacher nothing they could act on.
     data = teacher_read()
-    for bar in data["bars"][:3]:
+    for bar in data["bars"]:
         bar["confident"] = False
-    assert reading_from(json.dumps(data)).uncertain_bars == [0, 1, 2]  # exactly half is enough
-    data["bars"][3]["confident"] = False
-    with pytest.raises(Refused, match=REFUSAL_NOT_SURE):
+    reading = reading_from(json.dumps(data))
+    assert reading.uncertain_bars == list(range(len(data["bars"])))
+    assert reading.grid["bars"][0]["rows"]["hihat"]  # and the chart is all there
+
+
+def test_a_sheet_that_lost_part_of_itself_is_refused_with_what_to_do_about_it() -> None:
+    # A dropped drum line draws as silence and nobody proofreads a page for what is not on it, so this
+    # is the wrongness that refuses rather than bands.
+    data = teacher_read()
+    for bar in data["bars"][2:]:
+        bar["rows"]["kick"] = "xx..xx"  # neither the slot count nor a half of it
+    with pytest.raises(Refused, match=re.escape(REFUSAL_LOST)):
         reading_from(json.dumps(data))
+    # One damaged bar in six is mended by hand in seconds, so it is handed over banded.
+    data = teacher_read()
+    data["bars"][2]["rows"]["kick"] = "xx..xx"
+    assert reading_from(json.dumps(data)).uncertain_bars == [2]
+
+
+def test_a_sheet_whose_bars_mostly_end_early_is_the_barlines_being_wrong_and_says_so() -> None:
+    # Half a sheet of bars that stop at the halfway point is the reader not having found the barlines.
+    # A teacher cannot mend that note by note: every band points at the wrong bar.
+    data = teacher_read()
+    for bar in data["bars"][1:]:
+        bar["rows"] = {"hihat": "xxxx....", "snare": "..x.....", "kick": "x......."}
+    with pytest.raises(Refused, match=re.escape(REFUSAL_BARLINES)):
+        reading_from(json.dumps(data))
+
+
+def test_the_first_bar_may_be_short_because_that_is_a_pickup_and_not_a_mistake() -> None:
+    # The one bar on any sheet that is short on purpose. Counting it flagged every sheet with a pickup.
+    data = teacher_read()
+    data["bars"][0]["rows"] = {"hihat": "xx......", "kick": "x......."}
+    reading = reading_from(json.dumps(data))
+    assert reading.grid["bars"][0]["rows"]["hihat"] == "xx......"
+
+
+def test_a_drum_the_reader_wrote_somewhere_and_kept_nowhere_refuses_the_sheet() -> None:
+    # A groove handed back with its kick gone from every bar is not a sheet with mistakes in it.
+    data = teacher_read()
+    for bar in data["bars"]:
+        bar["rows"]["kick"] = "xx..xx"
+    with pytest.raises(Refused, match=re.escape(REFUSAL_DRUM_LOST)):
+        reading_from(json.dumps(data))
+
+
+def _lossy_sheet() -> dict[str, Any]:
+    """A sheet that lost a row in most of its bars, which is what a refusal is for now."""
+    data = teacher_read()
+    for bar in data["bars"][1:]:
+        bar["rows"]["hihat"] = "xxxxx"  # neither the slot count nor a half of it, so it is dropped
+    return data
+
+
+def test_a_refused_sheet_says_in_the_log_which_bars_were_flagged_and_why(caplog: pytest.LogCaptureFixture) -> None:
+    # A sheet that keeps coming back has to be workable out from the log rather than photographed again.
+    data = _lossy_sheet()
+    data["bars"][3]["confident"] = False
+    with caplog.at_level(logging.WARNING, logger="barline_api.photo"), pytest.raises(Refused):
+        reading_from(json.dumps(data))
+    line = caplog.text
+    assert "refused" in line and "6 bars" in line
+    assert "meter 4/4" in line
+    assert "hihat=5/8" in line  # the row the model wrote short, and what it should have been
+    assert "damaged [2, 3, 4, 5, 6]" in line
+    assert "unsure [4]" in line  # doubt is still reported even though it no longer refuses anything
+    assert data["title"] not in line
+
+
+def test_the_log_on_a_refusal_carries_no_row_content(caplog: pytest.LogCaptureFixture) -> None:
+    data = _lossy_sheet()
+    with caplog.at_level(logging.WARNING, logger="barline_api.photo"), pytest.raises(Refused):
+        reading_from(json.dumps(data))
+    # A row's cells say what the sheet plays. The log carries how long they were and never what they held.
+    for bar in data["bars"]:
+        for cells in bar["rows"].values():
+            if cells and len(cells) > 4:
+                assert cells not in caplog.text
+
+
+def test_a_row_written_at_eighths_in_a_sixteenths_bar_is_kept_rather_than_thrown_away() -> None:
+    # The same reading, note for note: no sixteenth on that drum means every slot it has falls on an eighth.
+    # Dropping it lost a whole drum line from the bar and flagged the bar for it.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "snare": "..x...x.", "kick": "x...x..."}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["resolution"] == "1/16"
+    assert bar["rows"]["snare"] == "....x.......x..."
+    assert bar["rows"]["kick"] == "x.......x......."
+    assert 0 not in reading.uncertain_bars  # nothing was dropped, so nothing to doubt
+
+
+def test_a_mark_moves_with_the_row_it_sits_on_when_that_row_is_widened() -> None:
+    # Widening a row moves every note in it. A mark that did not move would land on the wrong note, or on
+    # none, which would drop it and flag the bar for a repair that was supposed to save the bar.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "snare": "..x...x.", "kick": "x...x..."}
+    data["bars"][0]["marks"] = [{"row": "snare", "slot": 2, "mark": "accent"}]
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["rows"]["snare"][4] == "x"
+    assert bar["marks"] == [{"row": "snare", "slot": 4, "mark": "accent"}]
+    assert 0 not in reading.uncertain_bars
+
+
+def test_a_bar_whose_rows_all_say_the_other_resolution_is_read_at_the_one_they_agree_on() -> None:
+    # The model states a resolution and then writes the rows. When they disagree the rows are the reading
+    # and the label is a word about it, so taking the label at its word threw every row of the bar away.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/8"
+    data["bars"][0]["rows"] = {"hihat": "x.x.x.x.x.x.x.x.", "snare": "....x.......x...", "kick": "x.......x......."}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["resolution"] == "1/16"
+    assert bar["rows"]["hihat"] == "x.x.x.x.x.x.x.x."
+    assert 0 not in reading.uncertain_bars
+
+
+def test_rows_that_disagree_with_each_other_are_repaired_one_at_a_time_and_the_rest_dropped() -> None:
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    # One row at the stated resolution, one at half it (recoverable), one at neither (dropped).
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "kick": "x...x...", "snare": "..x"}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["rows"]["hihat"] == "xxxxxxxxxxxxxxxx"
+    assert bar["rows"]["kick"] == "x.......x......."
+    assert "snare" not in bar["rows"]
+    assert 0 in reading.uncertain_bars  # the dropped row is what makes the bar worth checking
 
 
 def test_a_backward_repeat_with_no_forward_one_starts_where_the_editor_would_start_it() -> None:
