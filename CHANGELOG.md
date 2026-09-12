@@ -76,6 +76,17 @@ How it works:
 
 ### Fixed
 
+- A photographed sheet is no longer turned away for being doubted. The reader
+  used to refuse a whole sheet when it was unsure of half the bars, which threw
+  away sheets that were mostly right and said nothing you could act on. Doubt
+  is what the banding is for: the bars it is unsure of are marked and you check
+  those first. What turns a sheet away now is a sheet that lost part of itself,
+  because a wrong note is on the page in front of you and a missing drum line
+  just looks like silence. Each of those says what to do about it instead of
+  saying it was not sure.
+- A pickup bar no longer counts against a sheet. It is short on purpose, and
+  counting it went against most beginner homework.
+
 - A photographed sheet no longer loses whole drum lines, or gets refused for
   losing them. When the reader wrote a drum's line at one note value and said
   the bar was at another, that line was thrown away and the bar marked as

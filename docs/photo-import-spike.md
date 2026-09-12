@@ -115,6 +115,9 @@ The refusal lines, one sentence each, never the model's own words:
 - "This sheet changes time signature. Photograph each part on its own."
 - "This sheet has two staves. Photograph one at a time."
 - "This sheet has a cowbell part, and the editor has no row for it yet." (the drum substituted)
+- "Part of that sheet did not come through. Photograph one line of music at a time."
+- "The reader could not find the barlines on that sheet. Photograph one line of music at a time."
+- "One drum line did not come through on that sheet. Photograph it again a little closer."
 - "That looks like tab or a grid, not a drum staff."
 - "That does not look like a drum sheet."
 - "The photo is too dark or cut off to read. Lay the sheet flat in good light and try again."
@@ -162,9 +165,26 @@ Confirming a draft faster than typing it cannot be measured until the editor
 side exists, so it moves to the testing record (M3-121.7): three sheets with
 the built editor, faster on all three.
 
-The API's own go line, per call, is the coarse form of the first two rows:
-a reading with fewer than half its bars confident is refused rather than
-handed over, and the constant lives in one place in the reader.
+The API's own go line, per call, was the coarse form of the first two rows:
+a reading with fewer than half its bars confident was refused rather than
+handed over. **Withdrawn on 12 September 2026**, on the coach's ruling, after
+it refused a real sheet that the same model read almost perfectly in an
+ordinary chat window.
+
+It could never do the job it looked like it was doing. The bars a reader gets
+wrong without knowing it are exactly the bars it marks confident, so a per
+call gate on confidence refuses sheets that are mostly right and waves through
+sheets that are half confident with two silent mistakes. The doubt numbers
+belong in the benchmark above, over ten sheets, where they measure quality;
+per call they could only produce false refusals.
+
+What refuses a sheet now is loss, not doubt, because a wrong note sits on the
+paper next to the screen and a missing drum line draws as silence. After the
+repair of a row written at the other note value: more than a quarter of the
+bars with something dropped, more than half the bars ending early, which is
+the reader having missed the barlines, or a drum the reader wrote somewhere
+and kept nowhere. The first bar is excluded from both counts, because it is
+the one bar on a sheet that is short on purpose.
 
 ## First reads on real sheets, 12 September 2026
 

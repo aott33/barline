@@ -117,8 +117,19 @@ MAX_LABEL = 40
 MAX_IMAGE_SIDE = 8000
 #: A tempo outside this is a misread, not a tempo (the coach's ruling).
 BPM_MIN, BPM_MAX = 30, 300
-#: The go line: at least this share of the bars read with confidence, or the sheet is not handed over.
-GO_LINE = Fraction(1, 2)
+#: What a sheet may lose before it is not worth handing over (the coach's ruling, 12 September 2026).
+#:
+#: Doubt is not on this list and no longer refuses anything. A bar the reader doubted is a bar it read and
+#: is unsure of, the editor bands it, and the teacher checks it against the paper, which is the whole design.
+#: A bar with a drum line missing is different in kind: it draws as silence, and nobody proofreads a page
+#: for something that is not on it. So the only things that refuse a sheet now are the losses.
+#:
+#: A quarter of the bars, because a bar with a hole in it costs more than a blank one: the teacher has to
+#: notice the hole, work out which drum is gone and retype the row. Past about a quarter, typing the sheet
+#: is quicker than mending it.
+LOSS_LINE = Fraction(1, 4)
+#: Half the bars ending early is the reader having missed the barlines rather than the sheet being written short.
+SHORT_LINE = Fraction(1, 2)
 
 MediaType = Literal["image/jpeg", "image/png"]
 MEDIA_TYPES: tuple[str, ...] = ("image/jpeg", "image/png")
@@ -130,7 +141,9 @@ REFUSAL_TOO_LARGE = "That photo is too large to read. Photograph the sheet again
 REFUSAL_NOT_A_SHEET = "That does not look like a drum sheet."
 REFUSAL_TAB = "That looks like tab or a grid, not a drum staff."
 REFUSAL_DARK = "The photo is too dark or cut off to read. Lay the sheet flat in good light and try again."
-REFUSAL_NOT_SURE = "The reader was not sure enough of that sheet to hand it over."
+REFUSAL_LOST = "Part of that sheet did not come through. Photograph one line of music at a time."
+REFUSAL_BARLINES = "The reader could not find the barlines on that sheet. Photograph one line of music at a time."
+REFUSAL_DRUM_LOST = "One drum line did not come through on that sheet. Photograph it again a little closer."
 REFUSAL_NOT_FINISHED = "The reader could not finish that sheet. Photograph one exercise at a time."
 REFUSAL_COST = "That sheet cost more to read than the cap allows."
 REFUSAL_CANNOT_HOLD = "This sheet uses notation the editor cannot hold yet."
@@ -539,6 +552,67 @@ def _bar_grid(bar: BarRead, num: int, den: int, why: list[str] | None = None) ->
     return out, dropped
 
 
+def _is_short(cells: dict[str, Any]) -> bool:
+    """
+    Whether a bar stops before its halfway point: nothing struck in its second half.
+
+    An unstruck slot is silence, so a bar with nothing at all after the middle is a bar that ran out.
+    One of those is a pickup. Half a sheet of them is the reader having put its barlines in the wrong
+    places, which is the one kind of wrongness a teacher cannot mend note by note.
+    """
+    rows: dict[str, str] = cells["rows"]
+    if not rows:
+        return True
+    return not any("x" in line[len(line) // 2:] for line in rows.values())
+
+
+def _refuse_what_was_lost(read: SheetRead, bars: list[dict[str, Any]], damaged: list[int], unsure: list[int], spoiled: list[str]) -> None:
+    """
+    The only reasons a read sheet is not handed over (the coach's ruling, 12 September 2026).
+
+    Doubt is not one of them. A doubted bar was read, the editor bands it and the teacher checks it
+    against the paper, and refusing on doubt turned a sheet that was mostly right into nothing at all.
+    What refuses a sheet now is content that went missing, because that is the wrongness the page does
+    not show: a dropped drum line draws as silence and a drummer does not proofread for absence.
+
+    The first bar is excluded from both counts. It is the one bar on any sheet that is short on purpose,
+    and on a teacher's sheet that is a pickup, not a mistake.
+    """
+    rest = bars[1:] or bars
+    short = [i for i, cells in enumerate(rest) if _is_short(cells)]
+    lost = [i for i in damaged if i > 0] if len(bars) > 1 else damaged
+    everywhere = _drum_lost_everywhere(read, bars)
+    trouble = (
+        REFUSAL_BARLINES if Fraction(len(short), len(rest)) > SHORT_LINE
+        else REFUSAL_DRUM_LOST if everywhere
+        else REFUSAL_LOST if Fraction(len(lost), len(rest)) > LOSS_LINE
+        else None
+    )
+    if trouble is None:
+        return
+    # A refusal a teacher can act on says what to do. The log says what was read, in shape only, so a
+    # sheet that keeps coming back is worked out from the log rather than from another photograph.
+    log.warning(
+        "photo: refused (%s) %d bars, meter %d/%d, resolutions %s, unsure %s, damaged %s, short %s, dropped %s",
+        trouble.split(".")[0], len(bars), read.meter.num, read.meter.den,
+        sorted({b.resolution for b in read.bars}), [i + 1 for i in unsure], [i + 1 for i in damaged],
+        [i + 2 for i in short] if len(bars) > 1 else [i + 1 for i in short], spoiled or "-",
+    )
+    raise Refused(trouble)
+
+
+def _drum_lost_everywhere(read: SheetRead, bars: list[dict[str, Any]]) -> bool:
+    """
+    Whether a drum the model wrote somewhere survived nowhere.
+
+    A groove handed back with its kick missing from every bar is not a sheet with mistakes in it, it is
+    a different sheet, and nothing on the page says a line is gone.
+    """
+    written = {row for bar in read.bars for row, cells in bar.rows.model_dump(exclude_none=True).items() if "x" in cells}
+    kept = {row for cells in bars for row in cells["rows"]}
+    return bool(written - kept)
+
+
 def _with_repeats_closed(bars: list[dict[str, Any]]) -> None:
     """A backward repeat with no forward one starts where the editor would start it: on bar 1 for the first passage, on the bar after the last end for the next, so passages never overlap and the chart passes rule 6."""
     passage_start = 0
@@ -574,6 +648,7 @@ def reading_from(text: str) -> Reading:
     bars: list[dict[str, Any]] = []
     uncertain: list[int] = []
     unsure: list[int] = []
+    damaged: list[int] = []
     spoiled: list[str] = []
     for i, bar in enumerate(read.bars):
         why: list[str] = []
@@ -583,17 +658,10 @@ def reading_from(text: str) -> Reading:
             uncertain.append(i)
         if not bar.confident:
             unsure.append(i)
+        if dropped:
+            damaged.append(i)
         spoiled += [f"bar {i + 1} {w}" for w in why]
-    if Fraction(len(bars) - len(uncertain), len(bars)) < GO_LINE:
-        # The one refusal a teacher cannot act on: it says the reader was not sure without saying of what.
-        # This says which bars and why, in shape only, so a sheet that keeps coming back can be worked out
-        # from the log rather than from another photograph. No note, no row content, nothing off the sheet.
-        log.warning(
-            "photo: not sure enough of %d of %d bars, meter %d/%d, resolutions %s, unsure %s, dropped %s",
-            len(uncertain), len(bars), read.meter.num, read.meter.den,
-            sorted({b.resolution for b in read.bars}), [i + 1 for i in unsure], spoiled or "-",
-        )
-        raise Refused(REFUSAL_NOT_SURE)
+    _refuse_what_was_lost(read, bars, damaged, unsure, spoiled)
     _with_repeats_closed(bars)
     bpm = read.bpm if read.bpm is not None and BPM_MIN <= read.bpm <= BPM_MAX else None
     grid = {"meter": {"num": read.meter.num, "den": read.meter.den}, "twoVoices": read.twoVoices, "bars": bars}
