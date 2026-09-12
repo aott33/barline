@@ -120,7 +120,7 @@ transport wrapping round, not the drummer playing.
 - M3-50 Your last eight weeks as squares, off by default (the coach ruled on 7 September: build with conditions, the year view refused as a landing view, no streak counters, and the window is the biggest single lever; shipped 9 September as 1.1.6 on every condition, and 1.1 closed with it)
 
 **Hand it to someone**
-- M3-22 One offer to sign in, once there is something worth keeping (a small enhancement after 1.1)
+- M3-22 One offer to download everything, once there is something worth keeping (a small enhancement after 1.1; rewritten 12 September 2026, because signing in no longer saves anything under D6)
 - M2-32 Sign in with Google (moved to Later by the owner on 9 September 2026)
 - M3-40 Decide the Supabase auth flow before Google sign in is enabled (GATE on M2-32, settled 7 September: PKCE)
 
@@ -489,9 +489,11 @@ than the argument behind it (`apps/web/src/screens/Roadmap.tsx`):
 - M3-44 is "Once you have opened it, it works in a garage with no signal.", under
   Shipped since 7 September. The first draft said "opens and plays with no signal",
   which is not true of a first visit and cannot be, so the line names the boundary.
-- M3-21 is "Every chart says where it is saved." M3-22 is not on the page: the
-  half about offering to keep it for you was dropped in the pruning, and it
-  belongs to 1.1 anyway.
+- M3-21 is "Every chart says where it is saved." M3-22 was not on the page when
+  this was written, because the half about offering to keep it for you was
+  dropped in the pruning. It went up later under Building now, and on 12
+  September 2026 its line changed from offering to sign in to offering the
+  download, for the reason in its brief.
 - M3-25 is part of the catalogue line, not a card of its own. Nobody outside the
   repository knows what a kind tag is.
 - M3-36 and M3-31 are not on the page. The trust line proposed for them was cut

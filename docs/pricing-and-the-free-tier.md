@@ -44,6 +44,26 @@ trace survives in public, a line inside the shipped 1.0 section of
 `CHANGELOG.md`, which is published as those release notes; rewriting a shipped
 section is the owner's call.
 
+**D6. What the paid side is, decided 12 September 2026 by the owner.** Three
+things: charts stored in an account, syncing between devices, and the practice
+record following you. Practice data is on the paid side with the rest, settled the
+same day, so loops, tempos and practice days are kept by the device that recorded
+them and go no further without paying.
+
+Everything else is free and stays free: reading the whole catalogue, the whole
+editor with no feature held back, as many charts as you like written and kept on
+the device, sending any chart by link, the practice record on that device, the
+data download, and offline.
+
+Two consequences worth stating out loud. A free account gains nothing over being
+signed out, which is deliberate rather than an oversight, so signing in is only
+for people who pay. And this supersedes D2's "small number of its own charts": the
+free allowance for stored charts is zero, while writing on the device is
+unlimited, because signed out is the complete product.
+
+Not decided here: what it costs and what the paid plan is called. Both were
+explored on a mockup and neither is settled.
+
 **D4. No ads. Ever. On any tier.** Not a growth lever held in reserve.
 
 **D5. Signing in expands what is stored, never who is watching.** Storing your

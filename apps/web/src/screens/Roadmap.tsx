@@ -93,7 +93,7 @@ export const BUCKETS: Bucket[] = [
     done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     items: [
       "Your own charts turn up in Help me choose, without you having to tag them.",
-      "One offer to sign in, once there is something worth keeping.",
+      "One offer to download everything, once there is something worth keeping.",
     ],
   },
   {
@@ -125,7 +125,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-12";
-export const COPY_FINGERPRINT = "531b6cca";
+export const COPY_FINGERPRINT = "cc90d999";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
