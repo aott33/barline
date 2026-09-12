@@ -37,6 +37,9 @@ How it works:
   the server rather than on the phone, so a signed-in account someone else
   picked up cannot run up a bill. Past the day's limit it says there have been
   enough sheets for today and reads nothing.
+- Photo a sheet takes a photo you already have, as well as one you take now.
+  It used to open the camera and nothing else, so a sheet you had already
+  photographed, or scanned, or been sent could not be used.
 - Leaving the editor with work you have not saved now asks first, with Save
   and leave, Stay, or Leave without saving. A chart read from a photo lives
   nowhere until you save it, so one stray tap on the way back used to end a
