@@ -7,7 +7,9 @@ import { CHARTS } from "../charts";
 import { Library } from "../screens/Library";
 import { copyMyChart, createMyChart, newChartDocument, readMyChart, readMyChartRecord, saveMyChart } from "../myCharts";
 import { LONG_PRESS_MS } from "./GridPad";
-import { EditorScreen } from "./EditorScreen";
+import { EditorScreen, PHOTO_LINE, PHOTO_LINE_CLEAR, stillToCheck } from "./EditorScreen";
+import { holdDraft, peekDraft } from "../photo/draft";
+import { draftFromReading, uncertainBarsOf, type PhotoReading } from "../photo/reading";
 
 /**
  * The editor without audio: Play makes an AudioContext, which these tests
@@ -641,5 +643,129 @@ describe("feet on their own stems", () => {
     expect(offer()).toBeTruthy();
     fireEvent.click(voicing());
     expect(offer()).toBeNull();
+  });
+});
+
+describe("a chart read from a photo", () => {
+  const KICKS = ["x...x...", "x...xx..", "xx..xx..", "x..xx...", "x.x.x.x.", "x..x.x.."];
+  const reading = (uncertainBars: number[] = [4]): PhotoReading => ({
+    grid: { meter: { num: 4, den: 4 }, twoVoices: false, bars: KICKS.map((kick, i) => ({ label: `Beat ${i + 1}`, resolution: "1/8" as const, rows: { hihat: "xxxxxxxx", snare: "..x...x.", kick }, marks: [] })) },
+    title: "Six beats from a sheet",
+    bpm: 80,
+    uncertainBars,
+    costCents: 4,
+  });
+  const draft = (uncertainBars?: number[]) => draftFromReading(reading(uncertainBars), ID, 1_000).chart;
+  /** The bars the preview bands, by the rect the view draws for each. */
+  const banded = () => document.querySelectorAll(".bar-check").length;
+  const openBarName = () => document.querySelector(".pad__bar.is-open")!.getAttribute("aria-label");
+  const toCheck = () => document.querySelector(".editor__photo-count")?.textContent ?? null;
+
+  it("opens on the first bar the reader doubted, with that bar marked and the line the coach wrote", () => {
+    render(<EditorScreen chart={draft()} mine />);
+    expect(openBarName()).toBe("Bar 5");
+    expect(document.querySelector(".editor__photo")!.textContent).toBe(PHOTO_LINE);
+    expect(toCheck()).toBe(stillToCheck(1));
+    // The open bar keeps its mark until the teacher leaves it, so the bar it opened on is banded.
+    expect(banded()).toBe(1);
+    expect(screen.getByRole("button", { name: "Open bar 4, Beat 4" })).toBeTruthy();
+  });
+
+  it("opens on bar 1 with the clear line when the reader doubted nothing", () => {
+    render(<EditorScreen chart={draft([])} mine />);
+    expect(openBarName()).toBe("Bar 1");
+    expect(document.querySelector(".editor__photo")!.textContent).toBe(PHOTO_LINE_CLEAR);
+    expect(toCheck()).toBeNull();
+    expect(banded()).toBe(0);
+  });
+
+  it("marks every doubted bar in the preview and in the grid's list, and counts them down as they are checked", () => {
+    render(<EditorScreen chart={draft([1, 3, 4])} mine />);
+    // It opened on bar 2, the first one doubted; bars 4 and 5 are collapsed and tagged.
+    expect(openBarName()).toBe("Bar 2");
+    expect(toCheck()).toBe(stillToCheck(3));
+    expect(document.querySelectorAll(".pad__bar.is-check")).toHaveLength(3);
+    expect(banded()).toBe(3);
+    expect(screen.getByRole("button", { name: "Open bar 4, Beat 4, still to check" })).toBeTruthy();
+    // Leaving bar 2 is the teacher having looked at it.
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 4, Beat 4, still to check" }));
+    expect(toCheck()).toBe(stillToCheck(2));
+    expect(screen.getByRole("button", { name: "Open bar 2, Beat 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 5, Beat 5, still to check" }));
+    expect(toCheck()).toBe(stillToCheck(1));
+  });
+
+  it("clears a bar's mark when it is edited, and undo does not bring the mark back", () => {
+    render(<EditorScreen chart={draft([4])} mine />);
+    expect(toCheck()).toBe(stillToCheck(1));
+    // Bar 5 is the open one, so its cells are the ones on screen.
+    fireEvent.click(cell("Kick", "beat 2", 5));
+    expect(toCheck()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(toCheck()).toBeNull();
+  });
+
+  it("keeps the marks on their own bars when a bar is added or deleted", () => {
+    render(<EditorScreen chart={draft([1, 4])} mine />);
+    // It opened on bar 2; leaving it for bar 1 is the teacher having looked at it, and bar 5 stays marked.
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 1, Beat 1" }));
+    expect(toCheck()).toBe(stillToCheck(1));
+    expect(screen.getByRole("button", { name: "Open bar 5, Beat 5, still to check" })).toBeTruthy();
+    // A bar added at the end leaves every mark where it was.
+    fireEvent.click(screen.getByRole("button", { name: "Add bar" }));
+    expect(screen.getByRole("button", { name: "Open bar 5, Beat 5, still to check" })).toBeTruthy();
+    // Deleting a bar before the marked one moves the mark back with its bar, rather than onto its neighbour.
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 2, Beat 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete bar 2" }));
+    expect(screen.getByRole("button", { name: "Open bar 4, Beat 5, still to check" })).toBeTruthy();
+    expect(toCheck()).toBe(stillToCheck(1));
+    // And deleting the marked bar itself takes its mark with it.
+    fireEvent.click(screen.getByRole("button", { name: "Open bar 4, Beat 5, still to check" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete bar 4" }));
+    expect(toCheck()).toBeNull();
+  });
+
+  it("writes the bars never looked at back into the chart on Save, and takes the draft off the shelf", () => {
+    holdDraft(draftFromReading(reading([1, 4]), ID, 1_000));
+    render(<EditorScreen chart={draft([1, 4])} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = readMyChartRecord(localStorage, ID)!;
+    expect(saved.rightsSource).toBe("imported");
+    // It opened on bar 2, so saving is looking at that one; bar 5 was never opened and stays marked.
+    expect(uncertainBarsOf(saved.chart)).toEqual([4]);
+    expect(validateChart(saved.chart)).toEqual([]);
+    expect(peekDraft(ID)).toBeNull();
+    // Reopening shows what was never looked at.
+    cleanup();
+    render(<EditorScreen chart={saved.chart} mine />);
+    expect(document.querySelector(".pad__bar.is-open")!.getAttribute("aria-label")).toBe("Bar 5");
+  });
+
+  it("keeps nothing until Save: leaving the editor leaves My charts as it was", () => {
+    render(<EditorScreen chart={draft()} mine />);
+    expect(readMyChartRecord(localStorage, ID)).toBeNull();
+    cleanup();
+    expect(readMyChartRecord(localStorage, ID)).toBeNull();
+  });
+
+  it("asks for a name on the first save only when the sheet had no heading", () => {
+    render(<EditorScreen chart={draft()} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("status").textContent).toBe("Saved");
+    expect(readMyChartRecord(localStorage, ID)!.title).toBe("Six beats from a sheet");
+    cleanup();
+    localStorage.clear();
+    const noHeading = draftFromReading({ ...reading(), title: null }, ID, 1_000).chart;
+    render(<EditorScreen chart={noHeading} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("status").textContent).toBe("Saved. Now give it a name.");
+  });
+
+  it("says nothing about a photo on a chart that did not come from one", () => {
+    createMyChart(localStorage, () => 1_000, () => ID);
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    expect(document.querySelector(".editor__photo")).toBeNull();
+    expect(banded()).toBe(0);
+    expect(document.querySelectorAll(".pad__bar.is-check")).toHaveLength(0);
   });
 });

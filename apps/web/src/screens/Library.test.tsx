@@ -5,17 +5,18 @@ import type { AccountState } from "../sync/useAccount";
 import { CHARTS, chartMeta } from "../charts";
 import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, isFavourite, localDay, recordPass, saveGlobalSettings, setFavourite, DEFAULT_GLOBAL } from "../settings";
 
-const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
+const fake = vi.hoisted(() => ({ state: null as unknown as AccountState, actions: {} as Record<string, unknown> }));
 vi.mock("../sync/useAccount", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sync/useAccount")>()),
-  useAccount: () => [fake.state, {}] as const,
+  useAccount: () => [fake.state, fake.actions] as const,
 }));
 
 import { Library } from "./Library";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
-beforeEach(() => { fake.state = base; localStorage.clear(); });
+const noActions = { photoAccess: async () => false, readSheet: async () => ({ ok: false as const, line: "" }), checkChart: async () => null };
+beforeEach(() => { fake.state = base; fake.actions = { ...noActions }; localStorage.clear(); });
 afterEach(cleanup);
 
 describe("Library document", () => {
@@ -390,5 +391,50 @@ describe("Library ways into the practice finder", () => {
     recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
+  });
+});
+
+describe("Photo a sheet", () => {
+  const signedIn = (over: Partial<AccountState> = {}): AccountState => ({ ...base, status: "signed_in", user: { id: "u1", email: "a@b.c" }, sync: "idle", chartSync: true, ...over });
+  const photoButton = () => screen.queryByRole("button", { name: "Photo a sheet" });
+  const said = () => document.body.textContent ?? "";
+
+  it("is nowhere for an account the API has not listed, and asks once whether it should be", async () => {
+    const probe = vi.fn(async () => false);
+    fake.state = signedIn();
+    fake.actions = { ...fake.actions, photoAccess: probe };
+    render(<Library charts={CHARTS} />);
+    await act(async () => {});
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(photoButton()).toBeNull();
+    // Not a word about it anywhere on the page.
+    expect(said()).not.toMatch(/photo/i);
+  });
+
+  it("is there for the account the API lists, beside New chart", async () => {
+    fake.state = signedIn({ photoImport: true });
+    render(<Library charts={CHARTS} />);
+    // The control is loaded only when the account may use it, so it arrives a tick after the page.
+    const button = await screen.findByRole("button", { name: "Photo a sheet" });
+    expect(document.querySelector(".library__find")!.contains(button)).toBe(true);
+    expect(screen.getByRole("button", { name: "New chart" })).toBeTruthy();
+  });
+
+  it("is nowhere signed out, or on a build with no API, and neither is asked about", async () => {
+    const probe = vi.fn(async () => true);
+    fake.actions = { ...fake.actions, photoAccess: probe };
+    fake.state = base;
+    const signedOut = render(<Library charts={CHARTS} />);
+    await act(async () => {});
+    expect(photoButton()).toBeNull();
+    expect(probe).not.toHaveBeenCalled();
+    signedOut.unmount();
+
+    fake.state = signedIn({ chartSync: false });
+    render(<Library charts={CHARTS} />);
+    await act(async () => {});
+    expect(photoButton()).toBeNull();
+    expect(probe).not.toHaveBeenCalled();
+    expect(said()).not.toMatch(/photo/i);
   });
 });

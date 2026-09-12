@@ -31,6 +31,19 @@ describe("module boundaries", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("nothing under playback/ imports the photo module, and nothing outside the library loads it eagerly", () => {
+    // Photo import is on for one account while it is tested (M3-121). Playback never waits on the network,
+    // and every other account's page must carry no word of the feature, so the screen that could offer it
+    // is the only thing that reaches for it, and it does so lazily.
+    const offenders = walk(join(src, "playback")).filter((f) => /\.(ts|tsx)$/.test(f) && readFileSync(f, "utf8").includes("photo/"));
+    expect(offenders).toEqual([]);
+    const eager = walk(src)
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${join(src, "photo")}`))
+      .filter((f) => readFileSync(f, "utf8").split("\n").some((l) => /^\s*import\s+(?!type\s)[^;]*["']\.{1,2}\/(\.\.\/)*photo\/PhotoSheet["']/.test(l)))
+      .map((f) => f.slice(src.length + 1));
+    expect(eager).toEqual([]);
+  });
+
   it("only sync/supabaseBackend.ts imports @supabase/supabase-js (tests may name it to mock it)", () => {
     const offenders = walk(src)
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) && readFileSync(f, "utf8").includes("@supabase/supabase-js"))

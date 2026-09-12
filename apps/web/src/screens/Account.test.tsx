@@ -44,6 +44,9 @@ beforeEach(() => {
     syncNow: vi.fn(async () => {}),
     keepLocalData: vi.fn(async () => {}),
     startFresh: vi.fn(async () => {}),
+    photoAccess: vi.fn(async () => false),
+    readSheet: vi.fn(async () => ({ ok: false as const, line: "" })),
+    checkChart: vi.fn(async () => null),
   };
 });
 afterEach(() => {

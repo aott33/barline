@@ -24,13 +24,14 @@ How it works:
 
 ### Added
 
-- The reader behind photo import: the server can take a photo of a paper drum
-  sheet and read it into the editor's grid, one bar at a time, marking the bars
-  it was unsure of. It is switched on for one account while it is tested, every
-  read has a spending limit and is refused rather than handed over when the
-  reader doubted too many bars, the photo is never kept, and a sheet with
-  notation the editor cannot hold is refused with a plain reason. Nothing in
-  the app shows it yet.
+- Photo a sheet: photograph the paper sheet you already wrote and it opens in
+  the editor as a chart, with the bars the reader was unsure of banded so you
+  can check those first. Correct it against the paper, name it, and Save keeps
+  it; leave without saving and nothing is kept. The chart is checked twice
+  before you see it, and a sheet with notation the editor cannot hold is
+  refused with a plain sentence rather than half read. It is switched on for
+  one account while it is tested, every read has a spending limit, and the
+  photo itself is never kept.
 
 ## 1.1.18, 11 September 2026
 

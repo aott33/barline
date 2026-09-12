@@ -101,8 +101,11 @@ or 14) is waited on rather than idling.
    published prices in `reader.py`; the owner confirms the provider does not
    retain images sent to it, and that the price table is the one billed. The
    owner, at the merge of story 1, which is the owner's to make.
-3. How an uncertain bar is marked in the editor's preview (a tint on the bar, a
-   mark above it, or the bar number alone). The notation-expert, before story 7.
+3. How an uncertain bar is marked in the editor's preview. RULED by the
+   notation-expert on 11 September 2026: a flat cool band behind the whole
+   bar, the teacher's highlighter, drawn under everything else so the open
+   bar's dashed box sits on top of it, with a stripe and a To check tag in
+   the grid's list and the count in one line. Built in story 8.
 4. The free number of charts a free account may write. The owner, after a month
    of watching real writing. Story 13 holds the enforcement until then.
 5. What the release record says for a change only one account can see.
@@ -132,7 +135,7 @@ chart, and the phone builds the chart with the editor's own note-value rule.
 - [x] `max_tokens` is set on the request, and the cost in cents is computed from the reply's usage at prices pinned beside the model id; a test holds the worst case under the default cap.
 - [x] The model key is `BARLINE_PHOTO_MODEL_KEY`, read like the service role key, passed to the SDK explicitly, never logged, never in a response (`test_photo.py`).
 - [x] The model call is injectable; tests run against a fake that answers the teacher-beats grid and every broken answer, and prove a broken answer is a refusal, not an exception.
-- [ ] The phone writes `rights: { source: "imported", status: "private" }` and `x.import: { source: "photo", uncertainBars: [...] }` into the chart it builds (story 8). No schema change; `importedFrom` stays unset.
+- [x] The phone writes `rights: { source: "imported", status: "private" }` and `x.import: { source: "photo", uncertainBars: [...] }` into the chart it builds (story 8). No schema change; `importedFrom` stays unset.
 
 ### M3-7.2 The benchmark script for the teacher's sheets
 
@@ -175,7 +178,7 @@ or a plain reason why not, so that the reader never hands me half a sheet.
 - [x] `BodySizeLimitMiddleware` takes a per-path cap: `/photo/chart` at 4 MB, every other path at the 64 KB it has now; `test_limits.py` proves both, and that a 4 MB photo is 413 before it is read.
 - [x] Per-call cost cap: the image header is read without a decoder and refused over 8000 pixels a side, `max_tokens` is set on the model call, the SDK retries nothing, and a reading whose computed cost is over `BARLINE_PHOTO_MAX_COST_CENTS` is answered 422 with "That sheet cost more to read than the cap allows" and not shown. The worst case is under the default cap by a test.
 - [x] Refusal reasons, each 422 with one plain sentence from the coach's list and never the model's raw text: not a photo; not a drum sheet; tab or a grid; too dark or cut off; notation the app cannot hold (the meter and the drum substituted from bounded values); the reader not sure enough; the reader could not finish.
-- [ ] The phone runs both validators and the editor's subset check on the chart it builds before it is shown (story 8).
+- [x] The phone runs both validators and the editor's subset check on the chart it builds before it is shown (story 8).
 - [x] The photo is not stored: it lives in the request and the model call only, is never written to disk, a bucket or a log, a body the parser refuses is answered without echoing it, and a failing call logs the status and the byte count and nothing else (`test_photo.py` inspects the log capture).
 - [x] The model call has a deadline under the function's own, and a timeout is a JSON 504 with a plain line. Ten readings in ten minutes per account, per copy of the function, until the daily tally.
 
@@ -185,34 +188,34 @@ As a learner on a free account, I want the app I use to be exactly the app I
 had yesterday so that a feature one person is testing is not a promise made to
 me.
 
-- [ ] `SyncBackend` gains `photoAccess(token): Promise<boolean>` (a `GET /photo/access` that answers 200 for an allowed user and the unknown-route 404 for anyone else) and `readPhoto(image, mediaType, token): Promise<PhotoReading>`, the grid reply in `docs/photo-import-design.md`. The fake backend implements both; `supabaseBackend.ts` calls the API the way `pushChart` does.
-- [ ] `useAccount` holds `photoImport: boolean` in memory only, set from `photoAccess` after sign-in and cleared on sign-out. Never in localStorage, never in the data file.
-- [ ] The photo screen module is loaded lazily, the way `supabaseBackend.ts` is, and `boundary.test.ts` proves nothing under `playback/` imports it.
-- [ ] Signed out, on a build without the API, or signed in and not allowed: the library, the menu, the account screen and the roadmap page render no photo control and no word about it (`Library.test.tsx`, `AppBar.test.tsx`, `Roadmap.test.tsx`).
-- [ ] No error line anywhere names the feature to an account that does not have it.
+- [x] `SyncBackend` gains `photoAccess(token): Promise<boolean>` (a `GET /photo/access` that answers 200 for an allowed user and the unknown-route 404 for anyone else) and `readPhoto(image, mediaType, token): Promise<PhotoReading>`, the grid reply in `docs/photo-import-design.md`. The fake backend implements both; `supabaseBackend.ts` calls the API the way `pushChart` does.
+- [x] `useAccount` holds `photoImport: boolean` in memory only, set from `photoAccess` after sign-in and cleared on sign-out. Never in localStorage, never in the data file.
+- [x] The photo screen module is loaded lazily, the way `supabaseBackend.ts` is, and `boundary.test.ts` proves nothing under `playback/` imports it.
+- [x] Signed out, on a build without the API, or signed in and not allowed: the library, the menu, the account screen and the roadmap page render no photo control and no word about it (`Library.test.tsx`, `AppBar.test.tsx`, `Roadmap.test.tsx`).
+- [x] No error line anywhere names the feature to an account that does not have it.
 
 ### M3-121.4 The camera to a draft in the editor
 
 As a teacher, I want to photograph a sheet with my phone and see it as a chart
 so that I can correct it instead of typing it.
 
-- [ ] A Photo a sheet control in the library's filter block beside New chart, rendered only when `photoImport` is true. It opens `<input type="file" accept="image/*" capture="environment">`.
-- [ ] The image is scaled on the device to a longest edge of 1600 pixels and encoded as JPEG before upload, so it is under the route's cap on any phone (`photo/resize.test.ts` with a canvas fake).
-- [ ] One waiting line while the API reads, then either the editor or the API's plain reason, shown where New chart's two lines show. Nothing else on the screen changes.
-- [ ] The uncertain bars are marked in the editor's preview the way the notation-expert rules (open decision 3), and the mark is drawn from `x.import.uncertainBars`, never from a float.
-- [ ] A fixture `packages/chart-schema/fixtures/photo-draft.chart.json` carries `x.import` and `rights.source: "imported"`, passes both validators (`test_bundle.py` and the TS fixture suite) and renders at three widths.
+- [x] A Photo a sheet control in the library's filter block beside New chart, rendered only when `photoImport` is true. It opens `<input type="file" accept="image/*" capture="environment">`.
+- [x] The image is scaled on the device to a longest edge of 1600 pixels and encoded as JPEG before upload, so it is under the route's cap on any phone (`photo/resize.test.ts` with a canvas fake).
+- [x] One waiting line while the API reads, then either the editor or the API's plain reason, shown where New chart's two lines show. Nothing else on the screen changes.
+- [x] The uncertain bars are marked in the editor's preview the way the notation-expert rules (open decision 3), and the mark is drawn from `x.import.uncertainBars`, never from a float.
+- [x] A fixture `packages/chart-schema/fixtures/photo-draft.chart.json` carries `x.import` and `rights.source: "imported"`, passes both validators (`test_bundle.py` and the TS fixture suite) and renders at three widths.
 
 ### M3-121.5 The draft opens on its first uncertain bar and nothing is kept until Save
 
 As a teacher, I want the draft opened at the first bar the reader doubted, and
 nothing saved until I say so, so that a wrong beat 5 never reaches a student.
 
-- [ ] The grid becomes a chart through the editor's own `chartFromGrid`, is checked with `validatePrivateChartRecord` (the same code that checks localStorage), `gridFromChart` and then `POST /charts/validate` for the Python validator; a refusal from any shows the editor's own `EDITOR_REFUSAL` line and keeps nothing (`EditorScreen.test.tsx`).
-- [ ] The draft is held in memory the way `takeCopied` holds a copy, with a fresh id from `newChartId`, the sheet's heading as its title or the auto title so the naming ask fires, `rightsSource: "imported"`. Not in `barline.charts.v1` until Save.
-- [ ] The editor opens with `openBar` at the first uncertain bar, or bar 1 when there is none.
-- [ ] Save writes through `saveMyChart` and then the ordinary chart sync; Back or a reload before Save leaves My charts as it was (`myCharts.test.ts`, `EditorScreen.test.tsx`).
-- [ ] A kept photo chart shows Send, since it is one of yours, and can never be published (the 0004 constraint already holds).
-- [ ] This story makes the done condition true. It carries the 2.0.0 cut: the Unreleased lines move under 2.0.0 and `apps/web/package.json` says 2.0.0.
+- [x] The grid becomes a chart through the editor's own `chartFromGrid`, is checked with `validatePrivateChartRecord` (the same code that checks localStorage), `gridFromChart` and then `POST /charts/validate` for the Python validator; a refusal from any shows the editor's own `EDITOR_REFUSAL` line and keeps nothing (`EditorScreen.test.tsx`).
+- [x] The draft is held in memory the way `takeCopied` holds a copy, with a fresh id from `newChartId`, the sheet's heading as its title or the auto title so the naming ask fires, `rightsSource: "imported"`. Not in `barline.charts.v1` until Save.
+- [x] The editor opens with `openBar` at the first uncertain bar, or bar 1 when there is none.
+- [x] Save writes through `saveMyChart` and then the ordinary chart sync; Back or a reload before Save leaves My charts as it was (`myCharts.test.ts`, `EditorScreen.test.tsx`).
+- [x] A kept photo chart shows Send, since it is one of yours, and can never be published (the 0004 constraint already holds).
+- [ ] This story makes the done condition true. It carries the 2.0.0 cut: the Unreleased lines move under 2.0.0 and `apps/web/package.json` says 2.0.0. HELD on the owner's instruction that the cut waits until the done condition is true rather than buildable: the owner sets `BARLINE_PHOTO_MODEL_KEY` and `BARLINE_PHOTO_ALLOWED_USERS` on the API project, settles open decision 2, and photographs one sheet. The cut is then one commit.
 
 ### M3-121.6 The daily tally
 

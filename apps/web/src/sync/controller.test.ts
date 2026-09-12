@@ -5,7 +5,8 @@ import { importDataFile } from "./dataFile";
 import type { BarMeter } from "../chart/loop";
 import { deleteMyChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart } from "../myCharts";
 import { FakeAuthBackend, FakeSyncBackend, fakeTokenFor } from "./fakeBackend";
-import { CODE_TTL_MS, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
+import { CODE_TTL_MS, READ_SHEET_OFFLINE, SIGNIN_KEY, createAccountController, type AccountController, type ControllerDeps, type EventsLike } from "./controller";
+import type { PhotoReading } from "../photo/reading";
 
 /**
  * The controller against the fakes, with an injected clock and timers. Time
@@ -1741,5 +1742,116 @@ describe("my charts", () => {
     write(g, C2, "From the file", h.time.clock());
     await g.time.advance(2_500);
     expect(g.data.chartsFor(other.id).map((r) => r.title).sort()).toEqual(["From the file", "Lesson beat"]);
+  });
+});
+
+describe("photo import", () => {
+  const KICKS = ["x...x...", "x...xx.."];
+  const reading = (): PhotoReading => ({
+    grid: { meter: { num: 4, den: 4 }, twoVoices: false, bars: KICKS.map((kick, i) => ({ label: `Beat ${i + 1}`, resolution: "1/8" as const, rows: { hihat: "xxxxxxxx", snare: "..x...x.", kick }, marks: [] })) },
+    title: "Six beats",
+    bpm: 80,
+    uncertainBars: [1],
+    costCents: 4,
+  });
+
+  it("asks the API once per sign-in whether this account may photograph a sheet, and remembers the answer in memory only", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    expect(h.state().photoImport).toBeUndefined();
+    expect(await h.controller.actions.photoAccess()).toBe(true);
+    expect(h.state().photoImport).toBe(true);
+    // A second screen asking costs no second call.
+    await h.controller.actions.photoAccess();
+    expect(h.data.calls.filter((c) => c === "photoAccess")).toHaveLength(1);
+    // Nothing about it is written down.
+    expect(JSON.stringify(h.storage.data)).not.toContain("photo");
+  });
+
+  it("is false for an account the API has not listed, and forgotten at sign-out", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.signIn();
+    await h.keep();
+    expect(await h.controller.actions.photoAccess()).toBe(false);
+    expect(h.state().photoImport).toBe(false);
+    await h.controller.actions.signOut();
+    expect(h.state().photoImport).toBe(false);
+    // The next account asks for itself.
+    const second = await h.signIn("second@example.com");
+    expect(h.state().photoImport).toBeUndefined();
+    h.data.setPhotoAllowed([second.id]);
+    expect(await h.controller.actions.photoAccess()).toBe(true);
+  });
+
+  it("asks nothing signed out or on a build with no API", async () => {
+    const h = harness();
+    h.controller.start();
+    expect(await h.controller.actions.photoAccess()).toBe(false);
+    expect(h.data.calls).toEqual([]);
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setChartSync(false);
+    expect(await h.controller.actions.photoAccess()).toBe(false);
+    expect(h.data.calls.filter((c) => c === "photoAccess")).toHaveLength(0);
+  });
+
+  it("a probe that could not be answered is forgotten, so the next screen may try again", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setOffline(true);
+    expect(await h.controller.actions.photoAccess()).toBe(false);
+    expect(h.state().photoImport).toBeUndefined();
+    h.data.setOffline(false);
+    expect(await h.controller.actions.photoAccess()).toBe(true);
+  });
+
+  it("reads a sheet, and hands back the API's own sentence when it will not", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setPhotoReading(reading());
+    const read = await h.controller.actions.readSheet("Zm9v", "image/jpeg");
+    expect(read).toMatchObject({ ok: true });
+    expect(read.ok && read.reading.title).toBe("Six beats");
+    expect(h.data.photos).toEqual([{ image: "Zm9v", mediaType: "image/jpeg", userId: user.id }]);
+
+    h.data.setPhotoReading(null, "This sheet has triplets, which the editor cannot hold yet.");
+    expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: "This sheet has triplets, which the editor cannot hold yet." });
+  });
+
+  it("says it needs the network when the reader cannot be reached, and nothing signed out", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setPhotoReading(reading());
+    h.data.setOffline(true);
+    expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: READ_SHEET_OFFLINE });
+    h.data.setOffline(false);
+    await h.controller.actions.signOut();
+    expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: READ_SHEET_OFFLINE });
+    expect(h.data.photos).toHaveLength(0);
+  });
+
+  it("checkChart answers what the API's validator said, and null when it could not be asked", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.signIn();
+    await h.keep();
+    const chart = newChartDocument("11111111-0000-0000-0000-000000000001", "Lesson beat");
+    expect(await h.controller.actions.checkChart(chart)).toBe(true);
+    h.data.setOffline(true);
+    expect(await h.controller.actions.checkChart(chart)).toBeNull();
   });
 });

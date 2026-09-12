@@ -67,8 +67,16 @@ The correction pass:
    opened, so a draft saved half-checked reopens showing what was not looked
    at. Only the editor draws the marks.
 5. The uncertain mark and the open-bar box will often sit on the same bar and
-   must read together on a phone. The notation-expert rules the mark with
-   that in view.
+   must read together on a phone. Ruled by the notation-expert on 11
+   September 2026: a flat cool band behind the whole bar, the teacher's
+   highlighter, which is the one "check this" mark a drummer already knows.
+   It is a fill drawn under everything else, so the open bar's dashed amber
+   box sits on top of it and neither hides the other; the grid's list carries
+   a stripe and a To check tag on the same bars. The band prints, since a
+   draft with its doubtful bars banded is a proof copy, and it never
+   animates. One refinement to point 4 above came with it: the mark stays
+   while its bar is open and clears when the teacher leaves it, edits it or
+   saves, so a draft opening on its first doubted bar shows the mark there.
 6. The photo is not shown beside the draft: a portrait phone has room for the
    preview and the grid, and at a lesson the paper is on the stand. At most a
    tap-to-peek, full screen from memory, which may ship after 2.0.0.

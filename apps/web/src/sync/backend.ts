@@ -1,4 +1,5 @@
 import type { Chart } from "@barline/chart-schema";
+import type { PhotoReading } from "../photo/reading";
 import type { ChartRecord, ChartSettingsRecord, FavouriteRecord, LastChartRecord, PracticeDayRecord, PreferencesRecord } from "../settings";
 
 /**
@@ -182,4 +183,23 @@ export interface SyncBackend {
   pushChart(record: PrivateChartRecord, token: string): Promise<void>;
   /** Soft-deletes the chart under the user the token names. 404 (not this account's) is kind "forbidden": dropped, nothing to retry. */
   deleteChart(id: string, token: string): Promise<void>;
+
+  /**
+   * Photo import (M3-121), on for the accounts the API lists while it is
+   * tested. `photoAccess` is the probe: true for an account on the list,
+   * false for the unknown-route 404 everyone else gets, and a thrown
+   * SyncError for anything that is not an answer. `readPhoto` sends one
+   * photo (base64, JPEG or PNG) and hands back the reading the editor builds
+   * the chart from, validated on arrival like every reply; the API's plain
+   * sentence for a sheet it would not hand over arrives as kind "forbidden"
+   * with the sentence as the message, a rate limit as "busy". `checkChart`
+   * is the API's validator on a chart this side built, the second of the
+   * two validators a draft passes before it is shown.
+   */
+  photoAccess(token: string): Promise<boolean>;
+  readPhoto(image: string, mediaType: PhotoMediaType, token: string): Promise<PhotoReading>;
+  checkChart(chart: Chart, token: string): Promise<boolean>;
 }
+
+/** The two image types the reader takes. */
+export type PhotoMediaType = "image/jpeg" | "image/png";

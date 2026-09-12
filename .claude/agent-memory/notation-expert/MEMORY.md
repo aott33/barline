@@ -104,3 +104,20 @@ Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts produ
 - Playback (not engraver): playback.ts:45-47 and transport.ts:364-365 click every 1/den, so a 12/8 chart gets a 12-click
   count-in at eighth speed. Should follow beatGroups.
 - 12/8 time signature at 420px: "12" sits 4px from the start-repeat thick bar (padL treats every signature as 28px). Style only.
+
+## Photo import: the "still to check" mark in the editor preview (decision 3 of docs/2-0-paper-to-phone-brief.md, 2026-09-12)
+- Ruled: a flat tint on the bar box (`.bar-check`, fill only, rx 4, same extent as `.bar-current`), no glyph, bar number unchanged.
+  Fill under, the dashed amber `.bar-selected` stroke over: two channels, so both show on one bar. Verified on a dark composite
+  of teacher-beats at 390 (scratchpad d3/composite.mjs + cairosvg in scratchpad/venv): blue 0.14 countable, 0.20 heavy, teal reads "ok".
+- Colour role is new: `--check: #7CC0EE`, `--check-tint: rgba(124,192,238,0.16)`; print `#1F6FA8` / 0.12. Blue because amber is the
+  loop, the open bar and the playhead, red is error, and blue vs amber is the safest pair for colour-blind readers. Not hidden in print
+  (a printed draft is a proof copy); no animation, so reduced motion needs nothing.
+- Timing refinement of the coach's rule 4: the mark stays while its bar is open and clears when the teacher leaves it, edits it or
+  saves; otherwise open and marked could never coexist and the draft opening on its first uncertain bar would show no mark there.
+- Accessibility: the preview SVG is one role="img"; no per-bar stop. The count goes on its aria-label ("..., 3 bars still to check");
+  the per-bar name is the grid's collapsed header button ("Open bar 4, Beat 4, still to check"), with a visible "To check" tag
+  (aria-hidden) and a 3px inset `--check` stripe on `.pad__bar.is-check`.
+- Convention: the teacher's highlighter band is the mark a drummer knows; the proofreader's pencil "?" above the bar is the
+  monochrome alternative; a boxed number is a rehearsal mark and must never be used for this; editorial brackets and "sic" are
+  for critical editions, not drum charts.
+- ChartView gains `marked?: readonly number[]` (default empty); the chart screen and the shared view never pass it.

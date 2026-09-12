@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
@@ -13,6 +13,13 @@ import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
 import { chartHome } from "./chartHome";
 import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
+
+/**
+ * Photo a sheet (M3-121): loaded only when the account may use it, so every
+ * other account's page carries no word of it. The probe that decides is asked
+ * once per sign-in, here, because this is the screen that would show it.
+ */
+const PhotoSheet = lazy(() => import("../photo/PhotoSheet").then((m) => ({ default: m.PhotoSheet })));
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -97,7 +104,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // chart is absent from this map and simply says nothing, which is the truth about it.
   const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
   // Where each of the drummer's own charts lives; read on every render, since the account state moves with each flush.
-  const [account] = useAccount();
+  const [account, actions] = useAccount();
+  const photoImport = account.status === "signed_in" && account.chartSync === true;
+  useEffect(() => {
+    if (photoImport && account.photoImport === undefined) void actions.photoAccess();
+  }, [photoImport, account.photoImport, actions]);
   const showingMine = kind === MINE_FILTER;
   const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
@@ -222,6 +233,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             <PlusIcon />
             <span>New chart</span>
           </button>
+          {photoImport && account.photoImport === true && (
+            <Suspense fallback={null}>
+              <PhotoSheet readSheet={actions.readSheet} checkChart={actions.checkChart} onNote={setNote} />
+            </Suspense>
+          )}
         </div>
         {note && <p className="library__note" role="alert">{note}</p>}
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />

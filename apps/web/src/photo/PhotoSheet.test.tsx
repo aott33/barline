@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { Chart } from "@barline/chart-schema";
+import { listMyChartRecords } from "../myCharts";
+import type { ReadSheetResult } from "../sync/useAccount";
+import { clearDrafts, peekDraft } from "./draft";
+import { NOT_A_PICTURE, NOT_CONFIRMED, PhotoSheet, READING_LINE } from "./PhotoSheet";
+import { DRAFT_REFUSED, type PhotoBar, type PhotoReading } from "./reading";
+import type { Picture } from "./resize";
+
+/**
+ * The control and what happens between the tap and the editor: one waiting
+ * line, then the editor or one plain sentence, and nothing in storage until
+ * the teacher saves there.
+ */
+
+const ID = "66666666-0000-0000-0000-000000000006";
+const KICKS = ["x...x...", "x...xx..", "xx..xx..", "x..xx...", "x.x.x.x.", "x..x.x.."];
+const bars = (): PhotoBar[] => KICKS.map((kick, i) => ({ label: `Beat ${i + 1}`, resolution: "1/8", rows: { hihat: "xxxxxxxx", snare: "..x...x.", kick }, marks: [] }));
+const reading = (): PhotoReading => ({ grid: { meter: { num: 4, den: 4 }, twoVoices: false, bars: bars() }, title: "Six beats", bpm: 80, uncertainBars: [4], costCents: 4 });
+
+/** A decoder that answers a picture of a phone's size without a canvas. */
+const decode = async (): Promise<Picture> => ({
+  width: 3024,
+  height: 4032,
+  async toJpeg() { return new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }); },
+  close() {},
+});
+
+interface Options {
+  read?: ReadSheetResult;
+  confirmed?: boolean | null;
+  decodes?: boolean;
+}
+
+function setup({ read = { ok: true, reading: reading() }, confirmed = true, decodes = true }: Options = {}) {
+  const notes: (string | null)[] = [];
+  const readSheet = vi.fn(async () => read);
+  const checkChart = vi.fn(async (_c: Chart) => confirmed);
+  render(
+    <PhotoSheet
+      readSheet={readSheet}
+      checkChart={checkChart}
+      onNote={(line) => notes.push(line)}
+      decode={decodes ? decode : () => Promise.reject(new Error("not an image"))}
+      makeId={() => ID}
+    />,
+  );
+  return { notes, readSheet, checkChart };
+}
+
+/** Picks a photo in the hidden file input, the way the camera hands one back. */
+async function pick(name = "sheet.jpg") {
+  const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+  const file = new File([new Uint8Array([0xff, 0xd8])], name, { type: "image/jpeg" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => { fireEvent.change(input); });
+}
+
+beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); clearDrafts(); });
+afterEach(() => { cleanup(); clearDrafts(); });
+
+describe("Photo a sheet", () => {
+  it("is a button that opens the camera, with nothing said until it is tapped", () => {
+    const { notes } = setup();
+    expect(screen.getByRole("button", { name: "Photo a sheet" })).toBeTruthy();
+    const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+    expect(input.getAttribute("accept")).toBe("image/*");
+    expect(input.getAttribute("capture")).toBe("environment");
+    expect(notes).toEqual([]);
+  });
+
+  it("says it is reading, then opens the draft in the editor with nothing in storage", async () => {
+    const { notes, readSheet, checkChart } = setup();
+    await pick();
+    expect(notes[0]).toBe(READING_LINE);
+    expect(notes.at(-1)).toBeNull();
+    // The photo went as a JPEG the device scaled, and the chart went to the API's validator.
+    expect(readSheet).toHaveBeenCalledWith("/9j/", "image/jpeg");
+    expect(checkChart).toHaveBeenCalledTimes(1);
+    expect(checkChart.mock.calls[0]![0].bars).toHaveLength(6);
+    // The editor is open on the draft, which is on the shelf and not in My charts.
+    expect(location.pathname).toBe(`/chart/${ID}/edit`);
+    expect(peekDraft(ID)?.rightsSource).toBe("imported");
+    expect(listMyChartRecords(localStorage)).toEqual([]);
+  });
+
+  it("shows the API's own sentence for a sheet it would not read, and keeps nothing", async () => {
+    const { notes, checkChart } = setup({ read: { ok: false, line: "This sheet has triplets, which the editor cannot hold yet." } });
+    await pick();
+    expect(notes).toEqual([READING_LINE, "This sheet has triplets, which the editor cannot hold yet."]);
+    expect(checkChart).not.toHaveBeenCalled();
+    expect(location.pathname).toBe("/");
+    expect(peekDraft(ID)).toBeNull();
+  });
+
+  it("says so when the file is not a picture, before anything is sent", async () => {
+    const { notes, readSheet } = setup({ decodes: false });
+    await pick("notes.txt");
+    expect(notes).toEqual([READING_LINE, NOT_A_PICTURE]);
+    expect(readSheet).not.toHaveBeenCalled();
+  });
+
+  it("does not open a draft the API's validator refused, or one it could not be asked about", async () => {
+    const refused = setup({ confirmed: false });
+    await pick();
+    expect(refused.notes.at(-1)).toBe(DRAFT_REFUSED);
+    expect(location.pathname).toBe("/");
+    expect(peekDraft(ID)).toBeNull();
+    cleanup();
+
+    const unasked = setup({ confirmed: null });
+    await pick();
+    expect(unasked.notes.at(-1)).toBe(NOT_CONFIRMED);
+    expect(peekDraft(ID)).toBeNull();
+  });
+
+  it("refuses a reading the editor could not open, in the editor's own words", async () => {
+    const empty = { ...reading(), grid: { ...reading().grid, bars: [] } };
+    const { notes } = setup({ read: { ok: true, reading: empty } });
+    await pick();
+    expect(notes.at(-1)).toContain("This chart uses notation the editor cannot edit yet");
+    expect(peekDraft(ID)).toBeNull();
+  });
+
+  it("takes no second photo while one is being read, and frees the button afterwards", async () => {
+    let release: (r: ReadSheetResult) => void = () => {};
+    const readSheet = vi.fn(() => new Promise<ReadSheetResult>((resolve) => { release = resolve; }));
+    render(<PhotoSheet readSheet={readSheet} checkChart={async () => true} onNote={() => {}} decode={decode} makeId={() => ID} />);
+    const input = screen.getAllByLabelText("Photo of a sheet").at(-1) as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1])], "s.jpg", { type: "image/jpeg" })], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    expect((screen.getAllByRole("button", { name: "Photo a sheet" }).at(-1) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { release({ ok: false, line: "no" }); });
+    expect((screen.getAllByRole("button", { name: "Photo a sheet" }).at(-1) as HTMLButtonElement).disabled).toBe(false);
+    expect(readSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing when the picker is closed without a photo", async () => {
+    const { notes, readSheet } = setup();
+    const input = screen.getByLabelText("Photo of a sheet") as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    expect(notes).toEqual([]);
+    expect(readSheet).not.toHaveBeenCalled();
+  });
+});
