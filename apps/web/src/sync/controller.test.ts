@@ -1745,6 +1745,95 @@ describe("my charts", () => {
   });
 });
 
+describe("the paid flag", () => {
+  it("is asked once per sign-in by the screen that shows it, and is held in memory only", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPaid([user.id]);
+    expect(h.state().paid).toBeUndefined();
+    expect(await h.controller.actions.entitlement()).toBe(true);
+    expect(h.state().paid).toBe(true);
+    // A second screen asking costs no second call.
+    await h.controller.actions.entitlement();
+    expect(h.data.calls.filter((c) => c === "entitlement")).toHaveLength(1);
+    // Nothing about money is written down: not in the stores, not in the queue.
+    expect(JSON.stringify(h.storage.data)).not.toContain("paid");
+  });
+
+  it("is false for an account the table holds no row for, and goes back to unasked at sign-out", async () => {
+    const h = harness();
+    h.controller.start();
+    await h.signIn();
+    await h.keep();
+    expect(await h.controller.actions.entitlement()).toBe(false);
+    expect(h.state().paid).toBe(false);
+    // Unasked rather than false, because signed out there is no account to make the claim about.
+    await h.controller.actions.signOut();
+    expect(h.state().paid).toBeUndefined();
+    // The next account asks for itself. The device remembers the first, so the second is asked about it.
+    const second = await h.signIn("second@example.com");
+    await h.keep();
+    h.data.setPaid([second.id]);
+    expect(await h.controller.actions.entitlement()).toBe(true);
+  });
+
+  it("asks nothing signed out, on a build with no API, or while the shared-device question is pending", async () => {
+    const h = harness();
+    h.controller.start();
+    expect(await h.controller.actions.entitlement()).toBeUndefined();
+    expect(h.data.calls).toEqual([]);
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPaid([user.id]);
+    h.data.setChartSync(false);
+    expect(await h.controller.actions.entitlement()).toBeUndefined();
+    expect(h.data.calls.filter((c) => c === "entitlement")).toHaveLength(0);
+  });
+
+  it("makes no call while the device is waiting to be told whose it is, and asks once that is answered", async () => {
+    // A device that already holds practice: the first sign-in ever asks what happens to it.
+    const h = harness();
+    h.controller.start();
+    recordPass(h.storage, "c1", { seconds: 10, bpm: 80, at: h.time.clock() }, h.time.clock);
+    const user = await h.signIn();
+    expect(h.state().handover).toEqual({ previousAccountId: null });
+    h.data.setPaid([user.id]);
+    expect(await h.controller.actions.entitlement()).toBeUndefined();
+    expect(h.data.calls).toEqual([]);
+    await h.keep();
+    expect(await h.controller.actions.entitlement()).toBe(true);
+  });
+
+  it("leaves the flag alone when the API could not be asked, rather than reading the failure as a free account", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPaid([user.id]);
+    h.data.setOffline(true);
+    // Not false: the account pays, and the only thing that failed was the asking.
+    expect(await h.controller.actions.entitlement()).toBeUndefined();
+    expect(h.state().paid).toBeUndefined();
+    h.data.setOffline(false);
+    expect(await h.controller.actions.entitlement()).toBe(true);
+  });
+
+  it("asks again when told to, so an account flagged while the app is open learns of it without a reload", async () => {
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    expect(await h.controller.actions.entitlement()).toBe(false);
+    h.data.setPaid([user.id]);
+    // The cached answer stands until something asks for a fresh one, which is what Sync now does.
+    expect(await h.controller.actions.entitlement()).toBe(false);
+    expect(await h.controller.actions.entitlement(true)).toBe(true);
+    expect(h.state().paid).toBe(true);
+  });
+});
+
 describe("photo import", () => {
   const KICKS = ["x...x...", "x...xx.."];
   const reading = (): PhotoReading => ({

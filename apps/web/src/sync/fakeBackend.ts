@@ -50,6 +50,7 @@ export class FakeSyncBackend implements SyncBackend {
   private photoAllowed = new Set<string>();
   private photoReading: PhotoReading | null = null;
   private photoRefusal: string | null = null;
+  private paidAccounts = new Set<string>();
   /** Method names in the order they were called, including failed calls. */
   readonly calls: string[] = [];
   /** Every photo sent, as the API would see it, for assertions that the right bytes went and nothing else did. */
@@ -123,6 +124,11 @@ export class FakeSyncBackend implements SyncBackend {
   setPhotoReading(reading: PhotoReading | null, refusal: string | null = null): void {
     this.photoReading = reading;
     this.photoRefusal = refusal;
+  }
+
+  /** The accounts the fake's `entitlements` table holds a paid row for. Every other account is free, as no row is. */
+  setPaid(userIds: readonly string[]): void {
+    this.paidAccounts = new Set(userIds);
   }
 
   /** The charts a user holds, deleted ones included, for assertions. */
@@ -252,6 +258,12 @@ export class FakeSyncBackend implements SyncBackend {
     this.photos.push({ image, mediaType, userId: id });
     if (!this.photoReading) throw new SyncError("forbidden", this.photoRefusal ?? "That does not look like a drum sheet.", 422);
     return JSON.parse(JSON.stringify(this.photoReading)) as PhotoReading;
+  }
+
+  /** The paid flag for the token's account. No row is free, as the table has it. */
+  async entitlement(token: string): Promise<boolean> {
+    const { id } = await this.beginApi("entitlement", token);
+    return this.paidAccounts.has(id);
   }
 
   /** The API's validator, which is the engraver's on this side: the same nine rules. */

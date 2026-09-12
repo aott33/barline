@@ -162,6 +162,9 @@ function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { char
     return () => clearInterval(t);
   }, []);
   useEffect(() => { setNow(Date.now()); }, [state.sync, state.lastSyncedAt]);
+  // This is the one screen that shows the paid flag, so it is the screen that asks for it. Asked again
+  // once the shared-device question is answered, because until then nothing is asked of the backend.
+  useEffect(() => { void actions.entitlement(); }, [actions, state.handover]);
 
   const run = async (what: typeof busy, job: () => Promise<void>) => {
     setBusy(what);
@@ -175,6 +178,10 @@ function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { char
     }
   };
   const remove = () => run("delete", async () => { if (await actions.deleteAccount()) onDeleted(); });
+  // Sync now asks the account about itself as well as syncing, so an account flagged as paying while
+  // the app is open shows it without signing out and back in. The flag rides along rather than holding
+  // the sync up, and a sync that fails does not hide the flag.
+  const syncNow = async () => { void actions.entitlement(true); await actions.syncNow(); };
   const canDelete = confirm.trim().toLowerCase() === "delete" && busy === "none";
   const pending = state.handover !== null;
 
@@ -187,9 +194,10 @@ function SignedIn({ state, actions, heading, charts, onDeleted }: Props & { char
           <span className={`account__dot account__dot--${state.sync}`} aria-hidden="true" />
           {syncLine(state.sync, state.lastSyncedAt, now)}
         </p>
+        {state.paid === true && <p className="account__note">Writing is included in your account.</p>}
         {(state.error || note) && <p className="account__error" role="alert">{note ?? state.error}</p>}
         <div className="account__row">
-          <button type="button" className="btn btn--primary" onClick={() => run("sync", actions.syncNow)} disabled={busy !== "none" || pending || state.sync === "syncing"}>Sync now</button>
+          <button type="button" className="btn btn--primary" onClick={() => run("sync", syncNow)} disabled={busy !== "none" || pending || state.sync === "syncing"}>Sync now</button>
           <button type="button" className="btn" onClick={() => run("signout", actions.signOut)} disabled={busy !== "none"}>Sign out</button>
         </div>
         <p className="account__note">Signing out keeps the loops and tempos saved on this device.</p>

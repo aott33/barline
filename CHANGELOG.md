@@ -66,12 +66,25 @@ How it works:
   through. The reader waited for the whole answer in one go and gave up at a
   fixed point; it now reads the answer as it arrives, so a slow sheet is a
   slow sheet rather than a failure.
+- The account screen says when writing is included in your account. It only
+  appears for an account that pays, and nothing is held back from anyone else:
+  there is nothing to buy yet, and every account writes as many charts as it
+  did before.
 - A long or busy sheet is read all the way to the end. The reader had room for
   about half of one, and would have stopped part way and said it could not
   finish, on the sheets most worth photographing.
 
 ### Fixed
 
+- A photographed sheet keeps the note values you drew. The reader was never
+  told how to read a note value, only where a notehead sits on the staff, so
+  it worked out the rhythm from how far along the paper each note was drawn.
+  On a bar written the ordinary way, as eight eighth notes beamed in two
+  groups of four, it took the gap in the middle for a barline, split your bar
+  in two, and then stretched the eighths into quarters so each half added up.
+  The groove came back at half the speed you wrote it, and nothing was marked
+  for you to check. It now reads a beam as a beam, never stretches a note to
+  fill a bar, and treats a gap as a gap rather than a barline.
 - A sheet read at medium or high effort no longer fails before it starts. The
   reader gave the model twenty seconds to say something, which is less than it
   spends thinking, so the better-quality settings were the ones that could not

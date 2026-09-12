@@ -199,6 +199,17 @@ export interface SyncBackend {
   photoAccess(token: string): Promise<boolean>;
   readPhoto(image: string, mediaType: PhotoMediaType, token: string): Promise<PhotoReading>;
   checkChart(chart: Chart, token: string): Promise<boolean>;
+
+  /**
+   * Whether the account the token names pays to write (M3-52). Nothing is
+   * withheld by it in 2.0; the signed-in card shows one line when it is true.
+   *
+   * A reply that is not the flag throws rather than answering false, and so
+   * does every failure. "This account is free" and "we could not ask" are
+   * different facts, and the story that enforces a free number reads the
+   * difference, so a false must only ever mean the API said false.
+   */
+  entitlement(token: string): Promise<boolean>;
 }
 
 /** The two image types the reader takes. */
