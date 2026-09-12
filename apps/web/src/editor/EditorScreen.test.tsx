@@ -446,6 +446,20 @@ describe("leaving with work nobody has saved", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
+  it("takes the dock's place rather than sitting under it, since the dock is fixed above everything", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(back());
+    // The controls are gone while the question stands, so no part of it is behind them.
+    for (const name of ["Play", "Save", "Undo", "Redo"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(document.querySelector(".editor__dock .editor__leaving")).not.toBeNull();
+    // And they come back when it is answered.
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
   it("saves and leaves, which is what someone who just corrected a sheet means", () => {
     render(<EditorScreen chart={stored()!.chart} mine />);
     const before = JSON.stringify(stored()!.chart);

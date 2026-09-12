@@ -486,8 +486,23 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
       )}
 
-      <nav className="editor__dock" data-dock aria-label="Editor controls">
-        {(
+      <nav className={"editor__dock" + (leaving !== null ? " editor__dock--asking" : "")} data-dock aria-label="Editor controls">
+        {leaving !== null ? (
+          /* The question in the row's own place, the way Delete asks on the chart screen: it replaces the
+             controls rather than covering them, so nothing is half hidden behind the dock and a mis-tap
+             costs one tap. Save and leave is first because it is what somebody who has just corrected a
+             sheet against the paper almost always means. */
+          <div className="editor__leaving" role="group" aria-label="Leave without saving">
+            <p className="editor__leaving-ask">
+              {stored ? "Leave without saving? What you have changed here is not kept." : "Leave without saving? This sheet is not kept anywhere yet."}
+            </p>
+            <span className="editor__leaving-ways">
+              <button type="button" className="btn btn--primary" onClick={() => { if (save()) navigate(leaving); }}>Save and leave</button>
+              <button type="button" className="btn" onClick={() => setLeaving(null)}>Stay</button>
+              <button type="button" className="btn btn--quiet editor__leaving-go" onClick={() => navigate(leaving)}>Leave without saving</button>
+            </span>
+          </div>
+        ) : (
           <>
             <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(undo); }}>Undo</button>
             <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
@@ -505,21 +520,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           </>
         )}
       </nav>
-      {leaving !== null && (
-        /* The question in the row's own place, the way Delete asks on the chart screen: nothing covers
-           the screen, and a mis-tap costs one tap. Save and leave is first because it is what somebody
-           who has just corrected a sheet against the paper almost always means. */
-        <div className="editor__leaving" role="group" aria-label="Leave without saving">
-          <p className="editor__leaving-ask">
-            {stored ? "Leave without saving? What you have changed here is not kept." : "Leave without saving? This sheet is not kept anywhere yet."}
-          </p>
-          <span className="editor__leaving-ways">
-            <button type="button" className="btn btn--primary" onClick={() => { if (save()) navigate(leaving); }}>Save and leave</button>
-            <button type="button" className="btn" onClick={() => setLeaving(null)}>Stay</button>
-            <button type="button" className="btn btn--quiet" onClick={() => navigate(leaving)}>Leave without saving</button>
-          </span>
-        </div>
-      )}
     </div>
   );
 }

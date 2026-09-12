@@ -42,6 +42,11 @@ How it works:
   it a phone goes straight to the camera and never shows your library, and
   without it a phone can go straight to your library and never offer the
   camera. Neither on its own is the choice you actually have.
+- Fixed the question about leaving unsaved work, which was drawn underneath
+  the editor's own controls, so part of it was hidden and the way out that
+  keeps nothing could not be reached. It takes the controls' place while it is
+  up, and that way out is now last and full width, where a thumb aiming for
+  Save will not find it.
 - Leaving the editor with work you have not saved now asks first, with Save
   and leave, Stay, or Leave without saving. A chart read from a photo lives
   nowhere until you save it, so one stray tap on the way back used to end a
