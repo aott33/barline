@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from barline_api.settings import DEFAULT_PHOTO_MAX_COST_CENTS, describe, photo_line, settings
+from barline_api.settings import (
+    DEFAULT_PHOTO_DAILY_CALLS,
+    DEFAULT_PHOTO_DAILY_CENTS,
+    DEFAULT_PHOTO_MAX_COST_CENTS,
+    describe,
+    photo_line,
+    settings,
+)
 
 USER_A = "aaaaaaaa-0000-0000-0000-000000000001"
 USER_B = "bbbbbbbb-0000-0000-0000-000000000002"
@@ -46,3 +53,18 @@ def test_the_cost_cap_has_a_default_and_refuses_nonsense(monkeypatch: pytest.Mon
     for bad in ("0", "-5", "many"):
         monkeypatch.setenv("BARLINE_PHOTO_MAX_COST_CENTS", bad)
         assert settings().photo_max_cost_cents == DEFAULT_PHOTO_MAX_COST_CENTS
+
+
+def test_the_daily_caps_have_defaults_and_refuse_nonsense(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A cap set to nothing, to zero or to a word is the default cap. There is no way to spell 'no cap'."""
+    for name, default, field in (
+        ("BARLINE_PHOTO_DAILY_CALLS", DEFAULT_PHOTO_DAILY_CALLS, "photo_daily_calls"),
+        ("BARLINE_PHOTO_DAILY_CENTS", DEFAULT_PHOTO_DAILY_CENTS, "photo_daily_cents"),
+    ):
+        monkeypatch.delenv(name, raising=False)
+        assert getattr(settings(), field) == default
+        monkeypatch.setenv(name, "7")
+        assert getattr(settings(), field) == 7
+        for bad in ("0", "-5", "lots", ""):
+            monkeypatch.setenv(name, bad)
+            assert getattr(settings(), field) == default

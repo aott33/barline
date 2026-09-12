@@ -68,7 +68,7 @@ PROMPT_TOKENS = 3000
 #: rather than the platform cutting the request off, which a browser reports as a network error.
 CONNECT_TIMEOUT_SECONDS = 3.0
 WRITE_TIMEOUT_SECONDS = 7.0
-READ_TIMEOUT_SECONDS = 45.0
+READ_TIMEOUT_SECONDS = 40.0
 POOL_TIMEOUT_SECONDS = 3.0
 MODEL_BASE_URL = "https://api.anthropic.com"
 
@@ -133,6 +133,9 @@ class Refused(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+        #: What the model was paid for the reply that led here, or None when it was refused before
+        #: the call and nothing was spent. The route puts a paid refusal on the account's tally.
+        self.cost_cents: int | None = None
 
 
 # ---- What the model answers ----------------------------------------------------------------
@@ -463,11 +466,16 @@ def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents:
     decode_image(image_b64, media_type)
     reply = call(request_for(image_b64, media_type))
     cost = cost_cents(reply.input_tokens, reply.output_tokens)
-    if cost > max_cost_cents:
-        raise Refused(REFUSAL_COST)
-    if reply.stop_reason == "max_tokens":
-        raise Refused(REFUSAL_NOT_FINISHED)
-    if reply.stop_reason == "refusal":
-        raise Refused(REFUSAL_NOT_A_SHEET)
-    reading = reading_from(reply.text)
+    # Past this line the model has answered and been paid, so every refusal carries what it cost.
+    try:
+        if cost > max_cost_cents:
+            raise Refused(REFUSAL_COST)
+        if reply.stop_reason == "max_tokens":
+            raise Refused(REFUSAL_NOT_FINISHED)
+        if reply.stop_reason == "refusal":
+            raise Refused(REFUSAL_NOT_A_SHEET)
+        reading = reading_from(reply.text)
+    except Refused as e:
+        e.cost_cents = cost
+        raise
     return Reading(reading.grid, reading.title, reading.bpm, reading.uncertain_bars, cost, reply.input_tokens, reply.output_tokens)

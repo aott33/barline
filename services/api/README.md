@@ -30,6 +30,10 @@ export SUPABASE_JWT_SECRET=<secret>
 # photo import, for the accounts listed (auth user ids, comma-separated), with the model key
 export BARLINE_PHOTO_MODEL_KEY=<the model API key, secret>
 export BARLINE_PHOTO_ALLOWED_USERS=<uuid>
+# optional caps: one reading, then one account's day
+export BARLINE_PHOTO_MAX_COST_CENTS=25
+export BARLINE_PHOTO_DAILY_CALLS=40
+export BARLINE_PHOTO_DAILY_CENTS=200
 ```
 
 The photo benchmark (`scripts/photo_benchmark.py`) runs against a folder of
@@ -46,7 +50,7 @@ is configured and never prints a value.
 - `PUT /charts/{id}` (bearer token): `{"title", "rightsSource", "rightsStatus": "private", "updatedAt", "chart"}`; validates, then updates the signed-in user's row or inserts it. 401 bad token, 422 invalid (with `rules` and `bars`), 409 an id another account holds or the account at its cap, 503 unconfigured.
 - `DELETE /charts/{id}` (bearer token): soft-deletes the signed-in user's row; 404 for anyone else's.
 - `GET /photo/access` (bearer token): `{"ok": true}` for an account on `BARLINE_PHOTO_ALLOWED_USERS`; the unknown-route 404 for anyone else. Off the OpenAPI listing.
-- `POST /photo/chart` (bearer token, same gate): `{"image": "<base64>", "mediaType": "image/jpeg" | "image/png"}`; answers the editor's grid with `title`, `bpm`, `uncertainBars` and `costCents`, or 422 with one sentence. 4 MB body cap on this path only, 429 past ten readings in ten minutes, 502 and 504 for the model. `docs/photo-import-design.md` has the shape and the bounds.
+- `POST /photo/chart` (bearer token, same gate): `{"image": "<base64>", "mediaType": "image/jpeg" | "image/png"}`; answers the editor's grid with `title`, `bpm`, `uncertainBars` and `costCents`, or 422 with one sentence. 4 MB body cap on this path only, 429 past ten readings in ten minutes or past the account's day, 502 and 504 for the model. The day is counted in `photo_calls` (migration 0006) before the model is called and written to after it answers, a paid refusal included; a tally that cannot be read refuses the sheet rather than spending on it. `docs/photo-import-design.md` has the shape and the bounds.
 
 ## Where the schema comes from
 

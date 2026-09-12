@@ -222,10 +222,15 @@ nothing saved until I say so, so that a wrong beat 5 never reaches a student.
 As the owner, I want a cap per account per day on the API side so that a
 widened allow list cannot run up a bill.
 
-- [ ] Migration 0006 `photo_calls (id uuid, user_id, called_at, cost_cents)`, API-only: RLS enabled and forced, revoke from public, anon and authenticated, insert and select for `service_role` with policies naming it. Added to the schema guard's API-only list (`0001_schema_guard.test.sql`), with its own pgTAP suite `0006_photo_calls.test.sql`.
-- [ ] The route counts the account's calls and cost in the last 24 hours before calling the model and answers 429 with "That is enough sheets for today" over `BARLINE_PHOTO_DAILY_CALLS` or `BARLINE_PHOTO_DAILY_CENTS` (`test_photo.py` with the fake Supabase).
-- [ ] The row is written after the model answers, refusals included, so a refused sheet still counts.
-- [ ] The tally is deleted with the account by the existing `delete_my_account` cascade.
+Built 12 September 2026.
+
+- [x] Migration 0006 `photo_calls (id uuid, user_id, called_at, cost_cents)`, API-only: RLS enabled and forced, revoke from public, anon and authenticated, the four verbs to `service_role` with policies naming it. The schema guard learned a list of API-only tables and the verbs each allows `authenticated`, rather than a third named case, and CLAUDE.md's sentence was widened to match; `photo_calls` is the first with no client grant at all. Its own pgTAP suite is `0006_photo_calls.test.sql`.
+- [x] The route counts the account's calls and cost in the last 24 hours before calling the model and answers 429 with "That is enough sheets for today" over `BARLINE_PHOTO_DAILY_CALLS` (40) or `BARLINE_PHOTO_DAILY_CENTS` (200) (`test_photo.py` against a fake PostgREST that the real `PhotoTally` drives).
+- [x] The row is written after the model answers, refusals included, so a refused sheet still counts. `Refused` carries what the model was paid, or nothing when it was never called, so a sheet refused before the call is not on the bill.
+- [x] A tally that cannot be read refuses the sheet rather than guessing: not knowing what has been spent is not the same as nothing having been. One that cannot be written is logged, since the model has already been paid and refusing then would waste the sheet as well as the money.
+- [x] The reader's read timeout came down from 45 seconds to 40 to leave the tally its share of the function's 60, and the budget test now reads `maxDuration` from `vercel.json` rather than carrying the number twice.
+- [x] The PostgREST client moved to `barline_api/postgrest.py` now that a second caller exists, as the tech lead asked at the entitlements review.
+- [x] The tally is deleted with the account by the existing `delete_my_account` cascade.
 
 ### M3-121.7 The testing record
 

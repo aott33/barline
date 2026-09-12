@@ -8,11 +8,14 @@ import logging
 import re
 import struct
 import time
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, get_args
+from urllib.parse import parse_qs
 
 import anthropic
+import httpx
 import httpx2
 import jwt
 import pytest
@@ -55,8 +58,10 @@ from barline_api.photo.reader import (
     request_for,
     worst_case_cents,
 )
-from barline_api.photo.route import get_model_call
-from barline_api.settings import DEFAULT_PHOTO_MAX_COST_CENTS
+from barline_api.photo.route import ENOUGH_TODAY, TALLY_UNREACHABLE, get_model_call, get_tally
+from barline_api.photo.tally import MAX_ROWS, PhotoTally
+from barline_api.photo.tally import TIMEOUT_SECONDS as PhotoTally_TIMEOUT
+from barline_api.settings import DEFAULT_PHOTO_DAILY_CALLS, DEFAULT_PHOTO_DAILY_CENTS, DEFAULT_PHOTO_MAX_COST_CENTS
 
 FIXTURES = Path(__file__).resolve().parents[3] / "packages" / "chart-schema" / "fixtures"
 PROJECT = "https://project.supabase.co"
@@ -64,6 +69,7 @@ ISSUER = f"{PROJECT}/auth/v1"
 USER_A = "aaaaaaaa-0000-0000-0000-000000000001"
 USER_B = "bbbbbbbb-0000-0000-0000-000000000002"
 MODEL_KEY = "model-key-for-tests-only"
+SERVICE_KEY = "service-role-key-for-tests-only"
 
 
 # ---- Images made by hand: a header is all the reader looks at -------------------------------
@@ -115,6 +121,41 @@ def answer(data: dict[str, Any], input_tokens: int = 3000, output_tokens: int = 
     return ModelReply(json.dumps(data), input_tokens, output_tokens, stop)
 
 
+class FakePhotoCalls:
+    """Enough of PostgREST for photo_calls: the windowed select and the insert. Records every request."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.requests: list[Any] = []
+        #: Set to a status to make the table answer badly, the way a wedged project would.
+        self.fails_with: int | None = None
+
+    def transport(self):
+        return httpx.MockTransport(self.handle)
+
+    def add(self, user_id: str, cost_cents: int, ago: timedelta = timedelta()) -> None:
+        self.rows.append({"user_id": user_id, "cost_cents": cost_cents, "called_at": datetime.now(UTC) - ago})
+
+    def handle(self, request):
+        self.requests.append(request)
+        assert request.headers["apikey"] == SERVICE_KEY and request.headers["authorization"] == f"Bearer {SERVICE_KEY}"
+        assert request.url.path == "/rest/v1/photo_calls"
+        if self.fails_with:
+            return httpx.Response(self.fails_with, json={"message": "the table is not having it"})
+        if request.method == "GET":
+            q = parse_qs(request.url.query.decode())
+            owner = q["user_id"][0].removeprefix("eq.")
+            since = datetime.fromisoformat(q["called_at"][0].removeprefix("gte."))
+            limit = int(q["limit"][0])
+            found = [r for r in self.rows if r["user_id"] == owner and r["called_at"] >= since]
+            return httpx.Response(200, json=[{"cost_cents": r["cost_cents"]} for r in found[:limit]])
+        if request.method == "POST":
+            row = json.loads(request.content)
+            self.add(row["user_id"], row["cost_cents"])
+            return httpx.Response(201, json=[row])
+        return httpx.Response(405)
+
+
 @pytest.fixture
 def signer(monkeypatch: pytest.MonkeyPatch):
     private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -122,19 +163,27 @@ def signer(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(auth, "fetch_jwks", lambda url: {"keys": [entry]})
     auth.reset_jwks_caches()
     monkeypatch.setenv("SUPABASE_URL", PROJECT)
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY)
     monkeypatch.setenv("BARLINE_PHOTO_MODEL_KEY", MODEL_KEY)
     monkeypatch.setenv("BARLINE_PHOTO_ALLOWED_USERS", USER_A)
-    monkeypatch.delenv("BARLINE_PHOTO_MAX_COST_CENTS", raising=False)
+    for name in ("BARLINE_PHOTO_MAX_COST_CENTS", "BARLINE_PHOTO_DAILY_CALLS", "BARLINE_PHOTO_DAILY_CENTS"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(route, "rate", RateWindow(route.RATE_LIMIT, route.RATE_WINDOW_SECONDS))
+    calls = FakePhotoCalls()
+    app.dependency_overrides[get_tally] = lambda: PhotoTally(f"{PROJECT}/rest/v1", SERVICE_KEY, transport=calls.transport())
 
     def token(sub: str = USER_A) -> str:
         now = int(time.time())
         claims = {"sub": sub, "iss": ISSUER, "aud": "authenticated", "iat": now, "exp": now + 3600}
         return jwt.encode(claims, private, algorithm="RS256", headers={"kid": "k1"})
 
+    # The day's tally hangs off the token maker, so a test that cares can reach it as `signer.calls`
+    # and every test that does not gets an empty one.
+    token.calls = calls
     yield token
     auth.reset_jwks_caches()
     app.dependency_overrides.pop(get_model_call, None)
+    app.dependency_overrides.pop(get_tally, None)
 
 
 def use(model: FakeModel) -> None:
@@ -437,6 +486,98 @@ def test_the_rate_window_says_wait(signer, monkeypatch: pytest.MonkeyPatch) -> N
     assert r.status_code == 429 and r.json() == {"detail": {"message": route.TOO_MANY}}
 
 
+# ---- The day's tally (M3-121.6) ---------------------------------------------------------------------
+
+
+def test_a_reading_goes_on_the_accounts_day_with_what_it_cost_and_nothing_else(signer) -> None:
+    use(FakeModel(answer(teacher_read(), input_tokens=3000, output_tokens=900)))
+    client = TestClient(app)
+    r = client.post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 200
+    written = [q for q in signer.calls.requests if q.method == "POST"]
+    assert len(written) == 1
+    row = json.loads(written[0].content)
+    # The owner is the token's, the cost is the reading's, and the photo is not in the row at all.
+    assert row == {"user_id": USER_A, "cost_cents": r.json()["costCents"]}
+
+
+def test_a_refusal_the_model_was_paid_for_counts_and_one_before_the_call_does_not(signer) -> None:
+    client = TestClient(app)
+    # Refused after the model answered: the sheet is not handed over, but it was still bought.
+    use(FakeModel(answer(teacher_read(sheet="tab_or_grid"))))
+    assert client.post("/photo/chart", json=photo(), headers=bearer(signer())).status_code == 422
+    assert len([q for q in signer.calls.requests if q.method == "POST"]) == 1
+    # Refused before the model was called: nothing was spent, so nothing is on the bill.
+    assert client.post("/photo/chart", json=photo(b"not a picture at all"), headers=bearer(signer())).status_code == 422
+    assert len([q for q in signer.calls.requests if q.method == "POST"]) == 1
+
+
+def test_the_day_closes_on_the_number_of_readings(signer) -> None:
+    use(FakeModel(answer(teacher_read())))
+    for _ in range(DEFAULT_PHOTO_DAILY_CALLS):
+        signer.calls.add(USER_A, 0)
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 429 and r.json() == {"detail": {"message": ENOUGH_TODAY}}
+
+
+def test_the_day_closes_on_what_it_has_cost(signer) -> None:
+    model = FakeModel(answer(teacher_read()))
+    use(model)
+    # Few readings, expensive ones: the money runs out long before the count does.
+    signer.calls.add(USER_A, DEFAULT_PHOTO_DAILY_CENTS)
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 429 and r.json() == {"detail": {"message": ENOUGH_TODAY}}
+    # The point of counting first: the model was never asked, so the refusal cost nothing.
+    assert model.requests == []
+
+
+def test_a_full_page_of_readings_is_over_the_line_rather_than_paged_through(signer) -> None:
+    use(FakeModel(answer(teacher_read())))
+    for _ in range(MAX_ROWS):
+        signer.calls.add(USER_A, 0)
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 429 and r.json() == {"detail": {"message": ENOUGH_TODAY}}
+
+
+def test_the_day_is_the_last_24_hours_and_this_account_only(signer) -> None:
+    use(FakeModel(answer(teacher_read())))
+    # Over both caps, but yesterday, and another account's besides.
+    for _ in range(DEFAULT_PHOTO_DAILY_CALLS):
+        signer.calls.add(USER_A, DEFAULT_PHOTO_DAILY_CENTS, ago=timedelta(hours=25))
+    for _ in range(DEFAULT_PHOTO_DAILY_CALLS):
+        signer.calls.add(USER_B, DEFAULT_PHOTO_DAILY_CENTS)
+    assert TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer())).status_code == 200
+
+
+def test_a_tally_that_cannot_be_read_refuses_the_sheet_rather_than_spending(signer) -> None:
+    model = FakeModel(answer(teacher_read()))
+    use(model)
+    signer.calls.fails_with = 500
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 502 and r.json() == {"detail": {"message": TALLY_UNREACHABLE}}
+    # Not knowing what has been spent is not the same as nothing having been spent.
+    assert model.requests == []
+
+
+def test_a_tally_that_cannot_be_written_still_hands_over_the_sheet_that_was_paid_for(signer, caplog) -> None:
+    use(FakeModel(answer(teacher_read())))
+
+    class WriteFails(FakePhotoCalls):
+        def handle(self, request):
+            if request.method == "POST":
+                self.requests.append(request)
+                return httpx.Response(500, json={"message": "no"})
+            return super().handle(request)
+
+    calls = WriteFails()
+    app.dependency_overrides[get_tally] = lambda: PhotoTally(f"{PROJECT}/rest/v1", SERVICE_KEY, transport=calls.transport())
+    with caplog.at_level(logging.WARNING):
+        r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    # The model has already been paid. Refusing now would throw the sheet away and not save the money.
+    assert r.status_code == 200
+    assert any("tally" in m for m in caplog.messages)
+
+
 # ---- The bounds on the call itself ------------------------------------------------------------------
 
 
@@ -451,10 +592,15 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     assert options["api_key"] == MODEL_KEY and options["base_url"] == MODEL_BASE_URL and options["max_retries"] == 0
     timeout = options["timeout"]
     # Per phase, not a total. Read is the wait for the whole answer on a call that does not stream, so it takes
-    # most of the budget, and the sum stays under the 60 seconds the platform gives the function.
-    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 7.0, 45.0)
+    # most of the budget.
+    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 7.0, 40.0)
     assert timeout.read > timeout.connect + timeout.write + timeout.pool
-    assert timeout.connect + timeout.write + timeout.read + timeout.pool < 60
+    # The whole request has to fit in the function's own deadline, and the model is not the only thing in it:
+    # the tally is read before the call and written after. The deadline is read from the deployment rather
+    # than typed here, so raising the model's share without raising the platform's fails this.
+    deadline = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())["functions"]["api/index.py"]["maxDuration"]
+    model_share = timeout.connect + timeout.write + timeout.read + timeout.pool
+    assert model_share + 2 * PhotoTally_TIMEOUT < deadline
     # The SDK takes these as they are.
     anthropic.Anthropic(**options)
 

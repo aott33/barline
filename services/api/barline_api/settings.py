@@ -36,6 +36,14 @@ Variables:
   are, never which. Anything that is not a uuid is dropped.
 - BARLINE_PHOTO_MAX_COST_CENTS: optional. The most one photo reading may cost
   before the API refuses to hand it over. Defaults to 25.
+- BARLINE_PHOTO_DAILY_CALLS: optional. The most readings one account may ask
+  for in 24 hours. Defaults to 40, which is more sheets than a teacher
+  photographs in a day and few enough that a leaked token is not a bill.
+- BARLINE_PHOTO_DAILY_CENTS: optional. The most one account's readings may
+  cost in 24 hours. Defaults to 200. A typical sheet costs about 4 cents and
+  the per-call cap refuses anything over 25, so this is the brake that binds
+  on a day of dense sheets rather than the count above. Raise it in the
+  project's environment rather than in the code.
 """
 
 from __future__ import annotations
@@ -47,6 +55,8 @@ from dataclasses import dataclass
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
 DEFAULT_FEEDBACK_REPO = "aott33/barline"
 DEFAULT_PHOTO_MAX_COST_CENTS = 25
+DEFAULT_PHOTO_DAILY_CALLS = 40
+DEFAULT_PHOTO_DAILY_CENTS = 200
 
 
 @dataclass(frozen=True)
@@ -60,6 +70,8 @@ class Settings:
     photo_model_key: str | None
     photo_allowed_users: frozenset[str]
     photo_max_cost_cents: int
+    photo_daily_calls: int
+    photo_daily_cents: int
 
     @property
     def photo_configured(self) -> bool:
@@ -110,7 +122,8 @@ def _user_ids(raw: str | None) -> frozenset[str]:
     return frozenset(out)
 
 
-def _cents(raw: str | None, default: int) -> int:
+def _positive(raw: str | None, default: int) -> int:
+    """A whole number above zero, or the default: a cap set to nonsense is the default cap, never no cap."""
     try:
         value = int(raw) if raw else default
     except ValueError:
@@ -132,7 +145,9 @@ def settings() -> Settings:
         github_repo=_value("GITHUB_FEEDBACK_REPO") or DEFAULT_FEEDBACK_REPO,
         photo_model_key=_value("BARLINE_PHOTO_MODEL_KEY"),
         photo_allowed_users=_user_ids(_value("BARLINE_PHOTO_ALLOWED_USERS")),
-        photo_max_cost_cents=_cents(_value("BARLINE_PHOTO_MAX_COST_CENTS"), DEFAULT_PHOTO_MAX_COST_CENTS),
+        photo_max_cost_cents=_positive(_value("BARLINE_PHOTO_MAX_COST_CENTS"), DEFAULT_PHOTO_MAX_COST_CENTS),
+        photo_daily_calls=_positive(_value("BARLINE_PHOTO_DAILY_CALLS"), DEFAULT_PHOTO_DAILY_CALLS),
+        photo_daily_cents=_positive(_value("BARLINE_PHOTO_DAILY_CENTS"), DEFAULT_PHOTO_DAILY_CENTS),
     )
 
 
