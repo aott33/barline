@@ -5,7 +5,7 @@ import type { Chart } from "@barline/chart-schema";
 import { listMyChartRecords } from "../myCharts";
 import type { ReadSheetResult } from "../sync/useAccount";
 import { clearDrafts, peekDraft } from "./draft";
-import { MAX_FILE_BYTES, NOT_A_PICTURE, NOT_CONFIRMED, PhotoSheet, READING_LINE, TOO_BIG } from "./PhotoSheet";
+import { MAX_FILE_BYTES, NOT_A_PICTURE, NOT_CONFIRMED, PhotoSheet, READING_LINE, TOO_BIG, deviceHasCamera } from "./PhotoSheet";
 import { DRAFT_REFUSED, type PhotoBar, type PhotoReading } from "./reading";
 import type { Picture } from "./resize";
 
@@ -64,6 +64,34 @@ beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); cl
 afterEach(() => { cleanup(); clearDrafts(); });
 
 describe("Photo a sheet", () => {
+  it("offers the camera and the library as two ways where there is a camera", () => {
+    render(<PhotoSheet readSheet={async () => ({ ok: false, line: "no" })} checkChart={async () => true} onNote={() => {}} camera />);
+    const input = screen.getAllByLabelText("Photo a sheet").at(-1) as HTMLInputElement;
+    const asked: (string | null)[] = [];
+    input.click = () => asked.push(input.getAttribute("capture"));
+
+    // Taking one demands the camera, which is the only way a phone offers it.
+    fireEvent.click(screen.getAllByRole("button", { name: "Take a photo" }).at(-1)!);
+    // Choosing one must not, or the phone goes straight to the camera and never shows the library.
+    fireEvent.click(screen.getAllByRole("button", { name: "Choose a photo" }).at(-1)!);
+    expect(asked).toEqual(["environment", null]);
+  });
+
+  it("is one control where a camera is not worth offering, since the attribute does nothing there", () => {
+    render(<PhotoSheet readSheet={async () => ({ ok: false, line: "no" })} checkChart={async () => true} onNote={() => {}} camera={false} />);
+    expect(screen.queryByRole("button", { name: "Take a photo" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Photo a sheet" }).length).toBeGreaterThan(0);
+  });
+
+  it("offers the camera on a touch device and not on a pointer one", () => {
+    const coarse = (matches: boolean) => vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("coarse") && matches }));
+    coarse(true);
+    expect(deviceHasCamera()).toBe(true);
+    coarse(false);
+    expect(deviceHasCamera()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
   it("asks for a picture without forcing the camera, with nothing said until it is tapped", () => {
     const { notes } = setup();
     expect(screen.getByRole("button", { name: "Photo a sheet" })).toBeTruthy();

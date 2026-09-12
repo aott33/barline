@@ -43,9 +43,11 @@ export interface PhotoSheetProps {
   makeId?: () => string;
   /** How the control is drawn where it sits: a button in a row, or a full-width choice in a sheet. */
   className?: string;
+  /** Whether to offer the camera as its own way in. Defaults to whether this device has one worth offering. */
+  camera?: boolean;
 }
 
-export function PhotoSheet({ readSheet, checkChart, onNote, onBusy, decode, makeId = newChartId, className = "btn library__photo" }: PhotoSheetProps) {
+export function PhotoSheet({ readSheet, checkChart, onNote, onBusy, decode, makeId = newChartId, className = "btn library__photo", camera = deviceHasCamera() }: PhotoSheetProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -103,20 +105,55 @@ export function PhotoSheet({ readSheet, checkChart, onNote, onBusy, decode, make
     }
   };
 
+  /**
+   * One input, asked for two different things. `capture` is set just before the
+   * picker opens and cleared just before it does not, because the attribute is
+   * a demand rather than a preference: with it a phone goes straight to the
+   * camera and never offers the library, and without it a phone can go straight
+   * to the library and never offer the camera. Neither default is the choice a
+   * drummer has, so the choice is made here and the phone is told plainly.
+   */
+  const pick = (withCamera: boolean) => {
+    const el = input.current;
+    if (!el) return;
+    if (withCamera) el.setAttribute("capture", "environment");
+    else el.removeAttribute("capture");
+    el.click();
+  };
+
   return (
     <>
-      {/* No `capture`: it sends a phone straight to the camera and past its own photo library, so a sheet
-          already photographed, or scanned, or sent by somebody else could not be chosen at all. Without it
-          the phone offers taking one and choosing one, which is the choice the drummer actually has, and a
-          desktop browser gets its ordinary file dialog rather than a hint it ignores. */}
       <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
-      <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
-        <CameraIcon />
-        <span>Photo a sheet</span>
+      {camera && (
+        <button type="button" className={className} disabled={busy} onClick={() => pick(true)}>
+          <CameraIcon />
+          <span>Take a photo</span>
+        </button>
+      )}
+      <button type="button" className={className} disabled={busy} onClick={() => pick(false)}>
+        <PictureIcon />
+        <span>{camera ? "Choose a photo" : "Photo a sheet"}</span>
       </button>
     </>
   );
 }
+
+/**
+ * Whether this device's camera is worth offering. A coarse pointer is a phone or
+ * a tablet, which is where `capture` does anything at all; on a laptop the
+ * attribute is ignored, so a Take a photo row there would open the same file
+ * dialog as the other one and be a lie about the choice.
+ */
+export const deviceHasCamera = (): boolean =>
+  typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
+const PictureIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="8.5" cy="10" r="1.5" />
+    <path d="M21 16l-5-5-5 5-2-2-4 4" />
+  </svg>
+);
 
 const CameraIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
