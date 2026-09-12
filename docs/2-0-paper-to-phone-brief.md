@@ -199,7 +199,7 @@ me.
 As a teacher, I want to photograph a sheet with my phone and see it as a chart
 so that I can correct it instead of typing it.
 
-- [x] A Photo a sheet control in the library's filter block beside New chart, rendered only when `photoImport` is true. It opens `<input type="file" accept="image/*" capture="environment">`.
+- [x] A Photo a sheet control rendered only when `photoImport` is true, opening `<input type="file" accept="image/*" capture="environment">`. Moved 12 September on the owner's call after seeing it on a phone: beside New chart in the filter block it made three controls in a row and squeezed the search field to a word and a half, so New chart asks which way instead, on that account only. Everyone else keeps one tap to a blank chart and no word of it.
 - [x] The image is scaled on the device to a longest edge of 1600 pixels and encoded as JPEG before upload, so it is under the route's cap on any phone (`photo/resize.test.ts` with a canvas fake).
 - [x] One waiting line while the API reads, then either the editor or the API's plain reason, shown where New chart's two lines show. Nothing else on the screen changes.
 - [x] The uncertain bars are marked in the editor's preview the way the notation-expert rules (open decision 3), and the mark is drawn from `x.import.uncertainBars`, never from a float.

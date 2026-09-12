@@ -9,7 +9,7 @@ import { DRAFT_REFUSED, checkDraft } from "./reading";
 import { prepareUpload, type Decode } from "./resize";
 
 /**
- * Photo a sheet (M3-121.4): the control beside New chart, for the one
+ * Photo a sheet (M3-121.4): one of the two ways New chart offers, for the one
  * account the API lists while photo import is tested. It opens the phone's
  * camera, scales the photo on the device, sends it, and opens the draft in
  * the editor once the two validators and the editor's own check have passed.
@@ -38,9 +38,11 @@ export interface PhotoSheetProps {
   /** For tests: the picture decoder, since jsdom has no canvas. */
   decode?: Decode;
   makeId?: () => string;
+  /** How the control is drawn where it sits: a button in a row, or a full-width choice in a sheet. */
+  className?: string;
 }
 
-export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = newChartId }: PhotoSheetProps) {
+export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = newChartId, className = "btn library__photo" }: PhotoSheetProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -99,7 +101,7 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
   return (
     <>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
-      <button type="button" className="btn library__photo" disabled={busy} onClick={() => input.current?.click()}>
+      <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
         <CameraIcon />
         <span>Photo a sheet</span>
       </button>

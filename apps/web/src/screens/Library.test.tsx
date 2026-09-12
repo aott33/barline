@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS, chartMeta } from "../charts";
+import { listMyChartRecords } from "../myCharts";
 import { applyRemoteChartSettings, applyRemoteFavourite, applyRemoteLastChart, applyRemotePracticeDay, isFavourite, localDay, recordPass, saveGlobalSettings, setFavourite, DEFAULT_GLOBAL } from "../settings";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState, actions: {} as Record<string, unknown> }));
@@ -411,13 +412,34 @@ describe("Photo a sheet", () => {
     expect(said()).not.toMatch(/photo/i);
   });
 
-  it("is there for the account the API lists, beside New chart", async () => {
+  it("is behind New chart for the account the API lists, because three controls did not fit the row", async () => {
     fake.state = signedIn({ photoImport: true });
     render(<Library charts={CHARTS} />);
-    // The control is loaded only when the account may use it, so it arrives a tick after the page.
-    const button = await screen.findByRole("button", { name: "Photo a sheet" });
-    expect(document.querySelector(".library__find")!.contains(button)).toBe(true);
-    expect(screen.getByRole("button", { name: "New chart" })).toBeTruthy();
+    await act(async () => {});
+    // The row is the search field and New chart, as it was before photo import existed.
+    const newChart = screen.getByRole("button", { name: "New chart" });
+    expect(document.querySelector(".library__find")!.contains(newChart)).toBe(true);
+    expect(photoButton()).toBeNull();
+    // Tapping New chart offers both ways, and the photo control is one of them.
+    await act(async () => { fireEvent.click(newChart); });
+    const choice = await screen.findByRole("dialog", { name: "New chart" });
+    const photo = await screen.findByRole("button", { name: "Photo a sheet" });
+    expect(choice.contains(photo)).toBe(true);
+    expect(choice.contains(screen.getByRole("button", { name: "Write it in the editor" }))).toBe(true);
+    // Nothing was written by opening the question.
+    expect(listMyChartRecords(localStorage)).toEqual([]);
+  });
+
+  it("leaves New chart one tap for an account without it, and asks nothing", async () => {
+    fake.state = signedIn();
+    render(<Library charts={CHARTS} />);
+    await act(async () => {});
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "New chart" })); });
+    // Straight to the editor on the chart it just made, with no question in between.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(listMyChartRecords(localStorage)).toHaveLength(1);
+    expect(location.pathname).toMatch(/\/edit$/);
+    expect(said()).not.toMatch(/photo/i);
   });
 
   it("is nowhere signed out, or on a build with no API, and neither is asked about", async () => {
