@@ -344,7 +344,38 @@ def test_the_first_bar_may_be_short_because_that_is_a_pickup_and_not_a_mistake()
     data = teacher_read()
     data["bars"][0]["rows"] = {"hihat": "xx......", "kick": "x......."}
     reading = reading_from(json.dumps(data))
-    assert reading.grid["bars"][0]["rows"]["hihat"] == "xx......"
+    assert reading.uncertain_bars == []
+
+
+def test_a_pickup_is_written_at_the_end_of_its_bar_so_it_leads_into_bar_one() -> None:
+    # The grid has nothing that says "this bar is a pickup", so a pickup arrives as a full bar with the
+    # notes at the front. Played, that is the pickup on beat 1 and then three beats of nothing, and since
+    # Play loops, the student hears it land three beats early on every pass.
+    data = teacher_read()
+    data["bars"][0]["rows"] = {"hihat": "xx......", "kick": "x......."}
+    data["bars"][0]["marks"] = [{"row": "hihat", "slot": 1, "mark": "accent"}]
+    bar = reading_from(json.dumps(data)).grid["bars"][0]
+    assert bar["rows"]["hihat"] == "......xx"
+    assert bar["rows"]["kick"] == "......x."
+    # The marks move with the notes, or the accent lands on a slot nothing is struck on and is lost.
+    assert bar["marks"] == [{"row": "hihat", "slot": 7, "mark": "accent"}]
+
+
+def test_a_short_bar_in_the_middle_of_a_sheet_is_left_where_it_is() -> None:
+    # Almost always a misread rather than a pickup. Moving its notes would hide that rather than fix it.
+    data = teacher_read()
+    data["bars"][2]["rows"] = {"hihat": "xx......", "kick": "x......."}
+    bar = reading_from(json.dumps(data)).grid["bars"][2]
+    assert bar["rows"]["hihat"] == "xx......"
+
+
+def test_a_full_first_bar_is_not_moved_and_a_one_bar_sheet_is_left_alone() -> None:
+    data = teacher_read()
+    assert reading_from(json.dumps(data)).grid["bars"][0]["rows"]["hihat"] == "xxxxxxxx"
+    lone = teacher_read()
+    lone["bars"] = [lone["bars"][0]]
+    lone["bars"][0]["rows"] = {"hihat": "xx......", "kick": "x......."}
+    assert reading_from(json.dumps(lone)).grid["bars"][0]["rows"]["hihat"] == "xx......"
 
 
 def test_a_drum_the_reader_wrote_somewhere_and_kept_nowhere_refuses_the_sheet() -> None:

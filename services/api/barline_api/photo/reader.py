@@ -566,6 +566,35 @@ def _is_short(cells: dict[str, Any]) -> bool:
     return not any("x" in line[len(line) // 2:] for line in rows.values())
 
 
+def _lead_in(bars: list[dict[str, Any]]) -> None:
+    """
+    A short first bar is a pickup, so its notes go at the end of the bar rather than the start.
+
+    The grid holds one slot count per bar and has nothing that says "this bar is a pickup", so a one beat
+    pickup arrives as a full bar with the notes at the front. Read that way it is the pickup played on
+    beat 1 and then three beats of nothing, and because Play always loops, the student hears it land three
+    beats early on every pass. The phrasing of the whole chart is wrong and it has to be heard to be caught.
+
+    Writing it at the end of the bar is what a pickup means: the rests come first and the notes lead into
+    bar 1. It reads correctly on a stand and it plays correctly in the loop.
+
+    Only the first bar. A short bar in the middle of a sheet is almost always a misread, and moving its
+    notes would hide that rather than fix it.
+    """
+    if len(bars) < 2 or not _is_short(bars[0]):
+        return
+    rows: dict[str, str] = bars[0]["rows"]
+    if not rows:
+        return
+    last = max((line.rindex("x") for line in rows.values() if "x" in line), default=-1)
+    slots = len(next(iter(rows.values())))
+    shift = slots - 1 - last
+    if last < 0 or shift <= 0:
+        return
+    bars[0]["rows"] = {row: ("." * shift + line)[:slots] for row, line in rows.items()}
+    bars[0]["marks"] = [{**m, "slot": m["slot"] + shift} for m in bars[0]["marks"] if m["slot"] + shift < slots]
+
+
 def _refuse_what_was_lost(read: SheetRead, bars: list[dict[str, Any]], damaged: list[int], unsure: list[int], spoiled: list[str]) -> None:
     """
     The only reasons a read sheet is not handed over (the coach's ruling, 12 September 2026).
@@ -578,14 +607,20 @@ def _refuse_what_was_lost(read: SheetRead, bars: list[dict[str, Any]], damaged: 
     The first bar is excluded from both counts. It is the one bar on any sheet that is short on purpose,
     and on a teacher's sheet that is a pickup, not a mistake.
     """
-    rest = bars[1:] or bars
-    short = [i for i, cells in enumerate(rest) if _is_short(cells)]
-    lost = [i for i in damaged if i > 0] if len(bars) > 1 else damaged
+    # A drum written somewhere and kept nowhere is refused however many bars there are: it is the one loss
+    # that does not need a proportion to be obvious, and on a one bar sheet it is the only one that can fire.
     everywhere = _drum_lost_everywhere(read, bars)
+    # The rest are proportions of the bars after the first, because the first is the one bar on a sheet that
+    # is short on purpose. A sheet of one bar therefore has nothing to take a proportion of, and nothing to
+    # say about it: excluding the first bar and then counting it anyway when it is the only one would be the
+    # rule contradicting itself.
+    rest = bars[1:]
+    short = [i for i, cells in enumerate(rest) if _is_short(cells)]
+    lost = [i for i in damaged if i > 0]
     trouble = (
-        REFUSAL_BARLINES if Fraction(len(short), len(rest)) > SHORT_LINE
+        REFUSAL_BARLINES if rest and Fraction(len(short), len(rest)) > SHORT_LINE
         else REFUSAL_DRUM_LOST if everywhere
-        else REFUSAL_LOST if Fraction(len(lost), len(rest)) > LOSS_LINE
+        else REFUSAL_LOST if rest and Fraction(len(lost), len(rest)) > LOSS_LINE
         else None
     )
     if trouble is None:
@@ -596,7 +631,7 @@ def _refuse_what_was_lost(read: SheetRead, bars: list[dict[str, Any]], damaged: 
         "photo: refused (%s) %d bars, meter %d/%d, resolutions %s, unsure %s, damaged %s, short %s, dropped %s",
         trouble.split(".")[0], len(bars), read.meter.num, read.meter.den,
         sorted({b.resolution for b in read.bars}), [i + 1 for i in unsure], [i + 1 for i in damaged],
-        [i + 2 for i in short] if len(bars) > 1 else [i + 1 for i in short], spoiled or "-",
+        [i + 2 for i in short], spoiled or "-",
     )
     raise Refused(trouble)
 
@@ -662,6 +697,7 @@ def reading_from(text: str) -> Reading:
             damaged.append(i)
         spoiled += [f"bar {i + 1} {w}" for w in why]
     _refuse_what_was_lost(read, bars, damaged, unsure, spoiled)
+    _lead_in(bars)
     _with_repeats_closed(bars)
     bpm = read.bpm if read.bpm is not None and BPM_MIN <= read.bpm <= BPM_MAX else None
     grid = {"meter": {"num": read.meter.num, "den": read.meter.den}, "twoVoices": read.twoVoices, "bars": bars}

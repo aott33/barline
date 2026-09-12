@@ -81,6 +81,15 @@ How it works:
 
 ### Fixed
 
+- A photographed sheet that starts with a pickup now plays it in the right
+  place. A pickup is the short bar before the first full one, and the app has
+  no way to write a bar shorter than the rest, so it arrived as a full bar
+  with the notes at the front. Played on a loop, that put the pickup three
+  beats early on every pass. It is now written at the end of its bar, rests
+  first, leading into bar 1, which is what a pickup means. A short bar in the
+  middle of a sheet is left where it is, because that is a misreading and
+  moving it would hide it.
+
 - A photographed sheet is no longer turned away for being doubted. The reader
   used to refuse a whole sheet when it was unsure of half the bars, which threw
   away sheets that were mostly right and said nothing you could act on. Doubt
