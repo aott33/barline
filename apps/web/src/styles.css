@@ -25,10 +25,6 @@
   --accent-tint: rgba(245, 165, 36, 0.11);
   --on-accent: #1F2B3A;
 
-  /* check: a bar the photo reader was unsure of, drawn by the editor only. Cool, so it can never be read as the amber loop tint or the red error line. */
-  --check: #7CC0EE;
-  --check-tint: rgba(124, 192, 238, 0.16);
-
   /* destructive: the delete account button and the error line */
   --danger: #D9534F;
   --danger-hover: #E4645F;
@@ -388,20 +384,8 @@ input { font: inherit; color: inherit; }
 .library__find { display: flex; align-items: center; gap: 8px; }
 .library__find > .library__search { flex: 1 1 auto; min-width: 0; }
 .library__find > .btn { flex: 0 0 auto; }
-/* The seconds beside the waiting line: quiet, steady-width so it does not jog the text as it counts. */
-.library__ticker { margin-left: 8px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-/* New chart's two ways, on the one account that has both: full-width rows rather than a toolbar, because
-   the row they used to share showed the search field as a word and a half on a phone. The sheet's body runs
-   edge to edge so a full-bleed row can, as notation help needs; anything that should not carries the app's
-   own 16px gutter itself. */
-.library__ways { display: grid; gap: 14px; padding: 4px 16px 0; }
-.library__choices { display: grid; gap: 8px; }
-.library__choice { width: 100%; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 0 16px; font-size: 15px; }
-.library__choice svg { color: var(--text-muted); flex: none; }
-/* Why New chart did nothing, or why a sheet was not read: the line that interrupts, so it looks like one. */
+/* Why New chart did nothing: the device is full, or this browser saves nothing. */
 .library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
-/* The same line while the reader is working. Nothing has gone wrong, so it does not wear the colour of something that has. */
-.library__note--quiet { color: var(--text-muted); }
 /* The search field, with Clear inside its own 44px so leaving a search
    costs no height and no second row. The button is only there while something is typed, so the
    placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
@@ -877,8 +861,6 @@ button.practice__cell { cursor: pointer; }
 .loop-tint { fill: var(--accent); opacity: 0.11; }
 .bar-current { fill: var(--bar-current); }
 .bar-selected { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
-/* The editor's "still to check" band (photo import). A fill, so it can share a bar with the dashed open-bar box: fill under, stroke over, neither hides the other. Only the editor passes `marked`; the chart screen and the shared view never do. It prints, since a draft with its doubtful bars banded is a proof copy, and it never animates. */
-.bar-check { fill: var(--check-tint, rgba(124, 192, 238, 0.16)); }
 .playhead { fill: var(--accent); }
 
 /* The chart's practice notes, under the notation and open at rest. It is a paragraph, so it costs the
@@ -1499,27 +1481,13 @@ button.practice__cell { cursor: pointer; }
 .editor__counts { font-size: 13px; }
 .editor__counts.is-on { background: var(--accent-soft); color: var(--accent); }
 
-/* The preview and, for a photo draft, the count line: pinned as one block, so the progress meter
-   stays on screen while the teacher works down the grid. */
-/* The question before leaving work nobody saved. It takes the dock's place rather than sitting under it:
-   the dock is fixed to the bottom above everything, so a question drawn anywhere else is half behind it. */
-.editor__dock--asking { flex-direction: column; align-items: stretch; gap: 10px; }
-.editor__leaving { display: grid; gap: 10px; width: 100%; }
-.editor__leaving-ask { margin: 0; font-size: 14px; line-height: 1.45; }
-.editor__leaving-ways { display: flex; flex-wrap: wrap; gap: 8px; }
-.editor__leaving-ways .btn { flex: 1 1 auto; min-width: 0; }
-/* The way out that loses work is last and full width, so it is never the one a thumb finds by accident. */
-.editor__leaving-go { flex-basis: 100%; }
-.editor__pinned {
+.editor__preview {
   position: sticky;
   top: 0;
   z-index: 5;
   /* Opaque: the page scrolls under the pinned preview, and a translucent panel showed the rows through it. */
   background: var(--surface);
   box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.5);
-}
-.editor__preview {
-  background: var(--surface);
   overflow-x: auto;
   overflow-y: auto;
   max-height: 40vh;
@@ -1557,9 +1525,6 @@ button.practice__cell { cursor: pointer; }
 .pad__barlabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
 .pad__barres { font-size: 12px; color: var(--text-muted); }
 .pad__bar.is-open { border-color: var(--accent); }
-/* A bar still to check, in the grid's list too, so a teacher scrolling the grid keeps the marks the preview shows. */
-.pad__bar.is-check { box-shadow: inset 3px 0 0 var(--check, #7CC0EE); }
-.pad__check { flex: 0 0 auto; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--check, #7CC0EE); }
 .repeats { display: grid; gap: 8px; margin: 0 0 12px; }
 .repeats__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
 .repeat__step { display: inline-flex; align-items: center; gap: 4px; }
@@ -1730,25 +1695,6 @@ button.practice__cell { cursor: pointer; }
   font-size: 13px;
   color: var(--text-muted);
 }
-/* A chart read from a photo: what to do, then how many bars are left. Quieter than the notation,
-   which is the thing being read; the count carries the check colour and is the way to the next bar. */
-.editor__photo { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
-.editor__photo-count {
-  display: block;
-  width: 100%;
-  padding: 6px 12px;
-  border: 0;
-  border-top: 1px solid var(--hairline);
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  color: var(--check, #7CC0EE);
-  cursor: pointer;
-}
-.editor__photo-count:hover { background: var(--toggle-off); }
-.editor__photo-count:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The naming nudge. A tint and weight rather than a dialogue, because it must cost nothing to ignore. */
 .editor__saved--ask { color: var(--accent); font-weight: 600; }
 .editor__title[data-asking="true"] { border-color: var(--accent); }
@@ -1789,8 +1735,6 @@ button.practice__cell { cursor: pointer; }
     --ink-barline: #333333;
     --ink-muted: #555555;
     --ink-header: #1A1A1A;
-    --check: #1F6FA8;
-    --check-tint: rgba(31, 111, 168, 0.12);
   }
   body { background: #FFFFFF; color: #1A1A1A; }
   .dock, .dock__scrim, .toolbar, .sheet, .scrim, .appbar, .menu, .editor__dock, .marks { display: none !important; }

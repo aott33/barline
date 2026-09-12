@@ -1,8 +1,5 @@
-import type { Chart } from "@barline/chart-schema";
-import { validateChart } from "barline-engrave";
-import type { PhotoReading } from "../photo/reading";
 import type { AuthBackend, AuthUser } from "./auth";
-import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PhotoMediaType, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
+import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncSnapshot, type SyncUser } from "./backend";
 import { validatePrivateChartRecord } from "./records";
 
 /** A stored practice day with the fake's server time of the write, for the pull cursor. */
@@ -47,14 +44,8 @@ export class FakeSyncBackend implements SyncBackend {
   private serverClock: (() => number) | null = null;
   private clampAheadMs = 300_000;
   private chartSync = true;
-  private photoAllowed = new Set<string>();
-  private photoReading: PhotoReading | null = null;
-  private photoRefusal: string | null = null;
-  private paidAccounts = new Set<string>();
   /** Method names in the order they were called, including failed calls. */
   readonly calls: string[] = [];
-  /** Every photo sent, as the API would see it, for assertions that the right bytes went and nothing else did. */
-  readonly photos: { image: string; mediaType: PhotoMediaType; userId: string }[] = [];
   /** The options of every pullAll call, in order, so a test can see which cursor a pull carried. */
   readonly pulls: (PullOptions | undefined)[] = [];
   /** The fake's server clock for `synced_at`: one tick per write, so cursors are small and deterministic. */
@@ -113,22 +104,6 @@ export class FakeSyncBackend implements SyncBackend {
   /** Behave like a build without `VITE_BARLINE_API_URL`: chart writes throw without a call. */
   setChartSync(enabled: boolean): void {
     this.chartSync = enabled;
-  }
-
-  /** The accounts the fake's API lists for photo import, as the real one reads them from its environment. */
-  setPhotoAllowed(userIds: readonly string[]): void {
-    this.photoAllowed = new Set(userIds);
-  }
-
-  /** What the fake's reader answers: a reading, or a refusal sentence (a 422 with that message). Null for both means the not-a-sheet sentence. */
-  setPhotoReading(reading: PhotoReading | null, refusal: string | null = null): void {
-    this.photoReading = reading;
-    this.photoRefusal = refusal;
-  }
-
-  /** The accounts the fake's `entitlements` table holds a paid row for. Every other account is free, as no row is. */
-  setPaid(userIds: readonly string[]): void {
-    this.paidAccounts = new Set(userIds);
   }
 
   /** The charts a user holds, deleted ones included, for assertions. */
@@ -244,32 +219,6 @@ export class FakeSyncBackend implements SyncBackend {
   private ownerOf(chartId: string): string | null {
     for (const [userId, data] of this.users) if (data.charts.has(chartId)) return userId;
     return null;
-  }
-
-  async photoAccess(token: string): Promise<boolean> {
-    const { id } = await this.beginApi("photoAccess", token);
-    return this.photoAllowed.has(id);
-  }
-
-  /** The fake's reader: the gate first, as the route has it, then the reading it was given or the refusal. */
-  async readPhoto(image: string, mediaType: PhotoMediaType, token: string): Promise<PhotoReading> {
-    const { id } = await this.beginApi("readPhoto", token);
-    if (!this.photoAllowed.has(id)) throw new SyncError("forbidden", "Not Found", 404);
-    this.photos.push({ image, mediaType, userId: id });
-    if (!this.photoReading) throw new SyncError("forbidden", this.photoRefusal ?? "That does not look like a drum sheet.", 422);
-    return JSON.parse(JSON.stringify(this.photoReading)) as PhotoReading;
-  }
-
-  /** The paid flag for the token's account. No row is free, as the table has it. */
-  async entitlement(token: string): Promise<boolean> {
-    const { id } = await this.beginApi("entitlement", token);
-    return this.paidAccounts.has(id);
-  }
-
-  /** The API's validator, which is the engraver's on this side: the same nine rules. */
-  async checkChart(chart: Chart, token: string): Promise<boolean> {
-    await this.beginApi("checkChart", token);
-    return validateChart(chart).length === 0;
   }
 
   /**

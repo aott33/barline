@@ -16,19 +16,14 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.exceptions import RequestValidationError
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from barline_api.account import router as account_router
 from barline_api.auth import MaybeCurrentUser
 from barline_api.chart.validate import schema_path, schema_validator, validate
 from barline_api.charts import router as charts_router
 from barline_api.feedback import router as feedback_router
 from barline_api.limits import BodySizeLimitMiddleware, cap_issues
-from barline_api.photo.route import is_photo_path, photo_validation_error
-from barline_api.photo.route import router as photo_router
 from barline_api.settings import describe, settings
 
 log = logging.getLogger("barline_api")
@@ -66,18 +61,8 @@ app.add_middleware(
 # else looks at it. Added last, which puts it first in the chain.
 app.add_middleware(BodySizeLimitMiddleware)
 
-app.include_router(account_router)
 app.include_router(charts_router)
 app.include_router(feedback_router)
-app.include_router(photo_router)
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_error(request: Request, exc: RequestValidationError) -> Any:
-    """FastAPI's reply names the field and echoes the input, which is right for a chart and wrong for a photo: that route gets one sentence and no echo."""
-    if is_photo_path(request):
-        return await photo_validation_error(request, exc)
-    return await request_validation_exception_handler(request, exc)
 
 
 @app.get("/health")

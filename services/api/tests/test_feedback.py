@@ -46,7 +46,7 @@ class FakeGitHub:
 
 def use(fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
     app.dependency_overrides[get_issues] = lambda: GitHubIssues("aott33/barline", TOKEN, transport=fake.transport())
-    monkeypatch.setattr(feedback, "rate", RateWindow(feedback.RATE_LIMIT, feedback.RATE_WINDOW_SECONDS))
+    monkeypatch.setattr(feedback, "rate", RateWindow())
 
 
 @pytest.fixture

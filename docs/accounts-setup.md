@@ -25,10 +25,9 @@ The FastAPI service runs as Vercel Python functions in a second Vercel project. 
    - `SUPABASE_JWT_SECRET`: only if the project still signs access tokens with the legacy shared secret (Authentication, JWT keys shows either "JWT secret" or "signing keys"). With signing keys, leave it unset: the API fetches the public keys from the project and a rotation needs no deploy.
    - `BARLINE_ALLOWED_ORIGINS`: leave unset for the default, `https://barline.io`. Set it, comma-separated, only to add a preview or local origin; the API answers browser calls from no other origin.
    - `BARLINE_SCHEMA_PATH`: not needed; the build bundles the schema.
-5. Photo import (M3-121), on for one account while it is tested. Set `BARLINE_PHOTO_MODEL_KEY` to the model API key, marked Sensitive, and `BARLINE_PHOTO_ALLOWED_USERS` to the auth user id of the testing account (Authentication, Users in the Supabase dashboard; a uuid, never an address; more than one is comma-separated). `BARLINE_PHOTO_MAX_COST_CENTS` is optional and defaults to 25, and it is the cap on one reading. `BARLINE_PHOTO_DAILY_CALLS` and `BARLINE_PHOTO_DAILY_CENTS` are the caps on one account's day and default to 40 readings and 200 cents; the API counts the last 24 hours in the `photo_calls` table before it calls the model, so these hold across cold starts and across copies of the function. `BARLINE_PHOTO_EFFORT` is how hard the reader thinks, one of low, medium or high, default medium; the model thinks by default and spends it from the same ceiling it writes the grid into, so raise it only with benchmark numbers behind you. The function log's first line then reads "photo import on for 1 account" and names no id. Add a firewall rate limit rule on the API project for `/photo/*`, beside the one on `/charts/validate` (M3-68): the route spends money per call, and the in-process window is per copy of the function.
-6. Reports from the app (Report a problem in the menu) are filed as issues in the repository. Make a fine-grained personal access token on GitHub limited to the barline repository with one permission, Issues, read and write, and set it as `GITHUB_FEEDBACK_TOKEN` on the API project. `GITHUB_FEEDBACK_REPO` names the repository as owner/name and defaults to the main one. Without the token the form says reports are not set up, and everything else works.
-7. Deploy. Check `https://<api-url>/health`: it answers `{"status": "ok", "schema": "/var/task/barline_api/schema/barline-chart.schema.json"}` or similar, and the function log's first line reads "barline api: auth on, chart storage on, ..., photo import on for 1 account". `PUT /charts/<uuid>` without a token answers 401; with a token and a bad chart, 422 naming the rule and bar.
-8. A custom domain (`api.barline.io`) is optional; whatever the URL is goes into the web project's `VITE_BARLINE_API_URL` and must also be named in the web app's CSP (see below).
+5. Reports from the app (Report a problem in the menu) are filed as issues in the repository. Make a fine-grained personal access token on GitHub limited to the barline repository with one permission, Issues, read and write, and set it as `GITHUB_FEEDBACK_TOKEN` on the API project. `GITHUB_FEEDBACK_REPO` names the repository as owner/name and defaults to the main one. Without the token the form says reports are not set up, and everything else works.
+6. Deploy. Check `https://<api-url>/health`: it answers `{"status": "ok", "schema": "/var/task/barline_api/schema/barline-chart.schema.json"}` or similar, and the function log's first line reads "barline api: auth on, chart storage on, ...". `PUT /charts/<uuid>` without a token answers 401; with a token and a bad chart, 422 naming the rule and bar.
+7. A custom domain (`api.barline.io`) is optional; whatever the URL is goes into the web project's `VITE_BARLINE_API_URL` and must also be named in the web app's CSP (see below).
 
 `VITE_BARLINE_API_URL` on the web project and `connect-src` in `apps/web/vercel.json` must name the same origin. `connect-src` now allows `https://api.barline.io`, so that is the value to set; a different one (the `barline-api.vercel.app` address, say) is blocked by the browser before the request leaves, and the app itself still loads, so the symptom is only that charts never reach the account and the browser console shows a refused connection to that origin. Change both together, or chart sync stops.
 
@@ -117,28 +116,6 @@ Migration `0005_practice_without_play.sql` goes with the 1.1 build that carries 
 
 1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0005`.
 2. Then deploy the web build.
-
-Migration `0006_photo_calls.sql` creates the table photo import counts a day's readings in (M3-121.6). It touches no existing table. Apply it before the API build that carries the daily caps, because the route reads the tally before it calls the model and a table PostgREST does not know is an error the route treats as a refusal: without the table, photo import answers "Bar Line could not check today's readings just now" and spends nothing.
-
-1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0006`.
-2. Then deploy the API project.
-
-Nothing in the table is the drummer's to see, so it grants `authenticated` nothing at all; the rows go with the account when it is deleted, by the same cascade as everything else.
-
-Migration `0007_entitlements.sql` creates the one-row-per-account table that says whether an account pays to write (M3-52.1). It touches no existing table and changes nothing a drummer can do: in 2.0 the flag shows one sentence on the account screen and enforces no number.
-
-1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0007`.
-2. Then deploy the API project.
-
-No row means free, so nothing is written when somebody signs up. To flag an account by hand while there is no checkout, run this in the SQL editor with the account's auth user id in place of the placeholder, never an address:
-
-```sql
-insert into public.entitlements (user_id, paid, source)
-values ('00000000-0000-0000-0000-000000000000', true, 'manual')
-on conflict (user_id) do update set paid = excluded.paid, source = excluded.source, updated_at = now();
-```
-
-Set `paid` to `false` by the same statement to take it away. `source` is `manual` for a statement you run and `provider` for anything the billing webhook causes, once there is one.
 
 ## Phone walkthrough
 

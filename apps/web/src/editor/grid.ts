@@ -47,12 +47,6 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoic
  * `roundTrip` checks and the tests pin to the fixtures. Bar fields the editor
  * has no control for (text, simile, repeats, the dynamic, an ending) travel
  * in `extra` and are written back untouched.
- *
- * One thing is written that was not read: `tags.limbs`, which every chart out
- * of here carries because it is derived from the notes rather than asked for
- * (`limbsOf`). A chart that already names its limbs keeps the same answer, so
- * the identity holds across the catalogue; a chart that named none gains them,
- * which is the point of deriving them.
  */
 
 // ---- Shape ---------------------------------------------------------------
@@ -599,99 +593,6 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
 
 const isUniform = (bar: GridBar, stem: Voice["stem"]): boolean => bar.uniform?.includes(stem) ?? false;
 
-/** One of the four limbs a chart can exercise, as `tags.limbs` holds them. */
-export type Limb = NonNullable<NonNullable<Chart["tags"]>["limbs"]>[number];
-
-/**
- * The hi-hat marks the left foot has to move for. `closed` is deliberately not
- * one of them: some drummers write it on every hat as a reminder, and a hat
- * merely held shut is every hi-hat groove ever written, so counting it would
- * put a left foot on all of them. Opening one takes the foot off.
- */
-const HAT_FOOT_MARKS: readonly Articulation[] = ["open", "halfOpen"];
-
-/**
- * Which limbs a chart exercises (M3-9.1), for the practice finder's facet and
- * for a drummer's own chart to describe itself the way a catalogue chart does.
- *
- * Derived from the catalogue rather than invented. The catalogue's charts are
- * tagged by hand, so this rule was read back off them and it reproduces the
- * limbs a person chose on all forty five of them. Two of its clauses are not
- * the obvious ones, and both were found by the catalogue disagreeing.
- *
- * The left hand is not simply the second hand. A ride pattern over a kick and
- * a hi-hat foot is played with one hand, so a single hand drum among feet is
- * the right hand on its own. A pad exercise strikes one drum with both hands,
- * so a lone drum with no feet at all is two hands. A lone cymbal is not: a bar
- * of hi-hats and nothing else is one hand keeping time, and that is the chart
- * every new one in the editor starts as.
- *
- * The left foot plays whenever the hi-hat is opened, whether or not a hi-hat
- * foot note is ever written. Five catalogue charts carry a left foot that
- * strikes nothing at all, and that is why.
- *
- * Sticking beats all of it. A chart whose every note says which hand plays it
- * has already answered the question, so the letters are read instead of the
- * drums guessed at: without that, a one-handed endurance study written all R
- * would be handed a left hand it never uses.
- *
- * Known and left alone: a chart whose only second surface is a crash the
- * time-keeping hand reaches for is counted as two hands. It is rare, and the
- * alternative is guessing at which hand crashed.
- */
-export function limbsOf(bars: readonly Bar[]): Limb[] {
-  const hands = new Set<string>();
-  const sticking = new Set<string>();
-  let kick = false;
-  let leftFoot = false;
-  let sounded = 0;
-  const visit = (items: readonly Voice["events"][number][]): void => {
-    for (const item of items) {
-      if (isTuplet(item)) {
-        visit(item.events);
-        continue;
-      }
-      for (const note of item.notes ?? []) {
-        sounded += 1;
-        if (note.sticking) sticking.add(note.sticking);
-        if (note.drum === "kick") kick = true;
-        else if (note.drum === "hhfoot") leftFoot = true;
-        else hands.add(note.drum);
-        if (note.drum === "hihat" && note.art?.some((a) => HAT_FOOT_MARKS.includes(a))) leftFoot = true;
-      }
-    }
-  };
-  for (const bar of bars) for (const voice of bar.voices) visit(voice.events);
-  const limbs: Limb[] = [];
-  const written = sounded > 0 && sticking.size > 0 && countStuck(bars) === sounded;
-  if (written) {
-    if (sticking.has("R")) limbs.push("RH");
-    if (sticking.has("L")) limbs.push("LH");
-  } else {
-    // One drum with nothing on the feet is a pad exercise, which is both hands on one surface. One
-    // cymbal is not: a bar of hi-hats and nothing else is one hand keeping time.
-    const lonePad = hands.size === 1 && !kick && !leftFoot && ![...hands].every((drum) => isCymbalRow(drum));
-    if (hands.size) limbs.push("RH");
-    if (hands.size > 1 || lonePad) limbs.push("LH");
-  }
-  if (kick) limbs.push("RF");
-  if (leftFoot) limbs.push("LF");
-  return limbs;
-}
-
-/** How many sounded notes say which hand plays them, so "every note" can be told from "some notes". */
-function countStuck(bars: readonly Bar[]): number {
-  let stuck = 0;
-  const visit = (items: readonly Voice["events"][number][]): void => {
-    for (const item of items) {
-      if (isTuplet(item)) visit(item.events);
-      else for (const note of item.notes ?? []) if (note.sticking) stuck += 1;
-    }
-  };
-  for (const bar of bars) for (const voice of bar.voices) visit(voice.events);
-  return stuck;
-}
-
 /** The grid as a chart the engraver can draw and the transport can play. Every chart this makes passes `validateChart`. */
 export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
   const ts = meta.timeSignature ?? { num: 4, den: 4 };
@@ -709,22 +610,7 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
       ? { ...(bar.extra ?? {}), voices }
       : { ...(bar.extra ?? {}), section: bar.label, voices };
   });
-  return withDerivedTags({ ...meta, bars });
-}
-
-/**
- * A chart with the tags the app works out from its own notes, which is what a
- * save writes (M3-9.1). One place, so the editor's preview, a photo draft and
- * the check for unsaved work all see the same chart.
- *
- * Recomputed rather than kept: a chart that gains a kick has gained a foot,
- * and a stale tag is worse than none. A chart that already names its limbs and
- * still plays the same ones is handed back untouched.
- */
-export function withDerivedTags(chart: Chart): Chart {
-  const limbs = limbsOf(chart.bars);
-  const tags = { ...chart.tags, ...(limbs.length ? { limbs } : {}) };
-  return Object.keys(tags).length ? { ...chart, tags } : chart;
+  return { ...meta, bars };
 }
 
 /**
