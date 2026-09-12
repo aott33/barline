@@ -118,6 +118,7 @@ const MESSAGES = {
   sessionEnded: "You were signed out. Sign in again to keep syncing.",
   tooMuch: "Too much data to sync; contact support.",
   readerFailed: "The reader could not be reached. Try again in a minute.",
+  readerLost: "That reading did not come back. A long sheet can take a minute; try again, and try a clearer photo if it keeps happening.",
 };
 
 const kindOf = (e: unknown): SyncErrorKind => (e instanceof SyncError ? e.kind : "unknown");
@@ -250,7 +251,13 @@ export function createAccountController(deps: ControllerDeps): AccountController
    * "forbidden" kind and carries the raw HTTP wording, which is ours and not a teacher's.
    */
   function readSheetLine(e: unknown): string {
-    if (kindOf(e) === "offline") return READ_SHEET_OFFLINE;
+    // A call that comes back with no status at all is the network as far as the queue rules are
+    // concerned, and for a chart write that is the right reading. A photo is different: it is the
+    // one call that runs for a minute, so it is also the one that dies mid-flight while the device
+    // is plainly online. Saying "you seem to be offline" to somebody whose catalogue just loaded
+    // sends them to look at their wifi instead of at the sheet, so the device is asked before the
+    // word is used.
+    if (kindOf(e) === "offline") return online() ? MESSAGES.readerLost : READ_SHEET_OFFLINE;
     const detail = e instanceof SyncError && (e.status === 422 || e.status === 429) ? e.message.trim() : "";
     return detail || MESSAGES.readerFailed;
   }
