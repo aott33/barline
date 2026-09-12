@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from barline_api.photo.reader import DEFAULT_EFFORT, EFFORT_LEVELS
 from barline_api.settings import (
     DEFAULT_PHOTO_DAILY_CALLS,
     DEFAULT_PHOTO_DAILY_CENTS,
@@ -68,3 +69,15 @@ def test_the_daily_caps_have_defaults_and_refuse_nonsense(monkeypatch: pytest.Mo
         for bad in ("0", "-5", "lots", ""):
             monkeypatch.setenv(name, bad)
             assert getattr(settings(), field) == default
+
+
+def test_the_effort_is_one_of_three_and_a_typo_is_the_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nobody should be able to spell their way into a level the reader was never measured at."""
+    monkeypatch.delenv("BARLINE_PHOTO_EFFORT", raising=False)
+    assert settings().photo_effort == DEFAULT_EFFORT
+    for level in EFFORT_LEVELS:
+        monkeypatch.setenv("BARLINE_PHOTO_EFFORT", level.upper() + " ")
+        assert settings().photo_effort == level
+    for bad in ("max", "xhigh", "hard", ""):
+        monkeypatch.setenv("BARLINE_PHOTO_EFFORT", bad)
+        assert settings().photo_effort == DEFAULT_EFFORT

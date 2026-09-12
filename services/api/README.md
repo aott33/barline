@@ -34,6 +34,8 @@ export BARLINE_PHOTO_ALLOWED_USERS=<uuid>
 export BARLINE_PHOTO_MAX_COST_CENTS=25
 export BARLINE_PHOTO_DAILY_CALLS=40
 export BARLINE_PHOTO_DAILY_CENTS=200
+# how hard the reader thinks: low, medium or high
+export BARLINE_PHOTO_EFFORT=medium
 ```
 
 The photo benchmark (`scripts/photo_benchmark.py`) runs against a folder of

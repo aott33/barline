@@ -39,6 +39,12 @@ Variables:
 - BARLINE_PHOTO_DAILY_CALLS: optional. The most readings one account may ask
   for in 24 hours. Defaults to 40, which is more sheets than a teacher
   photographs in a day and few enough that a leaked token is not a bill.
+- BARLINE_PHOTO_EFFORT: optional. How hard the reader is asked to think:
+  low, medium or high. Defaults to medium. The model thinks by default and
+  spends that thinking from the same ceiling it writes the grid into, so this
+  trades accuracy on a hard sheet against the risk of a long sheet being cut
+  off. Anything else falls back to the default. Sweep it on real sheets with
+  the benchmark rather than arguing it.
 - BARLINE_PHOTO_DAILY_CENTS: optional. The most one account's readings may
   cost in 24 hours. Defaults to 200. A typical sheet costs about 4 cents and
   the per-call cap refuses anything over 25, so this is the brake that binds
@@ -51,6 +57,8 @@ from __future__ import annotations
 import os
 import uuid
 from dataclasses import dataclass
+
+from barline_api.photo.reader import DEFAULT_EFFORT, EFFORT_LEVELS
 
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
 DEFAULT_FEEDBACK_REPO = "aott33/barline"
@@ -72,6 +80,7 @@ class Settings:
     photo_max_cost_cents: int
     photo_daily_calls: int
     photo_daily_cents: int
+    photo_effort: str
 
     @property
     def photo_configured(self) -> bool:
@@ -131,6 +140,12 @@ def _positive(raw: str | None, default: int) -> int:
     return value if value > 0 else default
 
 
+def _effort(raw: str | None) -> str:
+    """One of the reader's effort levels, or the default: a typo is the default, never a level nobody meant."""
+    value = (raw or "").strip().lower()
+    return value if value in EFFORT_LEVELS else DEFAULT_EFFORT
+
+
 def settings() -> Settings:
     """The settings as the environment has them right now."""
     url = _value("SUPABASE_URL")
@@ -148,6 +163,7 @@ def settings() -> Settings:
         photo_max_cost_cents=_positive(_value("BARLINE_PHOTO_MAX_COST_CENTS"), DEFAULT_PHOTO_MAX_COST_CENTS),
         photo_daily_calls=_positive(_value("BARLINE_PHOTO_DAILY_CALLS"), DEFAULT_PHOTO_DAILY_CALLS),
         photo_daily_cents=_positive(_value("BARLINE_PHOTO_DAILY_CENTS"), DEFAULT_PHOTO_DAILY_CENTS),
+        photo_effort=_effort(_value("BARLINE_PHOTO_EFFORT")),
     )
 
 

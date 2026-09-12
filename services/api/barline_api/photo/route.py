@@ -186,7 +186,7 @@ def read_photo(body: PhotoBody, user_id: PhotoUser, call: Call, tally: Tally) ->
     if spent.capped or spent.calls >= s.photo_daily_calls or spent.cents >= s.photo_daily_cents:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": ENOUGH_TODAY})
     try:
-        reading = read_sheet(body.image, body.mediaType, call, s.photo_max_cost_cents)
+        reading = read_sheet(body.image, body.mediaType, call, s.photo_max_cost_cents, s.photo_effort)
     except Refused as e:
         # A refusal the model was paid for is still a reading on the bill; one refused before the call is not.
         _record(tally, user_id, e.cost_cents)

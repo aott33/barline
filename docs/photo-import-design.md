@@ -152,11 +152,31 @@ accepts, under 8000 pixels a side; anything else is "not a photo the reader
 can open" or "too large" and costs nothing. The account is on the list and
 inside its window: ten attempts in ten minutes per account, per copy of the
 function, the brake until the daily tally (story 9) lands. The call carries
-`max_tokens` (3000) and the deadlines.
+`max_tokens` (8000), the effort, and the deadlines.
+
+The ceiling and the effort belong together, because this model thinks by
+default and spends that thinking from the same `max_tokens` as the answer.
+Both numbers are measured rather than guessed: a busy sixteenth-note bar is
+about 95 tokens of the grid's JSON, so the longest sheet the reader accepts,
+32 of them, is around 3100 tokens before a token of thinking, and a
+pathological sheet with every editor row filled on every sixteenth is nearer
+7800. The first version of this carried `max_tokens` 3000 and said in a
+comment that a full sheet fitted "by a wide margin", which was wrong: a busy
+full-length sheet did not fit even with no thinking at all, and would have
+been cut off mid-grid and refused after being paid for. A test now holds the
+longest sheet under half the ceiling, so the next change to either number
+fails CI rather than a teacher's sheet.
+
+Effort is `BARLINE_PHOTO_EFFORT`, one of low, medium or high, default medium.
+Reading a sheet is careful transcription rather than deep reasoning, and the
+levels above medium spend tokens from the ceiling the grid is written into
+and time from the read deadline. Which level actually reads a teacher's
+sheets best is a question for the benchmark on real sheets, not for an
+argument; the setting exists so the sweep needs no deploy.
 
 After: the cost is computed from the usage the reply carries at the prices
 pinned beside the model id in `reader.py` (5 dollars per million input
-tokens, 25 per million output), rounded up to a cent. `worst_case_cents` is
+tokens, 25 per million output, which the API reference confirms), rounded up to a cent. `worst_case_cents` is
 the arithmetic that says the cap cannot be reached with the bounds above (the
 largest image the provider counts, the prompt, every output token allowed),
 and a test holds it under the default `BARLINE_PHOTO_MAX_COST_CENTS` (25), so

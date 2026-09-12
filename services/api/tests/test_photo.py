@@ -29,8 +29,12 @@ from barline_api.main import app
 from barline_api.photo import route
 from barline_api.photo.grid import EDITOR_ROWS, HANDS, KEPT_MARKS, STAFF_POSITIONS, onsets_of
 from barline_api.photo.reader import (
+    DEFAULT_EFFORT,
+    EFFORT_LEVELS,
+    MAX_BARS,
     MAX_IMAGE_SIDE,
     MAX_OUTPUT_TOKENS,
+    MAX_TITLE,
     MODEL,
     MODEL_BASE_URL,
     OUTPUT_SCHEMA,
@@ -256,7 +260,8 @@ def test_a_sheet_comes_back_as_the_grid_with_what_it_cost(signer) -> None:
     # The one call carried the photo as an image block, the schema, and the ceiling on what the model may write.
     [request] = model.requests
     assert request["model"] == MODEL and request["max_tokens"] == MAX_OUTPUT_TOKENS
-    assert request["output_config"] == {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}}
+    # The effort is stated, not defaulted: this model thinks by default and spends it from max_tokens.
+    assert request["output_config"] == {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}, "effort": DEFAULT_EFFORT}
     [image, text] = request["messages"][0]["content"]
     assert image["type"] == "image" and image["source"]["media_type"] == "image/jpeg" and image["source"]["data"] == b64(jpeg())
     assert text["type"] == "text"
@@ -648,6 +653,34 @@ def test_without_a_database_at_all_photo_import_says_it_is_not_set_up(signer, mo
 
 
 # ---- The bounds on the call itself ------------------------------------------------------------------
+
+
+def test_the_ceiling_holds_the_longest_sheet_the_reader_accepts_and_leaves_room_to_think() -> None:
+    """The bug this catches: 3000 tokens looked generous and a full busy sheet did not fit in it.
+
+    This model thinks by default and spends that thinking from the same
+    ceiling as the answer, so the grid fitting exactly is not enough. A
+    sheet cut off mid-grid is refused after it has been paid for.
+    """
+    busy = {
+        "label": "Section A",
+        "resolution": "1/16",
+        "rows": {"hihat": "x" * 16, "snare": "..x..x.x..x..x..", "kick": "x.....x...x.....", "crash": "x" + "." * 15},
+        "marks": [{"row": "snare", "slot": slot, "mark": "ghost"} for slot in (2, 7, 10)],
+        "confident": True,
+        "repeatStart": False,
+        "repeatEnd": None,
+    }
+    longest = {"sheet": "drum_set", "title": "T" * MAX_TITLE, "bpm": 120, "meter": {"num": 4, "den": 4},
+               "twoVoices": False, "bars": [busy] * MAX_BARS, "cannotDraw": []}
+    # Four characters to a token is the usual rule of thumb and near enough for a ceiling.
+    grid_tokens = len(json.dumps(longest, separators=(",", ":"))) // 4
+    assert grid_tokens < MAX_OUTPUT_TOKENS, "the longest sheet does not fit in the ceiling at all"
+    assert grid_tokens < MAX_OUTPUT_TOKENS // 2, "the longest sheet leaves too little of the ceiling for thinking"
+
+
+def test_the_effort_is_one_the_model_takes() -> None:
+    assert DEFAULT_EFFORT in EFFORT_LEVELS
 
 
 def test_the_worst_case_cost_is_under_the_default_cap() -> None:

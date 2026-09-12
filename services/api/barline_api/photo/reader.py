@@ -57,8 +57,13 @@ MODEL = "claude-opus-5"
 #: The model's published prices, in cents per million tokens, pinned beside its id so the cost is one table.
 PRICE_IN_CENTS_PER_MTOK = 500
 PRICE_OUT_CENTS_PER_MTOK = 2500
-#: The most the model may write. A sheet of 32 bars with every row filled is under this by a wide margin.
-MAX_OUTPUT_TOKENS = 3000
+#: The most the model may write, which on this model covers the thinking as well as the answer.
+#: Measured rather than guessed: a busy sixteenth-note bar is about 95 tokens of the grid's JSON, so a
+#: full 32-bar sheet is around 3100 before a token of thinking, and the pathological case where every
+#: editor row is filled on every sixteenth is nearer 7800. This leaves room for the longest sheet the
+#: reader accepts and for the model to think about it, and still sits under the per-call cost cap by
+#: a test. A reply that reaches this ceiling is refused rather than half read.
+MAX_OUTPUT_TOKENS = 8000
 #: The provider scales an image to 1568 pixels on its long edge before counting tokens at one per 750 pixels.
 MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
 #: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
@@ -74,6 +79,12 @@ WRITE_TIMEOUT_SECONDS = 5.0
 READ_TIMEOUT_SECONDS = 40.0
 POOL_TIMEOUT_SECONDS = 3.0
 MODEL_BASE_URL = "https://api.anthropic.com"
+
+#: How hard the model is asked to think. Reading a sheet is transcription, and the levels above cost
+#: tokens from the same ceiling the grid is written into, so the benchmark sweeps this on real sheets
+#: rather than anyone arguing it: `BARLINE_PHOTO_EFFORT` changes it without a deploy.
+EFFORT_LEVELS = ("low", "medium", "high")
+DEFAULT_EFFORT = "medium"
 
 MAX_BARS = 32
 MAX_MARKS_PER_BAR = 64
@@ -300,8 +311,16 @@ class ModelCall(Protocol):
     def __call__(self, request: dict[str, Any]) -> ModelReply: ...
 
 
-def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
-    """The keyword arguments of the one `messages.create` call: the prompt, the photo, the schema, the ceiling."""
+def request_for(image_b64: str, media_type: str, effort: str = DEFAULT_EFFORT) -> dict[str, Any]:
+    """The keyword arguments of the one `messages.create` call: the prompt, the photo, the schema, the ceiling, the effort.
+
+    This model thinks by default and its thinking is spent from the same
+    ceiling as the answer, so how hard it is asked to think is not a detail:
+    left to the default, a dense sheet can be cut off mid-grid and refused
+    after it has been paid for. Reading a sheet into a bounded grid is
+    careful transcription rather than deep reasoning, so the effort is
+    stated rather than taken.
+    """
     return {
         "model": MODEL,
         "max_tokens": MAX_OUTPUT_TOKENS,
@@ -315,7 +334,7 @@ def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
                 ],
             }
         ],
-        "output_config": {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+        "output_config": {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}, "effort": effort},
     }
 
 
@@ -464,10 +483,10 @@ def reading_from(text: str) -> Reading:
     return Reading(grid, _clean_text(read.title, MAX_TITLE), bpm, uncertain, 0, 0, 0)
 
 
-def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int) -> Reading:
+def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int, effort: str = DEFAULT_EFFORT) -> Reading:
     """One photo to one reading: the checks before the call, the call, the checks after. Raises `Refused` with the sentence to show; the SDK's own errors pass through."""
     decode_image(image_b64, media_type)
-    reply = call(request_for(image_b64, media_type))
+    reply = call(request_for(image_b64, media_type, effort))
     cost = cost_cents(reply.input_tokens, reply.output_tokens)
     # Past this line the model has answered and been paid, so every refusal carries what it cost.
     try:

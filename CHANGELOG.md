@@ -37,6 +37,9 @@ How it works:
   the server rather than on the phone, so a signed-in account someone else
   picked up cannot run up a bill. Past the day's limit it says there have been
   enough sheets for today and reads nothing.
+- A long or busy sheet is read all the way to the end. The reader had room for
+  about half of one, and would have stopped part way and said it could not
+  finish, on the sheets most worth photographing.
 
 ## 1.1.18, 11 September 2026
 
