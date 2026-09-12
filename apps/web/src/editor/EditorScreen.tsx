@@ -22,6 +22,7 @@ import {
   MAX_BARS,
   addBar,
   chartFromGrid,
+  withDerivedTags,
   deleteBar,
   gridFromChart,
   paletteFor,
@@ -266,7 +267,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const dirty = useMemo(() => {
     if (!stored) return true;
     const candidate = { id, title: savedTitle, chart, rightsSource, updatedAt: 0, deletedAt: null } as PrivateChartRecord;
-    return !samePrivateChartContent(stored, candidate);
+    // A chart saved before the app worked out its limbs differs from what a save would write by that tag
+    // alone. Nobody changed anything, so there is nothing to save: the stored chart is compared as the
+    // same derivation would leave it. Without this every chart written before today opens already unsaved,
+    // and the question about leaving fires on a chart the drummer has not touched.
+    const settled = { ...stored, chart: withDerivedTags(stored.chart) };
+    return !samePrivateChartContent(settled, candidate);
   }, [stored, id, savedTitle, chart, rightsSource]);
 
   useEffect(() => {
@@ -294,7 +300,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     const meta2: GridMeta = { ...doc.meta, id, title: savedTitle, rights: { ...(doc.meta.rights ?? {}), source: rightsSource, status: "private" } };
     // Saving the open bar is looking at it: what is written back is every mark still standing elsewhere.
     const kept = marked.filter((i) => i !== openBar);
-    const written = photo ? withUncertainBars(chartFromGrid(doc.grid, meta2), kept) : chartFromGrid(doc.grid, meta2);
+    const built = photo ? withUncertainBars(chartFromGrid(doc.grid, meta2), kept) : chartFromGrid(doc.grid, meta2);
+    // With nothing of the drummer's changed, the stored chart is written back as it stands. The only
+    // difference could be a tag the app works out for itself, and that is not worth moving the saved
+    // stamp and sending every chart written before today up to the account again. They gain it on the
+    // next real edit. The same rule decides `dirty`, so the button and the write cannot disagree.
+    const written = !dirty && stored ? stored.chart : built;
     const result = saveMyChart(safeStorage(), { id, title: savedTitle, chart: written, rightsSource });
     if (result === "saved" || result === "unchanged") {
       setMarked(kept);

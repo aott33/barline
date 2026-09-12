@@ -24,6 +24,11 @@ How it works:
 
 ### Added
 
+- A chart you wrote or photographed now says which limbs it works, the way a
+  catalogue chart does, worked out from the notes rather than asked for. It is
+  written when you save and nothing shows it yet; the practice finder is what
+  will read it.
+
 - Photo a sheet: photograph the paper sheet you already wrote and it opens in
   the editor as a chart, with the bars the reader was unsure of banded so you
   can check those first. Correct it against the paper, name it, and Save keeps
