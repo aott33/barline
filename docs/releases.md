@@ -315,6 +315,12 @@ In one line, a teacher photographs the paper sheet they already wrote, it opens
 as a chart the student can loop and play, and writing is what Bar Line charges
 for.
 
+Done condition, in one testable sentence: 2.0 is done when you can photograph
+a paper drum sheet with your phone and it opens as a chart you can correct,
+name, loop and send. Sliced on 11 September 2026 in
+`docs/2-0-paper-to-phone-brief.md`; the story that makes the sentence true is
+M3-121.5, and its merge cuts 2.0.0, for the one account the photo is on for.
+
 Named by the owner on 11 September 2026, after 1.1.17. The owner weighed 1.2
 against 2.0 and chose 2.0: a version a drummer can feel, the way section 1
 argues V1 had to be. Reading a chart from a photo is the thing the teacher asked

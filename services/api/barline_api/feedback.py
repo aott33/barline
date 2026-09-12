@@ -18,8 +18,6 @@ is answered as if it were sent and filed nowhere.
 from __future__ import annotations
 
 import re
-import time
-from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
@@ -27,6 +25,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from barline_api.limits import RateWindow
 from barline_api.settings import settings
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
@@ -118,29 +117,7 @@ def get_issues() -> GitHubIssues:
 Issues = Annotated[GitHubIssues, Depends(get_issues)]
 
 
-class RateWindow:
-    """Recent report times per address, in memory. On a platform that runs several copies each copy counts alone; the honeypot and the field caps do the rest."""
-
-    def __init__(self, limit: int = RATE_LIMIT, window: float = RATE_WINDOW_SECONDS) -> None:
-        self.limit = limit
-        self.window = window
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        t = time.monotonic() if now is None else now
-        hits = self._hits[key]
-        while hits and t - hits[0] > self.window:
-            hits.popleft()
-        if len(hits) >= self.limit:
-            return False
-        hits.append(t)
-        # Addresses whose window has emptied are forgotten, so the table never grows past the recent callers.
-        for stale in [k for k, h in self._hits.items() if h and t - h[-1] > self.window]:
-            del self._hits[stale]
-        return True
-
-
-rate = RateWindow()
+rate = RateWindow(RATE_LIMIT, RATE_WINDOW_SECONDS)
 
 
 def client_address(request: Request) -> str:

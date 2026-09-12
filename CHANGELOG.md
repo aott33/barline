@@ -22,6 +22,15 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- The reader behind photo import: the server can take a photo of a paper drum
+  sheet and read it into the editor's grid, one bar at a time, marking the bars
+  it was unsure of. It is switched on for one account while it is tested,
+  every call has a cost cap and a go line, the photo is never kept, and a sheet
+  with notation the editor cannot hold is refused with a plain reason. Nothing
+  in the app shows it yet.
+
 ## 1.1.18, 11 September 2026
 
 The Update row works on a page nothing was holding back.
