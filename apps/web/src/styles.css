@@ -1501,11 +1501,15 @@ button.practice__cell { cursor: pointer; }
 
 /* The preview and, for a photo draft, the count line: pinned as one block, so the progress meter
    stays on screen while the teacher works down the grid. */
-/* The question before leaving work nobody saved: in the page, not over it, like Delete on the chart screen. */
-.editor__leaving { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 10px; padding: 12px 16px calc(var(--safe-b) + 12px); background: var(--surface); border-top: 1px solid var(--hairline); }
+/* The question before leaving work nobody saved. It takes the dock's place rather than sitting under it:
+   the dock is fixed to the bottom above everything, so a question drawn anywhere else is half behind it. */
+.editor__dock--asking { flex-direction: column; align-items: stretch; gap: 10px; }
+.editor__leaving { display: grid; gap: 10px; width: 100%; }
 .editor__leaving-ask { margin: 0; font-size: 14px; line-height: 1.45; }
 .editor__leaving-ways { display: flex; flex-wrap: wrap; gap: 8px; }
-.editor__leaving-ways .btn { flex: 1 1 auto; }
+.editor__leaving-ways .btn { flex: 1 1 auto; min-width: 0; }
+/* The way out that loses work is last and full width, so it is never the one a thumb finds by accident. */
+.editor__leaving-go { flex-basis: 100%; }
 .editor__pinned {
   position: sticky;
   top: 0;
