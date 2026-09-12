@@ -110,8 +110,8 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 `settings.py` like the service role key. The client is built with the key and
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
-three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 7
-to send the photo, 45 to read the answer, which on a call that does not
+three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 5
+to send the photo, 40 to read the answer, which on a call that does not
 stream is the wait for the whole generation). An httpx timeout is per phase
 and its read is per socket read, so the sum is a near bound rather than a
 hard one; it sits under the function's own 60 so the ordinary slow read is
@@ -152,11 +152,31 @@ accepts, under 8000 pixels a side; anything else is "not a photo the reader
 can open" or "too large" and costs nothing. The account is on the list and
 inside its window: ten attempts in ten minutes per account, per copy of the
 function, the brake until the daily tally (story 9) lands. The call carries
-`max_tokens` (3000) and the deadlines.
+`max_tokens` (8000), the effort, and the deadlines.
+
+The ceiling and the effort belong together, because this model thinks by
+default and spends that thinking from the same `max_tokens` as the answer.
+Both numbers are measured rather than guessed: a busy sixteenth-note bar is
+about 95 tokens of the grid's JSON, so the longest sheet the reader accepts,
+32 of them, is around 3100 tokens before a token of thinking, and a
+pathological sheet with every editor row filled on every sixteenth is nearer
+7800. The first version of this carried `max_tokens` 3000 and said in a
+comment that a full sheet fitted "by a wide margin", which was wrong: a busy
+full-length sheet did not fit even with no thinking at all, and would have
+been cut off mid-grid and refused after being paid for. A test now holds the
+longest sheet under half the ceiling, so the next change to either number
+fails CI rather than a teacher's sheet.
+
+Effort is `BARLINE_PHOTO_EFFORT`, one of low, medium or high, default medium.
+Reading a sheet is careful transcription rather than deep reasoning, and the
+levels above medium spend tokens from the ceiling the grid is written into
+and time from the read deadline. Which level actually reads a teacher's
+sheets best is a question for the benchmark on real sheets, not for an
+argument; the setting exists so the sweep needs no deploy.
 
 After: the cost is computed from the usage the reply carries at the prices
 pinned beside the model id in `reader.py` (5 dollars per million input
-tokens, 25 per million output), rounded up to a cent. `worst_case_cents` is
+tokens, 25 per million output, which the API reference confirms), rounded up to a cent. `worst_case_cents` is
 the arithmetic that says the cap cannot be reached with the bounds above (the
 largest image the provider counts, the prompt, every output token allowed),
 and a test holds it under the default `BARLINE_PHOTO_MAX_COST_CENTS` (25), so
@@ -194,9 +214,37 @@ bytes, at about 3300 tokens for the largest image it counts.
 
 `services/api/vercel.json` raises `maxDuration` for the function from 10 to
 60 seconds, which the hosting plan allows, because a model read of an image
-takes longer than a validation. The API's own deadlines sum to 50 seconds, so
-the API answers a JSON 504 with CORS headers rather than the platform cutting
-the function off, which the browser would report as a network error.
+takes longer than a validation. The point of the budget below is that the API
+answers a JSON 504 with CORS headers rather than the platform cutting the
+function off, which the browser would report as a network error.
+
+The budget, since the tally (M3-121.6) put two database round trips inside it:
+
+| Part | Worst case |
+|---|---|
+| The tally read, before the model is called | 3.5 |
+| The model call: pool 3, connect 3, write 5, read 40 | 51 |
+| The tally write, after it answers | 3.5 |
+| **Sum, which `test_photo.py` asserts against `maxDuration`** | **58** |
+
+A database timeout is spelled per phase for the same reason the model's is:
+httpx applies a bare float to each phase in turn, so a float of `n` is worth
+`4n` in the worst case and a budget built on floats is wrong by a factor of
+four.
+
+Two things are outside that sum and worth saying rather than hiding:
+
+- The key-set fetch on a cold start (`auth.py`, 5 seconds) is not in it. Add
+  it and the strict worst case is 63, over the deadline. It is accepted
+  because those maxima cannot realistically happen together: the cold fetch
+  is the first request after a cold start and a 40-second read is a dense
+  sheet. If it ever bites, the fix is to raise `maxDuration`, not to cut the
+  read further.
+- **40 seconds for the read is not a measured number.** Nobody has recorded
+  how long a dense sheet actually takes. `scripts/photo_benchmark.py` prints
+  the seconds per sheet; the testing period should put those numbers in
+  `docs/photo-import-spike.md` and this value should then be set from them.
+  Until that happens it is a guess that fits the arithmetic.
 
 The tech lead also asked for a Vercel firewall rule on `/photo/*` by the
 owner, beside the one the security review asked for on `/charts/validate`

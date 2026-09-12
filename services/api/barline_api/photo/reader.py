@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import math
 import re
 import struct
@@ -50,12 +51,19 @@ from barline_api.photo.grid import (
     staff_words,
 )
 
+log = logging.getLogger("barline_api.photo")
+
 MODEL = "claude-opus-5"
 #: The model's published prices, in cents per million tokens, pinned beside its id so the cost is one table.
 PRICE_IN_CENTS_PER_MTOK = 500
 PRICE_OUT_CENTS_PER_MTOK = 2500
-#: The most the model may write. A sheet of 32 bars with every row filled is under this by a wide margin.
-MAX_OUTPUT_TOKENS = 3000
+#: The most the model may write, which on this model covers the thinking as well as the answer.
+#: Measured rather than guessed: a busy sixteenth-note bar is about 95 tokens of the grid's JSON, so a
+#: full 32-bar sheet is around 3100 before a token of thinking, and the pathological case where every
+#: editor row is filled on every sixteenth is nearer 7800. This leaves room for the longest sheet the
+#: reader accepts and for the model to think about it, and still sits under the per-call cost cap by
+#: a test. A reply that reaches this ceiling is refused rather than half read.
+MAX_OUTPUT_TOKENS = 8000
 #: The provider scales an image to 1568 pixels on its long edge before counting tokens at one per 750 pixels.
 MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
 #: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
@@ -67,10 +75,16 @@ PROMPT_TOKENS = 3000
 #: function's own 60 seconds so that in the ordinary case the API answers a plain 504 with its CORS headers
 #: rather than the platform cutting the request off, which a browser reports as a network error.
 CONNECT_TIMEOUT_SECONDS = 3.0
-WRITE_TIMEOUT_SECONDS = 7.0
-READ_TIMEOUT_SECONDS = 45.0
+WRITE_TIMEOUT_SECONDS = 5.0
+READ_TIMEOUT_SECONDS = 40.0
 POOL_TIMEOUT_SECONDS = 3.0
 MODEL_BASE_URL = "https://api.anthropic.com"
+
+#: How hard the model is asked to think. Reading a sheet is transcription, and the levels above cost
+#: tokens from the same ceiling the grid is written into, so the benchmark sweeps this on real sheets
+#: rather than anyone arguing it: `BARLINE_PHOTO_EFFORT` changes it without a deploy.
+EFFORT_LEVELS = ("low", "medium", "high")
+DEFAULT_EFFORT = "medium"
 
 MAX_BARS = 32
 MAX_MARKS_PER_BAR = 64
@@ -133,6 +147,9 @@ class Refused(Exception):
     def __init__(self, message: str) -> None:
         super().__init__(message)
         self.message = message
+        #: What the model was paid for the reply that led here, or None when it was refused before
+        #: the call and nothing was spent. The route puts a paid refusal on the account's tally.
+        self.cost_cents: int | None = None
 
 
 # ---- What the model answers ----------------------------------------------------------------
@@ -294,8 +311,16 @@ class ModelCall(Protocol):
     def __call__(self, request: dict[str, Any]) -> ModelReply: ...
 
 
-def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
-    """The keyword arguments of the one `messages.create` call: the prompt, the photo, the schema, the ceiling."""
+def request_for(image_b64: str, media_type: str, effort: str = DEFAULT_EFFORT) -> dict[str, Any]:
+    """The keyword arguments of the one `messages.create` call: the prompt, the photo, the schema, the ceiling, the effort.
+
+    This model thinks by default and its thinking is spent from the same
+    ceiling as the answer, so how hard it is asked to think is not a detail:
+    left to the default, a dense sheet can be cut off mid-grid and refused
+    after it has been paid for. Reading a sheet into a bounded grid is
+    careful transcription rather than deep reasoning, so the effort is
+    stated rather than taken.
+    """
     return {
         "model": MODEL,
         "max_tokens": MAX_OUTPUT_TOKENS,
@@ -309,7 +334,7 @@ def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
                 ],
             }
         ],
-        "output_config": {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+        "output_config": {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}, "effort": effort},
     }
 
 
@@ -458,16 +483,29 @@ def reading_from(text: str) -> Reading:
     return Reading(grid, _clean_text(read.title, MAX_TITLE), bpm, uncertain, 0, 0, 0)
 
 
-def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int) -> Reading:
+def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int, effort: str = DEFAULT_EFFORT) -> Reading:
     """One photo to one reading: the checks before the call, the call, the checks after. Raises `Refused` with the sentence to show; the SDK's own errors pass through."""
     decode_image(image_b64, media_type)
-    reply = call(request_for(image_b64, media_type))
+    reply = call(request_for(image_b64, media_type, effort))
     cost = cost_cents(reply.input_tokens, reply.output_tokens)
-    if cost > max_cost_cents:
-        raise Refused(REFUSAL_COST)
-    if reply.stop_reason == "max_tokens":
-        raise Refused(REFUSAL_NOT_FINISHED)
-    if reply.stop_reason == "refusal":
-        raise Refused(REFUSAL_NOT_A_SHEET)
-    reading = reading_from(reply.text)
+    # Past this line the model has answered and been paid, so every refusal carries what it cost.
+    try:
+        if cost > max_cost_cents:
+            raise Refused(REFUSAL_COST)
+        if reply.stop_reason == "max_tokens":
+            raise Refused(REFUSAL_NOT_FINISHED)
+        if reply.stop_reason == "refusal":
+            raise Refused(REFUSAL_NOT_A_SHEET)
+        reading = reading_from(reply.text)
+    except Refused as e:
+        e.cost_cents = cost
+        raise
+    except Exception as e:
+        # Anything the reader did not anticipate, with the model already paid. It leaves as a refusal
+        # carrying the cost rather than as an exception carrying nothing, so the route can still put it
+        # on the account's bill. Only the class name is logged: the reply's own text is never a log line.
+        log.warning("photo: the reader could not finish a reply (%s)", type(e).__name__)
+        refused = Refused(REFUSAL_NOT_FINISHED)
+        refused.cost_cents = cost
+        raise refused from e
     return Reading(reading.grid, reading.title, reading.bpm, reading.uncertain_bars, cost, reply.input_tokens, reply.output_tokens)

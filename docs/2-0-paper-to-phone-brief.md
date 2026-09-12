@@ -132,7 +132,7 @@ chart, and the phone builds the chart with the editor's own note-value rule.
 - [x] `services/api/barline_api/photo/reader.py`: `read_sheet(image, mediaType, call, cap) -> Reading`, where a Reading is the grid (per bar the struck slots per row, the marks, the label, the repeats), the sheet's heading and tempo, the bar indexes the model was unsure of, and the cost with both token counts. Not routed on its own.
 - [x] The prompt asks for the grid inside the editor's subset: 4/4, 3/4, 2/4, 6/8 or 12/8, one or two voices, the editor's rows, eighths or sixteenths, the marks the editor has, sticking, repeat barlines with a count. It asks the model to name any notation it saw that the format cannot hold, from an enum, rather than guess, and to read each bar on its own (the coach's ruling).
 - [x] No duration is asked for or computed on the API: positions are slots, exact by construction, and the phone derives durations with `chartFromGrid`. No float touches musical time.
-- [x] `max_tokens` is set on the request, and the cost in cents is computed from the reply's usage at prices pinned beside the model id; a test holds the worst case under the default cap.
+- [x] `max_tokens` is set on the request, and the cost in cents is computed from the reply's usage at prices pinned beside the model id; a test holds the worst case under the default cap. Corrected 12 September 2026: the model thinks by default and spends that thinking from the same ceiling as the answer, and 3000 did not hold a busy full-length sheet even with no thinking, so the ceiling is 8000, the effort is stated (`BARLINE_PHOTO_EFFORT`, default medium) and a test holds the longest sheet the reader accepts under half the ceiling.
 - [x] The model key is `BARLINE_PHOTO_MODEL_KEY`, read like the service role key, passed to the SDK explicitly, never logged, never in a response (`test_photo.py`).
 - [x] The model call is injectable; tests run against a fake that answers the teacher-beats grid and every broken answer, and prove a broken answer is a refusal, not an exception.
 - [x] The phone writes `rights: { source: "imported", status: "private" }` and `x.import: { source: "photo", uncertainBars: [...] }` into the chart it builds (story 8). No schema change; `importedFrom` stays unset.
@@ -222,10 +222,16 @@ nothing saved until I say so, so that a wrong beat 5 never reaches a student.
 As the owner, I want a cap per account per day on the API side so that a
 widened allow list cannot run up a bill.
 
-- [ ] Migration 0006 `photo_calls (id uuid, user_id, called_at, cost_cents)`, API-only: RLS enabled and forced, revoke from public, anon and authenticated, insert and select for `service_role` with policies naming it. Added to the schema guard's API-only list (`0001_schema_guard.test.sql`), with its own pgTAP suite `0006_photo_calls.test.sql`.
-- [ ] The route counts the account's calls and cost in the last 24 hours before calling the model and answers 429 with "That is enough sheets for today" over `BARLINE_PHOTO_DAILY_CALLS` or `BARLINE_PHOTO_DAILY_CENTS` (`test_photo.py` with the fake Supabase).
-- [ ] The row is written after the model answers, refusals included, so a refused sheet still counts.
-- [ ] The tally is deleted with the account by the existing `delete_my_account` cascade.
+Built 12 September 2026.
+
+- [x] Migration 0006 `photo_calls (id uuid, user_id, called_at, cost_cents)`, API-only: RLS enabled and forced, revoke from public, anon and authenticated, the four verbs to `service_role` with policies naming it. The schema guard learned a list of API-only tables and the verbs each allows `authenticated`, rather than a third named case, and CLAUDE.md's sentence was widened to match; `photo_calls` is the first with no client grant at all. Its own pgTAP suite is `0006_photo_calls.test.sql`.
+- [x] The route counts the account's calls and cost in the last 24 hours before calling the model and answers 429 with "That is enough sheets for today" over `BARLINE_PHOTO_DAILY_CALLS` (40) or `BARLINE_PHOTO_DAILY_CENTS` (200) (`test_photo.py` against a fake PostgREST that the real `PhotoTally` drives).
+- [x] The row is written after the model answers, refusals included, so a refused sheet still counts. `Refused` carries what the model was paid, or nothing when it was never called, so a sheet refused before the call is not on the bill.
+- [x] A tally that cannot be read refuses the sheet rather than guessing: not knowing what has been spent is not the same as nothing having been. One that cannot be written is logged with its status and SQLSTATE, since the model has already been paid and refusing then would waste the sheet as well as the money.
+- [x] A reading that times out is charged at the worst case, because the model generated and billed for an answer the wait gave up on, and nothing else would stop a sheet that times out every time from being asked for all day. A model that answered with a bad status, or could not be reached at all, is not charged for. Anything the reader did not anticipate after the model has answered leaves as a refusal carrying the cost rather than an exception carrying nothing.
+- [x] The reader's read timeout came down from 45 seconds to 40 and its write from 7 to 5, to leave the tally its share of the function's 60; the budget test reads `maxDuration` from `vercel.json` rather than carrying the number twice. The budget table and what sits outside it, including that 40 seconds is a guess until the benchmark measures a dense sheet, are in `docs/photo-import-design.md`.
+- [x] The PostgREST client moved to `barline_api/postgrest.py` now that a second caller exists, as the tech lead asked at the entitlements review.
+- [x] The tally is deleted with the account by the existing `delete_my_account` cascade.
 
 ### M3-121.7 The testing record
 
