@@ -310,6 +310,37 @@ def test_the_go_line_refuses_a_sheet_the_reader_mostly_doubted() -> None:
         reading_from(json.dumps(data))
 
 
+def test_a_refused_sheet_says_in_the_log_which_bars_were_flagged_and_why(caplog: pytest.LogCaptureFixture) -> None:
+    # The one refusal a teacher cannot act on. Without this the log says nothing at all and the only way
+    # to work out why a sheet keeps coming back is to photograph it again.
+    data = teacher_read()
+    for bar in data["bars"]:
+        bar["confident"] = False
+    # One bar is also wrong in its shape: a row of the wrong length, which is dropped rather than refused.
+    data["bars"][1]["rows"]["hihat"] = "xxxx"
+    with caplog.at_level(logging.WARNING, logger="barline_api.photo"), pytest.raises(Refused, match=REFUSAL_NOT_SURE):
+        reading_from(json.dumps(data))
+    line = caplog.text
+    assert "not sure enough of 6 of 6 bars" in line
+    assert "meter 4/4" in line
+    assert "hihat=4/8" in line  # the row the model wrote short, and what it should have been
+    assert "bar 2" in line
+    # Shape only: nothing off the sheet reaches the log.
+    assert data["title"] not in line
+
+
+def test_the_log_on_a_refusal_carries_no_row_content(caplog: pytest.LogCaptureFixture) -> None:
+    data = teacher_read()
+    for bar in data["bars"]:
+        bar["confident"] = False
+    with caplog.at_level(logging.WARNING, logger="barline_api.photo"), pytest.raises(Refused, match=REFUSAL_NOT_SURE):
+        reading_from(json.dumps(data))
+    # A row's cells say what the sheet plays. The log carries how long they were and never what they held.
+    for bar in data["bars"]:
+        for cells in bar["rows"].values():
+            assert cells not in caplog.text
+
+
 def test_a_backward_repeat_with_no_forward_one_starts_where_the_editor_would_start_it() -> None:
     from barline_api.chart.validate import validate
 

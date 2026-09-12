@@ -450,14 +450,21 @@ def _clean_text(text: str | None, limit: int) -> str | None:
     return line or None
 
 
-def _bar_grid(bar: BarRead, num: int, den: int) -> tuple[dict[str, Any], bool]:
-    """One bar's cells as the editor takes them, and whether anything in it had to be dropped, which makes the bar uncertain."""
+def _bar_grid(bar: BarRead, num: int, den: int, why: list[str] | None = None) -> tuple[dict[str, Any], bool]:
+    """One bar's cells as the editor takes them, and whether anything in it had to be dropped, which makes the bar uncertain.
+
+    `why` collects a word per dropped thing, for the log line on a refusal. It
+    carries the shape of what was wrong and never a note, a row's content or
+    anything off the sheet.
+    """
     slots = slot_count(num, den, bar.resolution)
     dropped = False
     rows: dict[str, str] = {}
     for row, cells in bar.rows.model_dump(exclude_none=True).items():
         if len(cells) != slots or set(cells) - {"x", "."}:
             dropped = True
+            if why is not None:
+                why.append(f"{row}={len(cells)}/{slots}" if len(cells) != slots else f"{row}=odd characters")
             continue
         if "x" in cells:
             rows[row] = cells
@@ -466,6 +473,8 @@ def _bar_grid(bar: BarRead, num: int, den: int) -> tuple[dict[str, Any], bool]:
         struck = m.row in rows and m.slot < slots and rows[m.row][m.slot] == "x"
         if not struck or not (m.mark in HANDS or (m.mark in KEPT_MARKS and mark_fits(m.row, m.mark))):
             dropped = True
+            if why is not None:
+                why.append(f"mark {m.mark} on {m.row}")
             continue
         marks.append({"row": m.row, "slot": m.slot, "mark": m.mark})
     out: dict[str, Any] = {"resolution": bar.resolution, "rows": rows, "marks": marks}
@@ -513,12 +522,26 @@ def reading_from(text: str) -> Reading:
         raise Refused(REFUSAL_NOT_A_SHEET)
     bars: list[dict[str, Any]] = []
     uncertain: list[int] = []
+    unsure: list[int] = []
+    spoiled: list[str] = []
     for i, bar in enumerate(read.bars):
-        cells, dropped = _bar_grid(bar, read.meter.num, read.meter.den)
+        why: list[str] = []
+        cells, dropped = _bar_grid(bar, read.meter.num, read.meter.den, why)
         bars.append(cells)
         if dropped or not bar.confident:
             uncertain.append(i)
+        if not bar.confident:
+            unsure.append(i)
+        spoiled += [f"bar {i + 1} {w}" for w in why]
     if Fraction(len(bars) - len(uncertain), len(bars)) < GO_LINE:
+        # The one refusal a teacher cannot act on: it says the reader was not sure without saying of what.
+        # This says which bars and why, in shape only, so a sheet that keeps coming back can be worked out
+        # from the log rather than from another photograph. No note, no row content, nothing off the sheet.
+        log.warning(
+            "photo: not sure enough of %d of %d bars, meter %d/%d, resolutions %s, unsure %s, dropped %s",
+            len(uncertain), len(bars), read.meter.num, read.meter.den,
+            sorted({b.resolution for b in read.bars}), [i + 1 for i in unsure], spoiled or "-",
+        )
         raise Refused(REFUSAL_NOT_SURE)
     _with_repeats_closed(bars)
     bpm = read.bpm if read.bpm is not None and BPM_MIN <= read.bpm <= BPM_MAX else None

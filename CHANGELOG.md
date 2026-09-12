@@ -76,6 +76,12 @@ How it works:
 
 ### Fixed
 
+- A sheet the reader will not hand over now says in the server log which bars
+  it doubted and what was wrong with them, so a sheet that keeps coming back
+  can be worked out instead of photographed again. The log carries the shape
+  of the reading only: how many bars, which ones, and how long a row came as
+  against how long it needed to be. Nothing from the sheet itself.
+
 - A photographed sheet keeps the note values you drew. The reader was never
   told how to read a note value, only where a notehead sits on the staff, so
   it worked out the rhythm from how far along the paper each note was drawn.
