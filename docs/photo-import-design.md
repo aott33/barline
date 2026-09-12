@@ -110,10 +110,13 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 `settings.py` like the service role key. The client is built with the key and
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
-three, and with per-phase deadlines (5 seconds to connect, 10 to send the
-photo, 30 to the first byte of the answer, 5 for the pool) whose sum is
-inside the function's own 60; an httpx timeout is per phase, never a total,
-which is why the sum is what is held. It is never logged and never in a reply.
+three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 7
+to send the photo, 45 to read the answer, which on a call that does not
+stream is the wait for the whole generation). An httpx timeout is per phase
+and its read is per socket read, so the sum is a near bound rather than a
+hard one; it sits under the function's own 60 so the ordinary slow read is
+the API's own 504 and not the platform's. The key is never logged and never
+in a reply.
 
 The request: a system prompt that says what a Bar Line sheet is and what the
 editor can hold (the meters 4/4, 3/4, 2/4, 6/8 and 12/8; the rows crash,
@@ -132,11 +135,13 @@ The schema handed to the model is the SDK's own transform of the Pydantic
 model that reads the answer back (`anthropic.transform_schema`), the vendor's
 statement of what the strict output mode takes: every object closed, no
 open-key maps (the rows are a closed model with one field per row), no
-numeric bounds. Pydantic then bounds what the schema cannot: at most 32 bars, 64 marks a bar, rows from
-the editor's list, slot strings of the bar's exact length, marks that fit the
-row, a repeat count from 2 to 8, a tempo from 30 to 300 or nothing, a title
-and a label cut to the schema's lengths. A row or a mark that fails is dropped
-and the bar is marked uncertain; a reply that fails the shape is a refusal.
+numeric bounds. The rows and the marks are enums there, so a row or a mark
+the editor does not have is refused by the schema itself. Pydantic then
+bounds what the schema cannot: at most 32 bars, 64 marks a bar, slot strings
+of the bar's exact length, marks that fit the row, a repeat count from 2 to 8,
+a tempo from 30 to 300 or nothing, a title and a label cut to the schema's
+lengths. A mark that does not fit its row is dropped and the bar is marked
+uncertain; a reply that fails the shape is a refusal.
 
 ## The go line and the cost cap, per call
 

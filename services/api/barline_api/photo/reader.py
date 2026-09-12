@@ -60,13 +60,16 @@ MAX_OUTPUT_TOKENS = 3000
 MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
 #: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
 PROMPT_TOKENS = 3000
-#: The call's deadlines, in seconds. An httpx timeout is per phase, not a total: connecting, sending the photo,
-#: waiting for the first byte of the answer, and the pool. Their sum stays under the function's own 60 seconds,
-#: so the API answers a plain 504 rather than the platform cutting the request off.
-CONNECT_TIMEOUT_SECONDS = 5.0
-WRITE_TIMEOUT_SECONDS = 10.0
-READ_TIMEOUT_SECONDS = 30.0
-POOL_TIMEOUT_SECONDS = 5.0
+#: The call's deadlines, in seconds, per phase: waiting for the pool, connecting, sending the photo, and reading.
+#: On a call that does not stream, the read phase is the wait for the whole answer to be generated, so it takes
+#: most of the budget: a sheet of thirty bars is the slowest thing the reader writes. An httpx read timeout is
+#: per socket read rather than a total, so the sum is a near bound and not a hard one; it is set under the
+#: function's own 60 seconds so that in the ordinary case the API answers a plain 504 with its CORS headers
+#: rather than the platform cutting the request off, which a browser reports as a network error.
+CONNECT_TIMEOUT_SECONDS = 3.0
+WRITE_TIMEOUT_SECONDS = 7.0
+READ_TIMEOUT_SECONDS = 45.0
+POOL_TIMEOUT_SECONDS = 3.0
 MODEL_BASE_URL = "https://api.anthropic.com"
 
 MAX_BARS = 32
@@ -148,8 +151,9 @@ class MarkAt(BaseModel):
     mark: Mark
 
 
+# Closed with one field per row rather than a map, since the strict output mode takes no open-key object.
 class Rows(BaseModel):
-    """One string per row, one character per slot: `x` struck, `.` not. A row the sheet does not strike is left null. Closed, since the strict output mode takes no open-key object."""
+    """One string per row, one character per slot: `x` struck, `.` not. A row the sheet does not strike is left null."""
 
     model_config = ConfigDict(extra="forbid")
     crash: str | None = None

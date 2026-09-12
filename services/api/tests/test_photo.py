@@ -10,7 +10,7 @@ import struct
 import time
 from fractions import Fraction
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import anthropic
 import httpx2
@@ -24,7 +24,7 @@ from barline_api import auth
 from barline_api.limits import RateWindow
 from barline_api.main import app
 from barline_api.photo import route
-from barline_api.photo.grid import STAFF_POSITIONS, onsets_of
+from barline_api.photo.grid import EDITOR_ROWS, HANDS, KEPT_MARKS, STAFF_POSITIONS, onsets_of
 from barline_api.photo.reader import (
     MAX_IMAGE_SIDE,
     MAX_OUTPUT_TOKENS,
@@ -41,8 +41,11 @@ from barline_api.photo.reader import (
     REFUSAL_TAB,
     REFUSAL_TOO_LARGE,
     SYSTEM_PROMPT,
+    Mark,
     ModelReply,
     Refused,
+    Row,
+    Rows,
     SheetRead,
     client_options,
     cost_cents,
@@ -447,8 +450,10 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     options = client_options(MODEL_KEY)
     assert options["api_key"] == MODEL_KEY and options["base_url"] == MODEL_BASE_URL and options["max_retries"] == 0
     timeout = options["timeout"]
-    # Per phase, not a total: their sum is what the platform's 60 seconds has to hold.
-    assert (timeout.connect, timeout.write, timeout.read, timeout.pool) == (5.0, 10.0, 30.0, 5.0)
+    # Per phase, not a total. Read is the wait for the whole answer on a call that does not stream, so it takes
+    # most of the budget, and the sum stays under the 60 seconds the platform gives the function.
+    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 7.0, 45.0)
+    assert timeout.read > timeout.connect + timeout.write + timeout.pool
     assert timeout.connect + timeout.write + timeout.read + timeout.pool < 60
     # The SDK takes these as they are.
     anthropic.Anthropic(**options)
@@ -479,6 +484,13 @@ def test_the_output_schema_is_the_sdks_transform_with_every_object_closed_and_no
     too_many = teacher_read(bars=[teacher_read()["bars"][0]] * 33)
     with pytest.raises(Refused, match=REFUSAL_NOT_FINISHED):
         reading_from(json.dumps(too_many))
+
+
+def test_the_schema_row_and_mark_lists_are_the_ones_the_editor_has() -> None:
+    """Four copies of the row list exist (the grid module, the staff table, the schema enum and the row model) and one of the mark list; they are held together here."""
+    assert get_args(Row) == EDITOR_ROWS == tuple(STAFF_POSITIONS)
+    assert tuple(Rows.model_fields) == EDITOR_ROWS
+    assert get_args(Mark) == KEPT_MARKS + HANDS
 
 
 def test_the_prompt_teaches_the_staff_key_the_engraver_draws() -> None:
