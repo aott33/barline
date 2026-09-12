@@ -111,12 +111,16 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
 three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 5
-to send the photo, 40 to read the answer, which on a call that does not
-stream is the wait for the whole generation). An httpx timeout is per phase
-and its read is per socket read, so the sum is a near bound rather than a
-hard one; it sits under the function's own 60 so the ordinary slow read is
-the API's own 504 and not the platform's. The key is never logged and never
-in a reply.
+to send the photo, 20 for the longest silence between chunks). The call is
+streamed, and that is not a detail: on a call that does not stream the read
+deadline is a wall against the whole generation, and the first real sheet
+anybody photographed hit it, still being written at forty seconds and thrown
+away with nothing to show for it. Streaming makes the read deadline the
+longest gap between chunks instead, and the generation as a whole is bounded
+by the reader's own `STREAM_SECONDS`, past which it gives up and the route
+answers its own 504 with CORS headers rather than the platform cutting the
+function off, which a browser reports as a network error. The key is never
+logged and never in a reply.
 
 The request: a system prompt that says what a Bar Line sheet is and what the
 editor can hold (the meters 4/4, 3/4, 2/4, 6/8 and 12/8; the rows crash,
@@ -223,9 +227,19 @@ The budget, since the tally (M3-121.6) put two database round trips inside it:
 | Part | Worst case |
 |---|---|
 | The tally read, before the model is called | 3.5 |
-| The model call: pool 3, connect 3, write 5, read 40 | 51 |
+| Getting the photo there: pool 3, connect 3, write 5 | 11 |
+| The whole generation (`STREAM_SECONDS`) | 120 |
 | The tally write, after it answers | 3.5 |
-| **Sum, which `test_photo.py` asserts against `maxDuration`** | **58** |
+| **Sum, which `test_photo.py` holds inside `maxDuration` (300)** | **138** |
+
+`STREAM_SECONDS` is deliberately far short of what the platform allows. The
+question it answers is how long a teacher standing at a kit with a phone in
+one hand will wait, not how long the function may live: a read that takes
+four minutes is a broken feature whether or not it eventually returns an
+answer. Two minutes is generous for the longest sheet the reader accepts and
+short enough that a generation which has gone wrong gives the phone back. A
+test reads `maxDuration` out of `vercel.json` and fails if it and
+`FUNCTION_SECONDS` drift, and holds the sum above inside it.
 
 A database timeout is spelled per phase for the same reason the model's is:
 httpx applies a bare float to each phase in turn, so a float of `n` is worth
@@ -240,11 +254,15 @@ Two things are outside that sum and worth saying rather than hiding:
   is the first request after a cold start and a 40-second read is a dense
   sheet. If it ever bites, the fix is to raise `maxDuration`, not to cut the
   read further.
-- **40 seconds for the read is not a measured number.** Nobody has recorded
-  how long a dense sheet actually takes. `scripts/photo_benchmark.py` prints
-  the seconds per sheet; the testing period should put those numbers in
-  `docs/photo-import-spike.md` and this value should then be set from them.
-  Until that happens it is a guess that fits the arithmetic.
+- **How long a read actually takes is still unmeasured, and now it is the
+  only thing that is.** The first sheet anybody photographed was still being
+  generated at forty seconds, which is how the old deadline was found to be
+  wrong. `maxDuration` is 300 and the generation may run for two minutes, so
+  the ceiling is no longer what fails a sheet; what nobody knows is the real
+  number, which decides whether the waiting line is honest, whether the
+  effort level should stay at medium, and whether two minutes is generous or
+  tight. `scripts/photo_benchmark.py` prints the seconds per sheet: the
+  testing period should put them in `docs/photo-import-spike.md`.
 
 The tech lead also asked for a Vercel firewall rule on `/photo/*` by the
 owner, beside the one the security review asked for on `/charts/validate`

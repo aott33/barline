@@ -37,6 +37,7 @@ from barline_api.photo.reader import (
     MEDIA_TYPES,
     REFUSAL_NOT_A_PHOTO,
     ModelCall,
+    ReaderTimedOut,
     Refused,
     read_sheet,
     sdk_call,
@@ -191,10 +192,11 @@ def read_photo(body: PhotoBody, user_id: PhotoUser, call: Call, tally: Tally) ->
         # A refusal the model was paid for is still a reading on the bill; one refused before the call is not.
         _record(tally, user_id, e.cost_cents)
         raise _refused(e.message) from None
-    except anthropic.APITimeoutError:
+    except (anthropic.APITimeoutError, ReaderTimedOut):
         # The wait ran out, which does not take the answer back: the model has generated it and billed for
         # it, and the usage that would say how much never arrived. The worst case goes on the bill, so a
-        # sheet that times out every time cannot be asked for all day for free.
+        # sheet that times out every time cannot be asked for all day for free. Either the model went quiet
+        # for longer than the read deadline, or the whole generation outran the reader's own.
         log.warning("photo: the model timed out (%d bytes)", len(body.image))
         _record(tally, user_id, worst_case_cents())
         raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, {"message": MODEL_TIMED_OUT}) from None

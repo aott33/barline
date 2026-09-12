@@ -37,6 +37,18 @@ How it works:
   the server rather than on the phone, so a signed-in account someone else
   picked up cannot run up a bill. Past the day's limit it says there have been
   enough sheets for today and reads nothing.
+- Photo a sheet moved behind New chart. It sat in the row with Search and New
+  chart, which left the search box showing about a word and a half on a phone.
+  New chart now asks which way you want to make one, and only where you have
+  both.
+- While a photo is being read, the line counts the seconds, so a wait that
+  takes a while looks like work rather than a screen that has stopped. It also
+  says it can take a minute, because it can; it used to say a few seconds,
+  which was not true of a real sheet.
+- A sheet that takes a while to read is no longer thrown away part way
+  through. The reader waited for the whole answer in one go and gave up at a
+  fixed point; it now reads the answer as it arrives, so a slow sheet is a
+  slow sheet rather than a failure.
 - A long or busy sheet is read all the way to the end. The reader had room for
   about half of one, and would have stopped part way and said it could not
   finish, on the sheets most worth photographing.

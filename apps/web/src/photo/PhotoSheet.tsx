@@ -5,11 +5,12 @@ import { editHref, navigate } from "../route";
 import type { PhotoMediaType } from "../sync/backend";
 import type { ReadSheetResult } from "../sync/useAccount";
 import { holdDraft } from "./draft";
+import { READING_LINE } from "./lines";
 import { DRAFT_REFUSED, checkDraft } from "./reading";
 import { prepareUpload, type Decode } from "./resize";
 
 /**
- * Photo a sheet (M3-121.4): the control beside New chart, for the one
+ * Photo a sheet (M3-121.4): one of the two ways New chart offers, for the one
  * account the API lists while photo import is tested. It opens the phone's
  * camera, scales the photo on the device, sends it, and opens the draft in
  * the editor once the two validators and the editor's own check have passed.
@@ -19,8 +20,8 @@ import { prepareUpload, type Decode } from "./resize";
  * other account's bundle carries no word of it and renders no control.
  */
 
-/** The waiting line, in place of the library's note while the reader works. */
-export const READING_LINE = "Reading your sheet. This takes a few seconds.";
+/** The waiting line, in place of the library's note while the reader works. Re-exported so callers keep one import. */
+export { READING_LINE } from "./lines";
 /** A file the phone could not decode as a picture. */
 export const NOT_A_PICTURE = "That file could not be opened as a photo. Try another.";
 /** The reader's answer was a chart, but it could not be confirmed. */
@@ -35,12 +36,16 @@ export interface PhotoSheetProps {
   checkChart(chart: Chart): Promise<boolean | null>;
   /** The library's note line: the waiting line, then a refusal, or null when the editor opens. */
   onNote(line: string | null): void;
+  /** True while the reader works, so the page can show that it is still going rather than a line that looks stuck. */
+  onBusy?(busy: boolean): void;
   /** For tests: the picture decoder, since jsdom has no canvas. */
   decode?: Decode;
   makeId?: () => string;
+  /** How the control is drawn where it sits: a button in a row, or a full-width choice in a sheet. */
+  className?: string;
 }
 
-export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = newChartId }: PhotoSheetProps) {
+export function PhotoSheet({ readSheet, checkChart, onNote, onBusy, decode, makeId = newChartId, className = "btn library__photo" }: PhotoSheetProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,6 +58,7 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
       return;
     }
     setBusy(true);
+    onBusy?.(true);
     onNote(READING_LINE);
     try {
       let upload;
@@ -93,13 +99,14 @@ export function PhotoSheet({ readSheet, checkChart, onNote, decode, makeId = new
       onNote(NOT_CONFIRMED);
     } finally {
       setBusy(false);
+      onBusy?.(false);
     }
   };
 
   return (
     <>
       <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
-      <button type="button" className="btn library__photo" disabled={busy} onClick={() => input.current?.click()}>
+      <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
         <CameraIcon />
         <span>Photo a sheet</span>
       </button>

@@ -33,6 +33,7 @@ import logging
 import math
 import re
 import struct
+import time
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Literal, Protocol
@@ -68,16 +69,30 @@ MAX_OUTPUT_TOKENS = 8000
 MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
 #: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
 PROMPT_TOKENS = 3000
-#: The call's deadlines, in seconds, per phase: waiting for the pool, connecting, sending the photo, and reading.
-#: On a call that does not stream, the read phase is the wait for the whole answer to be generated, so it takes
-#: most of the budget: a sheet of thirty bars is the slowest thing the reader writes. An httpx read timeout is
-#: per socket read rather than a total, so the sum is a near bound and not a hard one; it is set under the
-#: function's own 60 seconds so that in the ordinary case the API answers a plain 504 with its CORS headers
-#: rather than the platform cutting the request off, which a browser reports as a network error.
+#: The call's deadlines, in seconds, per phase: waiting for the pool, connecting, sending the photo, and the
+#: longest silence between chunks. The call is streamed, so the read phase is no longer the wait for the whole
+#: answer: that was a wall, and the first real sheet hit it, still being written at forty seconds and thrown
+#: away with nothing to show for it. What bounds the whole generation now is STREAM_SECONDS below.
 CONNECT_TIMEOUT_SECONDS = 3.0
 WRITE_TIMEOUT_SECONDS = 5.0
-READ_TIMEOUT_SECONDS = 40.0
+READ_TIMEOUT_SECONDS = 20.0
 POOL_TIMEOUT_SECONDS = 3.0
+
+#: The function's own deadline, mirroring `functions."api/index.py".maxDuration` in vercel.json. A test reads
+#: that file and fails if the two drift, because everything below has to fit inside it.
+FUNCTION_SECONDS = 300
+#: What the rest of one request needs inside that: the tally read before the model call and the write after
+#: (`photo/tally.py`), and getting the photo to the model (pool, connect, write above).
+RESERVED_SECONDS = 18.0
+#: How long the whole generation may run before the reader gives up, the route answers its own 504 with CORS
+#: headers, and the account is charged for what the model had already written.
+#:
+#: Deliberately far short of what the platform now allows. The question this answers is how long a teacher
+#: standing at a kit with a phone in one hand will wait, not how long the function may live: a read that takes
+#: four minutes is a broken feature whether or not it eventually returns an answer. Two minutes is generous
+#: for the longest sheet the reader accepts and short enough that a generation which has gone wrong gives the
+#: phone back. A test holds it inside the platform's deadline with the rest of the request.
+STREAM_SECONDS = 120.0
 MODEL_BASE_URL = "https://api.anthropic.com"
 
 #: How hard the model is asked to think. Reading a sheet is transcription, and the levels above cost
@@ -139,6 +154,15 @@ DRUM_WORDS: dict[str, str] = {
     "clap": "a clap",
 }
 _METER = re.compile(r"^(\d{1,2})/(\d{1,2})$")
+
+
+class ReaderTimedOut(Exception):
+    """The stream was still going when the reader's own deadline passed.
+
+    Raised rather than letting the platform cut the function off, because a
+    reply the platform kills carries no CORS headers and the browser reports
+    it as a network error rather than the sentence we wrote.
+    """
 
 
 class Refused(Exception):
@@ -351,13 +375,26 @@ def client_options(key: str) -> dict[str, Any]:
 
 
 def sdk_call(key: str) -> ModelCall:
-    """The real model call. The SDK's own errors pass through for the route to map; nothing here logs."""
+    """The real model call, streamed. The SDK's own errors pass through for the route to map; nothing here logs.
+
+    Streamed rather than waited on, because a read timeout on a call that does
+    not stream is a wall against the whole generation: the first real sheet
+    was still being written at forty seconds and was cut off with nothing to
+    show for it. Streaming makes that timeout the longest silence between
+    chunks instead, and the whole generation is bounded by the reader's own
+    deadline below.
+    """
     import anthropic
 
     client = anthropic.Anthropic(**client_options(key))
 
     def call(request: dict[str, Any]) -> ModelReply:
-        reply = client.messages.create(**request)
+        started = time.monotonic()
+        with client.messages.stream(**request) as stream:
+            for _ in stream:
+                if time.monotonic() - started > STREAM_SECONDS:
+                    raise ReaderTimedOut
+            reply = stream.get_final_message()
         text = "".join(block.text for block in reply.content if block.type == "text")
         return ModelReply(text, reply.usage.input_tokens, reply.usage.output_tokens, reply.stop_reason or "")
 

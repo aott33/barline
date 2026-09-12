@@ -933,7 +933,14 @@ button.practice__cell { cursor: pointer; }
 .practice-row__main { flex: 1 1 auto; min-height: 48px; }
 .practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
 .practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
-.practice-row--note .sheet-note { margin: 0; }
+.practice-row--note /* New chart's two ways, on the one account that has both: full-width rows rather than a toolbar,
+   because the row they used to share showed the search field as a word and a half on a phone. */
+/* The seconds beside the waiting line: quiet, steady-width so it does not jog the text as it counts. */
+.library__ticker { margin-left: 8px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.library__choices { display: grid; gap: 8px; }
+.library__choice { width: 100%; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 0 16px; font-size: 15px; }
+.library__choice svg { color: var(--text-muted); flex: none; }
+.sheet-note { margin: 0; }
 /* The timing nudges in the Sound section: the name muted, the value in figures. */
 .nudge-row__field { gap: 10px; font-weight: 500; }
 .nudge-row__label { color: var(--text-muted); font-size: 14px; }

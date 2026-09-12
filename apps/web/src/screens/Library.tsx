@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
@@ -9,6 +9,7 @@ import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSetting
 import { ChevronRightIcon, PlusIcon, SortIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
+import { READING_LINE } from "../photo/lines";
 import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
 import { chartHome } from "./chartHome";
@@ -21,7 +22,7 @@ import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
  */
 const PhotoSheet = lazy(() => import("../photo/PhotoSheet").then((m) => ({ default: m.PhotoSheet })));
 /** The one line the photo control says that is not a problem, so the note can be a status while it shows. */
-const READING_LINE = "Reading your sheet. This takes a few seconds.";
+
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -108,6 +109,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // Where each of the drummer's own charts lives; read on every render, since the account state moves with each flush.
   const [account, actions] = useAccount();
   const photoImport = account.status === "signed_in" && account.chartSync === true;
+  /** Whether New chart has two ways to offer. False everywhere photo import is not on, which is everywhere but one account. */
+  const canPhoto = photoImport && account.photoImport === true;
+  const [choosing, setChoosing] = useState(false);
+  /** Seconds the reader has been working, or null when it is not. The line would otherwise sit still for a minute and look stuck. */
+  const [reading, setReading] = useState<number | null>(null);
   useEffect(() => {
     if (photoImport && account.photoImport === undefined) void actions.photoAccess();
   }, [photoImport, account.photoImport, actions]);
@@ -182,6 +188,15 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
     if (e.key === "Escape" && query) { e.preventDefault(); clearSearch(); }
   };
 
+  useEffect(() => {
+    if (reading === null) return;
+    const started = Date.now();
+    const tick = window.setInterval(() => setReading(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(tick);
+    // Restarted only when a read begins, never on each tick, or the count would reset every second.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading === null]);
+
   /** New chart: a starting point saved and opened in the editor, or the line saying why it could not be. */
   const newChart = () => {
     const record = createMyChart(safeStorage());
@@ -221,7 +236,12 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             searching is the every-visit action and writing a chart the rare one. The finder is not
             here: it has the first run card, the three empty states and its row in the menu, and a
             row it shared with New chart left New chart alone on a first run. The layout workshop of
-            8 September. */}
+            8 September.
+
+            Two controls, not three. Photo a sheet sat here beside New chart when it was built and
+            squeezed the search field to a word and a half on a phone, so it moved behind New chart,
+            which asks which way on the one account that has both. Every other account is one tap to
+            a blank chart exactly as before, and its New chart says nothing about a camera. */}
         <div className="library__find">
           {/* The Clear button lives inside the field's own 44px, so a typed search is one press to
               undo and the block is no taller for it. It exists on the raw value rather than the
@@ -231,18 +251,40 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
               value={query} onChange={(e) => setQuery(e.currentTarget.value)} onKeyDown={onSearchKey} autoComplete="off" />
             {query && <button type="button" className="library__clear" aria-label="Clear search" onClick={clearSearch}>Clear</button>}
           </div>
-          <button type="button" className="btn library__new" onClick={newChart}>
+          <button type="button" className="btn library__new" onClick={() => (canPhoto ? setChoosing(true) : newChart())}>
             <PlusIcon />
             <span>New chart</span>
           </button>
-          {photoImport && account.photoImport === true && (
-            <Suspense fallback={null}>
-              <PhotoSheet readSheet={actions.readSheet} checkChart={actions.checkChart} onNote={setNote} />
-            </Suspense>
-          )}
         </div>
-        {/* Reading a sheet is a status, not an alert: only the line that says something went wrong interrupts. */}
-        {note && <p className="library__note" role={note === READING_LINE ? "status" : "alert"}>{note}</p>}
+        {choosing && (
+          <NewChartChoice
+            onBlank={() => { setChoosing(false); newChart(); }}
+            onClose={() => setChoosing(false)}
+            photo={
+              <Suspense fallback={null}>
+                <PhotoSheet
+                  readSheet={actions.readSheet}
+                  checkChart={actions.checkChart}
+                  className="btn library__choice"
+                  onNote={(line) => { setChoosing(false); setNote(line); }}
+                  onBusy={(busy) => setReading(busy ? 0 : null)}
+                />
+              </Suspense>
+            }
+          />
+        )}
+        {/* Reading a sheet is a status, not an alert: only the line that says something went wrong interrupts.
+            The seconds are hidden from a screen reader on purpose: they change every second, and a live region
+            that re-announces "Reading your sheet" sixty times is worse than silence. Sighted eyes get the
+            movement, which is the whole point of showing them. */}
+        {reading !== null ? (
+          <p className="library__note" role="status">
+            {READING_LINE}
+            <span className="library__ticker" aria-hidden="true">{reading}s</span>
+          </p>
+        ) : (
+          note && <p className="library__note" role="alert">{note}</p>
+        )}
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />
@@ -361,6 +403,41 @@ function ListAnnouncement({ text }: { text: string }) {
  * beside a list of the drummer's own charts, which is the state the whole
  * design is meant to make visible.
  */
+/**
+ * Which way to make a chart, on the one account that has two. It exists because
+ * the third control did not fit the row: search, New chart and Photo a sheet
+ * together left the search field showing a word and a half on a phone.
+ *
+ * Only rendered where photo import is on, so an account without it keeps the
+ * one tap it always had and is never shown a choice with one option in it.
+ */
+function NewChartChoice({ onBlank, onClose, photo }: { onBlank(): void; onClose(): void; photo: ReactNode }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
+  return (
+    <>
+      <div className="scrim" onClick={onClose} aria-hidden="true" />
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="new-chart-title"
+        onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+        <div className="sheet__head">
+          <h2 id="new-chart-title" className="sheet__title">New chart</h2>
+          <button type="button" className="btn btn--quiet" onClick={onClose}>Close</button>
+        </div>
+        <div className="sheet__body">
+          <div className="library__choices">
+            <button ref={first} type="button" className="btn library__choice" onClick={onBlank}>
+              <PlusIcon />
+              <span>Write it in the editor</span>
+            </button>
+            {photo}
+          </div>
+          <p className="sheet-note">A photo takes a few seconds to read, and nothing is kept until you save it.</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function KindChips({ kind, kinds, onPick }: { kind: string; kinds: string[]; onPick(next: string): void }) {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {

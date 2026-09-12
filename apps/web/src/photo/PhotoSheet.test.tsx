@@ -36,6 +36,7 @@ interface Options {
 
 function setup({ read = { ok: true, reading: reading() }, confirmed = true, decodes = true }: Options = {}) {
   const notes: (string | null)[] = [];
+  const busy: boolean[] = [];
   const readSheet = vi.fn(async () => read);
   const checkChart = vi.fn(async (_c: Chart) => confirmed);
   render(
@@ -43,11 +44,12 @@ function setup({ read = { ok: true, reading: reading() }, confirmed = true, deco
       readSheet={readSheet}
       checkChart={checkChart}
       onNote={(line) => notes.push(line)}
+      onBusy={(b) => busy.push(b)}
       decode={decodes ? decode : () => Promise.reject(new Error("not an image"))}
       makeId={() => ID}
     />,
   );
-  return { notes, readSheet, checkChart };
+  return { notes, busy, readSheet, checkChart };
 }
 
 /** Picks a photo in the hidden file input, the way the camera hands one back. */
@@ -156,6 +158,28 @@ describe("Photo a sheet", () => {
     await act(async () => { fireEvent.change(input); });
     expect(notes).toEqual([READING_LINE, NOT_CONFIRMED]);
     expect((screen.getAllByRole("button", { name: "Photo a sheet" }).at(-1) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("says when it starts and stops working, so the page can show a wait that does not look stuck", async () => {
+    const { busy } = setup();
+    await pick();
+    // On either side of the work, whichever way it went: a page that never hears the second one waits for ever.
+    expect(busy).toEqual([true, false]);
+  });
+
+  it("says it has stopped even when the sheet was refused, and when a call throws", async () => {
+    const refused = setup({ read: { ok: false, line: "no" } });
+    await pick();
+    expect(refused.busy).toEqual([true, false]);
+    cleanup();
+
+    const busy: boolean[] = [];
+    render(<PhotoSheet readSheet={() => { throw new Error("boom"); }} checkChart={async () => true}
+      onNote={() => {}} onBusy={(b) => busy.push(b)} decode={decode} makeId={() => ID} />);
+    const input = screen.getAllByLabelText("Photo a sheet").at(-1) as HTMLInputElement;
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1])], "s.jpg", { type: "image/jpeg" })], configurable: true });
+    await act(async () => { fireEvent.change(input); });
+    expect(busy).toEqual([true, false]);
   });
 
   it("does nothing when the picker is closed without a photo", async () => {
