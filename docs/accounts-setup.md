@@ -125,6 +125,21 @@ Migration `0006_photo_calls.sql` creates the table photo import counts a day's r
 
 Nothing in the table is the drummer's to see, so it grants `authenticated` nothing at all; the rows go with the account when it is deleted, by the same cascade as everything else.
 
+Migration `0007_entitlements.sql` creates the one-row-per-account table that says whether an account pays to write (M3-52.1). It touches no existing table and changes nothing a drummer can do: in 2.0 the flag shows one sentence on the account screen and enforces no number.
+
+1. `supabase db push`, or paste the file into the SQL editor and then `supabase migration repair --status applied 0007`.
+2. Then deploy the API project.
+
+No row means free, so nothing is written when somebody signs up. To flag an account by hand while there is no checkout, run this in the SQL editor with the account's auth user id in place of the placeholder, never an address:
+
+```sql
+insert into public.entitlements (user_id, paid, source)
+values ('00000000-0000-0000-0000-000000000000', true, 'manual')
+on conflict (user_id) do update set paid = excluded.paid, source = excluded.source, updated_at = now();
+```
+
+Set `paid` to `false` by the same statement to take it away. `source` is `manual` for a statement you run and `provider` for anything the billing webhook causes, once there is one.
+
 ## Phone walkthrough
 
 Test the whole path from the home-screen app, not a desktop browser, because that is where the code path matters.

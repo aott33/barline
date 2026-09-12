@@ -3,8 +3,9 @@
 -- privileges for anon. A new table that forgets any of this fails here.
 --
 -- Some tables are written by the API and not by the client: charts (0004),
--- where the client reads and deletes its own rows, and photo_calls (0006),
--- where the client has nothing at all. Insert and update always belong to
+-- where the client reads and deletes its own rows, photo_calls (0006), where
+-- the client has nothing at all, and entitlements (0007), where it reads and
+-- nothing more. Insert and update always belong to
 -- service_role, which the API uses. The list at the end names each such
 -- table and the verbs authenticated may hold on it, so a later grant cannot
 -- quietly open one and a new table of this shape adds a row rather than a
@@ -15,14 +16,14 @@ select plan(14);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public'),
-  7::bigint,
-  'the seven account tables exist in public'
+  8::bigint,
+  'the eight account tables exist in public'
 );
 
 select bag_eq(
   $$select tablename from pg_tables where schemaname = 'public'$$,
-  $$values ('preferences'), ('chart_settings'), ('favourites'), ('practice_days'), ('last_chart'), ('charts'), ('photo_calls')$$,
-  'they are preferences, chart_settings, favourites, practice_days, last_chart, charts and photo_calls'
+  $$values ('preferences'), ('chart_settings'), ('favourites'), ('practice_days'), ('last_chart'), ('charts'), ('photo_calls'), ('entitlements')$$,
+  'they are preferences, chart_settings, favourites, practice_days, last_chart, charts, photo_calls and entitlements'
 );
 
 select is(
@@ -86,8 +87,9 @@ create temporary table api_only (
   client_verbs text[] check (not (client_verbs && array['INSERT', 'UPDATE']))
 );
 insert into api_only values
-  ('charts',      array['SELECT', 'DELETE']),
-  ('photo_calls', array[]::text[]);
+  ('charts',       array['SELECT', 'DELETE']),
+  ('photo_calls',  array[]::text[]),
+  ('entitlements', array['SELECT']);
 
 select is(
   (select count(*) from pg_tables t
