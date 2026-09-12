@@ -38,8 +38,8 @@ four buckets and is the source the public roadmap page is built from. In short:
   M3-7 and M3-121 with it, and the release lost what it was named for. The number
   is kept for the next step change rather than spent on smaller work. M3-52 and
   M3-53 move to Later, on a thin paid box rather than on anything about the editor.
-  The recommended next release is 1.2 led by triplets, for the owner to accept or
-  change, and the reasoning is in `docs/releases.md` section 4.
+  The next release is not named and no number is claimed; `docs/releases.md`
+  section 4 gives the strongest candidate, triplets, for the owner to settle.
 - **Later** is named and not promised: organic reach.
 
 Four items carry a GATE marker in `docs/releases.md`. A gate is a condition that has

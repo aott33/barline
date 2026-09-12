@@ -145,8 +145,8 @@ transport wrapping round, not the drummer playing.
 
 Cut on the owner's decision. M3-7 and M3-121 are in the Cut list below. M3-52 and
 M3-53 move to Later, on a thin paid box rather than on anything about the editor. M3-9
-and M3-22 are already public under Building now and are recommended for 1.2, with
-M3-122, M3-123 and M3-124. The reasoning is in section 4.
+and M3-22 are already public under Building now. The next release is not named;
+section 4 gives the strongest candidate and the owner has not settled it.
 
 ### Later
 
@@ -366,19 +366,23 @@ every available split removes something this plan has already argued a beginner
 chart needs, so it would downgrade the chart a student reads rather than withhold
 a luxury.
 
-**The recommended next release is 1.2, led by triplets (M3-59), for the owner to
-accept or change.** It is already on the public page as "Triplets, so you can
-write a shuffle", so it promises nothing new. A teacher who could not write a
-shuffle or a 12/8 blues can. Around it: M3-63 catalogue batch 5, M3-116 the code
-so a chart is handed over in the room, M3-75 so a corrected link updates the copy
-the student kept, and M3-9 and M3-22, which are already public under Building
-now. Done condition, one sentence a visitor can check: you can write a shuffle in
-the app and hand the chart over in the room by holding up a code.
+**The next release is not named, and no number is claimed.** The owner has not
+settled it as of 12 September 2026, so nothing below is assigned and nothing is
+promised. What follows is the strongest candidate and the reasoning for it, to be
+accepted, changed or dropped.
 
-Be honest that 1.2 is smaller than 1.0 and 1.1, and that the brief for M3-59
-measures its catalogue value as modest. Its value is on the writing side, which
-is the side the paid model was always about, and that is the right place to spend
-the next release either way.
+That candidate is triplets (M3-59) as the lead. It is already on the public page
+as "Triplets, so you can write a shuffle", so it promises nothing new, and a
+teacher who could not write a shuffle or a 12/8 blues could. Around it: M3-63
+catalogue batch 5, M3-116 the code so a chart is handed over in the room, M3-75
+so a corrected link updates the copy the student kept, and M3-9 and M3-22, which
+are already public under Building now.
+
+The honest case against it is that it would be smaller than 1.0 and 1.1, and the
+brief for M3-59 measures its catalogue value as modest. Its value is on the
+writing side, which is the side the paid plan is about, so it is a reasonable
+place to spend a release whether or not it gets a number of its own.
+
 
 **Three things the dead photo work leaves behind**, none of which needs a reader
 and all of which are filed rather than lost with the photo docs: `bar.pickup` on
