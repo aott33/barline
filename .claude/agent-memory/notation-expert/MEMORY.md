@@ -104,3 +104,44 @@ Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts produ
 - Playback (not engraver): playback.ts:45-47 and transport.ts:364-365 click every 1/den, so a 12/8 chart gets a 12-click
   count-in at eighth speed. Should follow beatGroups.
 - 12/8 time signature at 420px: "12" sits 4px from the start-repeat thick bar (padL treats every signature as 28px). Style only.
+
+## Photo import second attempt: reader target and the pickup (2026-09-12)
+Asked to rule on MusicXML vs the chart format as the thing a photo reader answers, plus the pickup bar.
+- MUSICXML IS NOT A DRUM-FAITHFUL CARRIER. It is faithful for written values (`<type>`+`<dot>`+`<time-modification>`,
+  never `<duration>`/divisions, which are integer ticks and inexact for 5- and 7-tuplets), tuplets, ties, beams (explicit,
+  which Bar Line discards and re-derives), voices and stems, repeats with `times`, voltas, `<metronome>` with
+  `<beat-unit-dot>` (maps exactly to tempo.unit/dots; never read `<sound tempo>`, a quarter-normalised decimal),
+  `<measure implicit="yes">` for a pickup, per-measure `<time>`.
+  It needs a PER-FILE MAPPING GUESS for: which drum (triple-encoded and no leg required - `<unpitched>` display-step/octave,
+  `<instrument>`->`<score-instrument><instrument-name>` free text, `<midi-unpitched>` = GM+1; a photo source has no
+  instrument list at all, so the position->drum table is the vendor's default kit, not Bar Line's KEY); every technique mark
+  (rimshot/crossStick/rim are noteheads circle-x/x/slash plus words, no semantic element; open/halfOpen/closed have
+  `<technical><open/>/<half-muted/>/<stopped/>` since 3.1 but exporters also use `<words>o</words>`; dead stroke shares
+  `<stopped/>` with closed; choke has no carrier); ghost (only `<notehead parentheses="yes">`, graphical); sticking
+  (`<lyric>`/`<words>`). No carrier at all for `swing`.
+- CHART-FORMAT COLLISION FOUND: `event.tremolo` 1..3 conflates a measured 3-slash tremolo with the buzz (z). MusicXML
+  distinguishes them (`<tremolo type="single">3` vs `type="unmeasured"`). Smallest fix: add `art: "buzz"`, keep tremolo measured.
+- `simile` is one bar only; the 2-bar repeat sign is standard in drum charts and MusicXML carries it
+  (`<measure-repeat slashes="2">2`). Smallest fix: `simile: true | 2 | 4` on the first bar of the group.
+- RULING: the reader answers the CHART FORMAT, restricted to a profile, not the editor grid and not MusicXML. The grid
+  holds onsets only and no written values, no tuplets, nothing finer than 1/16, no ties/tremolo/endings, no short bar and no
+  per-bar meter; `GridBar.uniform` exists precisely because the grid rule could not reproduce what an author wrote.
+  A chart answer is checkable (rule 1, voices sum to the meter); a grid answer is arithmetically unfalsifiable, which is why
+  the first attempt's stretched values went through. Per-bar doubt goes in `x.import` (the engraver never reads `x`).
+  Keep reading and spelling separate: normalise through the grid rule afterwards and report where the spelling differs.
+- PICKUP: the findings doc is HALF WRONG. A meter on the pickup bar is the right internal length but the wrong engraving.
+  Gould (Behind Bars, upbeats): an upbeat bar carries NO time signature of its own, is not bar-numbered (bar 1 is the first
+  complete bar), carries no rests before its notes, and the last bar is conventionally shortened by the upbeat's value.
+  Verified with a probe (scratchpad/pickup.chart.json, 1/4 then 4/4): validateChart returns [] (so the format accepts it
+  today) but engrave.ts:162 and :313 print "1/4" at bar 1 and "4/4" at bar 2, and engrave.ts:347 numbers the pickup 1.
+  RULING: add `bar.pickup?: true`; the bar's length is the sum of its voices, must be < the meter and equal across voices;
+  no signature drawn, no bar number, spacing by need only, playback plays it once and the loop point is the next bar.
+  Editor keeps "no meter change within a chart" (grid.ts:420) and allows `pickup` on bar 1 only.
+- A READER SEEING A SHORT FIRST BAR may answer only: pickup (bar 1, notes flush to the barline, no rests drawn before them,
+  and/or a final bar short by the complementary value), or short-and-flagged. It may never stretch the drawn values and may
+  never answer a time signature.
+- HANDWRITTEN VS ENGRAVED is a difference in kind, not image quality: drum notation loads instrument identity onto notehead
+  SHAPE (x, diamond, triangle, slash, circled) and on half-space positions (hihat -0.5, ride 0, tom1 0.5; kick 3.5, aux2 4,
+  hhfoot 4.5), which is exactly what pitched-notation OMR treats as noise; note VALUE rides on hand-drawn beam count and
+  sixteenth stubs; crash/china live on ledger lines above the staff; the teacher's key is a hand-drawn row label, and
+  non-standard positions are what `kit` overrides are for.
