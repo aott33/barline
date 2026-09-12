@@ -601,13 +601,23 @@ def test_a_tally_that_cannot_be_written_still_hands_over_the_sheet_that_was_paid
     assert any("tally" in m for m in caplog.messages)
 
 
+class ReadTimeout(Exception):
+    """Stands in for the HTTP library's own timeout, which the model SDK carries a vendored copy of.
+
+    Named rather than imported on purpose: the class that actually arrives in
+    production comes from the SDK's vendored copy, not from this environment's,
+    which is exactly why an `isinstance` check let one escape as a 500.
+    """
+
+
 @pytest.mark.parametrize(
     "error",
     [
         anthropic.APITimeoutError(request=httpx2.Request("POST", MODEL_BASE_URL)),
         ReaderTimedOut(),
+        ReadTimeout("The read operation timed out"),
     ],
-    ids=["the model went quiet", "the generation outran the reader's own deadline"],
+    ids=["the model went quiet", "the generation outran the reader's own deadline", "the stream's own read timed out"],
 )
 def test_a_sheet_that_times_out_is_still_charged_for(signer, error: Exception) -> None:
     """The wait ran out; the model still generated the answer and billed for it, and no usage came back to say how much."""
@@ -617,6 +627,22 @@ def test_a_sheet_that_times_out_is_still_charged_for(signer, error: Exception) -
     row = recorded(signer.calls)
     # The worst case, since the real one is unknowable. A sheet that times out every time cannot be asked for all day.
     assert row == {"user_id": USER_A, "cost_cents": worst_case_cents()}
+
+
+def test_a_timeout_from_the_stream_is_not_a_crash(signer, caplog) -> None:
+    """The one that got away: a timeout while the body was being read left as a 500, so the drummer got no
+    sentence, the account was not charged, and the dropped connection looked to the phone like being offline."""
+    use(FakeModel(ReadTimeout("The read operation timed out")))
+    with caplog.at_level(logging.WARNING):
+        r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 504 and r.json() == {"detail": {"message": route.MODEL_TIMED_OUT}}
+    assert recorded(signer.calls)["cost_cents"] == worst_case_cents()
+
+
+def test_what_is_not_a_timeout_still_passes_through(signer) -> None:
+    """The name check must not swallow everything: a bad status is still the model's error to describe."""
+    use(FakeModel(anthropic.InternalServerError("boom", response=httpx2.Response(500, request=httpx2.Request("POST", MODEL_BASE_URL)), body=None)))
+    assert TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer())).status_code == 502
 
 
 def test_a_model_that_refused_the_request_is_not_charged_for(signer) -> None:
@@ -707,8 +733,10 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     # Per phase, not a total. Read is the wait for the whole answer on a call that does not stream, so it takes
     # most of the budget.
     # Per phase. The call is streamed, so the read phase is the longest silence between chunks rather than
-    # the wait for the whole answer; what bounds the generation is STREAM_SECONDS.
-    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 5.0, 20.0)
+    # the wait for the whole answer; what bounds the generation is STREAM_SECONDS. The silence is generous
+    # because the longest one is the model thinking before it writes, which is what effort buys: twenty
+    # seconds was shorter than that and killed a sheet before its first token.
+    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 5.0, 60.0)
     # The deadline the reader carves its budget out of is the deployment's, read from the file rather than
     # typed here, so the two cannot drift: raising one without the other fails this.
     deadline = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())["functions"]["api/index.py"]["maxDuration"]

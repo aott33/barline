@@ -70,6 +70,18 @@ How it works:
   about half of one, and would have stopped part way and said it could not
   finish, on the sheets most worth photographing.
 
+### Fixed
+
+- A sheet read at medium or high effort no longer fails before it starts. The
+  reader gave the model twenty seconds to say something, which is less than it
+  spends thinking, so the better-quality settings were the ones that could not
+  work. When a read does time out it now says so plainly instead of failing in
+  a way that looked like a lost connection.
+- A photo that does not come back no longer says you are offline when you are
+  not. It is the one call that runs for a minute, so it is the one that can die
+  part way while everything else on the page is loading fine, and being sent to
+  check your wifi helps nobody.
+
 ## 1.1.18, 11 September 2026
 
 The Update row works on a page nothing was holding back.

@@ -1845,7 +1845,7 @@ describe("photo import", () => {
     h.data.failWith(null);
   });
 
-  it("says it needs the network when the reader cannot be reached, and nothing signed out", async () => {
+  it("says it needs the network only when the device says it has none", async () => {
     const h = harness();
     h.controller.start();
     const user = await h.signIn();
@@ -1853,11 +1853,29 @@ describe("photo import", () => {
     h.data.setPhotoAllowed([user.id]);
     h.data.setPhotoReading(reading());
     h.data.setOffline(true);
+    h.setOnline(false);
     expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: READ_SHEET_OFFLINE });
     h.data.setOffline(false);
     await h.controller.actions.signOut();
     expect(await h.controller.actions.readSheet("Zm9v", "image/jpeg")).toEqual({ ok: false, line: READ_SHEET_OFFLINE });
     expect(h.data.photos).toHaveLength(0);
+  });
+
+  it("does not blame the network for a reading that died on a device that is plainly online", async () => {
+    // The photo is the one call that runs for a minute, so it is the one that dies mid-flight while
+    // the catalogue is loading fine. Telling that drummer to check their wifi sends them nowhere.
+    const h = harness();
+    h.controller.start();
+    const user = await h.signIn();
+    await h.keep();
+    h.data.setPhotoAllowed([user.id]);
+    h.data.setPhotoReading(reading());
+    h.data.setOffline(true);
+    h.setOnline(true);
+    const answer = await h.controller.actions.readSheet("Zm9v", "image/jpeg");
+    expect(answer.ok).toBe(false);
+    expect(answer.ok === false && answer.line).not.toBe(READ_SHEET_OFFLINE);
+    expect(answer.ok === false && answer.line).toContain("did not come back");
   });
 
   it("checkChart answers what the API's validator said, and null when it could not be asked", async () => {
