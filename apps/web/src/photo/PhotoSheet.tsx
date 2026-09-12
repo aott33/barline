@@ -11,8 +11,8 @@ import { prepareUpload, type Decode } from "./resize";
 
 /**
  * Photo a sheet (M3-121.4): one of the two ways New chart offers, for the one
- * account the API lists while photo import is tested. It opens the phone's
- * camera, scales the photo on the device, sends it, and opens the draft in
+ * account the API lists while photo import is tested. It asks the phone for
+ * a photo, taken now or already in its library, scales it on the device, sends it, and opens the draft in
  * the editor once the two validators and the editor's own check have passed.
  * Nothing is kept until the teacher taps Save there.
  *
@@ -105,7 +105,11 @@ export function PhotoSheet({ readSheet, checkChart, onNote, onBusy, decode, make
 
   return (
     <>
-      <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
+      {/* No `capture`: it sends a phone straight to the camera and past its own photo library, so a sheet
+          already photographed, or scanned, or sent by somebody else could not be chosen at all. Without it
+          the phone offers taking one and choosing one, which is the choice the drummer actually has, and a
+          desktop browser gets its ordinary file dialog rather than a hint it ignores. */}
+      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => void onFile(e)} aria-label="Photo a sheet" />
       <button type="button" className={className} disabled={busy} onClick={() => input.current?.click()}>
         <CameraIcon />
         <span>Photo a sheet</span>

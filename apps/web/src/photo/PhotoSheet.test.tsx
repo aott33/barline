@@ -64,12 +64,14 @@ beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); cl
 afterEach(() => { cleanup(); clearDrafts(); });
 
 describe("Photo a sheet", () => {
-  it("is a button that opens the camera, with nothing said until it is tapped", () => {
+  it("asks for a picture without forcing the camera, with nothing said until it is tapped", () => {
     const { notes } = setup();
     expect(screen.getByRole("button", { name: "Photo a sheet" })).toBeTruthy();
     const input = screen.getByLabelText("Photo a sheet") as HTMLInputElement;
     expect(input.getAttribute("accept")).toBe("image/*");
-    expect(input.getAttribute("capture")).toBe("environment");
+    // `capture` would send a phone straight past its own library, so a sheet photographed earlier
+    // could never be chosen. Its absence is the feature.
+    expect(input.getAttribute("capture")).toBeNull();
     expect(notes).toEqual([]);
   });
 

@@ -11,7 +11,7 @@ import { isFromPhoto, uncertainBarsOf, withUncertainBars } from "../photo/readin
 import { relativeTime } from "../screens/syncLine";
 import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
-import { LIBRARY_HREF, chartHref } from "../route";
+import { LIBRARY_HREF, chartHref, navigate } from "../route";
 import { safeStorage } from "../settings";
 import { useTransport, useWakeLock } from "../playback";
 import { AppBar } from "../nav/AppBar";
@@ -269,7 +269,28 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     return !samePrivateChartContent(stored, candidate);
   }, [stored, id, savedTitle, chart, rightsSource]);
 
-  const save = () => {
+  useEffect(() => {
+    if (!dirty) return;
+    // Closing the tab or reloading is the one exit the app cannot draw its own question over.
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+
+  /**
+   * Where a tap was trying to take us, while there is work here nobody has
+   * saved. A photographed sheet lives in memory until Save, so one stray tap
+   * on the way back used to end a good read; a chart that was already saved
+   * loses only what has changed since. Both are worth one question.
+   */
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const leaveGuard = (href: string) => {
+    if (!dirty) return true;
+    setLeaving(href);
+    return false;
+  };
+
+  const save = (): boolean => {
     const meta2: GridMeta = { ...doc.meta, id, title: savedTitle, rights: { ...(doc.meta.rights ?? {}), source: rightsSource, status: "private" } };
     // Saving the open bar is looking at it: what is written back is every mark still standing elsewhere.
     const kept = marked.filter((i) => i !== openBar);
@@ -293,7 +314,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       } else {
         setAnnounced("Saved");
       }
-      return;
+      return true;
     }
     setAsking(false);
     setAnnounced(null);
@@ -303,6 +324,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       : result === "invalid" ? "Something in this chart is wrong, so it was not saved. Undo your last change and try again."
       : "This browser will not let Bar Line keep anything. The chart is safe while this page is open, so copy it onto paper before you close it.",
     );
+    return false;
   };
 
   const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
@@ -341,7 +363,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   return (
     <div className="screen editor">
-      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
+      <AppBar back={{ href: chartHref(id), label: "Chart", confirm: () => leaveGuard(chartHref(id)) }} sticky={false} />
       <header className="editor__head">
         <input
           ref={titleField}
@@ -479,10 +501,25 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
               {transport.state.playing ? <StopIcon /> : <PlayIcon />}
               <span>{transport.state.playing ? "Stop" : "Play"}</span>
             </button>
-            <button type="button" className={"editor__save btn " + (dirty ? "btn--primary" : "btn--quiet")} onClick={save}>{dirty ? "Save" : "Saved"}</button>
+            <button type="button" className={"editor__save btn " + (dirty ? "btn--primary" : "btn--quiet")} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</button>
           </>
         )}
       </nav>
+      {leaving !== null && (
+        /* The question in the row's own place, the way Delete asks on the chart screen: nothing covers
+           the screen, and a mis-tap costs one tap. Save and leave is first because it is what somebody
+           who has just corrected a sheet against the paper almost always means. */
+        <div className="editor__leaving" role="group" aria-label="Leave without saving">
+          <p className="editor__leaving-ask">
+            {stored ? "Leave without saving? What you have changed here is not kept." : "Leave without saving? This sheet is not kept anywhere yet."}
+          </p>
+          <span className="editor__leaving-ways">
+            <button type="button" className="btn btn--primary" onClick={() => { if (save()) navigate(leaving); }}>Save and leave</button>
+            <button type="button" className="btn" onClick={() => setLeaving(null)}>Stay</button>
+            <button type="button" className="btn btn--quiet" onClick={() => navigate(leaving)}>Leave without saving</button>
+          </span>
+        </div>
+      )}
     </div>
   );
 }

@@ -388,8 +388,20 @@ input { font: inherit; color: inherit; }
 .library__find { display: flex; align-items: center; gap: 8px; }
 .library__find > .library__search { flex: 1 1 auto; min-width: 0; }
 .library__find > .btn { flex: 0 0 auto; }
-/* Why New chart did nothing: the device is full, or this browser saves nothing. */
+/* The seconds beside the waiting line: quiet, steady-width so it does not jog the text as it counts. */
+.library__ticker { margin-left: 8px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+/* New chart's two ways, on the one account that has both: full-width rows rather than a toolbar, because
+   the row they used to share showed the search field as a word and a half on a phone. The sheet's body runs
+   edge to edge so a full-bleed row can, as notation help needs; anything that should not carries the app's
+   own 16px gutter itself. */
+.library__ways { display: grid; gap: 14px; padding: 4px 16px 0; }
+.library__choices { display: grid; gap: 8px; }
+.library__choice { width: 100%; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 0 16px; font-size: 15px; }
+.library__choice svg { color: var(--text-muted); flex: none; }
+/* Why New chart did nothing, or why a sheet was not read: the line that interrupts, so it looks like one. */
 .library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+/* The same line while the reader is working. Nothing has gone wrong, so it does not wear the colour of something that has. */
+.library__note--quiet { color: var(--text-muted); }
 /* The search field, with Clear inside its own 44px so leaving a search
    costs no height and no second row. The button is only there while something is typed, so the
    placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
@@ -933,14 +945,7 @@ button.practice__cell { cursor: pointer; }
 .practice-row__main { flex: 1 1 auto; min-height: 48px; }
 .practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
 .practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
-.practice-row--note /* New chart's two ways, on the one account that has both: full-width rows rather than a toolbar,
-   because the row they used to share showed the search field as a word and a half on a phone. */
-/* The seconds beside the waiting line: quiet, steady-width so it does not jog the text as it counts. */
-.library__ticker { margin-left: 8px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-.library__choices { display: grid; gap: 8px; }
-.library__choice { width: 100%; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 0 16px; font-size: 15px; }
-.library__choice svg { color: var(--text-muted); flex: none; }
-.sheet-note { margin: 0; }
+.practice-row--note .sheet-note { margin: 0; }
 /* The timing nudges in the Sound section: the name muted, the value in figures. */
 .nudge-row__field { gap: 10px; font-weight: 500; }
 .nudge-row__label { color: var(--text-muted); font-size: 14px; }
@@ -1496,6 +1501,11 @@ button.practice__cell { cursor: pointer; }
 
 /* The preview and, for a photo draft, the count line: pinned as one block, so the progress meter
    stays on screen while the teacher works down the grid. */
+/* The question before leaving work nobody saved: in the page, not over it, like Delete on the chart screen. */
+.editor__leaving { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 10px; padding: 12px 16px calc(var(--safe-b) + 12px); background: var(--surface); border-top: 1px solid var(--hairline); }
+.editor__leaving-ask { margin: 0; font-size: 14px; line-height: 1.45; }
+.editor__leaving-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor__leaving-ways .btn { flex: 1 1 auto; }
 .editor__pinned {
   position: sticky;
   top: 0;

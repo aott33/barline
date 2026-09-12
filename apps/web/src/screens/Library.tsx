@@ -278,7 +278,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             that re-announces "Reading your sheet" sixty times is worse than silence. Sighted eyes get the
             movement, which is the whole point of showing them. */}
         {reading !== null ? (
-          <p className="library__note" role="status">
+          <p className="library__note library__note--quiet" role="status">
             {READING_LINE}
             <span className="library__ticker" aria-hidden="true">{reading}s</span>
           </p>
@@ -424,14 +424,17 @@ function NewChartChoice({ onBlank, onClose, photo }: { onBlank(): void; onClose(
           <button type="button" className="btn btn--quiet" onClick={onClose}>Close</button>
         </div>
         <div className="sheet__body">
-          <div className="library__choices">
-            <button ref={first} type="button" className="btn library__choice" onClick={onBlank}>
-              <PlusIcon />
-              <span>Write it in the editor</span>
-            </button>
-            {photo}
+          {/* The body is full bleed by design, the way notation help uses it, so a block inside it carries its own gutter. */}
+          <div className="library__ways">
+            <div className="library__choices">
+              <button ref={first} type="button" className="btn library__choice" onClick={onBlank}>
+                <PlusIcon />
+                <span>Write it in the editor</span>
+              </button>
+              {photo}
+            </div>
+            <p className="sheet-note">Reading a photo can take a minute, and nothing is kept until you save it.</p>
           </div>
-          <p className="sheet-note">A photo takes a few seconds to read, and nothing is kept until you save it.</p>
         </div>
       </div>
     </>

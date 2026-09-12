@@ -21,6 +21,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
+from barline_api.account import router as account_router
 from barline_api.auth import MaybeCurrentUser
 from barline_api.chart.validate import schema_path, schema_validator, validate
 from barline_api.charts import router as charts_router
@@ -65,6 +66,7 @@ app.add_middleware(
 # else looks at it. Added last, which puts it first in the chain.
 app.add_middleware(BodySizeLimitMiddleware)
 
+app.include_router(account_router)
 app.include_router(charts_router)
 app.include_router(feedback_router)
 app.include_router(photo_router)
