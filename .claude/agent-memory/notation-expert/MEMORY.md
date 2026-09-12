@@ -121,3 +121,31 @@ Neither blocks M3-60; both are worth rules 9 and 10 once the editor starts produ
   monochrome alternative; a boxed number is a rehearsal mark and must never be used for this; editorial brackets and "sic" are
   for critical editions, not drum charts.
 - ChartView gains `marked?: readonly number[]` (default empty); the chart screen and the shared view never pass it.
+
+## Photo reader: drawn values against bar length (2026-09-12)
+- Ruled: drawn note values are never rewritten to fill a bar. An undrawn barline is an inference and may not
+  override a drawn beam, so divide the bars to make the drawn values fill the meter before concluding a bar is
+  short. Editorial practice is to supply what is absent (a rest, a barline) and mark it, never to renotate what
+  is present.
+- The case: a handwritten 4/4 sheet, four beamed groups of four eighths, two groups per system, no barlines
+  drawn. Correct reading is two bars of eight eighths, the standard half-bar beam break between the groups.
+  The reader split each system at the gap and then stretched the eighths to quarters so each half added up,
+  silently and with no bar flagged. The grid has no duration field, so a promoted value is structurally
+  unreportable downstream: this is the reader's most serious failure mode because the output looks clean.
+- Flagging: no flag when merging groups contradicts nothing on the page. Flag every bar left short under drawn
+  barlines. `GO_LINE = Fraction(1, 2)` (reader.py) then refuses a sheet whose bars are mostly short, which is
+  the intended outcome; flagging the merge case would wrongly refuse a clean sheet.
+- No schema change needed: unstruck slots carry the silence and `confident: false` carries the doubt. Verified
+  by running the literal short-bar reading through `chartFromGrid` (apps/web/src/editor/grid.ts): a half-struck
+  4/4 bar at eighths draws as four beamed eighths then two quarter rests, so the honest fallback is always
+  readable back.
+- Root cause was the prompt, which taught the staff key and the slot count but never how to read a note value
+  from beams, flags or stems, leaving the model to infer slots from horizontal position on handwritten paper.
+- The prompt sentence that licensed the split, "Two beats written on one staff line are two bars", was protecting
+  a real case with the wrong words: "beats" there was the drummer's word for a groove, from the spike's line
+  about a staff line holding two labelled exercises (the teacher-beats fixture, six one-bar exercises two to a
+  line). Replaced by "A staff line often holds more than one bar, and a label or an exercise number above a group
+  is a bar of its own", placed before the metrical rule so labels are the first test and arithmetic the fallback.
+  Order in the paragraph is load-bearing: values, then labels beat arithmetic, then arithmetic.
+- Edit 2 restored documented intent rather than setting new policy: docs/photo-import-spike.md already ruled that
+  a bar short of the meter with no rests drawn is completed with rests and flagged.
