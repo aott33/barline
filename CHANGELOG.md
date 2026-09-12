@@ -41,6 +41,10 @@ How it works:
   chart, which left the search box showing about a word and a half on a phone.
   New chart now asks which way you want to make one, and only where you have
   both.
+- A sheet that takes a while to read is no longer thrown away part way
+  through. The reader waited for the whole answer in one go and gave up at a
+  fixed point; it now reads the answer as it arrives, so a slow sheet is a
+  slow sheet rather than a failure.
 - A long or busy sheet is read all the way to the end. The reader had room for
   about half of one, and would have stopped part way and said it could not
   finish, on the sheets most worth photographing.

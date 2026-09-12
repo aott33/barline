@@ -111,12 +111,16 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
 three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 5
-to send the photo, 40 to read the answer, which on a call that does not
-stream is the wait for the whole generation). An httpx timeout is per phase
-and its read is per socket read, so the sum is a near bound rather than a
-hard one; it sits under the function's own 60 so the ordinary slow read is
-the API's own 504 and not the platform's. The key is never logged and never
-in a reply.
+to send the photo, 20 for the longest silence between chunks). The call is
+streamed, and that is not a detail: on a call that does not stream the read
+deadline is a wall against the whole generation, and the first real sheet
+anybody photographed hit it, still being written at forty seconds and thrown
+away with nothing to show for it. Streaming makes the read deadline the
+longest gap between chunks instead, and the generation as a whole is bounded
+by the reader's own `STREAM_SECONDS`, past which it gives up and the route
+answers its own 504 with CORS headers rather than the platform cutting the
+function off, which a browser reports as a network error. The key is never
+logged and never in a reply.
 
 The request: a system prompt that says what a Bar Line sheet is and what the
 editor can hold (the meters 4/4, 3/4, 2/4, 6/8 and 12/8; the rows crash,
@@ -223,9 +227,16 @@ The budget, since the tally (M3-121.6) put two database round trips inside it:
 | Part | Worst case |
 |---|---|
 | The tally read, before the model is called | 3.5 |
-| The model call: pool 3, connect 3, write 5, read 40 | 51 |
+| Getting the photo there: pool 3, connect 3, write 5 | 11 |
+| The whole generation (`STREAM_SECONDS`, derived) | 42 |
 | The tally write, after it answers | 3.5 |
-| **Sum, which `test_photo.py` asserts against `maxDuration`** | **58** |
+| **Sum, which `test_photo.py` asserts against `maxDuration`** | **60** |
+
+`STREAM_SECONDS` is `FUNCTION_SECONDS` minus what the rest of the request
+needs, rather than a number somebody picked, so raising the function's
+deadline raises the generation's budget with it and nothing is re-tuned by
+hand. A test reads `maxDuration` out of `vercel.json` and fails if the two
+drift.
 
 A database timeout is spelled per phase for the same reason the model's is:
 httpx applies a bare float to each phase in turn, so a float of `n` is worth
@@ -240,11 +251,15 @@ Two things are outside that sum and worth saying rather than hiding:
   is the first request after a cold start and a 40-second read is a dense
   sheet. If it ever bites, the fix is to raise `maxDuration`, not to cut the
   read further.
-- **40 seconds for the read is not a measured number.** Nobody has recorded
-  how long a dense sheet actually takes. `scripts/photo_benchmark.py` prints
-  the seconds per sheet; the testing period should put those numbers in
-  `docs/photo-import-spike.md` and this value should then be set from them.
-  Until that happens it is a guess that fits the arithmetic.
+- **The function's own deadline is now the binding constraint, and it is too
+  small.** The first sheet anybody photographed was still being generated at
+  forty seconds. With `maxDuration` at 60 the most the generation can be
+  given is 42 seconds, which is barely more than the number that already
+  failed. Streaming stops the reader throwing the work away for the wrong
+  reason, but it cannot create time the platform will not give it: this is
+  settled by raising `maxDuration`, and the reader's budget follows it
+  automatically. Effort is the other lever, and the cheaper one to try, since
+  `BARLINE_PHOTO_EFFORT` needs no deploy.
 
 The tech lead also asked for a Vercel firewall rule on `/photo/*` by the
 owner, beside the one the security review asked for on `/charts/validate`

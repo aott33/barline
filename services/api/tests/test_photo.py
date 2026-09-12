@@ -31,6 +31,7 @@ from barline_api.photo.grid import EDITOR_ROWS, HANDS, KEPT_MARKS, STAFF_POSITIO
 from barline_api.photo.reader import (
     DEFAULT_EFFORT,
     EFFORT_LEVELS,
+    FUNCTION_SECONDS,
     MAX_BARS,
     MAX_IMAGE_SIDE,
     MAX_OUTPUT_TOKENS,
@@ -47,9 +48,11 @@ from barline_api.photo.reader import (
     REFUSAL_NOT_SURE,
     REFUSAL_TAB,
     REFUSAL_TOO_LARGE,
+    STREAM_SECONDS,
     SYSTEM_PROMPT,
     Mark,
     ModelReply,
+    ReaderTimedOut,
     Refused,
     Row,
     Rows,
@@ -598,11 +601,19 @@ def test_a_tally_that_cannot_be_written_still_hands_over_the_sheet_that_was_paid
     assert any("tally" in m for m in caplog.messages)
 
 
-def test_a_sheet_that_times_out_is_still_charged_for(signer) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [
+        anthropic.APITimeoutError(request=httpx2.Request("POST", MODEL_BASE_URL)),
+        ReaderTimedOut(),
+    ],
+    ids=["the model went quiet", "the generation outran the reader's own deadline"],
+)
+def test_a_sheet_that_times_out_is_still_charged_for(signer, error: Exception) -> None:
     """The wait ran out; the model still generated the answer and billed for it, and no usage came back to say how much."""
-    use(FakeModel(anthropic.APITimeoutError(request=httpx2.Request("POST", MODEL_BASE_URL))))
+    use(FakeModel(error))
     r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
-    assert r.status_code == 504
+    assert r.status_code == 504 and r.json() == {"detail": {"message": route.MODEL_TIMED_OUT}}
     row = recorded(signer.calls)
     # The worst case, since the real one is unknowable. A sheet that times out every time cannot be asked for all day.
     assert row == {"user_id": USER_A, "cost_cents": worst_case_cents()}
@@ -695,16 +706,21 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     timeout = options["timeout"]
     # Per phase, not a total. Read is the wait for the whole answer on a call that does not stream, so it takes
     # most of the budget.
-    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 5.0, 40.0)
-    assert timeout.read > timeout.connect + timeout.write + timeout.pool
-    # The whole request has to fit in the function's own deadline, and the model is not the only thing in it:
-    # the tally is read before the call and written after. The deadline is read from the deployment rather
-    # than typed here, so raising the model's share without raising the platform's fails this. What is not
-    # in the sum is the key-set fetch on a cold start (auth.py, 5 seconds), which is why the margin is two
-    # seconds and not none: see the budget section of docs/photo-import-design.md.
+    # Per phase. The call is streamed, so the read phase is the longest silence between chunks rather than
+    # the wait for the whole answer; what bounds the generation is STREAM_SECONDS.
+    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 5.0, 20.0)
+    # The deadline the reader carves its budget out of is the deployment's, read from the file rather than
+    # typed here, so the two cannot drift: raising one without the other fails this.
     deadline = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())["functions"]["api/index.py"]["maxDuration"]
-    model_share = timeout.connect + timeout.write + timeout.read + timeout.pool
-    assert model_share + 2 * PhotoTally_TIMEOUT < deadline
+    assert FUNCTION_SECONDS == deadline
+    # Everything one request needs, inside that: getting the photo there, the whole generation, and the
+    # tally either side of it. What is not in the sum is the key-set fetch on a cold start (auth.py, 5
+    # seconds); see the budget section of docs/photo-import-design.md.
+    assert (
+        timeout.pool + timeout.connect + timeout.write + STREAM_SECONDS + 2 * PhotoTally_TIMEOUT <= deadline
+    )
+    # The silence allowed between chunks has to be shorter than the generation it sits inside.
+    assert timeout.read < STREAM_SECONDS
     # The SDK takes these as they are.
     anthropic.Anthropic(**options)
 
