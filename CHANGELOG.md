@@ -37,6 +37,9 @@ How it works:
   the server rather than on the phone, so a signed-in account someone else
   picked up cannot run up a bill. Past the day's limit it says there have been
   enough sheets for today and reads nothing.
+- Fixed the spacing of the New chart sheet, which ran its buttons and its
+  line to the edge of the screen, and the waiting line, which was drawn in
+  the colour the app uses for something going wrong.
 - Photo a sheet moved behind New chart. It sat in the row with Search and New
   chart, which left the search box showing about a word and a half on a phone.
   New chart now asks which way you want to make one, and only where you have
