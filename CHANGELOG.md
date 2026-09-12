@@ -26,10 +26,11 @@ How it works:
 
 - The reader behind photo import: the server can take a photo of a paper drum
   sheet and read it into the editor's grid, one bar at a time, marking the bars
-  it was unsure of. It is switched on for one account while it is tested,
-  every call has a cost cap and a go line, the photo is never kept, and a sheet
-  with notation the editor cannot hold is refused with a plain reason. Nothing
-  in the app shows it yet.
+  it was unsure of. It is switched on for one account while it is tested, every
+  read has a spending limit and is refused rather than handed over when the
+  reader doubted too many bars, the photo is never kept, and a sheet with
+  notation the editor cannot hold is refused with a plain reason. Nothing in
+  the app shows it yet.
 
 ## 1.1.18, 11 September 2026
 

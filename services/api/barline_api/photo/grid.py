@@ -33,6 +33,34 @@ HANDS: tuple[str, ...] = ("R", "L")
 #: Meters the editor writes.
 ACCEPTED_METERS: tuple[tuple[int, int], ...] = ((4, 4), (3, 4), (2, 4), (6, 8), (12, 8))
 
+#: Staff positions of the editor's rows, in staff spaces from the top line (integers on lines, halves in spaces,
+#: negatives above), copied from `KEY` in `packages/engrave/src/rhythm.ts`; a test holds the two in step.
+STAFF_POSITIONS: dict[str, Fraction] = {
+    "crash": Fraction(-1),
+    "hihat": Fraction(-1, 2),
+    "ride": Fraction(0),
+    "tom1": Fraction(1, 2),
+    "snare": Fraction(3, 2),
+    "floor": Fraction(5, 2),
+    "kick": Fraction(7, 2),
+    "hhfoot": Fraction(9, 2),
+}
+
+_ORDINAL = {1: "first", 2: "second", 3: "third", 4: "fourth"}
+
+
+def staff_words(position: Fraction) -> str:
+    """Where a staff position is, in the words a drummer uses: lines counted from the top, spaces counted from the top, and the two places outside the five lines."""
+    if position < 0:
+        return "the space above the top line" if position == Fraction(-1, 2) else "the ledger line above the staff"
+    if position > 4:
+        return "below the staff"
+    if position.denominator == 1:
+        n = int(position)
+        return "the top line" if n == 0 else "the bottom line" if n == 4 else f"the {_ORDINAL[n + 1]} line from the top"
+    n = int(position + Fraction(1, 2))
+    return "the top space" if n == 1 else "the bottom space" if n == 4 else f"the {_ORDINAL[n]} space from the top"
+
 SIXTEENTH = Fraction(1, 16)
 EIGHTH = Fraction(1, 8)
 

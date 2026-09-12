@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 import struct
 import time
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -22,13 +24,14 @@ from barline_api import auth
 from barline_api.limits import RateWindow
 from barline_api.main import app
 from barline_api.photo import route
-from barline_api.photo.grid import onsets_of
+from barline_api.photo.grid import STAFF_POSITIONS, onsets_of
 from barline_api.photo.reader import (
     MAX_IMAGE_SIDE,
     MAX_OUTPUT_TOKENS,
     MODEL,
     MODEL_BASE_URL,
     OUTPUT_SCHEMA,
+    PROMPT_TOKENS,
     REFUSAL_COST,
     REFUSAL_DARK,
     REFUSAL_NOT_A_PHOTO,
@@ -37,8 +40,10 @@ from barline_api.photo.reader import (
     REFUSAL_NOT_SURE,
     REFUSAL_TAB,
     REFUSAL_TOO_LARGE,
+    SYSTEM_PROMPT,
     ModelReply,
     Refused,
+    SheetRead,
     client_options,
     cost_cents,
     image_dimensions,
@@ -163,7 +168,8 @@ def test_unconfigured_is_no_door_for_the_unlisted_and_a_plain_503_for_the_listed
     client = TestClient(app)
     monkeypatch.delenv("BARLINE_PHOTO_MODEL_KEY", raising=False)
     assert client.get("/photo/access", headers=bearer(signer(USER_B))).status_code == 404
-    assert client.get("/photo/access", headers=bearer(signer())).status_code == 404
+    for r in (client.get("/photo/access", headers=bearer(signer())), client.post("/photo/chart", json=photo(), headers=bearer(signer()))):
+        assert r.status_code == 503 and r.json() == {"detail": {"message": "Photo import is not set up on this build."}}
     monkeypatch.setenv("BARLINE_PHOTO_MODEL_KEY", MODEL_KEY)
     monkeypatch.delenv("BARLINE_PHOTO_ALLOWED_USERS", raising=False)
     assert client.get("/photo/access", headers=bearer(signer())).status_code == 404
@@ -205,22 +211,28 @@ def test_uncertain_bars_are_the_ones_the_model_doubted_and_the_ones_it_got_wrong
     data["bars"][2]["rows"]["kick"] = "xx..xx"  # wrong length: dropped, and the bar is marked
     data["bars"][3]["marks"] = [{"row": "snare", "slot": 0, "mark": "accent"}]  # not struck there: dropped, and the bar is marked
     data["bars"][0]["marks"] = [{"row": "hihat", "slot": 0, "mark": "open"}, {"row": "snare", "slot": 2, "mark": "R"}, {"row": "snare", "slot": 2, "mark": "accent"}]
-    data["bars"][5]["rows"]["cowbell"] = "x.x.x.x."  # no such row: dropped, and the bar is marked
+    data["bars"][5]["rows"]["floor"] = "........"  # struck nowhere: not a row, and not a doubt either
+    data["bars"][5]["rows"]["tom1"] = None  # left null, as the schema allows
     use(FakeModel(answer(data)))
     r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["uncertainBars"] == [2, 3, 5]
+    assert body["uncertainBars"] == [2, 3]
     bars = body["grid"]["bars"]
-    assert "kick" not in bars[2]["rows"] and bars[3]["marks"] == [] and "cowbell" not in bars[5]["rows"]
+    assert "kick" not in bars[2]["rows"] and bars[3]["marks"] == [] and set(bars[5]["rows"]) == {"hihat", "snare", "kick"}
     assert bars[0]["marks"] == [{"row": "hihat", "slot": 0, "mark": "open"}, {"row": "snare", "slot": 2, "mark": "R"}, {"row": "snare", "slot": 2, "mark": "accent"}]
 
 
-def test_a_mark_that_cannot_sit_on_its_row_is_dropped() -> None:
+def test_a_mark_that_cannot_sit_on_its_row_is_dropped_and_a_row_or_mark_outside_the_schema_is_a_refusal() -> None:
     data = teacher_read()
-    data["bars"][0]["marks"] = [{"row": "snare", "slot": 2, "mark": "open"}, {"row": "hihat", "slot": 0, "mark": "ghost"}, {"row": "kick", "slot": 0, "mark": "marcato"}]
+    data["bars"][0]["marks"] = [{"row": "snare", "slot": 2, "mark": "open"}, {"row": "hihat", "slot": 0, "mark": "ghost"}]
     reading = reading_from(json.dumps(data))
     assert reading.grid["bars"][0]["marks"] == [] and reading.uncertain_bars == [0]
+    for mutate in (lambda d: d["bars"][0]["rows"].update({"cowbell": "x.x.x.x."}), lambda d: d["bars"][0]["marks"].append({"row": "kick", "slot": 0, "mark": "marcato"})):
+        broken = teacher_read()
+        mutate(broken)
+        with pytest.raises(Refused, match=REFUSAL_NOT_FINISHED):
+            reading_from(json.dumps(broken))
 
 
 def test_the_go_line_refuses_a_sheet_the_reader_mostly_doubted() -> None:
@@ -233,14 +245,41 @@ def test_the_go_line_refuses_a_sheet_the_reader_mostly_doubted() -> None:
         reading_from(json.dumps(data))
 
 
-def test_a_backward_repeat_with_no_forward_one_starts_on_bar_1() -> None:
-    data = teacher_read()
-    data["bars"][5]["repeatEnd"] = 4
-    grid = reading_from(json.dumps(data)).grid
-    assert grid["bars"][0]["repeatStart"] is True and grid["bars"][5]["repeatEnd"] == 4
-    data["bars"][2]["repeatStart"] = True
-    grid = reading_from(json.dumps(data)).grid
-    assert "repeatStart" not in grid["bars"][0] and grid["bars"][2]["repeatStart"] is True
+def test_a_backward_repeat_with_no_forward_one_starts_where_the_editor_would_start_it() -> None:
+    from barline_api.chart.validate import validate
+
+    def repeats(ends: dict[int, int], starts: tuple[int, ...] = ()) -> list[tuple[bool, int | None]]:
+        data = teacher_read()
+        for i in starts:
+            data["bars"][i]["repeatStart"] = True
+        for i, n in ends.items():
+            data["bars"][i]["repeatEnd"] = n
+        grid = reading_from(json.dumps(data)).grid
+        return [(bool(b.get("repeatStart")), b.get("repeatEnd")) for b in grid["bars"]]
+
+    marks = repeats({5: 4})
+    assert marks[0] == (True, None) and marks[5] == (False, 4)
+    marks = repeats({5: 4}, starts=(2,))
+    assert marks[0] == (False, None) and marks[2] == (True, None)
+    # Two orphan closes: the second passage starts after the first one ends, never on bar 1 again.
+    marks = repeats({1: 2, 3: 4})
+    assert [m[0] for m in marks] == [True, False, True, False, False, False]
+    # An end on bar 1 itself is a one-bar passage.
+    assert repeats({0: 2})[0] == (True, 2)
+    # A second close inside an open passage does not open another one on top of it.
+    marks = repeats({2: 2, 3: 2}, starts=(1,))
+    assert [m[0] for m in marks] == [False, True, False, True, False, False]
+    # And every one of these is a chart rule 6 passes, once the phone writes it.
+    for ends, starts in (({5: 4}, ()), ({1: 2, 3: 4}, ()), ({0: 2}, ()), ({2: 2, 3: 2}, (1,))):
+        data = teacher_read()
+        for i in starts:
+            data["bars"][i]["repeatStart"] = True
+        for i, n in ends.items():
+            data["bars"][i]["repeatEnd"] = n
+        grid = reading_from(json.dumps(data)).grid
+        bars = [{"voices": [{"stem": "up", "events": [{"dur": "1/1", "rest": True}]}], **{k: v for k, v in b.items() if k in ("repeatStart", "repeatEnd")}} for b in grid["bars"]]
+        chart = json.loads((FIXTURES / "teacher-beats.chart.json").read_text())
+        assert validate({**chart, "bars": bars}) == [], (ends, starts)
 
 
 def test_the_title_the_tempo_and_the_labels_are_bounded_and_a_misread_tempo_is_dropped() -> None:
@@ -343,6 +382,16 @@ def test_a_body_the_parser_refuses_gets_the_sentence_and_never_the_photo_back(si
 def test_image_dimensions_read_the_header_and_nothing_else() -> None:
     assert image_dimensions(png(640, 480), "image/png") == (640, 480)
     assert image_dimensions(jpeg(1200, 1600), "image/jpeg") == (1200, 1600)
+    # A phone's JPEG: an EXIF APP1 segment first, carrying a thumbnail with its own start and frame markers inside it,
+    # then APP2, the tables, and the frame header. The thumbnail's frame must not be read as the photo's.
+    thumb = b"\xff\xd8" + b"\xff\xc0" + struct.pack(">H", 17) + b"\x08" + struct.pack(">HH", 120, 160) + b"\x03" + b"\x00" * 9 + b"\xff\xd9"
+    exif = b"Exif\x00\x00" + b"\x00" * 30 + thumb
+    app1 = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+    app2 = b"\xff\xe2" + struct.pack(">H", 8) + b"ICC\x00\x00\x00"
+    dqt = b"\xff\xdb" + struct.pack(">H", 67) + b"\x00" * 65
+    dht = b"\xff\xc4" + struct.pack(">H", 4) + b"\x00\x00"
+    sof0 = b"\xff\xc0" + struct.pack(">H", 17) + b"\x08" + struct.pack(">HH", 3024, 4032) + b"\x03" + b"\x00" * 9
+    assert image_dimensions(b"\xff\xd8" + app1 + app2 + dqt + dht + sof0 + b"\xff\xd9", "image/jpeg") == (4032, 3024)
     # A progressive JPEG (SOF2), and one with a huffman table before the frame header.
     dht = b"\xff\xc4" + struct.pack(">H", 4) + b"\x00\x00"
     sof2 = b"\xff\xc2" + struct.pack(">H", 17) + b"\x08" + struct.pack(">HH", 300, 200) + b"\x03" + b"\x00" * 9
@@ -398,19 +447,58 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     options = client_options(MODEL_KEY)
     assert options["api_key"] == MODEL_KEY and options["base_url"] == MODEL_BASE_URL and options["max_retries"] == 0
     timeout = options["timeout"]
-    assert timeout.connect == 5.0 and timeout.read == 40.0
+    # Per phase, not a total: their sum is what the platform's 60 seconds has to hold.
+    assert (timeout.connect, timeout.write, timeout.read, timeout.pool) == (5.0, 10.0, 30.0, 5.0)
+    assert timeout.connect + timeout.write + timeout.read + timeout.pool < 60
     # The SDK takes these as they are.
     anthropic.Anthropic(**options)
 
 
-def test_the_output_schema_is_closed_and_bounded_by_pydantic_on_the_way_back() -> None:
-    assert OUTPUT_SCHEMA["type"] == "object" and OUTPUT_SCHEMA["additionalProperties"] is False
-    assert set(OUTPUT_SCHEMA["required"]) == {"sheet", "title", "bpm", "meter", "twoVoices", "bars", "cannotDraw"}
-    assert "$defs" not in OUTPUT_SCHEMA and "$ref" not in json.dumps(OUTPUT_SCHEMA)
-    assert "maxItems" not in json.dumps(OUTPUT_SCHEMA)
+def _objects(node: Any):
+    if isinstance(node, dict):
+        if node.get("type") == "object":
+            yield node
+        for v in node.values():
+            yield from _objects(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _objects(v)
+
+
+def test_the_output_schema_is_the_sdks_transform_with_every_object_closed_and_no_open_keys() -> None:
+    """The strict output mode takes no open-key object, so a row map is a closed model with one field per row. The SDK's transform keeps the definitions under $defs."""
+    assert OUTPUT_SCHEMA == anthropic.transform_schema(SheetRead)
+    for obj in _objects(OUTPUT_SCHEMA):
+        assert obj.get("additionalProperties") is False and "properties" in obj, obj
+    defs = OUTPUT_SCHEMA["$defs"]
+    assert set(defs["Rows"]["properties"]) == {"crash", "hihat", "ride", "tom1", "snare", "floor", "kick", "hhfoot"}
+    assert defs["BarRead"]["properties"]["rows"] == {"$ref": "#/$defs/Rows"}
+    assert defs["CannotDrawItem"]["properties"]["kind"]["enum"][0] == "roll"
+    assert defs["MarkAt"]["properties"]["row"]["enum"] == list(STAFF_POSITIONS)
+    # The bounds the schema cannot carry, Pydantic enforces on the way back.
     too_many = teacher_read(bars=[teacher_read()["bars"][0]] * 33)
     with pytest.raises(Refused, match=REFUSAL_NOT_FINISHED):
         reading_from(json.dumps(too_many))
+
+
+def test_the_prompt_teaches_the_staff_key_the_engraver_draws() -> None:
+    """The positions the prompt describes are the engraver's own, read from its key table, so the two cannot drift."""
+    rhythm = (Path(__file__).resolve().parents[3] / "packages" / "engrave" / "src" / "rhythm.ts").read_text()
+    for row, position in STAFF_POSITIONS.items():
+        m = re.search(rf"^\s+{row}:\s*\{{.*?staffPosition:\s*(-?[\d.]+)", rhythm, re.MULTILINE)
+        assert m, row
+        assert Fraction(m.group(1)) == position, row
+    key = SYSTEM_PROMPT[SYSTEM_PROMPT.index("counting lines and spaces from the top") :]
+    for row, words in {
+        "crash": "the ledger line above the staff", "hihat": "the space above the top line", "ride": "the top line", "tom1": "the top space",
+        "snare": "the second space from the top", "floor": "the third space from the top", "kick": "the bottom space", "hhfoot": "below the staff",
+    }.items():
+        assert f"{row} is {words}" in key, row
+
+
+def test_the_prompt_and_the_schema_fit_the_token_allowance_the_cost_bound_rests_on() -> None:
+    # About three characters a token is the cautious rate for prose and JSON alike.
+    assert len(SYSTEM_PROMPT) + len(json.dumps(OUTPUT_SCHEMA)) <= PROMPT_TOKENS * 3
 
 
 def test_read_sheet_passes_the_photo_as_given_and_charges_what_the_reply_says() -> None:

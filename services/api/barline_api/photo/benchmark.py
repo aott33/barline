@@ -33,7 +33,8 @@ class Score:
 
 def _line(rows: dict[str, str], drum: str) -> str:
     """A drum's slots, with an absent line read as never struck, so a line the reader left out compares as silence rather than as missing."""
-    return rows.get(drum, "").replace(".", "") and rows[drum] or ""
+    line = rows.get(drum, "")
+    return line if "x" in line else ""
 
 
 def _same_line(read: dict[str, str], want: dict[str, str], drum: str) -> bool:
@@ -59,10 +60,12 @@ def score(reading_bars: list[dict[str, Any]], uncertain: list[int], chart: dict[
     ts = chart.get("timeSignature", {"num": 4, "den": 4})
     want = onsets_of(chart["bars"], ts["num"], ts["den"])
     read = [bar.get("rows", {}) for bar in reading_bars]
-    bars = len(want)
+    # A bar the reader invented past the sheet's last is a wrong bar too, compared against silence.
+    bars = max(len(want), len(read))
     exact = wrong_flagged = steady = steady_exact = 0
     flagged = {i for i in uncertain if 0 <= i < bars}
-    for i, want_rows in enumerate(want):
+    for i in range(bars):
+        want_rows = want[i] if i < len(want) else {}
         read_rows = read[i] if i < len(read) else {}
         drums = set(want_rows) | set(read_rows)
         if all(_same_line(read_rows, want_rows, d) for d in drums):

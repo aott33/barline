@@ -226,14 +226,14 @@ def require_photo_user(user_id: CurrentUser) -> str:
     The gate is the allow list in the API's own environment and nothing in the
     request: the id is the verified token's, so a body cannot name another
     account, and the list is read on every call so widening it needs no
-    deploy. A user off the list, and everyone while the feature is not
-    configured, gets a plain 404 with the body FastAPI gives a path that does
-    not exist, so a probe cannot tell a closed door from no door. A missing or
-    bad token is still 401, as on every user endpoint, since that answer says
-    nothing about this feature.
+    deploy. A signed-in user off the list gets a plain 404 with the body
+    FastAPI gives a path that does not exist; the route's existence is in the
+    web bundle anyway, and what is kept is the list. A missing or bad token is
+    still 401, as on every user endpoint. A listed user while the model key is
+    unset gets past this and meets the route's 503, so a misconfiguration is
+    visible to the one person testing it and to nobody else.
     """
-    s = settings()
-    if not s.photo_configured or user_id not in s.photo_allowed_users:
+    if user_id not in settings().photo_allowed_users:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
     return user_id
 

@@ -61,6 +61,13 @@ def test_fewer_bars_than_the_sheet_count_as_wrong_and_flags_off_the_end_are_igno
     assert s.bars == 6 and s.bars_exact == 4 and s.wrong_bars == 2 and s.wrong_bars_flagged == 1 and s.flagged_bars == 1
 
 
+def test_a_bar_the_reader_invented_past_the_sheets_last_is_a_wrong_bar() -> None:
+    chart = teacher()
+    bars = reading_of(chart) + [reading_of(chart)[0]]
+    s = score(bars, [6], chart)
+    assert s.bars == 7 and s.bars_exact == 6 and s.wrong_bars == 1 and s.wrong_bars_flagged == 1 and s.steady_lines == 12
+
+
 def test_the_table_is_one_row_per_sheet_and_a_total_with_no_image_and_no_address() -> None:
     chart = teacher()
     out = table([("sheet-a", score(reading_of(chart), [], chart), 4, 12.4, 95), ("sheet-b", Score(6, 5, 1, 1, 2, 12, 12), 5, 9.6, None)])

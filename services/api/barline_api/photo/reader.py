@@ -36,9 +36,19 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Literal, Protocol
 
+from anthropic import transform_schema
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from barline_api.photo.grid import ACCEPTED_METERS, EDITOR_ROWS, HANDS, KEPT_MARKS, mark_fits, slot_count
+from barline_api.photo.grid import (
+    ACCEPTED_METERS,
+    EDITOR_ROWS,
+    HANDS,
+    KEPT_MARKS,
+    STAFF_POSITIONS,
+    mark_fits,
+    slot_count,
+    staff_words,
+)
 
 MODEL = "claude-opus-5"
 #: The model's published prices, in cents per million tokens, pinned beside its id so the cost is one table.
@@ -48,11 +58,15 @@ PRICE_OUT_CENTS_PER_MTOK = 2500
 MAX_OUTPUT_TOKENS = 3000
 #: The provider scales an image to 1568 pixels on its long edge before counting tokens at one per 750 pixels.
 MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
-#: What the prompt and the schema cost in input tokens, rounded up.
-PROMPT_TOKENS = 2500
-#: The whole call, in seconds, well under the function's own limit so the API answers rather than the platform.
-TIMEOUT_SECONDS = 40.0
+#: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
+PROMPT_TOKENS = 3000
+#: The call's deadlines, in seconds. An httpx timeout is per phase, not a total: connecting, sending the photo,
+#: waiting for the first byte of the answer, and the pool. Their sum stays under the function's own 60 seconds,
+#: so the API answers a plain 504 rather than the platform cutting the request off.
 CONNECT_TIMEOUT_SECONDS = 5.0
+WRITE_TIMEOUT_SECONDS = 10.0
+READ_TIMEOUT_SECONDS = 30.0
+POOL_TIMEOUT_SECONDS = 5.0
 MODEL_BASE_URL = "https://api.anthropic.com"
 
 MAX_BARS = 32
@@ -123,19 +137,36 @@ class Refused(Exception):
 Sheet = Literal["drum_set", "tab_or_grid", "not_a_drum_sheet", "unreadable"]
 
 
+Row = Literal["crash", "hihat", "ride", "tom1", "snare", "floor", "kick", "hhfoot"]
+Mark = Literal["accent", "ghost", "flam", "crossStick", "open", "closed", "R", "L"]
+
+
 class MarkAt(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    row: str
+    row: Row
     slot: int = Field(ge=0)
-    mark: str
+    mark: Mark
+
+
+class Rows(BaseModel):
+    """One string per row, one character per slot: `x` struck, `.` not. A row the sheet does not strike is left null. Closed, since the strict output mode takes no open-key object."""
+
+    model_config = ConfigDict(extra="forbid")
+    crash: str | None = None
+    hihat: str | None = None
+    ride: str | None = None
+    tom1: str | None = None
+    snare: str | None = None
+    floor: str | None = None
+    kick: str | None = None
+    hhfoot: str | None = None
 
 
 class BarRead(BaseModel):
     model_config = ConfigDict(extra="forbid")
     label: str | None = None
     resolution: Literal["1/8", "1/16"]
-    #: Per row, one character per slot: `x` struck, `.` not. Rows not struck may be left out.
-    rows: dict[str, str] = Field(default_factory=dict)
+    rows: Rows = Field(default_factory=Rows)
     marks: list[MarkAt] = Field(default_factory=list, max_length=MAX_MARKS_PER_BAR)
     confident: bool
     repeatStart: bool = False
@@ -169,41 +200,20 @@ class SheetRead(BaseModel):
     cannotDraw: list[CannotDrawItem] = Field(default_factory=list, max_length=MAX_CANNOT_DRAW)
 
 
-def _schema_of(model: type[BaseModel]) -> dict[str, Any]:
-    """The Pydantic model as the JSON schema the model API is handed: inlined, every object closed, every field required, no numeric bounds (the API does not take them; Pydantic enforces them on the way back)."""
-    raw = model.model_json_schema()
-    defs = raw.pop("$defs", {})
+#: The schema handed to the model API: the SDK's own transform of the Pydantic model, which is the vendor's statement
+#: of the subset the strict output mode takes (every object closed, no numeric bounds; those Pydantic enforces on the
+#: way back). Nothing in this suite reaches the real endpoint, so the transform is what stands in for acceptance.
+OUTPUT_SCHEMA: dict[str, Any] = transform_schema(SheetRead)
 
-    dropped = ("title", "default", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "maxLength", "maxItems", "minItems")
-
-    def clean(node: Any, named: bool = False) -> Any:
-        """`named` is true for the map of property names, where a property may be called anything, "title" included."""
-        if isinstance(node, dict):
-            if "$ref" in node:
-                return clean(defs[node["$ref"].split("/")[-1]])
-            out: dict[str, Any] = {}
-            for key, value in node.items():
-                if not named and key in dropped:
-                    continue
-                out[key] = clean(value, named=key == "properties" and not named)
-            if out.get("type") == "object" and "properties" in out:
-                out["required"] = list(out["properties"])
-                out["additionalProperties"] = False
-            return out
-        if isinstance(node, list):
-            return [clean(v) for v in node]
-        return node
-
-    return clean(raw)
-
-
-OUTPUT_SCHEMA: dict[str, Any] = _schema_of(SheetRead)
+#: Where each row sits, in a drummer's words, from the same positions the engraver draws. The prompt is built from
+#: this so the staff key it teaches the model can never drift from the key the app draws.
+STAFF_KEY = ", ".join(f"{row} is {staff_words(STAFF_POSITIONS[row])}" for row in EDITOR_ROWS)
 
 SYSTEM_PROMPT = f"""You read a photograph of a handwritten or printed drum-set sheet, the kind a drum teacher hands a beginner, into a grid.
 
 Read each bar on its own. Describe what is on each slot of that bar from what is drawn in it, and never infer a bar from the bars around it: the last bar of a line often breaks the pattern of the ones before it, and that is the bar that matters. One stem can carry hi-hat, snare and kick together; a note head on the bottom space of the staff under a snare is a kick, not a misplaced snare.
 
-The grid: one meter for the whole sheet ({", ".join(f"{n}/{d}" for n, d in ACCEPTED_METERS)}). Each bar is eighths ("1/8") or sixteenths ("1/16"); choose sixteenths only when the bar has a sixteenth in it. A bar has one string per drum, one character per slot, "x" for a stroke and "." for none: 8 characters for 4/4 at eighths, 16 at sixteenths; 6 or 12 in 3/4 and 6/8; 4 or 8 in 2/4; 12 or 24 in 12/8. The drums are {", ".join(EDITOR_ROWS)}: crash and hi-hat and ride are x heads above the staff (hi-hat in the top space, ride on the top line, crash above it), tom1 is the high tom in the second space, snare is the third space, floor is the fourth space, kick is the bottom space, hhfoot is an x head below the staff. Leave a drum out when it is not struck in the bar. Marks: {", ".join(KEPT_MARKS)} on the note they belong to, and {" or ".join(HANDS)} for sticking written under a note. Repeat barlines: repeatStart on the bar after a forward repeat sign, repeatEnd with the count (2 to 8, the "x4" beside the sign, 2 when none is written) on the bar with the backward one. A one-bar repeat sign is written out as a copy of the bar before it. Two beats written on one staff line are two bars. A bar's label is the exercise number or name written above it, if any.
+The grid: one meter for the whole sheet ({", ".join(f"{n}/{d}" for n, d in ACCEPTED_METERS)}). Each bar is eighths ("1/8") or sixteenths ("1/16"); choose sixteenths only when the bar has a sixteenth in it. A bar has one string per drum, one character per slot, "x" for a stroke and "." for none: 8 characters for 4/4 at eighths, 16 at sixteenths; 6 or 12 in 3/4 and 6/8; 4 or 8 in 2/4; 12 or 24 in 12/8. The drums are {", ".join(EDITOR_ROWS)}, on the standard drum-set key, counting lines and spaces from the top of the five-line staff: {STAFF_KEY}. Crash, hihat, ride and hhfoot are x heads; the others are round heads; tom1 is the high tom. Leave a drum out when it is not struck in the bar. Marks: {", ".join(KEPT_MARKS)} on the note they belong to, and {" or ".join(HANDS)} for sticking written under a note. Repeat barlines: repeatStart on the bar after a forward repeat sign, repeatEnd with the count (2 to 8, the "x4" beside the sign, 2 when none is written) on the bar with the backward one. A one-bar repeat sign is written out as a copy of the bar before it. Two beats written on one staff line are two bars. A bar's label is the exercise number or name written above it, if any.
 
 twoVoices is true only when the sheet writes the feet on their own down stems. title is the heading at the top of the page, if there is one, and nothing from the margins. bpm is a tempo written as a number on the sheet, the low end of a range, or null.
 
@@ -300,14 +310,14 @@ def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
 
 
 def client_options(key: str) -> dict[str, Any]:
-    """How the SDK client is built: the key and the base URL explicit so nothing is read from the environment by another name, no retries so one photo is one bill, and a deadline inside the function's own."""
+    """How the SDK client is built: the key and the base URL explicit so nothing is read from the environment by another name, no retries so one photo is one bill, and per-phase deadlines whose sum is inside the function's own."""
     import anthropic
 
     return {
         "api_key": key,
         "base_url": MODEL_BASE_URL,
         "max_retries": 0,
-        "timeout": anthropic.Timeout(TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS),
+        "timeout": anthropic.Timeout(connect=CONNECT_TIMEOUT_SECONDS, read=READ_TIMEOUT_SECONDS, write=WRITE_TIMEOUT_SECONDS, pool=POOL_TIMEOUT_SECONDS),
     }
 
 
@@ -373,8 +383,8 @@ def _bar_grid(bar: BarRead, num: int, den: int) -> tuple[dict[str, Any], bool]:
     slots = slot_count(num, den, bar.resolution)
     dropped = False
     rows: dict[str, str] = {}
-    for row, cells in bar.rows.items():
-        if row not in EDITOR_ROWS or len(cells) != slots or set(cells) - {"x", "."}:
+    for row, cells in bar.rows.model_dump(exclude_none=True).items():
+        if len(cells) != slots or set(cells) - {"x", "."}:
             dropped = True
             continue
         if "x" in cells:
@@ -398,15 +408,17 @@ def _bar_grid(bar: BarRead, num: int, den: int) -> tuple[dict[str, Any], bool]:
 
 
 def _with_repeats_closed(bars: list[dict[str, Any]]) -> None:
-    """A backward repeat with no forward one starts on bar 1, as the editor writes it, so the chart passes rule 6."""
+    """A backward repeat with no forward one starts where the editor would start it: on bar 1 for the first passage, on the bar after the last end for the next, so passages never overlap and the chart passes rule 6."""
+    passage_start = 0
     open_repeat = False
     for i, bar in enumerate(bars):
         if bar.get("repeatStart"):
             open_repeat = True
         if bar.get("repeatEnd") is not None:
-            if not open_repeat and i != 0:
-                bars[0]["repeatStart"] = True
+            if not open_repeat:
+                bars[passage_start]["repeatStart"] = True
             open_repeat = False
+            passage_start = i + 1
 
 
 def reading_from(text: str) -> Reading:

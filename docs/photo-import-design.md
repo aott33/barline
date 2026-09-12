@@ -110,8 +110,10 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 `settings.py` like the service role key. The client is built with the key and
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
-three, and with a deadline (40 seconds, 5 to connect) inside the function's
-own 60. It is never logged and never in a reply.
+three, and with per-phase deadlines (5 seconds to connect, 10 to send the
+photo, 30 to the first byte of the answer, 5 for the pool) whose sum is
+inside the function's own 60; an httpx timeout is per phase, never a total,
+which is why the sum is what is held. It is never logged and never in a reply.
 
 The request: a system prompt that says what a Bar Line sheet is and what the
 editor can hold (the meters 4/4, 3/4, 2/4, 6/8 and 12/8; the rows crash,
@@ -126,9 +128,11 @@ plus `sheet` (drum set, tab or grid, not a drum sheet, unreadable),
 tuplet, tie, ending, navigation, finer, meter, meterChange, twoStaves, drum,
 tab, other) with a detail only for the meter and the drum.
 
-The schema handed to the model is derived from the Pydantic model that reads
-the answer back, with every object closed and every field required. Pydantic
-then bounds what the schema cannot: at most 32 bars, 64 marks a bar, rows from
+The schema handed to the model is the SDK's own transform of the Pydantic
+model that reads the answer back (`anthropic.transform_schema`), the vendor's
+statement of what the strict output mode takes: every object closed, no
+open-key maps (the rows are a closed model with one field per row), no
+numeric bounds. Pydantic then bounds what the schema cannot: at most 32 bars, 64 marks a bar, rows from
 the editor's list, slot strings of the bar's exact length, marks that fit the
 row, a repeat count from 2 to 8, a tempo from 30 to 300 or nothing, a title
 and a label cut to the schema's lengths. A row or a mark that fails is dropped
@@ -141,9 +145,9 @@ is one of two, the base64 decodes strictly, and the image header (the PNG IHDR
 or the JPEG frame header, read without a decoder) names a size the provider
 accepts, under 8000 pixels a side; anything else is "not a photo the reader
 can open" or "too large" and costs nothing. The account is on the list and
-inside its window: ten readings in ten minutes per account, per copy of the
+inside its window: ten attempts in ten minutes per account, per copy of the
 function, the brake until the daily tally (story 9) lands. The call carries
-`max_tokens` (3000) and the deadline.
+`max_tokens` (3000) and the deadlines.
 
 After: the cost is computed from the usage the reply carries at the prices
 pinned beside the model id in `reader.py` (5 dollars per million input
@@ -185,9 +189,9 @@ bytes, at about 3300 tokens for the largest image it counts.
 
 `services/api/vercel.json` raises `maxDuration` for the function from 10 to
 60 seconds, which the hosting plan allows, because a model read of an image
-takes longer than a validation. The API's own deadline is 40 seconds, so the
-API answers a JSON 504 with CORS headers rather than the platform cutting the
-function off, which the browser would report as a network error.
+takes longer than a validation. The API's own deadlines sum to 50 seconds, so
+the API answers a JSON 504 with CORS headers rather than the platform cutting
+the function off, which the browser would report as a network error.
 
 The tech lead also asked for a Vercel firewall rule on `/photo/*` by the
 owner, beside the one the security review asked for on `/charts/validate`

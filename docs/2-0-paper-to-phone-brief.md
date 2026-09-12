@@ -97,9 +97,10 @@ or 14) is waited on rather than idling.
    drum line; at least four in five of the wrong bars flagged uncertain; and on
    three sheets, confirming the draft is faster than the owner's typed time.
    The drum-coach proposes, the owner rules, before story 3.
-2. The model the reader calls. Default is the one the spike used; the owner
-   confirms the provider does not retain images sent to it. The owner, before
-   story 1 merges.
+2. The model the reader calls. The build pins the current Opus model and its
+   published prices in `reader.py`; the owner confirms the provider does not
+   retain images sent to it, and that the price table is the one billed. The
+   owner, at the merge of story 1, which is the owner's to make.
 3. How an uncertain bar is marked in the editor's preview (a tint on the bar, a
    mark above it, or the bar number alone). The notation-expert, before story 7.
 4. The free number of charts a free account may write. The owner, after a month
@@ -131,7 +132,7 @@ chart, and the phone builds the chart with the editor's own note-value rule.
 - [x] `max_tokens` is set on the request, and the cost in cents is computed from the reply's usage at prices pinned beside the model id; a test holds the worst case under the default cap.
 - [x] The model key is `BARLINE_PHOTO_MODEL_KEY`, read like the service role key, passed to the SDK explicitly, never logged, never in a response (`test_photo.py`).
 - [x] The model call is injectable; tests run against a fake that answers the teacher-beats grid and every broken answer, and prove a broken answer is a refusal, not an exception.
-- [x] The phone writes `rights: { source: "imported", status: "private" }` and `x.import: { source: "photo", uncertainBars: [...] }` into the chart it builds. No schema change; `importedFrom` stays unset.
+- [ ] The phone writes `rights: { source: "imported", status: "private" }` and `x.import: { source: "photo", uncertainBars: [...] }` into the chart it builds (story 8). No schema change; `importedFrom` stays unset.
 
 ### M3-7.2 The benchmark script for the teacher's sheets
 
@@ -174,7 +175,7 @@ or a plain reason why not, so that the reader never hands me half a sheet.
 - [x] `BodySizeLimitMiddleware` takes a per-path cap: `/photo/chart` at 4 MB, every other path at the 64 KB it has now; `test_limits.py` proves both, and that a 4 MB photo is 413 before it is read.
 - [x] Per-call cost cap: the image header is read without a decoder and refused over 8000 pixels a side, `max_tokens` is set on the model call, the SDK retries nothing, and a reading whose computed cost is over `BARLINE_PHOTO_MAX_COST_CENTS` is answered 422 with "That sheet cost more to read than the cap allows" and not shown. The worst case is under the default cap by a test.
 - [x] Refusal reasons, each 422 with one plain sentence from the coach's list and never the model's raw text: not a photo; not a drum sheet; tab or a grid; too dark or cut off; notation the app cannot hold (the meter and the drum substituted from bounded values); the reader not sure enough; the reader could not finish.
-- [x] The phone runs both validators and the editor's subset check on the chart it builds before it is shown (story 8).
+- [ ] The phone runs both validators and the editor's subset check on the chart it builds before it is shown (story 8).
 - [x] The photo is not stored: it lives in the request and the model call only, is never written to disk, a bucket or a log, a body the parser refuses is answered without echoing it, and a failing call logs the status and the byte count and nothing else (`test_photo.py` inspects the log capture).
 - [x] The model call has a deadline under the function's own, and a timeout is a JSON 504 with a plain line. Ten readings in ten minutes per account, per copy of the function, until the daily tally.
 

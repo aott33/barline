@@ -65,11 +65,19 @@ class PhotoReading(BaseModel):
     costCents: int
 
 
-def get_model_call() -> ModelCall:
-    """The model call for this request. 503 for a listed user while the key is unset; an unlisted user never gets this far."""
+def require_photo_key() -> str:
+    """The model key, or 503: a listed user while the key is unset is told the feature is not set up. An unlisted user never gets this far."""
     key = settings().photo_model_key
     if not key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Photo import is not set up on this build.")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, {"message": "Photo import is not set up on this build."})
+    return key
+
+
+PhotoKey = Annotated[str, Depends(require_photo_key)]
+
+
+def get_model_call(key: PhotoKey) -> ModelCall:
+    """The model call for this request: one client per call, which is what a serverless function is anyway."""
     return sdk_call(key)
 
 
@@ -90,8 +98,8 @@ def is_photo_path(request: Request) -> bool:
 
 
 @router.get("/access", response_model=Access)
-def photo_access(_user: PhotoUser) -> Access:
-    """200 for an account on the list. Everyone else gets the answer an unknown route gets, from the dependency."""
+def photo_access(_user: PhotoUser, _key: PhotoKey) -> Access:
+    """200 for an account on the list while the feature is set up. Everyone else gets the answer an unknown route gets, from the dependency."""
     return Access()
 
 
@@ -100,6 +108,7 @@ def read_photo(body: PhotoBody, user_id: PhotoUser, call: Call) -> PhotoReading:
     """One photo to one grid, or one sentence. The user is the token's; the body carries no owner."""
     if body.mediaType not in MEDIA_TYPES:
         raise _refused(REFUSAL_NOT_A_PHOTO)
+    # A slot in the window is spent on every attempt, a photo that fails to decode included: the window is about how often an account asks.
     if not rate.allow(user_id):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": TOO_MANY})
     try:

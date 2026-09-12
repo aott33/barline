@@ -64,25 +64,25 @@ class BodySizeLimitMiddleware:
         self,
         app: Callable[[Scope, Receive, Send], Awaitable[None]],
         max_bytes: int = MAX_BODY_BYTES,
-        per_path: dict[str, int] | None = None,
+        per_path: dict[str, tuple[int, str]] | None = None,
     ) -> None:
         self.app = app
         self.max_bytes = max_bytes
-        self.per_path = {PHOTO_PATH: PHOTO_MAX_BODY_BYTES} if per_path is None else per_path
+        self.per_path = {PHOTO_PATH: (PHOTO_MAX_BODY_BYTES, "photo")} if per_path is None else per_path
 
-    def limit_for(self, path: str) -> int:
-        """The ceiling for one path: its own where it has one, the 64 KB everywhere else. An exact match, so a path that merely starts with the photo route gets the default."""
-        return self.per_path.get(path.rstrip("/") or "/", self.max_bytes)
+    def limit_for(self, path: str) -> tuple[int, str]:
+        """The ceiling for one path and the word for what was too big: its own where it has one, the 64 KB and "chart" everywhere else. An exact match, so a path that merely starts with the photo route gets the default."""
+        return self.per_path.get(path.rstrip("/") or "/", (self.max_bytes, "chart"))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
 
-        limit = self.limit_for(str(scope.get("path", "")))
+        limit, what = self.limit_for(str(scope.get("path", "")))
         declared = _content_length(scope)
         if declared is not None and declared > limit:
-            await _too_large(send, limit)
+            await _too_large(send, limit, what)
             return
 
         seen = 0
@@ -102,7 +102,7 @@ class BodySizeLimitMiddleware:
         async def guarded_send(message: MutableMapping[str, Any]) -> None:
             # The route may still answer from the truncated body; the cap's answer wins.
             if refused and message.get("type") == "http.response.start":
-                await _too_large(send, limit)
+                await _too_large(send, limit, what)
                 return
             if refused and message.get("type") == "http.response.body":
                 return
@@ -121,8 +121,7 @@ def _content_length(scope: Scope) -> int | None:
     return None
 
 
-async def _too_large(send: Send, limit: int) -> None:
-    what = "photo" if limit == PHOTO_MAX_BODY_BYTES else "chart"
+async def _too_large(send: Send, limit: int, what: str) -> None:
     body = json.dumps({"detail": f"That {what} is larger than the {limit} byte limit."}).encode()
     await send(
         {
