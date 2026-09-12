@@ -9,6 +9,7 @@ import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSetting
 import { ChevronRightIcon, PlusIcon, SortIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
+import { READING_LINE } from "../photo/lines";
 import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
 import { chartHome } from "./chartHome";
@@ -21,7 +22,7 @@ import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
  */
 const PhotoSheet = lazy(() => import("../photo/PhotoSheet").then((m) => ({ default: m.PhotoSheet })));
 /** The one line the photo control says that is not a problem, so the note can be a status while it shows. */
-const READING_LINE = "Reading your sheet. This takes a few seconds.";
+
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -111,6 +112,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   /** Whether New chart has two ways to offer. False everywhere photo import is not on, which is everywhere but one account. */
   const canPhoto = photoImport && account.photoImport === true;
   const [choosing, setChoosing] = useState(false);
+  /** Seconds the reader has been working, or null when it is not. The line would otherwise sit still for a minute and look stuck. */
+  const [reading, setReading] = useState<number | null>(null);
   useEffect(() => {
     if (photoImport && account.photoImport === undefined) void actions.photoAccess();
   }, [photoImport, account.photoImport, actions]);
@@ -185,6 +188,15 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
     if (e.key === "Escape" && query) { e.preventDefault(); clearSearch(); }
   };
 
+  useEffect(() => {
+    if (reading === null) return;
+    const started = Date.now();
+    const tick = window.setInterval(() => setReading(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(tick);
+    // Restarted only when a read begins, never on each tick, or the count would reset every second.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading === null]);
+
   /** New chart: a starting point saved and opened in the editor, or the line saying why it could not be. */
   const newChart = () => {
     const record = createMyChart(safeStorage());
@@ -255,13 +267,24 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
                   checkChart={actions.checkChart}
                   className="btn library__choice"
                   onNote={(line) => { setChoosing(false); setNote(line); }}
+                  onBusy={(busy) => setReading(busy ? 0 : null)}
                 />
               </Suspense>
             }
           />
         )}
-        {/* Reading a sheet is a status, not an alert: only the line that says something went wrong interrupts. */}
-        {note && <p className="library__note" role={note === READING_LINE ? "status" : "alert"}>{note}</p>}
+        {/* Reading a sheet is a status, not an alert: only the line that says something went wrong interrupts.
+            The seconds are hidden from a screen reader on purpose: they change every second, and a live region
+            that re-announces "Reading your sheet" sixty times is worse than silence. Sighted eyes get the
+            movement, which is the whole point of showing them. */}
+        {reading !== null ? (
+          <p className="library__note" role="status">
+            {READING_LINE}
+            <span className="library__ticker" aria-hidden="true">{reading}s</span>
+          </p>
+        ) : (
+          note && <p className="library__note" role="alert">{note}</p>
+        )}
         <KindChips kind={kind} kinds={kinds} onPick={pickKind} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order)} />

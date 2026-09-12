@@ -79,16 +79,20 @@ READ_TIMEOUT_SECONDS = 20.0
 POOL_TIMEOUT_SECONDS = 3.0
 
 #: The function's own deadline, mirroring `functions."api/index.py".maxDuration` in vercel.json. A test reads
-#: that file and fails if the two drift, because everything below is carved out of it.
-FUNCTION_SECONDS = 60
+#: that file and fails if the two drift, because everything below has to fit inside it.
+FUNCTION_SECONDS = 300
 #: What the rest of one request needs inside that: the tally read before the model call and the write after
 #: (`photo/tally.py`), and getting the photo to the model (pool, connect, write above).
 RESERVED_SECONDS = 18.0
-#: How long the whole generation may run. Derived rather than guessed, so raising the function's deadline
-#: raises this with it and nothing has to be re-tuned by hand. Past it the reader gives up and the route
-#: answers its own 504 with CORS headers, rather than the platform cutting the function off, which a browser
-#: reports to the drummer as a network error instead of the sentence we wrote.
-STREAM_SECONDS = FUNCTION_SECONDS - RESERVED_SECONDS
+#: How long the whole generation may run before the reader gives up, the route answers its own 504 with CORS
+#: headers, and the account is charged for what the model had already written.
+#:
+#: Deliberately far short of what the platform now allows. The question this answers is how long a teacher
+#: standing at a kit with a phone in one hand will wait, not how long the function may live: a read that takes
+#: four minutes is a broken feature whether or not it eventually returns an answer. Two minutes is generous
+#: for the longest sheet the reader accepts and short enough that a generation which has gone wrong gives the
+#: phone back. A test holds it inside the platform's deadline with the rest of the request.
+STREAM_SECONDS = 120.0
 MODEL_BASE_URL = "https://api.anthropic.com"
 
 #: How hard the model is asked to think. Reading a sheet is transcription, and the levels above cost

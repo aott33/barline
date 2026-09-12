@@ -41,6 +41,10 @@ How it works:
   chart, which left the search box showing about a word and a half on a phone.
   New chart now asks which way you want to make one, and only where you have
   both.
+- While a photo is being read, the line counts the seconds, so a wait that
+  takes a while looks like work rather than a screen that has stopped. It also
+  says it can take a minute, because it can; it used to say a few seconds,
+  which was not true of a real sheet.
 - A sheet that takes a while to read is no longer thrown away part way
   through. The reader waited for the whole answer in one go and gave up at a
   fixed point; it now reads the answer as it arrives, so a slow sheet is a

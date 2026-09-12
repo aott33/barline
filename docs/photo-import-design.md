@@ -228,15 +228,18 @@ The budget, since the tally (M3-121.6) put two database round trips inside it:
 |---|---|
 | The tally read, before the model is called | 3.5 |
 | Getting the photo there: pool 3, connect 3, write 5 | 11 |
-| The whole generation (`STREAM_SECONDS`, derived) | 42 |
+| The whole generation (`STREAM_SECONDS`) | 120 |
 | The tally write, after it answers | 3.5 |
-| **Sum, which `test_photo.py` asserts against `maxDuration`** | **60** |
+| **Sum, which `test_photo.py` holds inside `maxDuration` (300)** | **138** |
 
-`STREAM_SECONDS` is `FUNCTION_SECONDS` minus what the rest of the request
-needs, rather than a number somebody picked, so raising the function's
-deadline raises the generation's budget with it and nothing is re-tuned by
-hand. A test reads `maxDuration` out of `vercel.json` and fails if the two
-drift.
+`STREAM_SECONDS` is deliberately far short of what the platform allows. The
+question it answers is how long a teacher standing at a kit with a phone in
+one hand will wait, not how long the function may live: a read that takes
+four minutes is a broken feature whether or not it eventually returns an
+answer. Two minutes is generous for the longest sheet the reader accepts and
+short enough that a generation which has gone wrong gives the phone back. A
+test reads `maxDuration` out of `vercel.json` and fails if it and
+`FUNCTION_SECONDS` drift, and holds the sum above inside it.
 
 A database timeout is spelled per phase for the same reason the model's is:
 httpx applies a bare float to each phase in turn, so a float of `n` is worth
@@ -251,15 +254,15 @@ Two things are outside that sum and worth saying rather than hiding:
   is the first request after a cold start and a 40-second read is a dense
   sheet. If it ever bites, the fix is to raise `maxDuration`, not to cut the
   read further.
-- **The function's own deadline is now the binding constraint, and it is too
-  small.** The first sheet anybody photographed was still being generated at
-  forty seconds. With `maxDuration` at 60 the most the generation can be
-  given is 42 seconds, which is barely more than the number that already
-  failed. Streaming stops the reader throwing the work away for the wrong
-  reason, but it cannot create time the platform will not give it: this is
-  settled by raising `maxDuration`, and the reader's budget follows it
-  automatically. Effort is the other lever, and the cheaper one to try, since
-  `BARLINE_PHOTO_EFFORT` needs no deploy.
+- **How long a read actually takes is still unmeasured, and now it is the
+  only thing that is.** The first sheet anybody photographed was still being
+  generated at forty seconds, which is how the old deadline was found to be
+  wrong. `maxDuration` is 300 and the generation may run for two minutes, so
+  the ceiling is no longer what fails a sheet; what nobody knows is the real
+  number, which decides whether the waiting line is honest, whether the
+  effort level should stay at medium, and whether two minutes is generous or
+  tight. `scripts/photo_benchmark.py` prints the seconds per sheet: the
+  testing period should put them in `docs/photo-import-spike.md`.
 
 The tech lead also asked for a Vercel firewall rule on `/photo/*` by the
 owner, beside the one the security review asked for on `/charts/validate`
