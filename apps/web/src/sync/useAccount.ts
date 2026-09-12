@@ -50,6 +50,18 @@ export interface AccountState {
    */
   photoImport?: boolean;
   /**
+   * Whether this account pays to write (M3-52). Asked at sign-in and again on
+   * Sync now. Nothing is withheld by it in 2.0: the signed-in card shows one
+   * line when it is true, and that is the whole of it.
+   *
+   * Absent means not asked, or asked and not answered, which is not the same
+   * as false and is not to be read as it. The story that enforces a free
+   * number reads the difference, and it is the one place where getting it
+   * wrong bills somebody. Held in memory only, never in storage or the data
+   * file, and absent signed out, where there is no account to ask about.
+   */
+  paid?: boolean;
+  /**
    * Set while an account has just signed in and has not yet said what to do
    * with the data saved here: keep it and upload it, or start fresh from the
    * account. Asked when a different account than the one this device
@@ -82,6 +94,14 @@ export interface AccountActions {
   startFresh(): Promise<void>;
   /** Asks the API once per sign-in whether this account may photograph a sheet, and sets `photoImport`. False signed out, on a build without the API, or when the API cannot be asked. */
   photoAccess(): Promise<boolean>;
+  /**
+   * Asks the API whether this account pays to write, and sets `paid`. Once per
+   * sign-in, when a screen that shows the answer asks; `refresh` asks again,
+   * which is what Sync now does. Undefined signed out, on a build without the
+   * API, while the shared-device question is pending, or when the API could
+   * not be asked, and a failure never answers false. Never throws.
+   */
+  entitlement(refresh?: boolean): Promise<boolean | undefined>;
   /** Sends one photo and hands back the reading, or the one line to show. Never throws. */
   readSheet(image: string, mediaType: PhotoMediaType): Promise<ReadSheetResult>;
   /** The API's validator on a chart built here: true or false when it answered, null when it could not be asked. Never throws. */
@@ -109,6 +129,7 @@ const NO_ACTIONS: AccountActions = {
   keepLocalData: noop,
   startFresh: noop,
   photoAccess: async () => false,
+  entitlement: async () => undefined,
   readSheet: async () => ({ ok: false, line: READ_SHEET_OFFLINE }),
   checkChart: async () => null,
 };

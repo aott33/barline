@@ -66,6 +66,10 @@ How it works:
   through. The reader waited for the whole answer in one go and gave up at a
   fixed point; it now reads the answer as it arrives, so a slow sheet is a
   slow sheet rather than a failure.
+- The account screen says when writing is included in your account. It only
+  appears for an account that pays, and nothing is held back from anyone else:
+  there is nothing to buy yet, and every account writes as many charts as it
+  did before.
 - A long or busy sheet is read all the way to the end. The reader had room for
   about half of one, and would have stopped part way and said it could not
   finish, on the sheets most worth photographing.

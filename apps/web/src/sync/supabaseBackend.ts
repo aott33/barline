@@ -467,6 +467,20 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
   }
 
   /**
+   * The paid flag for the token's account: `paid` from `GET /account/entitlement`.
+   * A reply that is not the flag throws, where `checkChart` reads anything but
+   * true as false. The difference is deliberate: a chart that cannot be
+   * confirmed is not shown, so falling to false is the careful way round,
+   * while a paid account read as free is the careless one.
+   */
+  async function entitlement(token: string): Promise<boolean> {
+    const { body } = await askApi("GET", "/account/entitlement", token);
+    const paid = !!body && typeof body === "object" ? (body as { paid?: unknown }).paid : undefined;
+    if (typeof paid !== "boolean") throw new SyncError("unknown", "GET /account/entitlement: the reply was not the flag");
+    return paid;
+  }
+
+  /**
    * Loads the client, which reads the tokens out of the URL and stores the
    * session, and waits for it. Only when this device asked for a code less
    * than `CODE_TTL_MS` ago: a link that lands here otherwise was made for
@@ -499,7 +513,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
 
   return {
     auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount, accessToken },
-    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays, chartSyncEnabled, listCharts, pushChart, deleteChart, photoAccess, readPhoto, checkChart },
+    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays, chartSyncEnabled, listCharts, pushChart, deleteChart, photoAccess, readPhoto, checkChart, entitlement },
     completeLinkSignIn,
   };
 }

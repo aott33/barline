@@ -506,12 +506,34 @@ describe("photo import", () => {
     expect(await invalid.data.checkChart(privateChart(CHART_ID).chart, "tok")).toBe(false);
   });
 
-  it("without an API URL none of the three is called", async () => {
+  it("entitlement asks about the token's own account and hands back the flag it was given", async () => {
+    const paid = api(() => ({ status: 200, body: { paid: true } }));
+    expect(await paid.data.entitlement("tok")).toBe(true);
+    expect(paid.calls[0]).toMatchObject({ url: "https://api.example/account/entitlement", method: "GET", headers: { Authorization: "Bearer tok" } });
+    // Nothing in the request names an account: asking about somebody else's is not something the shape allows.
+    expect(paid.calls[0]!.body).toBeUndefined();
+    const free = api(() => ({ status: 200, body: { paid: false } }));
+    expect(await free.data.entitlement("tok")).toBe(false);
+  });
+
+  it("entitlement throws rather than answering false when the reply is not the flag or the call did not land", async () => {
+    for (const body of [{}, { paid: "yes" }, { paid: null }, []]) {
+      const wrong = api(() => ({ status: 200, body }));
+      expect(await wrong.data.entitlement("tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    }
+    const down = api(() => ({ status: 502, body: { detail: "The account store could not be reached." } }));
+    expect(await down.data.entitlement("tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    const expired = api(() => ({ status: 401, body: { detail: "The sign-in has expired. Sign in again." } }));
+    expect(await expired.data.entitlement("old").catch((e: SyncError) => e.kind)).toBe("unauthorized");
+  });
+
+  it("without an API URL none of the four is called", async () => {
     const fetchImpl = vi.fn() as unknown as typeof fetch;
     const { data } = services(fakeStorage(), { apiUrl: null, fetch: fetchImpl });
     expect(await data.photoAccess("tok").catch((e: SyncError) => e.kind)).toBe("unknown");
     expect(await data.readPhoto("Zm9v", "image/jpeg", "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
     expect(await data.checkChart(privateChart(CHART_ID).chart, "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(await data.entitlement("tok").catch((e: SyncError) => e.kind)).toBe("unknown");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

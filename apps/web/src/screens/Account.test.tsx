@@ -45,6 +45,7 @@ beforeEach(() => {
     keepLocalData: vi.fn(async () => {}),
     startFresh: vi.fn(async () => {}),
     photoAccess: vi.fn(async () => false),
+    entitlement: vi.fn(async () => undefined),
     readSheet: vi.fn(async () => ({ ok: false as const, line: "" })),
     checkChart: vi.fn(async () => null),
   };
@@ -240,6 +241,24 @@ describe("Account screen, signed in", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Sign out" })); });
     expect(fake.actions.signOut).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Signing out keeps the loops and tempos saved on this device/)).toBeTruthy();
+  });
+
+  it("says writing is included for an account that pays, and leaves a free one exactly as it was", () => {
+    const cardOf = (patch: Partial<AccountState>) => {
+      setState({ status: "signed_in", user, sync: "idle", lastSyncedAt: null, ...patch });
+      const { container, unmount } = render(<Account />);
+      const html = container.innerHTML;
+      unmount();
+      cleanup();
+      return html;
+    };
+    const unasked = cardOf({});
+    expect(unasked).not.toContain("Writing is included in your account.");
+    // A free account's card is the same markup as before the flag existed, not a card with the line hidden in it.
+    expect(cardOf({ paid: false })).toBe(unasked);
+    // An account that could not be asked is a free one's card too: nothing is claimed either way.
+    expect(cardOf({ paid: undefined })).toBe(unasked);
+    expect(cardOf({ paid: true })).toContain("Writing is included in your account.");
   });
 
   it("offers Sign out and clear this device for a shared kit, with one sentence saying what goes", async () => {
