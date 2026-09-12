@@ -422,6 +422,62 @@ describe("what the editor says about saving", () => {
   });
 });
 
+describe("leaving with work nobody has saved", () => {
+  const back = () => screen.getByRole("link", { name: /Chart/ });
+  const ask = () => document.querySelector(".editor__leaving-ask")?.textContent ?? null;
+
+  beforeEach(() => { createMyChart(localStorage, () => 1_000, () => ID); history.replaceState(null, "", `/chart/${ID}/edit`); });
+
+  it("goes straight back when there is nothing to lose", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(back());
+    expect(ask()).toBeNull();
+  });
+
+  it("asks first when there is, and staying keeps the work and the screen", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(back());
+    // The tap did not take, and the question names what would go.
+    expect(location.pathname).toBe(`/chart/${ID}/edit`);
+    expect(ask()).toContain("Leave without saving");
+    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    expect(ask()).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  });
+
+  it("saves and leaves, which is what someone who just corrected a sheet means", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const before = JSON.stringify(stored()!.chart);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(back());
+    fireEvent.click(screen.getByRole("button", { name: "Save and leave" }));
+    expect(location.pathname).toBe(`/chart/${ID}`);
+    // The tap is in the store, and what was written is a chart the rules accept.
+    expect(JSON.stringify(stored()!.chart)).not.toBe(before);
+    expect(validateChart(stored()!.chart)).toEqual([]);
+  });
+
+  it("leaves without saving when that is what was meant, and keeps nothing", () => {
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    const before = JSON.stringify(stored()!.chart);
+    fireEvent.click(cell("Kick", "beat 1"));
+    fireEvent.click(back());
+    fireEvent.click(screen.getByRole("button", { name: "Leave without saving" }));
+    expect(location.pathname).toBe(`/chart/${ID}`);
+    expect(JSON.stringify(stored()!.chart)).toBe(before);
+  });
+
+  it("says a sheet nothing has stored yet is kept nowhere, because that is the one that goes for good", () => {
+    // What a photographed draft looks like to this screen: on the shelf in memory, in no store at all.
+    localStorage.clear();
+    render(<EditorScreen chart={own()} mine />);
+    fireEvent.click(back());
+    expect(ask()).toContain("not kept anywhere yet");
+    expect(location.pathname).toBe(`/chart/${ID}/edit`);
+  });
+});
+
 describe("asking for a name, once", () => {
   const line = () => document.querySelector(".editor__saved")!.textContent;
   const title = () => screen.getByRole("textbox", { name: "Chart title" }) as HTMLInputElement;

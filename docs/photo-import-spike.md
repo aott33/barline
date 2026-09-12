@@ -165,3 +165,31 @@ the built editor, faster on all three.
 The API's own go line, per call, is the coarse form of the first two rows:
 a reading with fewer than half its bars confident is refused rather than
 handed over, and the constant lives in one place in the reader.
+
+## First reads on real sheets, 12 September 2026
+
+The owner's, on a phone, against the hosted API. The first numbers anybody
+has; everything before this was arithmetic.
+
+- At `BARLINE_PHOTO_EFFORT=low`, a read takes **about ten seconds**, and the
+  first sheet came back right. That settles the shape of the problem: this is
+  a ten second feature, not a forty second one, and the forty second deadline
+  that the first attempt at medium effort died on was never the real cost of
+  reading a sheet.
+- Later reads at low effort made **big mistakes**. So low is fast and not
+  reliable, on this sample, and the speed it buys is not the thing that was
+  scarce. Medium is being retested.
+- A read at medium effort ran past forty seconds and was cut off, which is
+  what sent the reader to streaming.
+
+What this does not say yet: how long medium takes when it works, or how often
+either level is right. Those need the benchmark over ten sheets, not one
+person's afternoon. What it does say is that the effort level is the lever
+that matters, and that it trades accuracy for time in the direction you would
+expect.
+
+The first sheet also found the worst bug of the day, which is not about the
+reader at all: a correct read was lost to a stray tap on the way back, because
+a photographed sheet lives in memory until Save. The editor now asks before
+leaving with work nothing has stored.
+
