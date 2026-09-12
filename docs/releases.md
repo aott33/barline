@@ -287,9 +287,15 @@ Named so they are not forgotten and not promised: organic reach (M3-x). Photo
 import of a paper sheet (M3-7) sat here until 11 September 2026, when the owner
 named 2.0 and it became that release's point. It was built, tested on real
 sheets, taken back out in PR 84 and cut from the product on 12 September 2026.
-It is not here any more and it is not anywhere: see the Cut list below. Also sitting here without backlog ids, from the
-teaching review: recording a pass from the phone, a printable PDF, a second sampled
-kit, and grouping charts by student or lesson. The practice timer moved out of this
+It is not here any more and it is not anywhere: see the Cut list below. Four of these got ids on 12 September 2026, because they are what the paid plan
+would be selling beyond storage and sync, and the owner will not charge for a box
+that is mostly empty: M3-125 a chart you can print, which had been promised on the
+public page since before it had an id, M3-126 duplicate a chart and change one
+thing, M3-127 sets of your own charts and a set in one link, and M3-128 what you
+sent and when. The Later entry used to say "grouping charts by student", and the
+wording went with the id: a set is a folder of your own charts with a name you
+typed, never a roster. Still sitting here without backlog ids, from the teaching
+review: recording a pass from the phone, and a second sampled kit. The practice timer moved out of this
 list into 1.1 on 7 September 2026. Joined on 9 September 2026, when 1.1 closed:
 Google sign in (M2-32, its gate M3-40 already settled), and the rest of M3-55, the
 per-chart line of what your tempo did. Also M3-111, a target in passes beside the
