@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- A chart you wrote now says which limbs it works, the way a catalogue chart
+  does, worked out from the notes rather than asked for. It is written when
+  you save and nothing shows it yet; the practice finder is what will read it.
+
 ## 1.1.19, 12 September 2026
 
 Nothing in the app moved. The plan and the promises did.
