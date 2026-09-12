@@ -111,7 +111,7 @@ photo, no tool use. The key is `BARLINE_PHOTO_MODEL_KEY`, read in
 the base URL explicit, so nothing is read from the environment by another
 name, with `max_retries=0`, so one photo is one bill and a timeout is not
 three, and with per-phase deadlines (3 seconds for the pool, 3 to connect, 5
-to send the photo, 20 for the longest silence between chunks). The call is
+to send the photo, 60 for the longest silence between chunks). The call is
 streamed, and that is not a detail: on a call that does not stream the read
 deadline is a wall against the whole generation, and the first real sheet
 anybody photographed hit it, still being written at forty seconds and thrown
@@ -240,6 +240,20 @@ answer. Two minutes is generous for the longest sheet the reader accepts and
 short enough that a generation which has gone wrong gives the phone back. A
 test reads `maxDuration` out of `vercel.json` and fails if it and
 `FUNCTION_SECONDS` drift, and holds the sum above inside it.
+
+The silence between chunks is 60 seconds because the longest silence is the
+normal one: this model thinks before it writes anything, and that gap is what
+the effort setting buys. Twenty seconds was shorter than the thinking, so a
+sheet read at medium or high effort died before its first token. It is a
+dead-socket check, not a budget.
+
+A timeout raised while the stream's body is being read is not the SDK's own
+`APITimeoutError`: it comes straight up from the HTTP layer as its own
+`ReadTimeout`, and one escaped as a 500, which meant no sentence for the
+drummer, no row on the bill, and a dropped connection the phone reported as
+being offline. `looks_like_a_timeout` matches it by name rather than by class,
+because the model SDK carries its own vendored copy of the HTTP library and an
+`isinstance` check against this project's would quietly never match.
 
 A database timeout is spelled per phase for the same reason the model's is:
 httpx applies a bare float to each phase in turn, so a float of `n` is worth

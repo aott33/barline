@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any, Literal, Protocol
 
+import anthropic
 from anthropic import transform_schema
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -72,10 +73,15 @@ PROMPT_TOKENS = 3000
 #: The call's deadlines, in seconds, per phase: waiting for the pool, connecting, sending the photo, and the
 #: longest silence between chunks. The call is streamed, so the read phase is no longer the wait for the whole
 #: answer: that was a wall, and the first real sheet hit it, still being written at forty seconds and thrown
-#: away with nothing to show for it. What bounds the whole generation now is STREAM_SECONDS below.
+#: away with nothing to show for it. What bounds the whole generation is STREAM_SECONDS below.
+#:
+#: The silence is generous because the longest one is normal: this model thinks before it writes anything, and
+#: that gap is the whole point of the effort setting. Twenty seconds was shorter than the thinking, so a sheet
+#: read at medium or high effort died before its first token with nothing to show. This is a dead-socket check,
+#: not a budget; the budget is below.
 CONNECT_TIMEOUT_SECONDS = 3.0
 WRITE_TIMEOUT_SECONDS = 5.0
-READ_TIMEOUT_SECONDS = 20.0
+READ_TIMEOUT_SECONDS = 60.0
 POOL_TIMEOUT_SECONDS = 3.0
 
 #: The function's own deadline, mirroring `functions."api/index.py".maxDuration` in vercel.json. A test reads
@@ -520,10 +526,37 @@ def reading_from(text: str) -> Reading:
     return Reading(grid, _clean_text(read.title, MAX_TITLE), bpm, uncertain, 0, 0, 0)
 
 
+def looks_like_a_timeout(e: BaseException) -> bool:
+    """Whether this is the wait running out, wherever it was raised.
+
+    The SDK wraps a timeout on the request itself as `anthropic.APITimeoutError`,
+    but a timeout while the stream's body is being read comes straight up from
+    the HTTP layer as its own `ReadTimeout`, which is how one escaped as a 500:
+    no sentence for the drummer, no row on the bill, and a dropped connection
+    the phone reported as being offline.
+
+    It is matched by name rather than by class on purpose. The model SDK carries
+    its own vendored copy of the HTTP library, so its exception classes are not
+    the ones `import httpx` gives this module, and an `isinstance` check against
+    ours would quietly never match the ones that actually arrive.
+    """
+    if isinstance(e, TimeoutError | anthropic.APITimeoutError):
+        return True
+    return type(e).__name__ in {"ReadTimeout", "ConnectTimeout", "WriteTimeout", "PoolTimeout", "TimeoutException"}
+
+
 def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int, effort: str = DEFAULT_EFFORT) -> Reading:
     """One photo to one reading: the checks before the call, the call, the checks after. Raises `Refused` with the sentence to show; the SDK's own errors pass through."""
     decode_image(image_b64, media_type)
-    reply = call(request_for(image_b64, media_type, effort))
+    try:
+        reply = call(request_for(image_b64, media_type, effort))
+    except Exception as e:
+        # A timeout here is the same event as one the reader raises itself, so it leaves by the same door
+        # and the route charges for it: the model has generated an answer either way. Everything else is
+        # the SDK's to describe and passes through untouched.
+        if looks_like_a_timeout(e):
+            raise ReaderTimedOut from e
+        raise
     cost = cost_cents(reply.input_tokens, reply.output_tokens)
     # Past this line the model has answered and been paid, so every refusal carries what it cost.
     try:
