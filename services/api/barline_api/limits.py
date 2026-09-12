@@ -10,11 +10,18 @@ So the body is measured before it is parsed, and the issue list is cut before
 it is serialised. The cap is the same 64 KB the `charts` table enforces, so
 the API refuses exactly what the database would have refused anyway, without
 doing the work first.
+
+One path is different. `POST /photo/chart` (M3-121) carries a photo, which
+is bigger than any chart, so that path alone has its own ceiling; every
+other path keeps the 64 KB, and the test suite pins both so a change to one
+cannot quietly widen the other.
 """
 
 from __future__ import annotations
 
 import json
+import time
+from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
@@ -22,6 +29,12 @@ from barline_api.chart.validate import Issue
 
 #: The largest request body the API will read, matching the `charts` table's own check.
 MAX_BODY_BYTES = 65536
+
+#: The one path that carries a photo, and its own ceiling: a phone's JPEG scaled to 1600 pixels on the
+#: long edge is under a megabyte, and base64 in a JSON body adds a third; 4 MB leaves room for a phone
+#: that could not scale, and no more.
+PHOTO_PATH = "/photo/chart"
+PHOTO_MAX_BODY_BYTES = 4 * 1024 * 1024
 
 #: The most issues one reply will carry. A document with more is broken in ways the first fifty describe.
 MAX_ISSUES = 50
@@ -47,18 +60,29 @@ class BodySizeLimitMiddleware:
     decides, never the header alone.
     """
 
-    def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]], max_bytes: int = MAX_BODY_BYTES) -> None:
+    def __init__(
+        self,
+        app: Callable[[Scope, Receive, Send], Awaitable[None]],
+        max_bytes: int = MAX_BODY_BYTES,
+        per_path: dict[str, tuple[int, str]] | None = None,
+    ) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        self.per_path = {PHOTO_PATH: (PHOTO_MAX_BODY_BYTES, "photo")} if per_path is None else per_path
+
+    def limit_for(self, path: str) -> tuple[int, str]:
+        """The ceiling for one path and the word for what was too big: its own where it has one, the 64 KB and "chart" everywhere else. An exact match, so a path that merely starts with the photo route gets the default."""
+        return self.per_path.get(path.rstrip("/") or "/", (self.max_bytes, "chart"))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
 
+        limit, what = self.limit_for(str(scope.get("path", "")))
         declared = _content_length(scope)
-        if declared is not None and declared > self.max_bytes:
-            await _too_large(send, self.max_bytes)
+        if declared is not None and declared > limit:
+            await _too_large(send, limit, what)
             return
 
         seen = 0
@@ -69,7 +93,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message.get("type") == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.max_bytes:
+                if seen > limit:
                     refused = True
                     # Ends the body cleanly so the parser stops rather than hanging on a stream we abandoned.
                     return {"type": "http.request", "body": b"", "more_body": False}
@@ -78,7 +102,7 @@ class BodySizeLimitMiddleware:
         async def guarded_send(message: MutableMapping[str, Any]) -> None:
             # The route may still answer from the truncated body; the cap's answer wins.
             if refused and message.get("type") == "http.response.start":
-                await _too_large(send, self.max_bytes)
+                await _too_large(send, limit, what)
                 return
             if refused and message.get("type") == "http.response.body":
                 return
@@ -97,8 +121,8 @@ def _content_length(scope: Scope) -> int | None:
     return None
 
 
-async def _too_large(send: Send, limit: int) -> None:
-    body = json.dumps({"detail": f"That chart is larger than the {limit} byte limit."}).encode()
+async def _too_large(send: Send, limit: int, what: str) -> None:
+    body = json.dumps({"detail": f"That {what} is larger than the {limit} byte limit."}).encode()
     await send(
         {
             "type": "http.response.start",
@@ -107,3 +131,25 @@ async def _too_large(send: Send, limit: int) -> None:
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+class RateWindow:
+    """Recent call times per key (an address for reports, a user id for photos), in memory. On a platform that runs several copies each copy counts alone; the other caps do the rest."""
+
+    def __init__(self, limit: int, window: float) -> None:
+        self.limit = limit
+        self.window = window
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        t = time.monotonic() if now is None else now
+        hits = self._hits[key]
+        while hits and t - hits[0] > self.window:
+            hits.popleft()
+        if len(hits) >= self.limit:
+            return False
+        hits.append(t)
+        # Addresses whose window has emptied are forgotten, so the table never grows past the recent callers.
+        for stale in [k for k, h in self._hits.items() if h and t - h[-1] > self.window]:
+            del self._hits[stale]
+        return True

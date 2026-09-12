@@ -32,6 +32,14 @@ export interface ChartViewProps {
   onTapBar(bar: number): void;
   onLoopChange(loop: LoopRange): void;
   frameSink: FrameSink;
+  /**
+   * Bars still to check (photo import): a flat band behind each, the
+   * teacher's highlighter, drawn under everything else so the open bar's
+   * dashed box sits on top of it. Only the editor passes this; the chart
+   * screen and the shared view never mark a doubt. The notation expert's
+   * ruling of 11 September 2026.
+   */
+  marked?: readonly number[];
 }
 
 /**
@@ -62,7 +70,9 @@ export function ChartView(props: ChartViewProps) {
   );
 }
 
-function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, turnEarly, onTapBar, onLoopChange, frameSink, width }: ChartViewProps & { width: number }) {
+const NO_MARKS: readonly number[] = [];
+
+function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, currentBar, playing, turnEarly, onTapBar, onLoopChange, frameSink, width, marked = NO_MARKS }: ChartViewProps & { width: number }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const playhead = useRef<SVGRectElement>(null);
 
@@ -183,11 +193,12 @@ function EngravedChart({ chart, counts, labels, barNumbers, loop, selected, curr
   const endX = loop && endBox ? loopEdgeX(endBox, "b", loop, ctx, onsets) : 0;
   const startName = loop ? `bar ${loop.a + 1}${loop.aBeat ? `, beat ${loop.aBeat + 1}` : ""}` : "";
   const endName = loop ? `bar ${loop.b + 1}${loop.bBeat ? `, beat ${loop.bBeat}` : ""}` : "";
-  const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}`;
+  const label = `${chart.title}: ${boxes.length} bars of drum notation${loop ? `, looping ${loopLabel(loop)}` : ""}${marked.length ? `, ${marked.length} ${marked.length === 1 ? "bar" : "bars"} still to check` : ""}`;
 
   return (
     <div className="chart-stage" style={{ width: pageW, height }}>
       <svg ref={svgRef} className="chart-svg" width={pageW} height={height} viewBox={`0 0 ${pageW} ${height}`} role="img" aria-label={label} onClick={onClick}>
+        {marked.map((i) => { const b = boxes[i]; return b ? <rect key={`check-${i}`} className="bar-check" x={b.x} y={b.y} width={b.w} height={b.h} rx={4} /> : null; })}
         {spans.map((s, i) => <rect key={i} className="loop-tint" x={s.x} y={s.y} width={s.w} height={s.h} rx={6} />)}
         {cur && <rect className="bar-current" x={cur.x} y={cur.y} width={cur.w} height={cur.h} rx={4} />}
         {sel && <rect className="bar-selected" x={sel.x + 1} y={Math.max(0, sel.y - 16)} width={sel.w - 2} height={sel.h - 2 + Math.min(16, sel.y)} rx={6} />}

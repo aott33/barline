@@ -64,20 +64,23 @@ export interface GridPadProps {
   /** The cell whose marks menu is open, so it can be marked while the menu is up. */
   open: { bar: number; row: RowId; slot: number } | null;
   canAddBar: boolean;
+  /** Bars still to check (photo import): a stripe on the bar and a tag on its collapsed header, the same phrase the preview's band and the count line use. */
+  marked?: readonly number[];
 }
 
-export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, openBar, onOpenBar, open, canAddBar }: GridPadProps) {
+export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel, onResolution, onAddBar, onDeleteBar, openBar, onOpenBar, open, canAddBar, marked = [] }: GridPadProps) {
   const hat = hatRow(grid);
   return (
     <div className="pad">
       {grid.bars.map((bar, index) => (
-        <section key={index} className={"pad__bar" + (index === openBar ? " is-open" : "")} aria-label={`Bar ${index + 1}`}>
+        <section key={index} className={"pad__bar" + (index === openBar ? " is-open" : "") + (marked.includes(index) ? " is-check" : "")} aria-label={`Bar ${index + 1}`}>
           {index !== openBar ? (
             // Collapsed to its header line: the bar's number and label, and one tap opens its grid.
-            <button type="button" className="pad__barhead pad__barhead--closed" aria-expanded={false} aria-label={`Open bar ${index + 1}${bar.label ? `, ${bar.label}` : ""}`} onClick={() => onOpenBar(index)}>
+            <button type="button" className="pad__barhead pad__barhead--closed" aria-expanded={false} aria-label={`Open bar ${index + 1}${bar.label ? `, ${bar.label}` : ""}${marked.includes(index) ? ", still to check" : ""}`} onClick={() => onOpenBar(index)}>
               <span className="pad__barno">Bar {index + 1}</span>
               {/* The label, then the bar's own text and whether it repeats the bar before, so the bar with the fill can be found from the list. */}
               <span className="pad__barlabel">{[bar.label, bar.extra?.text, bar.extra?.simile ? `as bar ${index}` : undefined].filter(Boolean).join(" · ")}</span>
+              {marked.includes(index) && <span className="pad__check" aria-hidden="true">To check</span>}
               <span className="pad__barres">{bar.resolution === "1/8" ? "8ths" : "16ths"}</span>
             </button>
           ) : (

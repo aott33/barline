@@ -117,9 +117,13 @@ const MESSAGES = {
   chartRefused: "This chart could not be saved to your account.",
   sessionEnded: "You were signed out. Sign in again to keep syncing.",
   tooMuch: "Too much data to sync; contact support.",
+  readerFailed: "The reader could not be reached. Try again in a minute.",
 };
 
 const kindOf = (e: unknown): SyncErrorKind => (e instanceof SyncError ? e.kind : "unknown");
+
+/** The line for a reading that never reached the API (M3-121). */
+export const READ_SHEET_OFFLINE = "You seem to be offline. Photo import needs the network.";
 
 const defaultTimers: Timers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -211,7 +215,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
     const asks = remembered === null ? hasAccountData() : remembered !== user.id;
     const handover = asks ? { previousAccountId: remembered } : null;
     if (!handover) writeDeviceAccount(storage, user.id);
-    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover, chartSync: data.chartSyncEnabled() });
+    photoProbe = null;
+    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover, chartSync: data.chartSyncEnabled(), photoImport: undefined });
     if (!handover) void flush();
   }
 
@@ -223,7 +228,31 @@ export function createAccountController(deps: ControllerDeps): AccountController
     attempt = 0;
     reconciled = false;
     forgetCursor(state.user?.id);
-    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null, chartSync: false });
+    photoProbe = null;
+    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null, chartSync: false, photoImport: false });
+  }
+
+  // Photo import (M3-121).
+
+  /** The probe in flight or answered for this sign-in, so a screen that asks twice costs one call and a sign-out forgets the answer. */
+  let photoProbe: Promise<boolean> | null = null;
+
+  /** The token for a photo call, or null: signed out, or a build without the API. */
+  async function photoToken(): Promise<string | null> {
+    if (state.status !== "signed_in" || !state.user || !data.chartSyncEnabled()) return null;
+    return await auth.accessToken();
+  }
+
+  /**
+   * The API's own sentence for a sheet it would not hand over, or the line for the way the call
+   * failed. Only the two statuses that carry a sentence for the drummer are read from: a 422 is a
+   * refusal the reader wrote in plain words, a 429 is the wait. Every other 4xx maps to the same
+   * "forbidden" kind and carries the raw HTTP wording, which is ours and not a teacher's.
+   */
+  function readSheetLine(e: unknown): string {
+    if (kindOf(e) === "offline") return READ_SHEET_OFFLINE;
+    const detail = e instanceof SyncError && (e.status === 422 || e.status === 429) ? e.message.trim() : "";
+    return detail || MESSAGES.readerFailed;
   }
 
   /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites, practice or charts of its own. */
@@ -633,6 +662,45 @@ export function createAccountController(deps: ControllerDeps): AccountController
     async syncNow() {
       set({ error: null });
       await flush();
+    },
+    photoAccess() {
+      if (photoProbe) return photoProbe;
+      const gen = generation;
+      let probe: Promise<boolean> | null = null;
+      probe = (async () => {
+        const token = await photoToken();
+        if (!token) return false;
+        try {
+          const allowed = await call(async () => data.photoAccess((await auth.accessToken()) ?? token));
+          if (gen === generation) set({ photoImport: allowed });
+          return allowed;
+        } catch {
+          // Not an answer: forgotten, so the next screen that asks may try again.
+          if (photoProbe === probe) photoProbe = null;
+          return false;
+        }
+      })();
+      photoProbe = probe;
+      return probe;
+    },
+    async readSheet(image, mediaType) {
+      const token = await photoToken();
+      if (!token) return { ok: false, line: READ_SHEET_OFFLINE };
+      try {
+        const reading = await call(async () => data.readPhoto(image, mediaType, (await auth.accessToken()) ?? token));
+        return { ok: true, reading };
+      } catch (e) {
+        return { ok: false, line: readSheetLine(e) };
+      }
+    },
+    async checkChart(chart) {
+      const token = await photoToken();
+      if (!token) return null;
+      try {
+        return await call(async () => data.checkChart(chart, (await auth.accessToken()) ?? token));
+      } catch {
+        return null;
+      }
     },
     keepLocalData() {
       const user = state.user;

@@ -1,9 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { Chart } from "@barline/chart-schema";
 import { supabaseEnv } from "../env";
+import type { PhotoReading } from "../photo/reading";
+import type { PhotoMediaType } from "./backend";
 import { safeStorage } from "../settings";
 import type { AuthUser } from "./auth";
 import type { DataSnapshot } from "./dataFile";
-import { createAccountController, type AccountController } from "./controller";
+import { READ_SHEET_OFFLINE, createAccountController, type AccountController } from "./controller";
 import { supabaseServices } from "./supabaseBackend";
 
 /**
@@ -39,6 +42,14 @@ export interface AccountState {
   /** Whether the drummer's own charts go to the account: signed in on a build that has the API address. Absent means no (M3-21). */
   chartSync?: boolean;
   /**
+   * Whether this account may photograph a sheet (M3-121): the API's answer to
+   * the probe, asked once per sign-in when a screen that could offer the
+   * control asks for it. Held in memory only, never in storage or the data
+   * file, and absent until asked, so every other account renders no control
+   * and reads no word about it.
+   */
+  photoImport?: boolean;
+  /**
    * Set while an account has just signed in and has not yet said what to do
    * with the data saved here: keep it and upload it, or start fresh from the
    * account. Asked when a different account than the one this device
@@ -69,7 +80,18 @@ export interface AccountActions {
   keepLocalData(): Promise<void>;
   /** Answers the handover: clear the account-synced data on this device, keep the device-only settings, then pull from the account. Does nothing when no handover is pending. */
   startFresh(): Promise<void>;
+  /** Asks the API once per sign-in whether this account may photograph a sheet, and sets `photoImport`. False signed out, on a build without the API, or when the API cannot be asked. */
+  photoAccess(): Promise<boolean>;
+  /** Sends one photo and hands back the reading, or the one line to show. Never throws. */
+  readSheet(image: string, mediaType: PhotoMediaType): Promise<ReadSheetResult>;
+  /** The API's validator on a chart built here: true or false when it answered, null when it could not be asked. Never throws. */
+  checkChart(chart: Chart): Promise<boolean | null>;
 }
+
+export type ReadSheetResult = { ok: true; reading: PhotoReading } | { ok: false; line: string };
+
+/** The line for a reading that never reached the API, defined beside the controller that says it. */
+export { READ_SHEET_OFFLINE } from "./controller";
 
 export const UNAVAILABLE: AccountState = { status: "unavailable", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -86,6 +108,9 @@ const NO_ACTIONS: AccountActions = {
   syncNow: noop,
   keepLocalData: noop,
   startFresh: noop,
+  photoAccess: async () => false,
+  readSheet: async () => ({ ok: false, line: READ_SHEET_OFFLINE }),
+  checkChart: async () => null,
 };
 
 /** The one controller for the page, made on first use; null when the environment has no Supabase values. */

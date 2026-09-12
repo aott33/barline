@@ -218,3 +218,24 @@ def require_user_where_there_are_users(credentials: Annotated[HTTPAuthorizationC
 
 
 MaybeCurrentUser = Annotated[str | None, Depends(require_user_where_there_are_users)]
+
+
+def require_photo_user(user_id: CurrentUser) -> str:
+    """The signed-in user's id when photo import is on for that account (M3-121), else the answer an unknown route gets.
+
+    The gate is the allow list in the API's own environment and nothing in the
+    request: the id is the verified token's, so a body cannot name another
+    account, and the list is read on every call so widening it needs no
+    deploy. A signed-in user off the list gets a plain 404 with the body
+    FastAPI gives a path that does not exist; the route's existence is in the
+    web bundle anyway, and what is kept is the list. A missing or bad token is
+    still 401, as on every user endpoint. A listed user while the model key is
+    unset gets past this and meets the route's 503, so a misconfiguration is
+    visible to the one person testing it and to nobody else.
+    """
+    if user_id not in settings().photo_allowed_users:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    return user_id
+
+
+PhotoUser = Annotated[str, Depends(require_photo_user)]

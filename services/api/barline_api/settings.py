@@ -25,15 +25,28 @@ Variables:
   project environment, like the service role key.
 - GITHUB_FEEDBACK_REPO: owner/name of the repository reports are filed in.
   Defaults to the main repository.
+- BARLINE_PHOTO_MODEL_KEY: secret. The key the photo reader calls the model
+  API with (M3-121). Held here like the service role key: the API's Vercel
+  project environment only, never the web app's, never the repo. Passed to
+  the SDK client explicitly, so no key is ever picked up from the
+  environment by another name.
+- BARLINE_PHOTO_ALLOWED_USERS: comma-separated auth user ids (uuids) that
+  may use photo import while it is tested. The one place the list lives; an
+  id is never written in the repo, and the startup log says how many there
+  are, never which. Anything that is not a uuid is dropped.
+- BARLINE_PHOTO_MAX_COST_CENTS: optional. The most one photo reading may cost
+  before the API refuses to hand it over. Defaults to 25.
 """
 
 from __future__ import annotations
 
 import os
+import uuid
 from dataclasses import dataclass
 
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
 DEFAULT_FEEDBACK_REPO = "aott33/barline"
+DEFAULT_PHOTO_MAX_COST_CENTS = 25
 
 
 @dataclass(frozen=True)
@@ -44,6 +57,14 @@ class Settings:
     allowed_origins: tuple[str, ...]
     github_token: str | None
     github_repo: str
+    photo_model_key: str | None
+    photo_allowed_users: frozenset[str]
+    photo_max_cost_cents: int
+
+    @property
+    def photo_configured(self) -> bool:
+        """A sheet can be read: the model key is set and at least one account is allowed to ask."""
+        return self.photo_model_key is not None and bool(self.photo_allowed_users)
 
     @property
     def feedback_configured(self) -> bool:
@@ -78,6 +99,25 @@ def _value(name: str) -> str | None:
     return raw or None
 
 
+def _user_ids(raw: str | None) -> frozenset[str]:
+    """The uuids in a comma-separated list, in the canonical spelling the token check produces; anything else is dropped."""
+    out: set[str] = set()
+    for part in (raw or "").split(","):
+        try:
+            out.add(str(uuid.UUID(part.strip())))
+        except ValueError:
+            continue
+    return frozenset(out)
+
+
+def _cents(raw: str | None, default: int) -> int:
+    try:
+        value = int(raw) if raw else default
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
 def settings() -> Settings:
     """The settings as the environment has them right now."""
     url = _value("SUPABASE_URL")
@@ -90,6 +130,9 @@ def settings() -> Settings:
         allowed_origins=origins,
         github_token=_value("GITHUB_FEEDBACK_TOKEN"),
         github_repo=_value("GITHUB_FEEDBACK_REPO") or DEFAULT_FEEDBACK_REPO,
+        photo_model_key=_value("BARLINE_PHOTO_MODEL_KEY"),
+        photo_allowed_users=_user_ids(_value("BARLINE_PHOTO_ALLOWED_USERS")),
+        photo_max_cost_cents=_cents(_value("BARLINE_PHOTO_MAX_COST_CENTS"), DEFAULT_PHOTO_MAX_COST_CENTS),
     )
 
 
@@ -99,5 +142,14 @@ def describe(s: Settings) -> str:
         f"auth {'on' if s.auth_configured else 'off (SUPABASE_URL unset)'}, "
         f"chart storage {'on' if s.storage_configured else 'off (SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY unset)'}, "
         f"token secret {'set' if s.jwt_secret else 'unset (signing keys from the project JWKS)'}, "
-        f"reports {'on' if s.feedback_configured else 'off (GITHUB_FEEDBACK_TOKEN unset)'}"
+        f"reports {'on' if s.feedback_configured else 'off (GITHUB_FEEDBACK_TOKEN unset)'}, "
+        f"photo import {photo_line(s)}"
     )
+
+
+def photo_line(s: Settings) -> str:
+    """How many accounts may read a sheet, never which. The count is the one fact worth a log line and the ids are the one thing that must never be in one."""
+    if not s.photo_configured:
+        return "off (BARLINE_PHOTO_MODEL_KEY or BARLINE_PHOTO_ALLOWED_USERS unset)"
+    n = len(s.photo_allowed_users)
+    return f"on for {n} account{'' if n == 1 else 's'}"

@@ -1,0 +1,473 @@
+"""The reader: one photo of a paper drum sheet, one model call, one bounded grid (M3-7.1).
+
+What comes back is the editor's grid, not a chart: per bar, which slot each
+drum is struck on, the marks, the label, and whether the bar was read with
+confidence. The phone turns the grid into a chart with the editor's own rule.
+The model is asked for what the spike showed it is good at and nothing else.
+
+Every call is bounded before it is made and checked after it answers:
+
+- Before: the image decodes, its header names a size the provider accepts,
+  the request carries `max_tokens`, the SDK client retries nothing and
+  gives up inside the function's time limit, and the answer must match a
+  JSON schema whose every list has a ceiling.
+- After: the cost is computed from the usage the reply carries at the
+  prices pinned beside the model id, and a reading over the cap is refused
+  rather than shown. `worst_case_cents` is the arithmetic that says the cap
+  cannot be reached with the bounds above; a test holds it under the default
+  cap so a change to `max_tokens` or the prices fails CI and not the bill.
+- The go line: a reading is refused when the sheet is not a drum-set sheet,
+  when the model names notation the editor cannot hold, when it has no bars,
+  or when fewer than half its bars were read with confidence. The refusal is
+  one fixed sentence from the coach's list, never the model's own words.
+
+The photo is base64 in the request and a content block in the model call.
+Nothing here writes it anywhere else, and nothing here logs.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import re
+import struct
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Any, Literal, Protocol
+
+from anthropic import transform_schema
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from barline_api.photo.grid import (
+    ACCEPTED_METERS,
+    EDITOR_ROWS,
+    HANDS,
+    KEPT_MARKS,
+    STAFF_POSITIONS,
+    mark_fits,
+    slot_count,
+    staff_words,
+)
+
+MODEL = "claude-opus-5"
+#: The model's published prices, in cents per million tokens, pinned beside its id so the cost is one table.
+PRICE_IN_CENTS_PER_MTOK = 500
+PRICE_OUT_CENTS_PER_MTOK = 2500
+#: The most the model may write. A sheet of 32 bars with every row filled is under this by a wide margin.
+MAX_OUTPUT_TOKENS = 3000
+#: The provider scales an image to 1568 pixels on its long edge before counting tokens at one per 750 pixels.
+MAX_IMAGE_TOKENS = math.ceil(1568 * 1568 / 750)
+#: What the prompt and the schema cost in input tokens, rounded up; a test holds their length under it.
+PROMPT_TOKENS = 3000
+#: The call's deadlines, in seconds, per phase: waiting for the pool, connecting, sending the photo, and reading.
+#: On a call that does not stream, the read phase is the wait for the whole answer to be generated, so it takes
+#: most of the budget: a sheet of thirty bars is the slowest thing the reader writes. An httpx read timeout is
+#: per socket read rather than a total, so the sum is a near bound and not a hard one; it is set under the
+#: function's own 60 seconds so that in the ordinary case the API answers a plain 504 with its CORS headers
+#: rather than the platform cutting the request off, which a browser reports as a network error.
+CONNECT_TIMEOUT_SECONDS = 3.0
+WRITE_TIMEOUT_SECONDS = 7.0
+READ_TIMEOUT_SECONDS = 45.0
+POOL_TIMEOUT_SECONDS = 3.0
+MODEL_BASE_URL = "https://api.anthropic.com"
+
+MAX_BARS = 32
+MAX_MARKS_PER_BAR = 64
+MAX_CANNOT_DRAW = 8
+MAX_TITLE = 120
+MAX_LABEL = 40
+#: The provider refuses an image over this on either side; the header is checked here so that is never a paid call.
+MAX_IMAGE_SIDE = 8000
+#: A tempo outside this is a misread, not a tempo (the coach's ruling).
+BPM_MIN, BPM_MAX = 30, 300
+#: The go line: at least this share of the bars read with confidence, or the sheet is not handed over.
+GO_LINE = Fraction(1, 2)
+
+MediaType = Literal["image/jpeg", "image/png"]
+MEDIA_TYPES: tuple[str, ...] = ("image/jpeg", "image/png")
+
+# ---- Refusals, in the coach's words --------------------------------------------------------
+
+REFUSAL_NOT_A_PHOTO = "That file is not a photo the reader can open."
+REFUSAL_TOO_LARGE = "That photo is too large to read. Photograph the sheet again at a smaller size."
+REFUSAL_NOT_A_SHEET = "That does not look like a drum sheet."
+REFUSAL_TAB = "That looks like tab or a grid, not a drum staff."
+REFUSAL_DARK = "The photo is too dark or cut off to read. Lay the sheet flat in good light and try again."
+REFUSAL_NOT_SURE = "The reader was not sure enough of that sheet to hand it over."
+REFUSAL_NOT_FINISHED = "The reader could not finish that sheet. Photograph one exercise at a time."
+REFUSAL_COST = "That sheet cost more to read than the cap allows."
+REFUSAL_CANNOT_HOLD = "This sheet uses notation the editor cannot hold yet."
+
+CannotDraw = Literal["roll", "tuplet", "tie", "ending", "navigation", "finer", "meter", "meterChange", "twoStaves", "drum", "tab", "other"]
+CANNOT_DRAW_LINES: dict[str, str] = {
+    "roll": "This sheet has a roll the editor cannot hold yet. Type that bar instead.",
+    "tuplet": "This sheet has triplets, which the editor cannot hold yet.",
+    "tie": "This sheet has tied notes, which the editor cannot hold yet.",
+    "ending": "This sheet has first and second endings, which the editor cannot hold yet.",
+    "navigation": "This sheet has a repeat sign the editor cannot hold yet, such as a coda or a D.S.",
+    "finer": "This sheet has notes finer than sixteenths, which the editor cannot hold yet.",
+    "meterChange": "This sheet changes time signature. Photograph each part on its own.",
+    "twoStaves": "This sheet has two staves. Photograph one at a time.",
+    "tab": REFUSAL_TAB,
+    "other": REFUSAL_CANNOT_HOLD,
+}
+#: The drums a sheet may name that the editor has no row for, in the words a drummer uses. Anything else reads as "a drum".
+DRUM_WORDS: dict[str, str] = {
+    "cowbell": "a cowbell",
+    "tom2": "a second rack tom",
+    "tom3": "a third tom",
+    "china": "a china cymbal",
+    "splash": "a splash cymbal",
+    "crash2": "a second crash",
+    "kick2": "a second kick",
+    "tambourine": "a tambourine",
+    "clap": "a clap",
+}
+_METER = re.compile(r"^(\d{1,2})/(\d{1,2})$")
+
+
+class Refused(Exception):
+    """The sheet is not handed over; `message` is the one sentence the drummer reads."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+# ---- What the model answers ----------------------------------------------------------------
+
+Sheet = Literal["drum_set", "tab_or_grid", "not_a_drum_sheet", "unreadable"]
+
+
+Row = Literal["crash", "hihat", "ride", "tom1", "snare", "floor", "kick", "hhfoot"]
+Mark = Literal["accent", "ghost", "flam", "crossStick", "open", "closed", "R", "L"]
+
+
+class MarkAt(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    row: Row
+    slot: int = Field(ge=0)
+    mark: Mark
+
+
+# Closed with one field per row rather than a map, since the strict output mode takes no open-key object.
+class Rows(BaseModel):
+    """One string per row, one character per slot: `x` struck, `.` not. A row the sheet does not strike is left null."""
+
+    model_config = ConfigDict(extra="forbid")
+    crash: str | None = None
+    hihat: str | None = None
+    ride: str | None = None
+    tom1: str | None = None
+    snare: str | None = None
+    floor: str | None = None
+    kick: str | None = None
+    hhfoot: str | None = None
+
+
+class BarRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str | None = None
+    resolution: Literal["1/8", "1/16"]
+    rows: Rows = Field(default_factory=Rows)
+    marks: list[MarkAt] = Field(default_factory=list, max_length=MAX_MARKS_PER_BAR)
+    confident: bool
+    repeatStart: bool = False
+    repeatEnd: int | None = Field(default=None, ge=2, le=8)
+
+
+class Meter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    num: int = Field(ge=1, le=32)
+    den: int = Field(ge=1, le=32)
+
+
+class CannotDrawItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: CannotDraw
+    #: The meter or the drum, for the two sentences that name one; cut and checked before it is used.
+    detail: str | None = None
+
+
+class SheetRead(BaseModel):
+    """The model's answer, as the JSON schema below shapes it and Pydantic bounds it."""
+
+    model_config = ConfigDict(extra="forbid")
+    sheet: Sheet
+    #: Cut to length on the way out rather than refused here: a long heading is still a heading.
+    title: str | None = None
+    bpm: int | None = None
+    meter: Meter
+    twoVoices: bool = False
+    bars: list[BarRead] = Field(default_factory=list, max_length=MAX_BARS)
+    cannotDraw: list[CannotDrawItem] = Field(default_factory=list, max_length=MAX_CANNOT_DRAW)
+
+
+#: The schema handed to the model API: the SDK's own transform of the Pydantic model, which is the vendor's statement
+#: of the subset the strict output mode takes (every object closed, no numeric bounds; those Pydantic enforces on the
+#: way back). Nothing in this suite reaches the real endpoint, so the transform is what stands in for acceptance.
+OUTPUT_SCHEMA: dict[str, Any] = transform_schema(SheetRead)
+
+#: Where each row sits, in a drummer's words, from the same positions the engraver draws. The prompt is built from
+#: this so the staff key it teaches the model can never drift from the key the app draws.
+STAFF_KEY = ", ".join(f"{row} is {staff_words(STAFF_POSITIONS[row])}" for row in EDITOR_ROWS)
+
+SYSTEM_PROMPT = f"""You read a photograph of a handwritten or printed drum-set sheet, the kind a drum teacher hands a beginner, into a grid.
+
+Read each bar on its own. Describe what is on each slot of that bar from what is drawn in it, and never infer a bar from the bars around it: the last bar of a line often breaks the pattern of the ones before it, and that is the bar that matters. One stem can carry hi-hat, snare and kick together; a note head on the bottom space of the staff under a snare is a kick, not a misplaced snare.
+
+The grid: one meter for the whole sheet ({", ".join(f"{n}/{d}" for n, d in ACCEPTED_METERS)}). Each bar is eighths ("1/8") or sixteenths ("1/16"); choose sixteenths only when the bar has a sixteenth in it. A bar has one string per drum, one character per slot, "x" for a stroke and "." for none: 8 characters for 4/4 at eighths, 16 at sixteenths; 6 or 12 in 3/4 and 6/8; 4 or 8 in 2/4; 12 or 24 in 12/8. The drums are {", ".join(EDITOR_ROWS)}, on the standard drum-set key, counting lines and spaces from the top of the five-line staff: {STAFF_KEY}. Crash, hihat, ride and hhfoot are x heads; the others are round heads; tom1 is the high tom. Leave a drum out when it is not struck in the bar. Marks: {", ".join(KEPT_MARKS)} on the note they belong to, and {" or ".join(HANDS)} for sticking written under a note. Repeat barlines: repeatStart on the bar after a forward repeat sign, repeatEnd with the count (2 to 8, the "x4" beside the sign, 2 when none is written) on the bar with the backward one. A one-bar repeat sign is written out as a copy of the bar before it. Two beats written on one staff line are two bars. A bar's label is the exercise number or name written above it, if any.
+
+twoVoices is true only when the sheet writes the feet on their own down stems. title is the heading at the top of the page, if there is one, and nothing from the margins. bpm is a tempo written as a number on the sheet, the low end of a range, or null. In 6/8 and 12/8 the number counts dotted quarters: a sheet whose mark counts plain quarters or eighths in a compound meter has no bpm you can give, so use null rather than a number in the wrong unit.
+
+Mark a bar confident only when you are sure of every drum line in it. A bar with fewer notes than the meter and no rests drawn, a pencil correction, a crossed-out note, a grace note that could be a sixteenth, or a smudge that could be a dot: read your best guess and set confident to false.
+
+Never guess at notation the grid cannot hold. List it in cannotDraw instead, one item per kind: roll (slashes on a stem or a z), tuplet (a 3 or 6 over a group), tie, ending (first and second endings), navigation (D.S., D.C., coda, segno, a fill ad lib bracket, slash notation), finer (notes finer than sixteenths), meter (a meter not in the list; detail is the meter as written, like 5/4), meterChange (the meter changes on the sheet), twoStaves, drum (a drum with no row above, such as a cowbell or a second rack tom; detail is one of {", ".join(DRUM_WORDS)}), tab (tablature or a box grid instead of a staff), other. Set sheet to tab_or_grid for tab, to not_a_drum_sheet when the page is not a drum-set staff at all, and to unreadable when the photo is too dark, blurred or cut off to read; then leave bars empty.
+
+Ignore counts written above the staff, dynamics, lyrics and words under the staff, and a tempo written as a word."""
+
+
+# ---- The image ------------------------------------------------------------------------------
+
+
+def image_dimensions(data: bytes, media_type: str) -> tuple[int, int] | None:
+    """The width and height from the file header, or None when the bytes are not the image they claim to be. No decoder: the file is never opened."""
+    if media_type == "image/png":
+        if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+            return None
+        width, height = struct.unpack(">II", data[16:24])
+        return (width, height) if width and height else None
+    if media_type == "image/jpeg":
+        if len(data) < 4 or data[:2] != b"\xff\xd8":
+            return None
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                return None
+            marker = data[i + 1]
+            if marker == 0xFF:
+                i += 1
+                continue
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            length = struct.unpack(">H", data[i + 2 : i + 4])[0]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                height, width = struct.unpack(">HH", data[i + 5 : i + 9])
+                return (width, height) if width and height else None
+            i += 2 + length
+        return None
+    return None
+
+
+def decode_image(image_b64: str, media_type: str) -> bytes:
+    """The image bytes, or a refusal: the media type is one of two, the base64 is strict, and the header names a size the provider accepts."""
+    if media_type not in MEDIA_TYPES:
+        raise Refused(REFUSAL_NOT_A_PHOTO)
+    try:
+        data = base64.b64decode(image_b64, validate=True)
+    except (ValueError, TypeError):
+        raise Refused(REFUSAL_NOT_A_PHOTO) from None
+    size = image_dimensions(data, media_type)
+    if size is None:
+        raise Refused(REFUSAL_NOT_A_PHOTO)
+    if max(size) > MAX_IMAGE_SIDE:
+        raise Refused(REFUSAL_TOO_LARGE)
+    return data
+
+
+# ---- The model call ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    """What the reader needs from a reply and nothing else: the text, the usage, and why it stopped."""
+
+    text: str
+    input_tokens: int
+    output_tokens: int
+    stop_reason: str
+
+
+class ModelCall(Protocol):
+    def __call__(self, request: dict[str, Any]) -> ModelReply: ...
+
+
+def request_for(image_b64: str, media_type: str) -> dict[str, Any]:
+    """The keyword arguments of the one `messages.create` call: the prompt, the photo, the schema, the ceiling."""
+    return {
+        "model": MODEL,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "system": SYSTEM_PROMPT,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_b64}},
+                    {"type": "text", "text": "Read this sheet into the grid."},
+                ],
+            }
+        ],
+        "output_config": {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+    }
+
+
+def client_options(key: str) -> dict[str, Any]:
+    """How the SDK client is built: the key and the base URL explicit so nothing is read from the environment by another name, no retries so one photo is one bill, and per-phase deadlines whose sum is inside the function's own."""
+    import anthropic
+
+    return {
+        "api_key": key,
+        "base_url": MODEL_BASE_URL,
+        "max_retries": 0,
+        "timeout": anthropic.Timeout(connect=CONNECT_TIMEOUT_SECONDS, read=READ_TIMEOUT_SECONDS, write=WRITE_TIMEOUT_SECONDS, pool=POOL_TIMEOUT_SECONDS),
+    }
+
+
+def sdk_call(key: str) -> ModelCall:
+    """The real model call. The SDK's own errors pass through for the route to map; nothing here logs."""
+    import anthropic
+
+    client = anthropic.Anthropic(**client_options(key))
+
+    def call(request: dict[str, Any]) -> ModelReply:
+        reply = client.messages.create(**request)
+        text = "".join(block.text for block in reply.content if block.type == "text")
+        return ModelReply(text, reply.usage.input_tokens, reply.usage.output_tokens, reply.stop_reason or "")
+
+    return call
+
+
+# ---- Cost -------------------------------------------------------------------------------------
+
+
+def cost_cents(input_tokens: int, output_tokens: int) -> int:
+    """What a call cost at the pinned prices, rounded up to a whole cent."""
+    return math.ceil(Fraction(input_tokens * PRICE_IN_CENTS_PER_MTOK + output_tokens * PRICE_OUT_CENTS_PER_MTOK, 1_000_000))
+
+
+def worst_case_cents() -> int:
+    """The most a call can cost with the bounds above: the largest image the provider counts, the prompt, and every output token allowed."""
+    return cost_cents(MAX_IMAGE_TOKENS + PROMPT_TOKENS, MAX_OUTPUT_TOKENS)
+
+
+# ---- The reading ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Reading:
+    grid: dict[str, Any]
+    title: str | None
+    bpm: int | None
+    uncertain_bars: list[int]
+    cost_cents: int
+    input_tokens: int
+    output_tokens: int
+
+
+def _cannot_draw_line(item: CannotDrawItem) -> str:
+    detail = (item.detail or "").strip()[:24]
+    if item.kind == "meter":
+        return f"This sheet is in {detail}, which the editor cannot hold yet." if _METER.match(detail) else "This sheet is in a meter the editor cannot hold yet."
+    if item.kind == "drum":
+        return f"This sheet has {DRUM_WORDS.get(detail, 'a drum')} part, and the editor has no row for it yet."
+    return CANNOT_DRAW_LINES[item.kind]
+
+
+def _clean_text(text: str | None, limit: int) -> str | None:
+    if text is None:
+        return None
+    line = " ".join(text.split())[:limit].strip()
+    return line or None
+
+
+def _bar_grid(bar: BarRead, num: int, den: int) -> tuple[dict[str, Any], bool]:
+    """One bar's cells as the editor takes them, and whether anything in it had to be dropped, which makes the bar uncertain."""
+    slots = slot_count(num, den, bar.resolution)
+    dropped = False
+    rows: dict[str, str] = {}
+    for row, cells in bar.rows.model_dump(exclude_none=True).items():
+        if len(cells) != slots or set(cells) - {"x", "."}:
+            dropped = True
+            continue
+        if "x" in cells:
+            rows[row] = cells
+    marks: list[dict[str, Any]] = []
+    for m in bar.marks:
+        struck = m.row in rows and m.slot < slots and rows[m.row][m.slot] == "x"
+        if not struck or not (m.mark in HANDS or (m.mark in KEPT_MARKS and mark_fits(m.row, m.mark))):
+            dropped = True
+            continue
+        marks.append({"row": m.row, "slot": m.slot, "mark": m.mark})
+    out: dict[str, Any] = {"resolution": bar.resolution, "rows": rows, "marks": marks}
+    label = _clean_text(bar.label, MAX_LABEL)
+    if label:
+        out["label"] = label
+    if bar.repeatStart:
+        out["repeatStart"] = True
+    if bar.repeatEnd is not None:
+        out["repeatEnd"] = bar.repeatEnd
+    return out, dropped
+
+
+def _with_repeats_closed(bars: list[dict[str, Any]]) -> None:
+    """A backward repeat with no forward one starts where the editor would start it: on bar 1 for the first passage, on the bar after the last end for the next, so passages never overlap and the chart passes rule 6."""
+    passage_start = 0
+    open_repeat = False
+    for i, bar in enumerate(bars):
+        if bar.get("repeatStart"):
+            open_repeat = True
+        if bar.get("repeatEnd") is not None:
+            if not open_repeat:
+                bars[passage_start]["repeatStart"] = True
+            open_repeat = False
+            passage_start = i + 1
+
+
+def reading_from(text: str) -> Reading:
+    """The model's JSON as a reading, or a refusal. Every bound is checked here; nothing the model wrote reaches the reply as it was written."""
+    try:
+        read = SheetRead.model_validate(json.loads(text))
+    except (ValueError, ValidationError):
+        raise Refused(REFUSAL_NOT_FINISHED) from None
+    if read.sheet == "tab_or_grid":
+        raise Refused(REFUSAL_TAB)
+    if read.sheet == "unreadable":
+        raise Refused(REFUSAL_DARK)
+    if read.sheet != "drum_set":
+        raise Refused(REFUSAL_NOT_A_SHEET)
+    if read.cannotDraw:
+        raise Refused(_cannot_draw_line(read.cannotDraw[0]))
+    if (read.meter.num, read.meter.den) not in ACCEPTED_METERS:
+        raise Refused(_cannot_draw_line(CannotDrawItem(kind="meter", detail=f"{read.meter.num}/{read.meter.den}")))
+    if not read.bars:
+        raise Refused(REFUSAL_NOT_A_SHEET)
+    bars: list[dict[str, Any]] = []
+    uncertain: list[int] = []
+    for i, bar in enumerate(read.bars):
+        cells, dropped = _bar_grid(bar, read.meter.num, read.meter.den)
+        bars.append(cells)
+        if dropped or not bar.confident:
+            uncertain.append(i)
+    if Fraction(len(bars) - len(uncertain), len(bars)) < GO_LINE:
+        raise Refused(REFUSAL_NOT_SURE)
+    _with_repeats_closed(bars)
+    bpm = read.bpm if read.bpm is not None and BPM_MIN <= read.bpm <= BPM_MAX else None
+    grid = {"meter": {"num": read.meter.num, "den": read.meter.den}, "twoVoices": read.twoVoices, "bars": bars}
+    return Reading(grid, _clean_text(read.title, MAX_TITLE), bpm, uncertain, 0, 0, 0)
+
+
+def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents: int) -> Reading:
+    """One photo to one reading: the checks before the call, the call, the checks after. Raises `Refused` with the sentence to show; the SDK's own errors pass through."""
+    decode_image(image_b64, media_type)
+    reply = call(request_for(image_b64, media_type))
+    cost = cost_cents(reply.input_tokens, reply.output_tokens)
+    if cost > max_cost_cents:
+        raise Refused(REFUSAL_COST)
+    if reply.stop_reason == "max_tokens":
+        raise Refused(REFUSAL_NOT_FINISHED)
+    if reply.stop_reason == "refusal":
+        raise Refused(REFUSAL_NOT_A_SHEET)
+    reading = reading_from(reply.text)
+    return Reading(reading.grid, reading.title, reading.bpm, reading.uncertain_bars, cost, reply.input_tokens, reply.output_tokens)

@@ -18,3 +18,6 @@ __pycache__/
 
 # The schema copy the API bundles for Vercel (scripts/bundle_schema.py); the source is packages/chart-schema
 services/api/barline_api/schema/
+
+# The teacher's sheets and the owner's typed answers for the photo benchmark (services/api/scripts/photo_benchmark.py) never go in
+benchmarks/

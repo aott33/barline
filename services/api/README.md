@@ -27,7 +27,14 @@ export SUPABASE_SERVICE_ROLE_KEY=<the service role key, secret>
 export BARLINE_ALLOWED_ORIGINS=https://barline.io,http://localhost:5173
 # only for a project still on the legacy shared JWT secret:
 export SUPABASE_JWT_SECRET=<secret>
+# photo import, for the accounts listed (auth user ids, comma-separated), with the model key
+export BARLINE_PHOTO_MODEL_KEY=<the model API key, secret>
+export BARLINE_PHOTO_ALLOWED_USERS=<uuid>
 ```
+
+The photo benchmark (`scripts/photo_benchmark.py`) runs against a folder of
+the teacher's sheets and the owner's typed charts, outside the repo; the
+docstring says how.
 
 `barline_api/settings.py` documents each value. The startup log names what
 is configured and never prints a value.
@@ -38,6 +45,8 @@ is configured and never prints a value.
 - `POST /charts/validate`: a chart document; answers `{"valid", "issues"}`. Bearer token where `SUPABASE_URL` is set, none where it is not.
 - `PUT /charts/{id}` (bearer token): `{"title", "rightsSource", "rightsStatus": "private", "updatedAt", "chart"}`; validates, then updates the signed-in user's row or inserts it. 401 bad token, 422 invalid (with `rules` and `bars`), 409 an id another account holds or the account at its cap, 503 unconfigured.
 - `DELETE /charts/{id}` (bearer token): soft-deletes the signed-in user's row; 404 for anyone else's.
+- `GET /photo/access` (bearer token): `{"ok": true}` for an account on `BARLINE_PHOTO_ALLOWED_USERS`; the unknown-route 404 for anyone else. Off the OpenAPI listing.
+- `POST /photo/chart` (bearer token, same gate): `{"image": "<base64>", "mediaType": "image/jpeg" | "image/png"}`; answers the editor's grid with `title`, `bpm`, `uncertainBars` and `costCents`, or 422 with one sentence. 4 MB body cap on this path only, 429 past ten readings in ten minutes, 502 and 504 for the model. `docs/photo-import-design.md` has the shape and the bounds.
 
 ## Where the schema comes from
 

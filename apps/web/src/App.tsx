@@ -3,6 +3,7 @@ import type { Chart } from "@barline/chart-schema";
 import { CHARTS, findChart } from "./charts";
 import { isFirstVisit } from "./firstRun";
 import { readMyChart } from "./myCharts";
+import { peekDraft } from "./photo/draft";
 import { LIBRARY_HREF, REPORT_HREF, useRoute, type Route, navigate } from "./route";
 import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
@@ -104,14 +105,18 @@ export function describeRoute(route: Route): [string, string] {
  */
 function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit"; id: string }) {
   const catalogue = findChart(CHARTS, id);
-  const [own, setOwn] = useState(() => (catalogue ? null : readMyChart(safeStorage(), id)));
+  // A chart read from a photo is on the drafts shelf, not in the store, until the teacher saves it; only the editor opens one.
+  const readOwn = () => readMyChart(safeStorage(), id) ?? (screen === "edit" ? peekDraft(id) : null);
+  const [own, setOwn] = useState(() => (catalogue ? null : readOwn()));
   useEffect(() => {
     if (catalogue) return;
-    setOwn(readMyChart(safeStorage(), id));
+    setOwn(readOwn());
     return subscribeSettings((change) => {
-      if (change.kind === "chart_doc" && change.id === id) setOwn(readMyChart(safeStorage(), id));
+      if (change.kind === "chart_doc" && change.id === id) setOwn(readOwn());
     });
-  }, [catalogue, id]);
+    // readOwn closes over id and screen, which are the deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalogue, id, screen]);
   const chart: Chart | undefined = catalogue ?? own?.chart;
   if (!chart) return <NotFound />;
   if (screen === "edit") return <EditorScreen chart={chart} mine={!catalogue} />;

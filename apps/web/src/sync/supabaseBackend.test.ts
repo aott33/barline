@@ -429,3 +429,89 @@ describe("private charts", () => {
     expect(await auth.accessToken()).toBe("jwt-1");
   });
 });
+
+describe("photo import", () => {
+  const CHART_ID = "11111111-0000-0000-0000-000000000001";
+  const KICKS = ["x...x...", "x...xx.."];
+  const reading = () => ({
+    grid: { meter: { num: 4, den: 4 }, twoVoices: false, bars: KICKS.map((kick, i) => ({ label: `Beat ${i + 1}`, resolution: "1/8", rows: { hihat: "xxxxxxxx", snare: "..x...x.", kick }, marks: [] })) },
+    title: "Six beats",
+    bpm: 80,
+    uncertainBars: [1],
+    costCents: 4,
+  });
+
+  /** A fake API that answers whatever the test sets, and records every call. */
+  function api(answer: (path: string) => { status: number; body?: unknown }) {
+    const calls: { url: string; method: string; headers: unknown; body: unknown }[] = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(url)).pathname;
+      calls.push({ url: String(url), method: init?.method ?? "GET", headers: init?.headers, body: init?.body ? JSON.parse(init.body as string) : undefined });
+      const { status, body } = answer(path);
+      return new Response(body === undefined ? "" : JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+    const { data } = services(fakeStorage(), { apiUrl: "https://api.example", fetch: fetchImpl });
+    return { data, calls };
+  }
+
+  it("photoAccess is true on a 200 and a plain false on the unknown-route 404", async () => {
+    const allowed = api(() => ({ status: 200, body: { ok: true } }));
+    expect(await allowed.data.photoAccess("tok")).toBe(true);
+    expect(allowed.calls[0]).toMatchObject({ url: "https://api.example/photo/access", method: "GET", headers: { Authorization: "Bearer tok" } });
+    const unlisted = api(() => ({ status: 404, body: { detail: "Not Found" } }));
+    expect(await unlisted.data.photoAccess("tok")).toBe(false);
+  });
+
+  it("photoAccess throws for anything that is not an answer, so a bad session is not read as a no", async () => {
+    const expired = api(() => ({ status: 401, body: { detail: "The sign-in has expired. Sign in again." } }));
+    expect(await expired.data.photoAccess("old").catch((e: SyncError) => e.kind)).toBe("unauthorized");
+    const down = services(fakeStorage(), { apiUrl: "https://api.example", fetch: (async () => { throw new TypeError("Failed to fetch"); }) as typeof fetch });
+    expect(await down.data.photoAccess("tok").catch((e: SyncError) => e.kind)).toBe("offline");
+  });
+
+  it("readPhoto sends the photo with the token and validates the reading on arrival", async () => {
+    const ok = api(() => ({ status: 200, body: reading() }));
+    const read = await ok.data.readPhoto("Zm9v", "image/jpeg", "tok");
+    expect(read.title).toBe("Six beats");
+    expect(read.uncertainBars).toEqual([1]);
+    expect(read.grid.bars[0]!.rows.kick).toBe("x...x...");
+    expect(ok.calls[0]).toMatchObject({
+      url: "https://api.example/photo/chart",
+      method: "POST",
+      headers: { Authorization: "Bearer tok", "Content-Type": "application/json" },
+      body: { image: "Zm9v", mediaType: "image/jpeg" },
+    });
+  });
+
+  it("a reply that is not a reading is an error, never a draft", async () => {
+    const wrong = api(() => ({ status: 200, body: { grid: { meter: { num: 5, den: 4 }, twoVoices: false, bars: [] }, title: null, bpm: null, uncertainBars: [], costCents: 1 } }));
+    expect(await wrong.data.readPhoto("Zm9v", "image/jpeg", "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+  });
+
+  it("the API's refusal arrives as its own sentence, and a rate limit waits rather than dropping", async () => {
+    const refused = api(() => ({ status: 422, body: { detail: { message: "This sheet has triplets, which the editor cannot hold yet." } } }));
+    const err = await refused.data.readPhoto("Zm9v", "image/jpeg", "tok").catch((e: SyncError) => e);
+    expect(err).toMatchObject({ kind: "forbidden", status: 422 });
+    expect((err as SyncError).message).toBe("This sheet has triplets, which the editor cannot hold yet.");
+    const busy = api(() => ({ status: 429, body: { detail: { message: "That is a lot of sheets in a short time. Try again in a few minutes." } } }));
+    expect(await busy.data.readPhoto("Zm9v", "image/jpeg", "tok").catch((e: SyncError) => e.kind)).toBe("busy");
+  });
+
+  it("checkChart asks the API's validator and answers what it said", async () => {
+    const valid = api(() => ({ status: 200, body: { valid: true, issues: [], omitted: 0 } }));
+    expect(await valid.data.checkChart(privateChart(CHART_ID).chart, "tok")).toBe(true);
+    expect(valid.calls[0]).toMatchObject({ url: "https://api.example/charts/validate", method: "POST" });
+    expect((valid.calls[0]!.body as { id: string }).id).toBe(CHART_ID);
+    const invalid = api(() => ({ status: 200, body: { valid: false, issues: [{ rule: 1, message: "no" }], omitted: 0 } }));
+    expect(await invalid.data.checkChart(privateChart(CHART_ID).chart, "tok")).toBe(false);
+  });
+
+  it("without an API URL none of the three is called", async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    const { data } = services(fakeStorage(), { apiUrl: null, fetch: fetchImpl });
+    expect(await data.photoAccess("tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(await data.readPhoto("Zm9v", "image/jpeg", "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(await data.checkChart(privateChart(CHART_ID).chart, "tok").catch((e: SyncError) => e.kind)).toBe("unknown");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
