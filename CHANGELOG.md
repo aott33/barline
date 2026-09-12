@@ -76,6 +76,13 @@ How it works:
 
 ### Fixed
 
+- A photographed sheet no longer loses whole drum lines, or gets refused for
+  losing them. When the reader wrote a drum's line at one note value and said
+  the bar was at another, that line was thrown away and the bar marked as
+  needing a check. The two say the same thing, note for note, so the line is
+  now kept and the bar is read at whatever its lines agree on. A sheet where
+  that happened in several bars used to come back refused.
+
 - A sheet the reader will not hand over now says in the server log which bars
   it doubted and what was wrong with them, so a sheet that keeps coming back
   can be worked out instead of photographed again. The log carries the shape

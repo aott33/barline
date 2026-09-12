@@ -48,6 +48,7 @@ from barline_api.photo.grid import (
     HANDS,
     KEPT_MARKS,
     STAFF_POSITIONS,
+    Resolution,
     mark_fits,
     slot_count,
     staff_words,
@@ -450,34 +451,84 @@ def _clean_text(text: str | None, limit: int) -> str | None:
     return line or None
 
 
+def _finer(cells: str) -> str:
+    """A row written at eighths, read at sixteenths: each slot becomes itself and an empty slot after it."""
+    return "".join(c + "." for c in cells)
+
+
+def _resolution_of(bar: BarRead, num: int, den: int) -> tuple[Resolution, int]:
+    """
+    The resolution a bar's rows were actually written at, and its slot count.
+
+    The model states a resolution and then writes the rows, and when the two
+    disagree the rows are the better evidence: they are the reading, and the
+    label is a word about it. A bar that said eighths and wrote sixteen
+    characters read sixteenths, and taking it at its word threw every row of
+    that bar away. The benchmark has always scored a row and its finer form as
+    the same reading, so believing the rows here is what makes the reader agree
+    with its own scorer.
+
+    Only a resolution every row agrees on is adopted. Rows that disagree with
+    each other are left to `_bar_grid` to repair or drop one at a time.
+    """
+    stated = slot_count(num, den, bar.resolution)
+    lengths = {len(cells) for cells in bar.rows.model_dump(exclude_none=True).values() if cells}
+    if not lengths or lengths == {stated}:
+        return bar.resolution, stated
+    other: Resolution = "1/16" if bar.resolution == "1/8" else "1/8"
+    widened = slot_count(num, den, other)
+    if lengths == {widened}:
+        return other, widened
+    return bar.resolution, stated
+
+
 def _bar_grid(bar: BarRead, num: int, den: int, why: list[str] | None = None) -> tuple[dict[str, Any], bool]:
     """One bar's cells as the editor takes them, and whether anything in it had to be dropped, which makes the bar uncertain.
+
+    A row of exactly half the bar's slots is written out at the bar's
+    resolution rather than dropped. That is the same reading, note for note:
+    no sixteenth on that drum means every slot it has falls on an eighth.
+    Throwing it away lost a whole drum line from the bar and flagged the bar
+    for it, and on a sheet of several such bars that refused the sheet.
 
     `why` collects a word per dropped thing, for the log line on a refusal. It
     carries the shape of what was wrong and never a note, a row's content or
     anything off the sheet.
     """
-    slots = slot_count(num, den, bar.resolution)
+    resolution, slots = _resolution_of(bar, num, den)
     dropped = False
     rows: dict[str, str] = {}
+    widened: set[str] = set()
     for row, cells in bar.rows.model_dump(exclude_none=True).items():
-        if len(cells) != slots or set(cells) - {"x", "."}:
+        if set(cells) - {"x", "."}:
             dropped = True
             if why is not None:
-                why.append(f"{row}={len(cells)}/{slots}" if len(cells) != slots else f"{row}=odd characters")
+                why.append(f"{row}=odd characters")
+            continue
+        if len(cells) * 2 == slots:
+            cells = _finer(cells)
+            widened.add(row)
+        elif len(cells) != slots:
+            dropped = True
+            if why is not None:
+                why.append(f"{row}={len(cells)}/{slots}")
             continue
         if "x" in cells:
             rows[row] = cells
     marks: list[dict[str, Any]] = []
     for m in bar.marks:
-        struck = m.row in rows and m.slot < slots and rows[m.row][m.slot] == "x"
+        # A mark names the slot it sits on, and widening a row moved every note in it, so the mark moves too.
+        # Without this an accent on a widened row lands on the wrong note or on none, which drops it and
+        # flags the bar for a repair that was meant to save the bar.
+        slot = m.slot * 2 if m.row in widened else m.slot
+        struck = m.row in rows and slot < slots and rows[m.row][slot] == "x"
         if not struck or not (m.mark in HANDS or (m.mark in KEPT_MARKS and mark_fits(m.row, m.mark))):
             dropped = True
             if why is not None:
                 why.append(f"mark {m.mark} on {m.row}")
             continue
-        marks.append({"row": m.row, "slot": m.slot, "mark": m.mark})
-    out: dict[str, Any] = {"resolution": bar.resolution, "rows": rows, "marks": marks}
+        marks.append({"row": m.row, "slot": slot, "mark": m.mark})
+    out: dict[str, Any] = {"resolution": resolution, "rows": rows, "marks": marks}
     label = _clean_text(bar.label, MAX_LABEL)
     if label:
         out["label"] = label

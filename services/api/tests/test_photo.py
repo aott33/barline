@@ -316,14 +316,14 @@ def test_a_refused_sheet_says_in_the_log_which_bars_were_flagged_and_why(caplog:
     data = teacher_read()
     for bar in data["bars"]:
         bar["confident"] = False
-    # One bar is also wrong in its shape: a row of the wrong length, which is dropped rather than refused.
-    data["bars"][1]["rows"]["hihat"] = "xxxx"
+    # One bar is also wrong in its shape: a row of a length nothing can make sense of, so it is dropped.
+    data["bars"][1]["rows"]["hihat"] = "xxxxx"
     with caplog.at_level(logging.WARNING, logger="barline_api.photo"), pytest.raises(Refused, match=REFUSAL_NOT_SURE):
         reading_from(json.dumps(data))
     line = caplog.text
     assert "not sure enough of 6 of 6 bars" in line
     assert "meter 4/4" in line
-    assert "hihat=4/8" in line  # the row the model wrote short, and what it should have been
+    assert "hihat=5/8" in line  # the row the model wrote short, and what it should have been
     assert "bar 2" in line
     # Shape only: nothing off the sheet reaches the log.
     assert data["title"] not in line
@@ -339,6 +339,60 @@ def test_the_log_on_a_refusal_carries_no_row_content(caplog: pytest.LogCaptureFi
     for bar in data["bars"]:
         for cells in bar["rows"].values():
             assert cells not in caplog.text
+
+
+def test_a_row_written_at_eighths_in_a_sixteenths_bar_is_kept_rather_than_thrown_away() -> None:
+    # The same reading, note for note: no sixteenth on that drum means every slot it has falls on an eighth.
+    # Dropping it lost a whole drum line from the bar and flagged the bar for it.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "snare": "..x...x.", "kick": "x...x..."}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["resolution"] == "1/16"
+    assert bar["rows"]["snare"] == "....x.......x..."
+    assert bar["rows"]["kick"] == "x.......x......."
+    assert 0 not in reading.uncertain_bars  # nothing was dropped, so nothing to doubt
+
+
+def test_a_mark_moves_with_the_row_it_sits_on_when_that_row_is_widened() -> None:
+    # Widening a row moves every note in it. A mark that did not move would land on the wrong note, or on
+    # none, which would drop it and flag the bar for a repair that was supposed to save the bar.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "snare": "..x...x.", "kick": "x...x..."}
+    data["bars"][0]["marks"] = [{"row": "snare", "slot": 2, "mark": "accent"}]
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["rows"]["snare"][4] == "x"
+    assert bar["marks"] == [{"row": "snare", "slot": 4, "mark": "accent"}]
+    assert 0 not in reading.uncertain_bars
+
+
+def test_a_bar_whose_rows_all_say_the_other_resolution_is_read_at_the_one_they_agree_on() -> None:
+    # The model states a resolution and then writes the rows. When they disagree the rows are the reading
+    # and the label is a word about it, so taking the label at its word threw every row of the bar away.
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/8"
+    data["bars"][0]["rows"] = {"hihat": "x.x.x.x.x.x.x.x.", "snare": "....x.......x...", "kick": "x.......x......."}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["resolution"] == "1/16"
+    assert bar["rows"]["hihat"] == "x.x.x.x.x.x.x.x."
+    assert 0 not in reading.uncertain_bars
+
+
+def test_rows_that_disagree_with_each_other_are_repaired_one_at_a_time_and_the_rest_dropped() -> None:
+    data = teacher_read()
+    data["bars"][0]["resolution"] = "1/16"
+    # One row at the stated resolution, one at half it (recoverable), one at neither (dropped).
+    data["bars"][0]["rows"] = {"hihat": "xxxxxxxxxxxxxxxx", "kick": "x...x...", "snare": "..x"}
+    reading = reading_from(json.dumps(data))
+    bar = reading.grid["bars"][0]
+    assert bar["rows"]["hihat"] == "xxxxxxxxxxxxxxxx"
+    assert bar["rows"]["kick"] == "x.......x......."
+    assert "snare" not in bar["rows"]
+    assert 0 in reading.uncertain_bars  # the dropped row is what makes the bar worth checking
 
 
 def test_a_backward_repeat_with_no_forward_one_starts_where_the_editor_would_start_it() -> None:
