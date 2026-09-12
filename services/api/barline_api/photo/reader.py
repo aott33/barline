@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import math
 import re
 import struct
@@ -50,6 +51,8 @@ from barline_api.photo.grid import (
     staff_words,
 )
 
+log = logging.getLogger("barline_api.photo")
+
 MODEL = "claude-opus-5"
 #: The model's published prices, in cents per million tokens, pinned beside its id so the cost is one table.
 PRICE_IN_CENTS_PER_MTOK = 500
@@ -67,7 +70,7 @@ PROMPT_TOKENS = 3000
 #: function's own 60 seconds so that in the ordinary case the API answers a plain 504 with its CORS headers
 #: rather than the platform cutting the request off, which a browser reports as a network error.
 CONNECT_TIMEOUT_SECONDS = 3.0
-WRITE_TIMEOUT_SECONDS = 7.0
+WRITE_TIMEOUT_SECONDS = 5.0
 READ_TIMEOUT_SECONDS = 40.0
 POOL_TIMEOUT_SECONDS = 3.0
 MODEL_BASE_URL = "https://api.anthropic.com"
@@ -478,4 +481,12 @@ def read_sheet(image_b64: str, media_type: str, call: ModelCall, max_cost_cents:
     except Refused as e:
         e.cost_cents = cost
         raise
+    except Exception as e:
+        # Anything the reader did not anticipate, with the model already paid. It leaves as a refusal
+        # carrying the cost rather than as an exception carrying nothing, so the route can still put it
+        # on the account's bill. Only the class name is logged: the reply's own text is never a log line.
+        log.warning("photo: the reader could not finish a reply (%s)", type(e).__name__)
+        refused = Refused(REFUSAL_NOT_FINISHED)
+        refused.cost_cents = cost
+        raise refused from e
     return Reading(reading.grid, reading.title, reading.bpm, reading.uncertain_bars, cost, reply.input_tokens, reply.output_tokens)

@@ -34,13 +34,15 @@ def rest_client(
     rest_url: str,
     service_role_key: str,
     transport: httpx.BaseTransport | None = None,
-    timeout: float = TIMEOUT_SECONDS,
+    timeout: float | httpx.Timeout = TIMEOUT_SECONDS,
 ) -> httpx.Client:
     """A client pointed at the project's REST layer, authenticated as the service role.
 
     `timeout` is for a caller working inside a deadline of its own: the photo
     route spends most of its function on the model call and can only lend the
-    database a few seconds either side of it.
+    database a few seconds either side of it. Pass an `httpx.Timeout` rather
+    than a float to bound a whole call: a float is per phase, so a float of
+    `n` is worth `4n` in the worst case.
     """
     return httpx.Client(
         base_url=rest_url,

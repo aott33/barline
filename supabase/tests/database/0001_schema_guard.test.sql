@@ -80,7 +80,11 @@ select is(
 -- service_role. Each row is the table and the verbs authenticated may hold
 -- on it. A verb it holds and is not listed, or a listed verb it does not
 -- hold, fails below. A new table of this shape adds one row here.
-create temporary table api_only (tablename text primary key, client_verbs text[]);
+create temporary table api_only (
+  tablename text primary key,
+  -- The 'never insert or update' half of the rule below, held by the table rather than trusted to the list.
+  client_verbs text[] check (not (client_verbs && array['INSERT', 'UPDATE']))
+);
 insert into api_only values
   ('charts',      array['SELECT', 'DELETE']),
   ('photo_calls', array[]::text[]);

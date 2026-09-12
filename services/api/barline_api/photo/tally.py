@@ -6,6 +6,12 @@ the copies a busy minute spawns. This is the durable count. The route asks
 `spent_since` before it calls the model and writes a row with `record`
 after the model has answered, a paid-for refusal included.
 
+Two requests that arrive together both read the same under-cap total and both
+go on to call the model, so the caps bound the day's spend with an overshoot
+of about one reading per request in flight, not to the penny. That is the
+honest claim: a bill that cannot run away, rather than a bill that cannot be
+exceeded.
+
 The rows are the account's bill, so the owner comes from the verified token
 and never from the body, the same rule the charts table is written under.
 The photo is not here: a row is an id, an owner, a time and a number of
@@ -32,10 +38,13 @@ WINDOW = timedelta(hours=24)
 MAX_ROWS = 1000
 
 #: The photo route reads this table before the model call and writes to it after, both inside the
-#: function's own 60 seconds, most of which the model is entitled to. A point query on an indexed
-#: table is milliseconds; three seconds is already generous, and going over it must not be what
-#: kills the request.
-TIMEOUT_SECONDS = 3.0
+#: function's own 60 seconds, most of which the model is entitled to. Spelled per phase and summed
+#: below, because httpx applies a bare float to each phase in turn: a point query on an indexed
+#: table is milliseconds, and going over this must never be what kills the request.
+TIMEOUT = httpx.Timeout(connect=1.0, read=1.5, write=0.5, pool=0.5)
+
+#: The most one call to this table can take, which is what the photo route budgets against.
+TIMEOUT_SECONDS = TIMEOUT.connect + TIMEOUT.read + TIMEOUT.write + TIMEOUT.pool
 
 
 @dataclass(frozen=True)
@@ -50,7 +59,7 @@ class Spend:
 
 class PhotoTally:
     def __init__(self, rest_url: str, service_role_key: str, transport: httpx.BaseTransport | None = None) -> None:
-        self._client = rest_client(rest_url, service_role_key, transport, timeout=TIMEOUT_SECONDS)
+        self._client = rest_client(rest_url, service_role_key, transport, timeout=TIMEOUT)
 
     def close(self) -> None:
         self._client.close()

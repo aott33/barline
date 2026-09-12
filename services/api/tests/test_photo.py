@@ -194,6 +194,11 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def recorded(calls: FakePhotoCalls) -> dict[str, Any]:
+    """The first row the route put on the account's bill."""
+    return json.loads(next(q for q in calls.requests if q.method == "POST").content)
+
+
 def photo(data: bytes = b"", media_type: str = "image/jpeg") -> dict[str, str]:
     return {"image": b64(data or jpeg()), "mediaType": media_type}
 
@@ -394,6 +399,9 @@ def test_a_reading_over_the_cost_cap_is_refused_and_not_shown(signer, monkeypatc
     monkeypatch.setenv("BARLINE_PHOTO_MAX_COST_CENTS", "3")
     r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
     assert r.status_code == 422 and r.json()["detail"]["message"] == REFUSAL_COST and "grid" not in r.text
+    # The refusal that most needs to be on the bill: the sheet is withheld, but it was paid for at its real cost.
+    row = recorded(signer.calls)
+    assert row == {"user_id": USER_A, "cost_cents": 4}
 
 
 # ---- What is not a photo, and never echoed -------------------------------------------------------
@@ -494,9 +502,8 @@ def test_a_reading_goes_on_the_accounts_day_with_what_it_cost_and_nothing_else(s
     client = TestClient(app)
     r = client.post("/photo/chart", json=photo(), headers=bearer(signer()))
     assert r.status_code == 200
-    written = [q for q in signer.calls.requests if q.method == "POST"]
-    assert len(written) == 1
-    row = json.loads(written[0].content)
+    assert len([q for q in signer.calls.requests if q.method == "POST"]) == 1
+    row = recorded(signer.calls)
     # The owner is the token's, the cost is the reading's, and the photo is not in the row at all.
     assert row == {"user_id": USER_A, "cost_cents": r.json()["costCents"]}
 
@@ -531,8 +538,16 @@ def test_the_day_closes_on_what_it_has_cost(signer) -> None:
     assert model.requests == []
 
 
-def test_a_full_page_of_readings_is_over_the_line_rather_than_paged_through(signer) -> None:
+def test_the_daily_caps_stay_inside_the_page_the_tally_reads() -> None:
+    """A cap above the page would mean the full-page refusal fires before the cap ever does, locking an account out for a day."""
+    assert DEFAULT_PHOTO_DAILY_CALLS < MAX_ROWS
+
+
+def test_a_full_page_of_readings_is_over_the_line_rather_than_paged_through(signer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both caps are lifted past the page, so the only thing that can refuse here is the full page itself."""
     use(FakeModel(answer(teacher_read())))
+    monkeypatch.setenv("BARLINE_PHOTO_DAILY_CALLS", str(MAX_ROWS * 10))
+    monkeypatch.setenv("BARLINE_PHOTO_DAILY_CENTS", str(MAX_ROWS * 10))
     for _ in range(MAX_ROWS):
         signer.calls.add(USER_A, 0)
     r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
@@ -578,6 +593,60 @@ def test_a_tally_that_cannot_be_written_still_hands_over_the_sheet_that_was_paid
     assert any("tally" in m for m in caplog.messages)
 
 
+def test_a_sheet_that_times_out_is_still_charged_for(signer) -> None:
+    """The wait ran out; the model still generated the answer and billed for it, and no usage came back to say how much."""
+    use(FakeModel(anthropic.APITimeoutError(request=httpx2.Request("POST", MODEL_BASE_URL))))
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 504
+    row = recorded(signer.calls)
+    # The worst case, since the real one is unknowable. A sheet that times out every time cannot be asked for all day.
+    assert row == {"user_id": USER_A, "cost_cents": worst_case_cents()}
+
+
+def test_a_model_that_refused_the_request_is_not_charged_for(signer) -> None:
+    """A bad status or an unreachable model is not an answer, so there is nothing to pay for and nothing to record."""
+    for error in (
+        anthropic.InternalServerError("boom", response=httpx2.Response(500, request=httpx2.Request("POST", MODEL_BASE_URL)), body=None),
+        anthropic.APIConnectionError(message="boom", request=httpx2.Request("POST", MODEL_BASE_URL)),
+    ):
+        use(FakeModel(error))
+        assert TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer())).status_code == 502
+    assert [q for q in signer.calls.requests if q.method == "POST"] == []
+
+
+def test_a_reply_the_reader_could_not_finish_with_is_a_refusal_that_still_counts(signer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever goes wrong after the model has answered, the account is still billed for the answer."""
+    use(FakeModel(answer(teacher_read())))
+
+    def explode(_text: str):
+        raise RuntimeError("something the reader did not expect")
+
+    monkeypatch.setattr("barline_api.photo.reader.reading_from", explode)
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 422 and r.json()["detail"]["message"] == REFUSAL_NOT_FINISHED
+    row = recorded(signer.calls)
+    assert row == {"user_id": USER_A, "cost_cents": 4}
+
+
+def test_without_the_table_the_sheet_is_refused_rather_than_read(signer) -> None:
+    """The answer a project that has not had migration 0006 applied gives, which accounts-setup.md promises is this."""
+    model = FakeModel(answer(teacher_read()))
+    use(model)
+    signer.calls.fails_with = 404
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 502 and r.json() == {"detail": {"message": TALLY_UNREACHABLE}}
+    assert model.requests == []
+
+
+def test_without_a_database_at_all_photo_import_says_it_is_not_set_up(signer, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The dependency's own 503, which every other test hides by overriding it."""
+    app.dependency_overrides.pop(get_tally, None)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    use(FakeModel(answer(teacher_read())))
+    r = TestClient(app).post("/photo/chart", json=photo(), headers=bearer(signer()))
+    assert r.status_code == 503 and r.json() == {"detail": {"message": "Photo import is not set up on this build."}}
+
+
 # ---- The bounds on the call itself ------------------------------------------------------------------
 
 
@@ -593,11 +662,13 @@ def test_the_client_retries_nothing_and_takes_the_key_and_the_address_explicitly
     timeout = options["timeout"]
     # Per phase, not a total. Read is the wait for the whole answer on a call that does not stream, so it takes
     # most of the budget.
-    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 7.0, 40.0)
+    assert (timeout.pool, timeout.connect, timeout.write, timeout.read) == (3.0, 3.0, 5.0, 40.0)
     assert timeout.read > timeout.connect + timeout.write + timeout.pool
     # The whole request has to fit in the function's own deadline, and the model is not the only thing in it:
     # the tally is read before the call and written after. The deadline is read from the deployment rather
-    # than typed here, so raising the model's share without raising the platform's fails this.
+    # than typed here, so raising the model's share without raising the platform's fails this. What is not
+    # in the sum is the key-set fetch on a cold start (auth.py, 5 seconds), which is why the margin is two
+    # seconds and not none: see the budget section of docs/photo-import-design.md.
     deadline = json.loads((Path(__file__).resolve().parents[1] / "vercel.json").read_text())["functions"]["api/index.py"]["maxDuration"]
     model_share = timeout.connect + timeout.write + timeout.read + timeout.pool
     assert model_share + 2 * PhotoTally_TIMEOUT < deadline

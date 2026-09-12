@@ -21,6 +21,7 @@ anyone who is not on the list.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from typing import Annotated, Any
 
 import anthropic
@@ -32,7 +33,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from barline_api.auth import PhotoUser
 from barline_api.limits import PHOTO_MAX_BODY_BYTES, PHOTO_PATH, RateWindow
-from barline_api.photo.reader import MEDIA_TYPES, REFUSAL_NOT_A_PHOTO, ModelCall, Refused, read_sheet, sdk_call
+from barline_api.photo.reader import (
+    MEDIA_TYPES,
+    REFUSAL_NOT_A_PHOTO,
+    ModelCall,
+    Refused,
+    read_sheet,
+    sdk_call,
+    worst_case_cents,
+)
 from barline_api.photo.tally import PhotoTally
 from barline_api.postgrest import StorageError
 from barline_api.settings import settings
@@ -95,12 +104,21 @@ def get_model_call(key: PhotoKey) -> ModelCall:
 Call = Annotated[ModelCall, Depends(get_model_call)]
 
 
-def get_tally() -> PhotoTally:
-    """The account's bill for this request. Without a database there is no count, and without a count nothing is spent."""
+def get_tally() -> Iterator[PhotoTally]:
+    """The account's bill for this request. Without a database there is no count, and without a count nothing is spent.
+
+    A yield dependency, so the client is closed by the framework whatever
+    order the handler's other dependencies run in and whichever way the
+    handler leaves.
+    """
     s = settings()
     if not s.storage_configured or not s.rest_url or not s.service_role_key:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, {"message": "Photo import is not set up on this build."})
-    return PhotoTally(s.rest_url, s.service_role_key)
+    tally = PhotoTally(s.rest_url, s.service_role_key)
+    try:
+        yield tally
+    finally:
+        tally.close()
 
 
 Tally = Annotated[PhotoTally, Depends(get_tally)]
@@ -118,8 +136,12 @@ def _record(tally: PhotoTally, user_id: str, cost_cents: int | None) -> None:
         return
     try:
         tally.record(user_id, cost_cents)
-    except (StorageError, httpx.HTTPError):
-        log.warning("photo: a reading could not be put on the tally")
+    except StorageError as e:
+        # The status and the SQLSTATE, never the account. A write that fails for ever is a cap that is
+        # not holding, and this is the only line that would say so.
+        log.error("photo: a reading could not be put on the tally (%s %s)", e.status, e.code or "-")
+    except httpx.HTTPError as e:
+        log.error("photo: the tally could not be reached to record a reading (%s)", type(e).__name__)
 
 
 def _refused(message: str) -> HTTPException:
@@ -144,39 +166,44 @@ def photo_access(_user: PhotoUser, _key: PhotoKey) -> Access:
 @router.post("/chart", response_model=PhotoReading)
 def read_photo(body: PhotoBody, user_id: PhotoUser, call: Call, tally: Tally) -> PhotoReading:
     """One photo to one grid, or one sentence. The user is the token's; the body carries no owner."""
-    # The tally is opened by the dependency, so every way out of here goes through the close below.
+    if body.mediaType not in MEDIA_TYPES:
+        raise _refused(REFUSAL_NOT_A_PHOTO)
+    # A slot in the window is spent on every attempt, a photo that fails to decode included: the window is about how often an account asks.
+    if not rate.allow(user_id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": TOO_MANY})
+    s = settings()
+    # The day's bill, before a penny more is spent on it. A tally that cannot be read refuses the
+    # sheet rather than guessing: not knowing what has been spent is not the same as nothing.
     try:
-        if body.mediaType not in MEDIA_TYPES:
-            raise _refused(REFUSAL_NOT_A_PHOTO)
-        # A slot in the window is spent on every attempt, a photo that fails to decode included: the window is about how often an account asks.
-        if not rate.allow(user_id):
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": TOO_MANY})
-        s = settings()
-        # The day's bill, before a penny more is spent on it. A tally that cannot be read refuses the
-        # sheet rather than guessing: not knowing what has been spent is not the same as nothing.
-        try:
-            spent = tally.spent_today(user_id)
-        except (StorageError, httpx.HTTPError):
-            log.warning("photo: today's tally could not be read")
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": TALLY_UNREACHABLE}) from None
-        if spent.capped or spent.calls >= s.photo_daily_calls or spent.cents >= s.photo_daily_cents:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": ENOUGH_TODAY})
-        try:
-            reading = read_sheet(body.image, body.mediaType, call, s.photo_max_cost_cents)
-        except Refused as e:
-            # A refusal the model was paid for is still a reading on the bill; one refused before the call is not.
-            _record(tally, user_id, e.cost_cents)
-            raise _refused(e.message) from None
-        except anthropic.APITimeoutError:
-            log.warning("photo: the model timed out (%d bytes)", len(body.image))
-            raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, {"message": MODEL_TIMED_OUT}) from None
-        except anthropic.APIStatusError as e:
-            log.warning("photo: the model answered %s (%d bytes)", e.status_code, len(body.image))
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": MODEL_FAILED}) from None
-        except anthropic.APIConnectionError:
-            log.warning("photo: the model could not be reached (%d bytes)", len(body.image))
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": MODEL_FAILED}) from None
-        _record(tally, user_id, reading.cost_cents)
-        return PhotoReading(grid=reading.grid, title=reading.title, bpm=reading.bpm, uncertainBars=reading.uncertain_bars, costCents=reading.cost_cents)
-    finally:
-        tally.close()
+        spent = tally.spent_today(user_id)
+    except (StorageError, httpx.HTTPError):
+        log.warning("photo: today's tally could not be read")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": TALLY_UNREACHABLE}) from None
+    if spent.capped:
+        # More rows in a day than the caps should ever allow. Something is wrong with the caps, and the
+        # account is told it is done for the day rather than being sold a reading nobody is counting.
+        log.error("photo: a day holds a full page of readings, so the caps are not holding")
+    if spent.capped or spent.calls >= s.photo_daily_calls or spent.cents >= s.photo_daily_cents:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, {"message": ENOUGH_TODAY})
+    try:
+        reading = read_sheet(body.image, body.mediaType, call, s.photo_max_cost_cents)
+    except Refused as e:
+        # A refusal the model was paid for is still a reading on the bill; one refused before the call is not.
+        _record(tally, user_id, e.cost_cents)
+        raise _refused(e.message) from None
+    except anthropic.APITimeoutError:
+        # The wait ran out, which does not take the answer back: the model has generated it and billed for
+        # it, and the usage that would say how much never arrived. The worst case goes on the bill, so a
+        # sheet that times out every time cannot be asked for all day for free.
+        log.warning("photo: the model timed out (%d bytes)", len(body.image))
+        _record(tally, user_id, worst_case_cents())
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, {"message": MODEL_TIMED_OUT}) from None
+    except anthropic.APIStatusError as e:
+        # The model refused the request rather than answering it, so there is nothing to pay for.
+        log.warning("photo: the model answered %s (%d bytes)", e.status_code, len(body.image))
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": MODEL_FAILED}) from None
+    except anthropic.APIConnectionError:
+        log.warning("photo: the model could not be reached (%d bytes)", len(body.image))
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, {"message": MODEL_FAILED}) from None
+    _record(tally, user_id, reading.cost_cents)
+    return PhotoReading(grid=reading.grid, title=reading.title, bpm=reading.bpm, uncertainBars=reading.uncertain_bars, costCents=reading.cost_cents)

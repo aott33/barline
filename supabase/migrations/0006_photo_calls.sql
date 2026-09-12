@@ -40,14 +40,16 @@ create index photo_calls_user_called_idx on public.photo_calls (user_id, called_
 alter table public.photo_calls enable row level security;
 alter table public.photo_calls force row level security;
 revoke all on public.photo_calls from public, anon, authenticated;
-grant select, insert, update, delete on public.photo_calls to service_role;
+grant select, insert, update on public.photo_calls to service_role;
 
 -- service_role bypasses row-level security, so these never filter anything;
 -- they state the contract, that a row always names the owner the API took
 -- from the verified token. api_update and api_delete exist because the guard
--- wants a policy for every verb, and because the four verbs are uniform
--- across the API-written tables. Nothing updates a tally row and nothing
--- deletes one: a row goes when the account does, by the cascade above.
+-- wants a policy for every verb; nothing updates a tally row and nothing
+-- deletes one. Delete is not granted to anybody at all, on purpose: these
+-- rows are a bill, and a leaked key should not be able to erase the record
+-- of what it spent. A row still goes when the account does, by the cascade
+-- above, which runs with the rights of the constraint and not of a grant.
 create policy api_select on public.photo_calls for select to service_role using (true);
 create policy api_insert on public.photo_calls for insert to service_role with check (user_id is not null);
 create policy api_update on public.photo_calls for update to service_role using (true) with check (user_id is not null);
