@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.19, 12 September 2026
+
+Nothing in the app moved. The plan and the promises did.
+
 ### Changed
 
 - The promise that signing in during early access keeps everything free
@@ -34,6 +38,11 @@ How it works:
   enough to keep, so it is off the plan rather than sitting under Later as
   something to wait for. Nothing in the app changes: the ways a chart gets in
   are still writing one yourself and keeping one someone sent you.
+- Once you have something worth keeping, what the roadmap says you will be
+  offered is a download of everything on the device, where it used to say you
+  would be offered a sign in. A file needs no account and the button already
+  works. Named under Later with it: sets of your own charts, duplicating a chart
+  to change one thing, and a list of what you sent and when.
 
 ## 1.1.18, 11 September 2026
 

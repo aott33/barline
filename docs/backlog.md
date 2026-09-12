@@ -412,6 +412,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-12 1.1.19 cut on the owner's word: the photo import removal, the early access promise withdrawn, and the roadmap's offer changed from a sign in to a download. No app code in it.
 - 2026-09-12 Photo import cut from the product and the roadmap on the owner's decision (M3-7, M3-121). The workshop that led to it is `docs/photo-import-findings.md` and `docs/photo-import-opuscan.md`: the reading was never the weak part, and no bought engine reaches a handwritten sheet. 2.0 is un-named and the number kept for the next step change; M3-52 and M3-53 move to Later because the paid box is thin without it; the public roadmap lost its photo line. Three findings survive as M3-122, M3-123 and M3-124.
 - 2026-09-11 1.1.18 cut on the owner's word: the Update row fix.
 - 2026-09-11 2.0 named by the owner, Paper to phone: photo import of a paper sheet (M3-7 then M3-121, on for the owner's account only while testing, by an allow list in the API's environment), the subscription (M3-52, M3-53), and M3-9 and M3-22 moved in from the 1.1 small enhancements. The owner weighed 1.2 and chose 2.0. Nothing is sliced yet and the public page does not change until it is.
