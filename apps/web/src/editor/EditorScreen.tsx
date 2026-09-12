@@ -6,12 +6,10 @@ import { tempoMarkOf } from "barline-engrave";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { tempoGlyph } from "../charts";
 import { MY_CHARTS_CAP, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
-import { takeDraft } from "../photo/draft";
-import { isFromPhoto, uncertainBarsOf, withUncertainBars } from "../photo/reading";
 import { relativeTime } from "../screens/syncLine";
 import { CHART_TITLE_MAX, samePrivateChartContent } from "../sync/records";
 import type { PrivateChartRecord } from "../sync/backend";
-import { LIBRARY_HREF, chartHref, navigate } from "../route";
+import { LIBRARY_HREF, chartHref } from "../route";
 import { safeStorage } from "../settings";
 import { useTransport, useWakeLock } from "../playback";
 import { AppBar } from "../nav/AppBar";
@@ -22,7 +20,6 @@ import {
   MAX_BARS,
   addBar,
   chartFromGrid,
-  withDerivedTags,
   deleteBar,
   gridFromChart,
   paletteFor,
@@ -101,17 +98,6 @@ function withNotes(meta: GridMeta, notes: string): GridMeta {
 /** Which cell's marks menu is open. */
 interface OpenCell { bar: number; row: RowId; slot: number }
 
-/**
- * The lines under the saved line for a chart read from a photo (M3-121), the
- * coach's words: check every bar against the paper, the marked ones first.
- */
-export const PHOTO_LINE = "Read from a photo of your sheet. Check each bar against the paper before Save. Marked bars are the doubtful ones.";
-/** The reader marked nothing at all. */
-export const PHOTO_LINE_CLEAR = "Read from your photo. Nothing marked unsure, but check each bar against the paper before Save.";
-/** The reader marked bars and the teacher has now been through every one of them, which is not the same thing. */
-export const PHOTO_LINE_DONE = "Read from a photo of your sheet. You have looked at every marked bar. Check the rest against the paper before Save.";
-export const stillToCheck = (n: number): string => `${n} ${n === 1 ? "bar" : "bars"} still to check`;
-
 // The tempo buttons move by 1 on a tap and by 5 at a time while held (dock/holdStep.ts), as on the chart screen.
 const TEMPO_MIN = 30;
 const TEMPO_MAX = 300;
@@ -157,38 +143,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const tag = useRef<string | null>(null);
   const [counts, setCounts] = useState(true);
   const [open, setOpen] = useState<OpenCell | null>(null);
-  /**
-   * A chart read from a photo carries the bars the reader doubted (M3-121.5).
-   * They are editor state outside the undo history, seeded from the chart,
-   * re-indexed when a bar is added or deleted, and what Save writes back: a
-   * mark stays while its bar is open and clears when the teacher leaves it,
-   * edits it or saves, so opening the draft on its first doubted bar shows
-   * the mark there. The coach's ruling, with the notation expert's timing.
-   */
-  const photo = useMemo(() => isFromPhoto(source), [source]);
-  const doubted = useMemo(() => uncertainBarsOf(source), [source]);
-  const [marked, setMarked] = useState<number[]>(() => doubted);
-  /** The one bar whose grid is open (M3-72): a tap on a bar in the preview or on a collapsed bar's header opens it, and a new bar opens as it is added. A draft opens on the first bar the reader doubted. */
-  const [openBar, setOpenBarState] = useState(() => doubted[0] ?? 0);
-  /** Which bar is open, for the handler below to read without depending on the render it was made in. */
-  const openBarRef = useRef(doubted[0] ?? 0);
-  /** Moves to a bar. Leaving a bar is the teacher having looked at it, so its mark goes. */
-  const setOpenBar = useCallback((bar: number) => {
-    const leaving = openBarRef.current;
-    if (bar !== leaving) setMarked((m) => (m.includes(leaving) ? m.filter((i) => i !== leaving) : m));
-    openBarRef.current = bar;
-    setOpenBarState(bar);
-  }, []);
-  /** The count line is the navigation: the next marked bar after this one, wrapping, and the last one simply clears. */
-  const goToNextMark = useCallback(() => {
-    setOpen(null);
-    const from = openBarRef.current;
-    const next = marked.find((i) => i > from) ?? marked.find((i) => i !== from);
-    if (next === undefined) setMarked((m) => m.filter((i) => i !== from));
-    else setOpenBar(next);
-  }, [marked, setOpenBar]);
-  /** An edit to a bar clears its mark too. */
-  const touched = useCallback((bar: number) => setMarked((m) => (m.includes(bar) ? m.filter((i) => i !== bar) : m)), []);
+  /** The one bar whose grid is open (M3-72): a tap on a bar in the preview or on a collapsed bar's header opens it, and a new bar opens as it is added. */
+  const [openBar, setOpenBar] = useState(0);
   const preview = useRef<HTMLElement>(null);
   // The preview keeps to a phone's worth of height and follows the open bar, so the grid is never a screen from its notation.
   useEffect(() => {
@@ -255,8 +211,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
    * to that day's date.
    */
   const savedTitle = doc.meta.title.trim() || stored?.title || chart.title;
-  /** Kept from the record, or from the chart itself for a draft not yet stored. Forcing "original" here rewrote the rights of an imported chart, and left it reading as unsaved for ever. */
-  const rightsSource = stored?.rightsSource ?? (source.rights?.source === "imported" ? "imported" : "original");
+  /** Kept from the record. Forcing "original" here rewrote the rights of an imported chart, and left it reading as unsaved for ever. */
+  const rightsSource = stored?.rightsSource ?? "original";
 
   /**
    * There is something to save when what is on screen differs from what the
@@ -267,53 +223,13 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const dirty = useMemo(() => {
     if (!stored) return true;
     const candidate = { id, title: savedTitle, chart, rightsSource, updatedAt: 0, deletedAt: null } as PrivateChartRecord;
-    // A chart saved before the app worked out its limbs differs from what a save would write by that tag
-    // alone. Nobody changed anything, so there is nothing to save: the stored chart is compared as the
-    // same derivation would leave it. Without this every chart written before today opens already unsaved,
-    // and the question about leaving fires on a chart the drummer has not touched.
-    const settled = { ...stored, chart: withDerivedTags(stored.chart) };
-    return !samePrivateChartContent(settled, candidate);
+    return !samePrivateChartContent(stored, candidate);
   }, [stored, id, savedTitle, chart, rightsSource]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    // Closing the tab or reloading is the one exit the app cannot draw its own question over.
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
-
-  /**
-   * Where a tap was trying to take us, while there is work here nobody has
-   * saved. A photographed sheet lives in memory until Save, so one stray tap
-   * on the way back used to end a good read; a chart that was already saved
-   * loses only what has changed since. Both are worth one question.
-   */
-  const [leaving, setLeaving] = useState<string | null>(null);
-  const leaveGuard = (href: string) => {
-    if (!dirty) return true;
-    setLeaving(href);
-    return false;
-  };
-
-  const save = (): boolean => {
+  const save = () => {
     const meta2: GridMeta = { ...doc.meta, id, title: savedTitle, rights: { ...(doc.meta.rights ?? {}), source: rightsSource, status: "private" } };
-    // Saving the open bar is looking at it: what is written back is every mark still standing elsewhere.
-    const kept = marked.filter((i) => i !== openBar);
-    const built = photo ? withUncertainBars(chartFromGrid(doc.grid, meta2), kept) : chartFromGrid(doc.grid, meta2);
-    // With nothing of the drummer's changed, the stored chart is written back as it stands. The only
-    // difference could be a tag the app works out for itself, and that is not worth moving the saved
-    // stamp and sending every chart written before today up to the account again. They gain it on the
-    // next real edit. The same rule decides `dirty`, so the button and the write cannot disagree.
-    const written = !dirty && stored ? stored.chart : built;
-    const result = saveMyChart(safeStorage(), { id, title: savedTitle, chart: written, rightsSource });
+    const result = saveMyChart(safeStorage(), { id, title: savedTitle, chart: chartFromGrid(doc.grid, meta2), rightsSource });
     if (result === "saved" || result === "unchanged") {
-      setMarked(kept);
-      takeDraft(id);
-      // The document on screen becomes the one that was written, marks and all, or the saved line would
-      // compare the stored chart against a stale list and read "Changes not saved" for ever. Replaces the
-      // present rather than pushing, so Undo still goes back to before the save.
-      if (photo) setHistory((h) => ({ ...h, present: { ...h.present, meta: { ...h.present.meta, x: written.x } } }));
       setProblem(null);
       setStored(readMyChartRecord(safeStorage(), id));
       // Asked once per chart per visit to the editor, and never when the drummer has already named it.
@@ -325,7 +241,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       } else {
         setAnnounced("Saved");
       }
-      return true;
+      return;
     }
     setAsking(false);
     setAnnounced(null);
@@ -335,7 +251,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
       : result === "invalid" ? "Something in this chart is wrong, so it was not saved. Undo your last change and try again."
       : "This browser will not let Bar Line keep anything. The chart is safe while this page is open, so copy it onto paper before you close it.",
     );
-    return false;
   };
 
   const twoVoices = (doc.grid.voicing ?? "one") === "hands-feet";
@@ -365,7 +280,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   const onLongPress = (bar: number, row: RowId, slot: number) => {
     if (!doc.grid.bars[bar]?.cells[row]?.[slot]?.on) onGrid(toggleCell(doc.grid, bar, row, slot));
-    touched(bar);
     setOpen({ bar, row, slot });
   };
 
@@ -374,7 +288,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
 
   return (
     <div className="screen editor">
-      <AppBar back={{ href: chartHref(id), label: "Chart", confirm: () => leaveGuard(chartHref(id)) }} sticky={false} />
+      <AppBar back={{ href: chartHref(id), label: "Chart" }} sticky={false} />
       <header className="editor__head">
         <input
           ref={titleField}
@@ -391,7 +305,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         />
         <p id="editor-saved" className={"editor__saved" + (asking ? " editor__saved--ask" : "")}>{savedLine}</p>
         {problem && <p className="editor__problem" role="alert">{problem}</p>}
-        {photo && <p className="editor__photo">{marked.length ? PHOTO_LINE : doubted.length ? PHOTO_LINE_DONE : PHOTO_LINE_CLEAR}</p>}
         {notice && <p className="editor__notice" role="status">{notice}</p>}
         <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announced}</p>
         <div className="editor__row">
@@ -415,9 +328,6 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         )}
       </header>
 
-      {/* The preview and the count line are pinned together: the count is the progress meter, and it is
-          useless the moment it scrolls away under the bar the teacher is working on. */}
-      <div className="editor__pinned">
       <section className="editor__preview" aria-label="Preview" ref={preview}>
         <ChartView
           chart={chart}
@@ -431,15 +341,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           onTapBar={(bar) => { setOpen(null); setOpenBar(bar); }}
           onLoopChange={() => undefined}
           frameSink={frameSink}
-          marked={marked}
         />
       </section>
-      {photo && marked.length > 0 && (
-        <button type="button" className="editor__photo-count" onClick={goToNextMark} aria-label={`${stillToCheck(marked.length)}. Go to the next one.`}>
-          {stillToCheck(marked.length)}
-        </button>
-      )}
-      </div>
 
       <RepeatLine grid={doc.grid} onChange={(next) => { setOpen(null); onGrid(next); }} />
 
@@ -449,26 +352,14 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
         open={open}
         canAddBar={barCount < MAX_BARS}
         onSwapHatRow={() => { setOpen(null); onGrid(swapHatRow(doc.grid)); }}
-        onToggle={(bar, row, slot) => { setOpen(null); touched(bar); onGrid(toggleCell(doc.grid, bar, row, slot)); }}
+        onToggle={(bar, row, slot) => { setOpen(null); onGrid(toggleCell(doc.grid, bar, row, slot)); }}
         onLongPress={onLongPress}
-        onLabel={(bar, label) => { touched(bar); onGrid(setBarLabel(doc.grid, bar, label), `label:${bar}`); }}
-        onResolution={(bar, res: Resolution) => { setOpen(null); touched(bar); onGrid(setBarResolution(doc.grid, bar, res)); }}
-        onAddBar={(after) => {
-          setOpen(null);
-          onGrid(addBar(doc.grid, after, ts));
-          // The marks keep their bars: everything after the new bar moves along by one.
-          setMarked((m) => m.map((i) => (i > after ? i + 1 : i)));
-          setOpenBar(Math.min(after, doc.grid.bars.length - 1) + 1);
-        }}
-        onDeleteBar={(bar) => {
-          setOpen(null);
-          onGrid(deleteBar(doc.grid, bar));
-          setMarked((m) => m.filter((i) => i !== bar).map((i) => (i > bar ? i - 1 : i)));
-          setOpenBar(Math.max(0, Math.min(bar, doc.grid.bars.length - 2)));
-        }}
+        onLabel={(bar, label) => onGrid(setBarLabel(doc.grid, bar, label), `label:${bar}`)}
+        onResolution={(bar, res: Resolution) => { setOpen(null); onGrid(setBarResolution(doc.grid, bar, res)); }}
+        onAddBar={(after) => { setOpen(null); onGrid(addBar(doc.grid, after, ts)); setOpenBar(Math.min(after, doc.grid.bars.length - 1) + 1); }}
+        onDeleteBar={(bar) => { setOpen(null); onGrid(deleteBar(doc.grid, bar)); setOpenBar(Math.max(0, Math.min(bar, doc.grid.bars.length - 2))); }}
         openBar={Math.min(openBar, doc.grid.bars.length - 1)}
         onOpenBar={(bar) => { setOpen(null); setOpenBar(bar); }}
-        marked={marked}
       />
 
       <section className="editor__notes">
@@ -490,30 +381,15 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
           row={open.row}
           where={`${rowLabel(open.row)}, bar ${open.bar + 1}, ${slotName(ts, doc.grid.bars[open.bar]!.resolution, open.slot)}`}
           art={cell.art}
-          onSet={(mark, on) => { touched(open.bar); onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on)); }}
+          onSet={(mark, on) => onGrid(setCellArt(doc.grid, open.bar, open.row, open.slot, mark, on))}
           sticking={cell.sticking}
-          onSticking={(hand) => { touched(open.bar); onGrid(setCellSticking(doc.grid, open.bar, open.row, open.slot, hand)); }}
+          onSticking={(hand) => onGrid(setCellSticking(doc.grid, open.bar, open.row, open.slot, hand))}
           onClose={() => setOpen(null)}
         />
       )}
 
-      <nav className={"editor__dock" + (leaving !== null ? " editor__dock--asking" : "")} data-dock aria-label="Editor controls">
-        {leaving !== null ? (
-          /* The question in the row's own place, the way Delete asks on the chart screen: it replaces the
-             controls rather than covering them, so nothing is half hidden behind the dock and a mis-tap
-             costs one tap. Save and leave is first because it is what somebody who has just corrected a
-             sheet against the paper almost always means. */
-          <div className="editor__leaving" role="group" aria-label="Leave without saving">
-            <p className="editor__leaving-ask">
-              {stored ? "Leave without saving? What you have changed here is not kept." : "Leave without saving? This sheet is not kept anywhere yet."}
-            </p>
-            <span className="editor__leaving-ways">
-              <button type="button" className="btn btn--primary" onClick={() => { if (save()) navigate(leaving); }}>Save and leave</button>
-              <button type="button" className="btn" onClick={() => setLeaving(null)}>Stay</button>
-              <button type="button" className="btn btn--quiet editor__leaving-go" onClick={() => navigate(leaving)}>Leave without saving</button>
-            </span>
-          </div>
-        ) : (
+      <nav className="editor__dock" data-dock aria-label="Editor controls">
+        {(
           <>
             <button type="button" className="editor__tool" disabled={!canUndo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(undo); }}>Undo</button>
             <button type="button" className="editor__tool" disabled={!canRedo(history)} onClick={() => { setOpen(null); tag.current = null; setNotice(null); setHistory(redo); }}>Redo</button>
@@ -527,7 +403,7 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
               {transport.state.playing ? <StopIcon /> : <PlayIcon />}
               <span>{transport.state.playing ? "Stop" : "Play"}</span>
             </button>
-            <button type="button" className={"editor__save btn " + (dirty ? "btn--primary" : "btn--quiet")} onClick={() => void save()}>{dirty ? "Save" : "Saved"}</button>
+            <button type="button" className={"editor__save btn " + (dirty ? "btn--primary" : "btn--quiet")} onClick={save}>{dirty ? "Save" : "Saved"}</button>
           </>
         )}
       </nav>

@@ -2,28 +2,24 @@
 -- forced, a policy for each of the four verbs with the right clauses, and no
 -- privileges for anon. A new table that forgets any of this fails here.
 --
--- Some tables are written by the API and not by the client: charts (0004),
--- where the client reads and deletes its own rows, photo_calls (0006), where
--- the client has nothing at all, and entitlements (0007), where it reads and
--- nothing more. Insert and update always belong to
--- service_role, which the API uses. The list at the end names each such
--- table and the verbs authenticated may hold on it, so a later grant cannot
--- quietly open one and a new table of this shape adds a row rather than a
--- special case.
+-- One table is written by the API and not by the client: charts (0004). The
+-- authenticated role may select and delete its own rows there and nothing
+-- else; insert and update belong to service_role, which the API uses. The
+-- checks at the end pin that down so a later grant cannot quietly open it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 select is(
   (select count(*) from pg_tables where schemaname = 'public'),
-  8::bigint,
-  'the eight account tables exist in public'
+  6::bigint,
+  'the six account tables exist in public'
 );
 
 select bag_eq(
   $$select tablename from pg_tables where schemaname = 'public'$$,
-  $$values ('preferences'), ('chart_settings'), ('favourites'), ('practice_days'), ('last_chart'), ('charts'), ('photo_calls'), ('entitlements')$$,
-  'they are preferences, chart_settings, favourites, practice_days, last_chart, charts, photo_calls and entitlements'
+  $$values ('preferences'), ('chart_settings'), ('favourites'), ('practice_days'), ('last_chart'), ('charts')$$,
+  'they are preferences, chart_settings, favourites, practice_days, last_chart and charts'
 );
 
 select is(
@@ -77,56 +73,35 @@ select is(
   'anon has no privilege on any public table'
 );
 
--- The API-only tables: the client never inserts or updates, the API does as
--- service_role. Each row is the table and the verbs authenticated may hold
--- on it. A verb it holds and is not listed, or a listed verb it does not
--- hold, fails below. A new table of this shape adds one row here.
-create temporary table api_only (
-  tablename text primary key,
-  -- The 'never insert or update' half of the rule below, held by the table rather than trusted to the list.
-  client_verbs text[] check (not (client_verbs && array['INSERT', 'UPDATE']))
-);
-insert into api_only values
-  ('charts',       array['SELECT', 'DELETE']),
-  ('photo_calls',  array[]::text[]),
-  ('entitlements', array['SELECT']);
-
 select is(
   (select count(*) from pg_tables t
     cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as priv
-    where t.schemaname = 'public' and t.tablename not in (select tablename from api_only)
+    where t.schemaname = 'public' and t.tablename <> 'charts'
       and not has_table_privilege('authenticated', format('%I.%I', t.schemaname, t.tablename), priv)),
   0::bigint,
   'authenticated can select, insert, update and delete on every client-written table'
 );
 
--- The API-only tables, by the list above rather than one case per table.
-select is(
-  (select count(*) from api_only a
-     cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as verb
-   where has_table_privilege('authenticated', format('public.%I', a.tablename), verb)
-         <> (verb = any (a.client_verbs))),
-  0::bigint,
-  'on an API-only table authenticated holds exactly the verbs it is allowed, and never insert or update'
+-- charts: the client reads and deletes its own rows; only the API writes.
+select ok(
+  has_table_privilege('authenticated', 'public.charts', 'SELECT')
+    and has_table_privilege('authenticated', 'public.charts', 'DELETE'),
+  'authenticated can select and delete on charts'
 );
-
-select is(
-  (select count(*) from api_only a
-     cross join unnest(array['INSERT', 'UPDATE']) as verb
-   where not has_table_privilege('service_role', format('public.%I', a.tablename), verb)
-      or not exists (select 1 from pg_policies p
-                     where p.schemaname = 'public' and p.tablename = a.tablename
-                       and p.cmd = verb and 'service_role' = any (p.roles))),
-  0::bigint,
-  'service_role can insert and update every API-only table, with a policy naming it for each'
+select ok(
+  not has_table_privilege('authenticated', 'public.charts', 'INSERT')
+    and not has_table_privilege('authenticated', 'public.charts', 'UPDATE'),
+  'authenticated can neither insert nor update charts: the API does that'
 );
-
-select is(
-  (select count(*) from pg_policies p join api_only a on a.tablename = p.tablename
-   where p.schemaname = 'public' and 'authenticated' = any (p.roles)
-     and not (p.cmd = any (a.client_verbs))),
-  0::bigint,
-  'no policy gives authenticated a verb the table does not grant it'
+select ok(
+  has_table_privilege('service_role', 'public.charts', 'INSERT')
+    and has_table_privilege('service_role', 'public.charts', 'UPDATE'),
+  'service_role, which the API uses, can insert and update charts'
+);
+select bag_eq(
+  $$select policyname || ':' || cmd || ':' || array_to_string(roles, ',') from pg_policies where schemaname = 'public' and tablename = 'charts'$$,
+  $$values ('own_select:SELECT:authenticated'), ('own_delete:DELETE:authenticated'), ('api_insert:INSERT:service_role'), ('api_update:UPDATE:service_role')$$,
+  'the charts policies are own_select and own_delete for authenticated, api_insert and api_update for service_role'
 );
 
 select ok(

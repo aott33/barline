@@ -25,46 +25,15 @@ Variables:
   project environment, like the service role key.
 - GITHUB_FEEDBACK_REPO: owner/name of the repository reports are filed in.
   Defaults to the main repository.
-- BARLINE_PHOTO_MODEL_KEY: secret. The key the photo reader calls the model
-  API with (M3-121). Held here like the service role key: the API's Vercel
-  project environment only, never the web app's, never the repo. Passed to
-  the SDK client explicitly, so no key is ever picked up from the
-  environment by another name.
-- BARLINE_PHOTO_ALLOWED_USERS: comma-separated auth user ids (uuids) that
-  may use photo import while it is tested. The one place the list lives; an
-  id is never written in the repo, and the startup log says how many there
-  are, never which. Anything that is not a uuid is dropped.
-- BARLINE_PHOTO_MAX_COST_CENTS: optional. The most one photo reading may cost
-  before the API refuses to hand it over. Defaults to 25.
-- BARLINE_PHOTO_DAILY_CALLS: optional. The most readings one account may ask
-  for in 24 hours. Defaults to 40, which is more sheets than a teacher
-  photographs in a day and few enough that a leaked token is not a bill.
-- BARLINE_PHOTO_EFFORT: optional. How hard the reader is asked to think:
-  low, medium or high. Defaults to medium. The model thinks by default and
-  spends that thinking from the same ceiling it writes the grid into, so this
-  trades accuracy on a hard sheet against the risk of a long sheet being cut
-  off. Anything else falls back to the default. Sweep it on real sheets with
-  the benchmark rather than arguing it.
-- BARLINE_PHOTO_DAILY_CENTS: optional. The most one account's readings may
-  cost in 24 hours. Defaults to 200. A typical sheet costs about 4 cents and
-  the per-call cap refuses anything over 25, so this is the brake that binds
-  on a day of dense sheets rather than the count above. Raise it in the
-  project's environment rather than in the code.
 """
 
 from __future__ import annotations
 
 import os
-import uuid
 from dataclasses import dataclass
-
-from barline_api.photo.reader import DEFAULT_EFFORT, EFFORT_LEVELS
 
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
 DEFAULT_FEEDBACK_REPO = "aott33/barline"
-DEFAULT_PHOTO_MAX_COST_CENTS = 25
-DEFAULT_PHOTO_DAILY_CALLS = 40
-DEFAULT_PHOTO_DAILY_CENTS = 200
 
 
 @dataclass(frozen=True)
@@ -75,17 +44,6 @@ class Settings:
     allowed_origins: tuple[str, ...]
     github_token: str | None
     github_repo: str
-    photo_model_key: str | None
-    photo_allowed_users: frozenset[str]
-    photo_max_cost_cents: int
-    photo_daily_calls: int
-    photo_daily_cents: int
-    photo_effort: str
-
-    @property
-    def photo_configured(self) -> bool:
-        """A sheet can be read: the model key is set and at least one account is allowed to ask."""
-        return self.photo_model_key is not None and bool(self.photo_allowed_users)
 
     @property
     def feedback_configured(self) -> bool:
@@ -120,32 +78,6 @@ def _value(name: str) -> str | None:
     return raw or None
 
 
-def _user_ids(raw: str | None) -> frozenset[str]:
-    """The uuids in a comma-separated list, in the canonical spelling the token check produces; anything else is dropped."""
-    out: set[str] = set()
-    for part in (raw or "").split(","):
-        try:
-            out.add(str(uuid.UUID(part.strip())))
-        except ValueError:
-            continue
-    return frozenset(out)
-
-
-def _positive(raw: str | None, default: int) -> int:
-    """A whole number above zero, or the default: a cap set to nonsense is the default cap, never no cap."""
-    try:
-        value = int(raw) if raw else default
-    except ValueError:
-        return default
-    return value if value > 0 else default
-
-
-def _effort(raw: str | None) -> str:
-    """One of the reader's effort levels, or the default: a typo is the default, never a level nobody meant."""
-    value = (raw or "").strip().lower()
-    return value if value in EFFORT_LEVELS else DEFAULT_EFFORT
-
-
 def settings() -> Settings:
     """The settings as the environment has them right now."""
     url = _value("SUPABASE_URL")
@@ -158,12 +90,6 @@ def settings() -> Settings:
         allowed_origins=origins,
         github_token=_value("GITHUB_FEEDBACK_TOKEN"),
         github_repo=_value("GITHUB_FEEDBACK_REPO") or DEFAULT_FEEDBACK_REPO,
-        photo_model_key=_value("BARLINE_PHOTO_MODEL_KEY"),
-        photo_allowed_users=_user_ids(_value("BARLINE_PHOTO_ALLOWED_USERS")),
-        photo_max_cost_cents=_positive(_value("BARLINE_PHOTO_MAX_COST_CENTS"), DEFAULT_PHOTO_MAX_COST_CENTS),
-        photo_daily_calls=_positive(_value("BARLINE_PHOTO_DAILY_CALLS"), DEFAULT_PHOTO_DAILY_CALLS),
-        photo_daily_cents=_positive(_value("BARLINE_PHOTO_DAILY_CENTS"), DEFAULT_PHOTO_DAILY_CENTS),
-        photo_effort=_effort(_value("BARLINE_PHOTO_EFFORT")),
     )
 
 
@@ -173,14 +99,5 @@ def describe(s: Settings) -> str:
         f"auth {'on' if s.auth_configured else 'off (SUPABASE_URL unset)'}, "
         f"chart storage {'on' if s.storage_configured else 'off (SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY unset)'}, "
         f"token secret {'set' if s.jwt_secret else 'unset (signing keys from the project JWKS)'}, "
-        f"reports {'on' if s.feedback_configured else 'off (GITHUB_FEEDBACK_TOKEN unset)'}, "
-        f"photo import {photo_line(s)}"
+        f"reports {'on' if s.feedback_configured else 'off (GITHUB_FEEDBACK_TOKEN unset)'}"
     )
-
-
-def photo_line(s: Settings) -> str:
-    """How many accounts may read a sheet, never which. The count is the one fact worth a log line and the ids are the one thing that must never be in one."""
-    if not s.photo_configured:
-        return "off (BARLINE_PHOTO_MODEL_KEY or BARLINE_PHOTO_ALLOWED_USERS unset)"
-    n = len(s.photo_allowed_users)
-    return f"on for {n} account{'' if n == 1 else 's'}"

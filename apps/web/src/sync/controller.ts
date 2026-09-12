@@ -117,14 +117,9 @@ const MESSAGES = {
   chartRefused: "This chart could not be saved to your account.",
   sessionEnded: "You were signed out. Sign in again to keep syncing.",
   tooMuch: "Too much data to sync; contact support.",
-  readerFailed: "The reader could not be reached. Try again in a minute.",
-  readerLost: "That reading did not come back. A long sheet can take a minute; try again, and try a clearer photo if it keeps happening.",
 };
 
 const kindOf = (e: unknown): SyncErrorKind => (e instanceof SyncError ? e.kind : "unknown");
-
-/** The line for a reading that never reached the API (M3-121). */
-export const READ_SHEET_OFFLINE = "You seem to be offline. Photo import needs the network.";
 
 const defaultTimers: Timers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -216,9 +211,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     const asks = remembered === null ? hasAccountData() : remembered !== user.id;
     const handover = asks ? { previousAccountId: remembered } : null;
     if (!handover) writeDeviceAccount(storage, user.id);
-    photoProbe = null;
-    paidProbe = null;
-    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover, chartSync: data.chartSyncEnabled(), photoImport: undefined, paid: undefined });
+    set({ status: "signed_in", user, codeSentAt: null, error: null, sync: handover ? "off" : online() ? "idle" : "offline", lastSyncedAt: null, handover, chartSync: data.chartSyncEnabled() });
     if (!handover) void flush();
   }
 
@@ -230,92 +223,7 @@ export function createAccountController(deps: ControllerDeps): AccountController
     attempt = 0;
     reconciled = false;
     forgetCursor(state.user?.id);
-    photoProbe = null;
-    paidProbe = null;
-    // `paid` goes back to unasked, where `photoImport` goes to false. False is the right answer for a
-    // control that must not be drawn, but this flag is a claim about an account, and signed out there
-    // is no account to make it about. The story that enforces a free number reads a false as a fact,
-    // and signed out is the state where nothing is enforced at all.
-    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null, chartSync: false, photoImport: false, paid: undefined });
-  }
-
-  // Photo import (M3-121).
-
-  /** The probe in flight or answered for this sign-in, so a screen that asks twice costs one call and a sign-out forgets the answer. */
-  let photoProbe: Promise<boolean> | null = null;
-
-  /** The token for a call to the Bar Line API, or null: signed out, or a build without the API. */
-  async function apiToken(): Promise<string | null> {
-    if (state.status !== "signed_in" || !state.user || !data.chartSyncEnabled()) return null;
-    return await auth.accessToken();
-  }
-
-  // Does the account pay to write (M3-52).
-
-  /** The paid flag in flight or answered for this sign-in, so two screens asking costs one call and a sign-out forgets the answer. */
-  let paidProbe: Promise<boolean | undefined> | null = null;
-
-  /**
-   * Asks the API whether this account pays to write, once per sign-in, when a
-   * screen that shows the answer asks for it. The same shape as the photo
-   * probe above and for the same reason: most sessions never open the screen
-   * that reads it, and a question nobody asked is a round trip nobody needed.
-   *
-   * A call that does not answer leaves the flag exactly as it was, unasked
-   * included, and is forgotten so the next ask may try again. Coming back as
-   * false would be the easy way to write this and the wrong one: the story
-   * that enforces a free number reads a false as the account's own answer, so
-   * a dropped connection would go on to bill somebody.
-   *
-   * Nothing is asked while the shared-device question is pending. Until the
-   * drummer has said whose device this is, the rule is that no backend call is
-   * made at all, and a question about the account is a backend call like any
-   * other.
-   *
-   * Never stored. A flag about money should not outlive the session that
-   * proved it, so it is not in localStorage and not in the data file, and a
-   * device that was paid for yesterday asks again today.
-   */
-  function askEntitlement(refresh: boolean): Promise<boolean | undefined> {
-    // Checked here rather than inside the probe, and not remembered: the question is answered during a
-    // sign-in, so an answer cached from the pending window would be the one this session kept.
-    if (state.handover) return Promise.resolve(undefined);
-    if (paidProbe && !refresh) return paidProbe;
-    const gen = generation;
-    let probe: Promise<boolean | undefined> | null = null;
-    probe = (async () => {
-      const token = await apiToken();
-      if (!token) return undefined;
-      try {
-        const paid = await call(async () => data.entitlement((await auth.accessToken()) ?? token));
-        if (gen === generation) set({ paid });
-        return paid;
-      } catch {
-        // Not an answer: forgotten, so the next screen that asks may try again, and the flag stays as it was.
-        if (paidProbe === probe) paidProbe = null;
-        return undefined;
-      }
-    })();
-    paidProbe = probe;
-    return probe;
-  }
-
-  /**
-   * The API's own sentence for a sheet it would not hand over, or the line for the way the call
-   * failed. Only the two statuses that carry a sentence for the drummer are read from: a 422 is a
-   * refusal the reader wrote in plain words, a 429 is the wait. Every other 4xx maps to the same
-   * "forbidden" kind and carries the raw HTTP wording, which is ours and not a teacher's.
-   */
-  function readSheetLine(e: unknown): string {
-    // A call that comes back with no status at all is the network as far as the queue rules are
-    // concerned, and for a chart write that is the right reading. A photo is different: it is the
-    // one call that runs for a minute, so it is also the one that dies mid-flight while the device
-    // is plainly online. Saying "you seem to be offline" to somebody whose catalogue just loaded
-    // sends them to look at their wifi instead of at the sheet, so the device is asked before the
-    // word is used.
-    if (kindOf(e) === "offline") return online() ? MESSAGES.readerLost : READ_SHEET_OFFLINE;
-    const detail = e instanceof SyncError && (e.status === 422 || e.status === 429) ? e.message.trim() : "";
-    return detail || MESSAGES.readerFailed;
+    set({ status: "signed_out", user: null, codeSentAt: null, error, sync: "off", lastSyncedAt: null, handover: null, chartSync: false });
   }
 
   /** Whether this device holds anything an account would sync besides the guide level: chart settings, favourites, practice or charts of its own. */
@@ -725,48 +633,6 @@ export function createAccountController(deps: ControllerDeps): AccountController
     async syncNow() {
       set({ error: null });
       await flush();
-    },
-    photoAccess() {
-      if (photoProbe) return photoProbe;
-      const gen = generation;
-      let probe: Promise<boolean> | null = null;
-      probe = (async () => {
-        const token = await apiToken();
-        if (!token) return false;
-        try {
-          const allowed = await call(async () => data.photoAccess((await auth.accessToken()) ?? token));
-          if (gen === generation) set({ photoImport: allowed });
-          return allowed;
-        } catch {
-          // Not an answer: forgotten, so the next screen that asks may try again.
-          if (photoProbe === probe) photoProbe = null;
-          return false;
-        }
-      })();
-      photoProbe = probe;
-      return probe;
-    },
-    entitlement(refresh = false) {
-      return askEntitlement(refresh);
-    },
-    async readSheet(image, mediaType) {
-      const token = await apiToken();
-      if (!token) return { ok: false, line: READ_SHEET_OFFLINE };
-      try {
-        const reading = await call(async () => data.readPhoto(image, mediaType, (await auth.accessToken()) ?? token));
-        return { ok: true, reading };
-      } catch (e) {
-        return { ok: false, line: readSheetLine(e) };
-      }
-    },
-    async checkChart(chart) {
-      const token = await apiToken();
-      if (!token) return null;
-      try {
-        return await call(async () => data.checkChart(chart, (await auth.accessToken()) ?? token));
-      } catch {
-        return null;
-      }
     },
     keepLocalData() {
       const user = state.user;

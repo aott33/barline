@@ -1,10 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Chart } from "@barline/chart-schema";
 import { barlineApiUrl, supabaseEnv, type SupabaseEnv } from "../env";
-import { validatePhotoReading, type PhotoReading } from "../photo/reading";
 import { safeStorage, validateRemotePreferences, type StorageLike } from "../settings";
 import { hasLinkSignIn, readPendingSignIn, type AuthBackend, type AuthUser, type LinkSignInResult } from "./auth";
-import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PhotoMediaType, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
+import { PULL_LIMIT, SyncError, httpErrorKind, type ChartSettingsRecord, type FavouriteRecord, type LastChartRecord, type PracticeDayRecord, type PreferencesRecord, type PrivateChartList, type PrivateChartRecord, type PullOptions, type SyncBackend, type SyncErrorKind, type SyncSnapshot } from "./backend";
 import { validateChartSettingsRecord, validateFavouriteRecord, validateLastChartRecord, validatePracticeDayRecord, validatePrivateChartRecord } from "./records";
 
 /**
@@ -420,66 +418,6 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
     await callApi("DELETE", `/charts/${encodeURIComponent(id)}`, token);
   }
 
-  /** One call to the API that answers a body: the reply parsed as JSON, or a SyncError by the same rule as the writes. */
-  async function askApi(method: "GET" | "POST", path: string, token: string, body?: unknown): Promise<{ status: number; body: unknown }> {
-    if (apiUrl === null) throw new SyncError("unknown", "chart sync is off: the build has no API URL");
-    let response: Response;
-    try {
-      response = await fetchImpl(`${apiUrl}${path}`, {
-        method,
-        headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      });
-    } catch (e) {
-      throw new SyncError("offline", `${method} ${path}: ${e instanceof Error ? e.message : "network unreachable"}`);
-    }
-    if (!response.ok) throw new SyncError(apiErrorKind(response.status), await apiErrorMessage(response), response.status);
-    try {
-      return { status: response.status, body: await response.json() };
-    } catch {
-      throw new SyncError("unknown", `${method} ${path}: the reply was not JSON`);
-    }
-  }
-
-  /** The probe: 200 for an account on the API's list, the unknown-route 404 for anyone else, which is a plain no rather than an error. */
-  async function photoAccess(token: string): Promise<boolean> {
-    try {
-      await askApi("GET", "/photo/access", token);
-      return true;
-    } catch (e) {
-      if (e instanceof SyncError && e.status === 404) return false;
-      throw e;
-    }
-  }
-
-  /** One photo to the API; the reply is validated on arrival like a row from the database, and a reply that is not a reading is an error, never a draft. */
-  async function readPhoto(image: string, mediaType: PhotoMediaType, token: string): Promise<PhotoReading> {
-    const { body } = await askApi("POST", "/photo/chart", token, { image, mediaType });
-    const reading = validatePhotoReading(body);
-    if (!reading) throw new SyncError("unknown", "POST /photo/chart: the reply was not a reading");
-    return reading;
-  }
-
-  /** The API's validator on a chart this side built: `valid` from `POST /charts/validate`. */
-  async function checkChart(chart: Chart, token: string): Promise<boolean> {
-    const { body } = await askApi("POST", "/charts/validate", token, chart);
-    return !!body && typeof body === "object" && (body as { valid?: unknown }).valid === true;
-  }
-
-  /**
-   * The paid flag for the token's account: `paid` from `GET /account/entitlement`.
-   * A reply that is not the flag throws, where `checkChart` reads anything but
-   * true as false. The difference is deliberate: a chart that cannot be
-   * confirmed is not shown, so falling to false is the careful way round,
-   * while a paid account read as free is the careless one.
-   */
-  async function entitlement(token: string): Promise<boolean> {
-    const { body } = await askApi("GET", "/account/entitlement", token);
-    const paid = !!body && typeof body === "object" ? (body as { paid?: unknown }).paid : undefined;
-    if (typeof paid !== "boolean") throw new SyncError("unknown", "GET /account/entitlement: the reply was not the flag");
-    return paid;
-  }
-
   /**
    * Loads the client, which reads the tokens out of the URL and stores the
    * session, and waits for it. Only when this device asked for a code less
@@ -513,7 +451,7 @@ function createServices(env: SupabaseEnv, storage: StorageLike | null, apiUrl: s
 
   return {
     auth: { getUser, refresh, requestCode, verifyCode, signOut, onChange, deleteAccount, accessToken },
-    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays, chartSyncEnabled, listCharts, pushChart, deleteChart, photoAccess, readPhoto, checkChart, entitlement },
+    data: { currentUser: getUser, pullAll, pushPreferences, pushLastChart, pushChartSettings, pushFavourites, pushPracticeDays, chartSyncEnabled, listCharts, pushChart, deleteChart },
     completeLinkSignIn,
   };
 }
