@@ -191,7 +191,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <span className="continue__body">
             <span className="continue__kicker">Continue</span>
             <span className="continue__title">{resume.chart.title}</span>
-            <ChartMetaLine chart={resume.chart} />
+            {/* The card says which kind of chart the way the row does: a chart of your own reads its bars and meter, not the tempo alone. */}
+            <ChartMetaLine chart={resume.chart} savedAt={savedAt.get(resume.chart.id)} sentAt={savedAt.has(resume.chart.id) ? sent[resume.chart.id] : undefined} />
             <span className="continue__summary">{resume.summary}</span>
           </span>
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>

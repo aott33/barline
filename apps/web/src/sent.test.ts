@@ -32,8 +32,16 @@ describe("what you sent, and when", () => {
     expect(readSent(fakeStorage({ [SENT_KEY]: "[1,2]" }))).toEqual({});
     expect(readSent(fakeStorage({ [SENT_KEY]: JSON.stringify({ c1: "yesterday", c2: -5, c3: 4000, "": 9 }) }))).toEqual({ c3: 4000 });
     expect(readSent(null)).toEqual({});
-    markSent(null, "c1");
-    markSent(fakeStorage(), "");
+    // No storage, or no chart id: nothing written, nothing thrown, and no listener woken for nothing.
+    const seen: string[] = [];
+    const off = subscribeSent(() => seen.push("sent"));
+    try {
+      markSent(null, "c1");
+      const empty = fakeStorage();
+      markSent(empty, "");
+      expect(empty.data).toEqual({});
+      expect(seen).toEqual([]);
+    } finally { off(); }
   });
 
   it("says the date a teacher can quote back, the time only when it was today, and the year only when it is not this one", () => {

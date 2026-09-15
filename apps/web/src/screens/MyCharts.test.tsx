@@ -150,6 +150,8 @@ describe("the Mine filter", () => {
     const card = screen.getByRole("link", { name: /^Continue / });
     expect(card.getAttribute("href")).toBe(`/chart/${ID}`);
     expect(card.getAttribute("aria-label")).toContain("Lesson beat");
+    // The card reads a chart of your own the way the row does, bars and meter, not the tempo alone.
+    expect(card.querySelector(".list__meta")!.textContent).toMatch(/1 bar.*4\/4.*saved /);
     // The shortcut past the list is not part of the list: the filter leaves it alone.
     fireEvent.click(chip("Grooves"));
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${ID}`);

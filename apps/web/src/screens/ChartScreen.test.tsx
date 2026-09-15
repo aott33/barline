@@ -299,7 +299,7 @@ describe("ChartScreen copying", () => {
     const ID = "11111111-0000-0000-0000-000000000006";
     createMyChart(localStorage, () => 1000, () => ID);
     const nav = navigator as Navigator & { share?: unknown; clipboard: unknown };
-    const hadShare = "share" in nav;
+    const had = { share: Object.getOwnPropertyDescriptor(nav, "share"), clipboard: Object.getOwnPropertyDescriptor(nav, "clipboard") };
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(nav, "clipboard", { value: { writeText }, configurable: true });
     try {
@@ -321,7 +321,10 @@ describe("ChartScreen copying", () => {
       await vi.waitFor(() => expect(readSent(localStorage)[ID]).toBeGreaterThan(before));
       expect(writeText).toHaveBeenCalledTimes(1);
     } finally {
-      if (hadShare) delete (nav as { share?: unknown }).share; else delete (nav as { share?: unknown }).share;
+      // Put the navigator back the way jsdom had it, so no later test meets a share sheet or a clipboard that was not there.
+      for (const k of ["share", "clipboard"] as const) {
+        if (had[k]) Object.defineProperty(nav, k, had[k]); else delete (nav as unknown as Record<string, unknown>)[k];
+      }
     }
   });
 
