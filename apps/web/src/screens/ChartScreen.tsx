@@ -23,7 +23,7 @@ import { useRemoteSettings } from "./useRemoteSettings";
 import { useAccount } from "../sync/useAccount";
 import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
-import { useTimer } from "../timer";
+import { playChime, primeChime, useTimer } from "../timer";
 import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
 import type { NextCard } from "../firstMonth";
 
@@ -178,6 +178,16 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // The practice timer (M3-49): while it runs for this chart it owns the minutes, so a pass adds its tempo and no seconds.
   const timer = useTimer(storage);
   const timerHere = timer.state.running?.chartId === chart.id;
+  // A target in passes (M3-111): the transport counts the passes, this says when they reach the target. The sound plays
+  // once per run, the first time the count gets there, and a run is one Play; a tempo nudge mid-run carries the count.
+  const passTarget = timer.state.unit === "passes" ? timer.state.passTarget : null;
+  const passChimed = useRef(false);
+  useEffect(() => {
+    if (!transport.state.playing || transport.state.pass === 0) { passChimed.current = false; return; }
+    if (passTarget !== null && !passChimed.current && transport.state.pass >= passTarget) { passChimed.current = true; playChime(); }
+  }, [transport.state.playing, transport.state.pass, passTarget]);
+  // Play is a tap, and a phone only lets a tap open the audio: under passes the sound at the target is made ready here.
+  const togglePlay = useCallback(() => { if (passTarget !== null) primeChime(); transport.toggle(); }, [passTarget, transport]);
   const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
   const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
   // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
@@ -384,7 +394,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         playing={transport.state.playing}
         countIn={transport.state.countIn}
         pass={transport.state.pass}
-        onTogglePlay={transport.toggle}
+        passTarget={passTarget}
+        onTogglePlay={togglePlay}
         bpm={settings.bpm}
         chartBpm={meta.bpm}
         tempoGlyph={meta.tempoGlyph}

@@ -33,6 +33,12 @@ How it works:
 - A chart you wrote now says which limbs it works, the way a catalogue chart
   does, worked out from the notes rather than asked for. It is written when
   you save and nothing shows it yet; the practice finder is what will read it.
+- A target in passes. Above the practice timer's number, choose Minutes or
+  Passes. Under Passes the number is how many times through you mean to play,
+  ten to start with, and the Loop button counts them while the chart plays:
+  "pass 4 of 10", then "10 passes done" with the timer's short sound, then it
+  keeps counting. Bumping the tempo between passes keeps the count. Minutes
+  work exactly as before.
 
 ## 1.1.19, 12 September 2026
 
