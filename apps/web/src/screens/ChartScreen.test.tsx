@@ -318,12 +318,22 @@ describe("ChartScreen copying", () => {
     const had = { share: Object.getOwnPropertyDescriptor(nav, "share"), clipboard: Object.getOwnPropertyDescriptor(nav, "clipboard") };
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(nav, "clipboard", { value: { writeText }, configurable: true });
+    const abort = () => Object.assign(new Error("closed"), { name: "AbortError" });
     try {
-      // The share sheet dismissed: nothing left the phone by it, but the clipboard fallback copies the link, and that is real.
-      Object.defineProperty(nav, "share", { value: vi.fn().mockRejectedValue(new Error("dismissed")), configurable: true });
+      // The share sheet closed without an app picked: nothing left the phone, so nothing happens, not the clipboard,
+      // not the link on screen, and no date. (The owner closed the sheet and found the whole link printed and "Sent today".)
+      const closed = vi.fn().mockRejectedValue(abort());
+      Object.defineProperty(nav, "share", { value: closed, configurable: true });
       render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
       expect(document.querySelector(".title-block__sent-at")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(writeText).not.toHaveBeenCalled();
+      expect(document.querySelector(".title-block__sent")).toBeNull();
       expect(readSent(localStorage)).toEqual({});
+      // The phone refused the sheet for another reason: the clipboard copies the link, and that is real.
+      Object.defineProperty(nav, "share", { value: vi.fn().mockRejectedValue(new TypeError("no share")), configurable: true });
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       await screen.findByText("Link copied. Paste it to your student.");
       expect(writeText).toHaveBeenCalledTimes(1);
@@ -336,6 +346,14 @@ describe("ChartScreen copying", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       await vi.waitFor(() => expect(readSent(localStorage)[ID]).toBeGreaterThan(before));
       expect(writeText).toHaveBeenCalledTimes(1);
+      // No sheet and no clipboard: the link goes on the screen as the last way to hand it over, and that is not a send.
+      const after = readSent(localStorage)[ID]!;
+      Object.defineProperty(nav, "share", { value: vi.fn().mockRejectedValue(new TypeError("no share")), configurable: true });
+      writeText.mockRejectedValueOnce(new Error("no clipboard"));
+      await new Promise((r) => setTimeout(r, 2));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await vi.waitFor(() => expect(document.querySelector(".title-block__sent")!.textContent).toMatch(/#\/s\//));
+      expect(readSent(localStorage)[ID]).toBe(after);
     } finally {
       // Put the navigator back the way jsdom had it, so no later test meets a share sheet or a clipboard that was not there.
       for (const k of ["share", "clipboard"] as const) {

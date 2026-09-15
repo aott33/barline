@@ -113,19 +113,22 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         await nav.share({ title: chart.title, url: link });
         if (mine) markSent(storage, chart.id);
         return;
-      } catch {
-        /* the sheet was dismissed, or the phone refused it: fall through to the clipboard */
+      } catch (e) {
+        // The sheet was closed without picking anything: nothing left the phone, so nothing happens, no fallback
+        // and no date. The owner closed the sheet and found the whole link printed and "Sent today" under it.
+        if ((e as { name?: unknown } | null)?.name === "AbortError") return;
+        /* the phone refused the sheet: fall through to the clipboard */
       }
     }
     try {
       await navigator.clipboard.writeText(link);
       setSent("Link copied. Paste it to your student.");
+      // Copied is a real result, so the moment is kept for a chart of your own (M3-128).
+      if (mine) markSent(storage, chart.id);
     } catch {
+      // No sheet and no clipboard: the link on the screen is the last way to hand it over, and it is not a send.
       setSent(link);
     }
-    // The link was copied or is on the screen: a real result, so the moment is kept for a chart of your own (M3-128).
-    // A sheet that merely opened is not, because "Sent" when nothing left the phone is the worse false answer.
-    if (mine) markSent(storage, chart.id);
   };
   // When this chart was last sent from this device, for the line under the row.
   const sentAtMs = useSent(storage)[chart.id];
