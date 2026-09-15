@@ -169,7 +169,7 @@ export function saveMyChart(storage: StorageLike | null | undefined, input: MyCh
 }
 
 /** What a drummer can say a chart of theirs is (M3-9.3): the four kinds a teacher writes, never an etude or a song, and never a level. */
-export type OwnKind = "groove" | "fill" | "exercise" | "rudiment";
+export type OwnKind = "groove" | "fill" | "rudiment" | "exercise";
 export const OWN_KINDS: readonly OwnKind[] = ["groove", "fill", "rudiment", "exercise"];
 
 /**

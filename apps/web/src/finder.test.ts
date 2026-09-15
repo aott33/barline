@@ -153,6 +153,7 @@ describe("the charts a drummer wrote, in the finder", () => {
     // Genre ranks rather than filters: the funk fill comes first for Funk and soul, and nothing is dropped.
     expect(ids(ownResults([feet, fill, rudiment], { genre: ["Funk and soul"] }))).toEqual(["own-hands", "own-feet", "own-rud"]);
     expect(ids(ownResults([feet, fill, rudiment], { genre: ["Jazz and blues"] }))).toEqual(["own-feet", "own-hands", "own-rud"]);
+    expect(ids(ownResults([feet, fill, rudiment], { genre: ["Anything"] }))).toEqual(["own-feet", "own-hands", "own-rud"]);
     expect(ids(ownResults([feet, fill, rudiment], { focus: ["Fills and breaks"], genre: ["Jazz and blues"] }))).toEqual(["own-hands"]);
   });
 

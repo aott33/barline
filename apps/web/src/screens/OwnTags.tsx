@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { GENRE_GROUPS } from "../finder";
-import { OWN_KINDS, tagMyChart, type OwnKind } from "../myCharts";
+import { OWN_KINDS, tagMyChart, type OwnKind, type SaveResult } from "../myCharts";
 import type { StorageLike } from "../settings";
 
 /**
@@ -48,25 +48,29 @@ export function ownTagsLine(kind: string | undefined, genre: readonly string[]):
   const groups = GENRE_GROUPS.filter((g) => groupChosen(g, genre));
   const grouped = new Set(groups.flatMap((g) => g.genre));
   const words = [...groups.map((g) => g.label), ...genre.filter((g) => !grouped.has(g))];
-  if (words.length) parts.push(words.map((w, i) => (i === 0 ? w : w.charAt(0).toLowerCase() + w.slice(1))).join(", ") + ".");
+  if (words.length) parts.push(words.map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w.charAt(0).toLowerCase() + w.slice(1))).join(", ") + ".");
   return parts.join(" ");
 }
 
 export function OwnTags({ chart, storage }: { chart: Chart; storage: StorageLike | null }) {
+  // Seeded from the chart once, on purpose: the parent re-reads the record after every tap and hands the chart back
+  // under the same key, and re-keying on the record's stamp would fold the block after the first tap, which the
+  // coach ruled against. The cost is that a change pulled from the account while this screen is open waits for
+  // the next visit.
   const [kind, setKind] = useState<OwnKind | undefined>(() => (isOwnKind(chart.tags?.kind) ? chart.tags.kind : undefined));
   const [genre, setGenre] = useState<string[]>(() => [...(chart.tags?.genre ?? [])]);
   // Arrives folded once either is answered; a tap while open never folds, so both questions can be answered in one visit.
   const [open, setOpen] = useState(() => kind === undefined && genre.length === 0);
 
+  // A chip lights only when the tag was written: a device that refuses the save keeps the chips as they were.
+  const written = (r: SaveResult) => r === "saved" || r === "unchanged";
   const pickKind = (k: OwnKind) => {
     const next = kind === k ? null : k;
-    setKind(next ?? undefined);
-    tagMyChart(storage, chart.id, { kind: next });
+    if (written(tagMyChart(storage, chart.id, { kind: next }))) setKind(next ?? undefined);
   };
   const pickGroup = (group: { genre: readonly string[] }) => {
     const next = groupChosen(group, genre) ? genre.filter((g) => !group.genre.includes(g)) : [...genre, ...group.genre.filter((g) => !genre.includes(g))];
-    setGenre(next);
-    tagMyChart(storage, chart.id, { genre: next });
+    if (written(tagMyChart(storage, chart.id, { genre: next }))) setGenre(next);
   };
 
   if (!open) {

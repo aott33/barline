@@ -359,6 +359,17 @@ describe("tagMyChart", () => {
     expect(tagMyChart(null, ID, { kind: "groove" })).toBe("invalid");
   });
 
+  it("tags a chart kept from a link the same way, and it stays imported under its own title", () => {
+    const s = fakeStorage();
+    const kept: Chart = { ...chartFor(ID, "From the teacher"), rights: { source: "imported", status: "private" } };
+    expect(saveMyChart(s, { id: ID, title: "From the teacher", chart: kept, rightsSource: "imported" }, () => 1_000)).toBe("saved");
+    expect(tagMyChart(s, ID, { kind: "groove", genre: ["rock", "pop"] }, () => 2_000)).toBe("saved");
+    const rec = readMyChartRecord(s, ID)!;
+    expect(rec.rightsSource).toBe("imported");
+    expect(rec.title).toBe("From the teacher");
+    expect(rec.chart.tags).toEqual({ kind: "groove", genre: ["rock", "pop"] });
+  });
+
   it("leaves a chart with no tags bare rather than carrying an empty tags object", () => {
     const s = fakeStorage();
     saveMyChart(s, { id: ID, title: "Bare", chart: chartFor(ID, "Bare") }, () => 1_000);

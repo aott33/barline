@@ -206,8 +206,10 @@ export function rankCharts(charts: readonly Chart[], choices: FinderChoices, ext
  * the kind and music set on the chart screen (M3-9.3). They are exempt from
  * the level question, because a chart you wrote has no level and never will
  * (no self-rated difficulty, by the brief). Genre ranks rather than excludes,
- * as it does for the catalogue: the ones in the music asked for come first,
- * each group in the order given, which is the caller's newest change first.
+ * as it does for the catalogue: the ones you said are in the music asked for
+ * come first, then the rest, each group in the order given, which is the
+ * caller's newest change first; one with no music set is never in the first
+ * group, since that would make the ranking say nothing.
  * The catalogue's ladder does not reach this list either way: it sets a
  * focus aside when the level emptied the catalogue, and these carry no
  * level, so an answered focus is always applied and the section goes quiet
@@ -217,8 +219,11 @@ export function ownResults(charts: readonly Chart[], choices: FinderChoices, ext
   const asked = FINDER_QUESTIONS.map((q) => q.id)
     .filter((id) => id !== LEVEL_QUESTION && id !== GENRE_QUESTION && chosenAnswers(choices, id).length > 0);
   const pool = charts.filter((c) => extra.every((a) => matchesOwn(c, a)) && asked.every((id) => chosenAnswers(choices, id).some((a) => matchesOwn(c, a))));
-  const genre = chosenAnswers(choices, GENRE_QUESTION);
+  // "Anything" carries no genres and asks for no order, so it leaves the list as it came.
+  const genre = chosenAnswers(choices, GENRE_QUESTION).filter((a) => (a.genre?.length ?? 0) > 0);
   if (genre.length === 0) return pool;
+  // Unlike the catalogue's rule, where a chart with no genre suits any answer, a chart of yours with no music
+  // set is not put in the top group: it would make the ranking a no-op on most of them.
   const inMusic = (c: Chart) => (c.tags?.genre?.length ?? 0) > 0 && genre.some((a) => matchesAnswer(c, a));
   return [...pool.filter(inMusic), ...pool.filter((c) => !inMusic(c))];
 }

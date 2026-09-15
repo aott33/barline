@@ -23,7 +23,7 @@ describe("the folded line", () => {
     expect(ownTagsLine("groove", ["rock", "pop"])).toBe("A groove. Rock and pop.");
     expect(ownTagsLine("groove", ["rock", "pop", "funk", "soul"])).toBe("A groove. Rock and pop, funk and soul.");
     // A genre outside every group, which a chart kept from a link can carry, is named as it is; a level or a song is never one of ours.
-    expect(ownTagsLine("fill", ["gospel"])).toBe("A fill. gospel.");
+    expect(ownTagsLine("fill", ["gospel"])).toBe("A fill. Gospel.");
     expect(ownTagsLine("song", [])).toBe("");
     expect(groupChosen(GENRE_GROUPS[0]!, ["rock"])).toBe(false);
     expect(groupChosen(GENRE_GROUPS[0]!, ["rock", "pop", "funk"])).toBe(true);
@@ -54,6 +54,13 @@ describe("the two questions on a chart of your own", () => {
     fireEvent.click(chip(OWN_GENRE_QUESTION, "Funk and soul"));
     fireEvent.click(chip(OWN_KIND_QUESTION, "Fill"));
     expect(tags()).toEqual({ limbs: ["RH", "LH", "RF"], genre: ["latin", "world", "reggae"] });
+  });
+
+  it("leaves the chips as they were when the device refuses the save", () => {
+    render(<OwnTags chart={readMyChartRecord(localStorage, ID)!.chart} storage={null} />);
+    fireEvent.click(chip(OWN_KIND_QUESTION, "Fill"));
+    expect(chip(OWN_KIND_QUESTION, "Fill").getAttribute("aria-pressed")).toBe("false");
+    expect(tags()).toEqual({ limbs: ["RH", "LH", "RF"] });
   });
 
   it("arrives folded to one line once either is answered, and Change reopens the chips with the answers lit", () => {
