@@ -4,8 +4,12 @@ import {
   FINDER_QUESTIONS,
   LEVEL_QUESTION,
   PAD_ANSWER,
+  chosenAnswers,
+  ownLine,
+  ownResults,
   rankCharts,
   resultsLine,
+  withOwnCount,
   type FinderQuestion,
 } from "../finder";
 import { FINDER_HREF, LIBRARY_HREF, chartHref, navigate } from "../route";
@@ -21,6 +25,7 @@ import {
 import { AppBar } from "../nav/AppBar";
 import { ChevronRightIcon } from "../icons";
 import { ChartRow, useFavourites } from "./ChartRow";
+import { useMyCharts } from "./MyCharts";
 
 /**
  * The practice finder: three questions and the list they lead to, on one
@@ -55,8 +60,12 @@ import { ChartRow, useFavourites } from "./ChartRow";
  *
  * The results are the library's rows, so a chart opens with the dock, the
  * loop, the saved tempo and the practice history exactly as it does from the
- * library. Catalogue only: the charts a drummer writes carry no tags, so
- * every finder filter would either drop all of them or pass all of them.
+ * library. The charts the drummer wrote are their own short section under the
+ * catalogue's list (M3-9.2), answered from their notes alone and exempt from
+ * the level question, never mixed into the catalogue's list, its count or
+ * its ladder: under, because Help me choose is the app recommending and your
+ * own chart is not a recommendation, and the bar says once that the section
+ * is there so it is not lost under forty rows.
  */
 export function Finder({ charts }: { charts: Chart[] }) {
   const storage = useMemo(() => safeStorage(), []);
@@ -90,6 +99,12 @@ export function Finder({ charts }: { charts: Chart[] }) {
   const count = ranking.charts.length;
   const countLabel = count === 1 ? "1 chart" : `${count} charts`;
   const line = resultsLine(answers, ranking, pad);
+  // Your charts, newest change first as My charts lists them, against the same answers less the level.
+  const mine = useMyCharts();
+  const own = useMemo(() => ownResults(mine.map((r) => r.chart), answers, ranking.dropped, pad ? [PAD_ANSWER] : []), [mine, answers, ranking.dropped, pad]);
+  const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
+  const levelKept = chosenAnswers(answers, LEVEL_QUESTION).length > 0 && !ranking.dropped.includes(LEVEL_QUESTION);
+  const spoken = withOwnCount(countLabel, own.length);
   const matched = ranking.charts.slice(0, ranking.genreMatches);
   const rest = ranking.charts.slice(ranking.genreMatches);
   // Just starting, and nothing narrower asked: the answer is the first chart of Your first month, above the list.
@@ -283,7 +298,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
       <button type="button" className="toggle finder__pad" aria-pressed={pad} onClick={() => showPad(!pad)}>
         <span>Pad only, no kit</span>
       </button>
-      <ResultsAnnouncement text={`${countLabel}. ${line}`} />
+      <ResultsAnnouncement text={`${spoken}. ${line}`} />
       <h2 className="finder__count" tabIndex={-1} ref={results}>{countLabel}</h2>
       <p className="finder__line">{line}</p>
       {count === 0 ? (
@@ -322,10 +337,19 @@ export function Finder({ charts }: { charts: Chart[] }) {
           )}
         </>
       )}
+      {own.length > 0 && (
+        <section className="finder__own" aria-labelledby="finder-own-title">
+          <h2 id="finder-own-title" className="finder__more">Your charts</h2>
+          <p className="finder__line">{ownLine(own.length, levelKept)}</p>
+          <ul className="list" aria-label="Your charts">
+            {own.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} />)}
+          </ul>
+        </section>
+      )}
       <div className="finder__actions">
         <button type="button" className="btn btn--quiet" onClick={startOver}>Start over</button>
       </div>
-      <ResultsBar countLabel={countLabel} layout={`${open ?? ""}:${pad}:${count}`} questions={questions} results={results} showList={showList} />
+      <ResultsBar countLabel={spoken} layout={`${open ?? ""}:${pad}:${count}:${own.length}`} questions={questions} results={results} showList={showList} />
     </main>
   );
 }

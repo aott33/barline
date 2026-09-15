@@ -9,6 +9,8 @@ import {
   findCharts,
   finderAnswer,
   matchesAnswer,
+  matchesFromNotes,
+  ownResults,
   rankCharts,
   resultsLine,
 } from "./finder";
@@ -112,6 +114,50 @@ describe("the drums a chart sounds", () => {
     };
     expect([...chartDrums(chart)].sort()).toEqual(["floor", "hihat", "kick", "snare", "tom1"]);
     expect(chartDrums(bare({})).size).toBe(0);
+  });
+});
+
+describe("the charts a drummer wrote, in the finder", () => {
+  // As the editor saves them: the limbs worked out from the notes, and nothing else.
+  const feet = played("own-feet", ["kick", "snare", "hihat"], { limbs: ["RH", "LH", "RF"] });
+  const hands = played("own-hands", ["snare"], { limbs: ["RH", "LH"] });
+  const pad = played("own-pad", ["snare"], { limbs: ["RH", "LH"] });
+  const twoVoices: Chart = { ...played("own-two", ["snare"], { limbs: ["RH", "LH", "RF"] }), bars: [{ voices: [
+    { stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }] },
+    { stem: "down", events: [{ dur: "1/4", notes: [{ drum: "kick" }] }, { dur: "1/2", rest: true }, { dur: "1/4", rest: true }] },
+  ] }] };
+  const own = [twoVoices, pad, hands, feet];
+
+  it("keeps the order given and passes every one with nothing answered, or with only a level, which a chart you wrote does not have", () => {
+    expect(ids(ownResults(own, {}, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+    expect(ids(ownResults(own, { level: ["Ghost notes and shuffles"] }, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+  });
+
+  it("answers from the notes alone: a foot is My feet whatever a catalogue author would have tagged, and a kind or a technique alone is not answered", () => {
+    const myFeet = finderAnswer("focus", "My feet")!;
+    expect(matchesAnswer(feet, myFeet)).toBe(false);
+    expect(matchesFromNotes(feet, myFeet)).toBe(true);
+    expect(matchesFromNotes(hands, myFeet)).toBe(false);
+    expect(matchesFromNotes(feet, finderAnswer("focus", "Fills and breaks")!)).toBe(false);
+    expect(matchesFromNotes(feet, finderAnswer("genre", "Anything")!)).toBe(false);
+  });
+
+  it("answers a focus the notes can answer, and none of them for one the app cannot read from your notes", () => {
+    expect(ids(ownResults(own, { focus: ["My feet"] }, []))).toEqual(["own-two", "own-feet"]);
+    expect(ids(ownResults(own, { focus: ["Reading music"] }, []))).toEqual(["own-pad", "own-hands", "own-feet"]);
+    for (const label of ["Fills and breaks", "Keeping a steady beat", "Faster hands", "Making it sound less stiff"]) {
+      expect(ownResults(own, { focus: [label] }, []), label).toEqual([]);
+    }
+  });
+
+  it("neither excludes nor reorders on genre, and skips a focus the catalogue's ladder set aside", () => {
+    expect(ids(ownResults(own, { genre: ["Jazz and blues"] }, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+    expect(ids(ownResults(own, { focus: ["Fills and breaks"] }, ["focus"]))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+  });
+
+  it("holds the pad toggle: hands only and the snare only, read from the notes", () => {
+    expect(ids(ownResults(own, {}, [], [PAD_ANSWER]))).toEqual(["own-pad", "own-hands"]);
+    expect(ids(ownResults(own, { focus: ["My feet"] }, [], [PAD_ANSWER]))).toEqual([]);
   });
 });
 

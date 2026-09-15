@@ -501,6 +501,8 @@ input { font: inherit; color: inherit; }
 .finder__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
 .finder__count { font-size: 18px; font-weight: 600; scroll-margin-top: var(--scroll-margin); }
 .finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.finder__own { margin-top: 8px; }
+.finder__own .finder__line { margin: 4px 0 8px; }
 .finder__more { margin-top: 12px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
 .finder__actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
 /* The one shortcut between the list and the form, always under the thumb. */

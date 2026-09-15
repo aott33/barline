@@ -36,6 +36,11 @@ How it works:
   once to download a file with your practice, your charts and your settings
   as they are that day, the same file as Download my data. One tap downloads
   it, Not now puts it away, and either way the offer does not come back.
+- Your own charts turn up in Help me choose. They sit under the catalogue's
+  list as Your charts, newest first, and answer what your notes can say: a
+  beat with a kick is My feet, a chart in one voice is Reading music, and a
+  hands-only snare study is there with the pad toggle on. A chart you wrote
+  has no level, so it shows at every level.
 
 ### Fixed
 
