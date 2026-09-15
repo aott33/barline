@@ -8,6 +8,7 @@ import { useHoldStep } from "./holdStep";
 import { NumberField } from "../NumberField";
 import { DRUM_LEVELS, DRUM_LEVEL_FULL, NUDGE_MAX_MS, NUDGE_STEP_MS, TURN_EARLY_MAX_MS, TURN_EARLY_STEP_MS, stepDrumLevel } from "../settings";
 import { PlayIcon, StopIcon } from "../icons";
+import { passWords } from "../timer";
 
 export interface PracticeDockProps {
   playing: boolean;
@@ -15,6 +16,8 @@ export interface PracticeDockProps {
   countIn: number;
   /** Which time through the loop (or chart) is sounding; 0 while idle or counting in. */
   pass: number;
+  /** The target in passes when that is the unit in play (M3-111), or null under minutes; the Loop button's second line counts against it. */
+  passTarget?: number | null;
   onTogglePlay(): void;
   /** The dial's tempo, counted in the chart's own unit (the same unit `chartBpm` uses). */
   bpm: number;
@@ -118,6 +121,8 @@ export function PracticeDock(p: PracticeDockProps) {
   const playLabel = counting || p.playing ? "Stop" : "Play";
   // While something sounds, the Loop button's second line counts the passes; at rest it names the range.
   const showPass = p.playing && p.pass > 0;
+  // With a target in passes the line counts against it, in the coach's words (M3-111); without one it is the bare count.
+  const passLine = p.passTarget ? passWords(p.pass, p.passTarget) : { short: `pass ${p.pass}`, long: `Pass ${p.pass}` };
   const toggleSheet = () => p.onExpanded(!p.expanded);
   // Tap for one, hold for five at a time (holdStep.ts): the reviewer's ask from the kit.
   const slower = useHoldStep(p.onNudge, -1);
@@ -357,9 +362,9 @@ export function PracticeDock(p: PracticeDockProps) {
 
         <div className="dock__toggles">
           <button type="button" className="toggle dock__toggle" aria-pressed={!!p.loop} onClick={p.onToggleLoop}
-            aria-label={(showPass ? `Pass ${p.pass}. ` : "") + (p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on")}>
+            aria-label={(showPass ? `${passLine.long}. ` : "") + (p.loop ? `Loop on, ${loopLabel(p.loop)}. Turn loop off` : "Loop off. Turn loop on")}>
             <span>Loop</span>
-            <span className="toggle__state">{showPass ? `pass ${p.pass}` : p.loop ? loopShort(p.loop) : "tap bar"}</span>
+            <span className="toggle__state">{showPass ? passLine.short : p.loop ? loopShort(p.loop) : "tap bar"}</span>
           </button>
           <button type="button" className="toggle dock__toggle" aria-pressed={p.countMode !== "off"} onClick={() => p.onCountMode(nextCountMode(p.countMode))}
             aria-label={`Metronome: ${COUNT_MODE_NAME[p.countMode]}. Change to ${COUNT_MODE_NAME[nextCountMode(p.countMode)]}`}>

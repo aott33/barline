@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEVICE_KEY, localDay, readPracticeDays, type StorageLike } from "./settings";
-import { TIMER_DEFAULT_MINUTES, TIMER_KEY, dismissForgotten, forgottenLine, pauseTimer, readTimer, resetTimer, setTimerTarget, splitByDay, startTimer, subscribeTimer, tickTimer, timerClock, timerDone, timerLine, undoForgotten } from "./timer";
+import { PASS_DEFAULT_TARGET, PASS_LINE_BUDGET, TIMER_DEFAULT_MINUTES, TIMER_KEY, chimeDue, dismissForgotten, forgottenLine, passWords, pauseTimer, readTimer, resetTimer, setPassTarget, setTimerTarget, setTimerUnit, splitByDay, startTimer, subscribeTimer, tickTimer, timerClock, timerDone, timerLine, undoForgotten } from "./timer";
 
 function fakeStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
@@ -17,7 +17,7 @@ const seconds = (storage: StorageLike, chartId: string) => readPracticeDays(stor
 describe("the practice timer", () => {
   it("defaults to ten minutes with nothing running, and remembers any whole minute from 1 to 60", () => {
     const storage = s();
-    expect(readTimer(storage)).toEqual({ target: TIMER_DEFAULT_MINUTES, running: null });
+    expect(readTimer(storage)).toEqual({ target: TIMER_DEFAULT_MINUTES, unit: "minutes", passTarget: PASS_DEFAULT_TARGET, running: null });
     setTimerTarget(storage, 20);
     expect(readTimer(storage).target).toBe(20);
     setTimerTarget(storage, 7);
@@ -31,9 +31,85 @@ describe("the practice timer", () => {
     setTimerTarget(storage, Number.NaN);
     expect(readTimer(storage).target).toBe(12);
     expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 61 }) })).target).toBe(10);
-    expect(readTimer(fakeStorage({ [TIMER_KEY]: "{broken" }))).toEqual({ target: 10, running: null });
-    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, running: { chartId: "" } }) }))).toEqual({ target: 15, running: null });
-    expect(readTimer(null)).toEqual({ target: 10, running: null });
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: "{broken" }))).toEqual({ target: 10, unit: "minutes", passTarget: 10, running: null });
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, running: { chartId: "" } }) }))).toEqual({ target: 15, unit: "minutes", passTarget: 10, running: null });
+    expect(readTimer(null)).toEqual({ target: 10, unit: "minutes", passTarget: 10, running: null });
+  });
+
+  it("holds one target with a unit: passes replace minutes, each unit keeps its own number, and a 1.1 record reads as minutes", () => {
+    const storage = s();
+    // Written by 1.1: no unit and no pass target. It reads as minutes with ten passes it has never used.
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15 }) }))).toMatchObject({ target: 15, unit: "minutes", passTarget: 10 });
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, unit: "hours", passTarget: 0 }) }))).toMatchObject({ unit: "minutes", passTarget: 10 });
+    expect(readTimer(fakeStorage({ [TIMER_KEY]: JSON.stringify({ target: 15, unit: "passes", passTarget: 100 }) }))).toMatchObject({ unit: "passes", passTarget: 100 });
+    setTimerTarget(storage, 7);
+    setTimerUnit(storage, "passes");
+    setPassTarget(storage, 12);
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 12 });
+    // Held to whole passes from 1 to 100, like the minutes.
+    setPassTarget(storage, 500);
+    expect(readTimer(storage).passTarget).toBe(100);
+    setPassTarget(storage, 0);
+    expect(readTimer(storage).passTarget).toBe(1);
+    setPassTarget(storage, 4.6);
+    expect(readTimer(storage).passTarget).toBe(5);
+    setPassTarget(storage, Number.NaN);
+    expect(readTimer(storage).passTarget).toBe(5);
+    // Switching back finds the minutes untouched, and the passes wait for the next switch.
+    setTimerUnit(storage, "minutes");
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "minutes", passTarget: 5 });
+    setTimerUnit(storage, "sessions" as never);
+    expect(readTimer(storage).unit).toBe("minutes");
+    // A timer's start, reset, forgotten note, undo and dismissal all carry the unit and the passes forward.
+    setTimerUnit(storage, "passes");
+    startTimer(storage, "c1", "Money beat", at(T0));
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5 });
+    resetTimer(storage, at(T0 + MIN));
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5, running: null });
+    startTimer(storage, "c1", "Money beat", at(T0));
+    tickTimer(storage, at(T0 + 14 * MIN), quiet);
+    expect(readTimer(storage).forgotten).toBeTruthy();
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5 });
+    undoForgotten(storage);
+    expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5, running: null });
+  });
+
+  it("sounds once per run, the first time the count reaches the target, and again on a loop that starts its own count", () => {
+    // Counting up to ten: silent until the tenth, then silent past it.
+    const climb = (from: number, to: number, target: number) => Array.from({ length: to - from }, (_, i) => chimeDue(from + i, from + i + 1, target));
+    expect(climb(0, 12, 10)).toEqual([false, false, false, false, false, false, false, false, false, true, false, false]);
+    // Stop and Play again: the count falls to 0 and climbs to a second sound.
+    expect(chimeDue(12, 0, 10)).toBe(false);
+    expect(chimeDue(9, 10, 10)).toBe(true);
+    // A new loop mid-run drops the count to 1 without stopping, and reaching the target on it sounds again.
+    expect(chimeDue(10, 1, 10)).toBe(false);
+    expect(climb(1, 10, 10).filter(Boolean).length).toBe(1);
+    // A target of one sounds on the first pass of every run, a new loop's included.
+    expect(chimeDue(0, 1, 1)).toBe(true);
+    expect(chimeDue(5, 1, 1)).toBe(true);
+    expect(chimeDue(1, 2, 1)).toBe(false);
+    // The target changed under a count already past it: nothing was reached, so nothing sounds. A nudge that moves nothing is silent too.
+    expect(chimeDue(12, 12, 10)).toBe(false);
+    expect(chimeDue(1, 1, 1)).toBe(false);
+  });
+
+  it("says the count against the target in the coach's words, dropping the word where it would wrap", () => {
+    expect(passWords(4, 10)).toEqual({ short: "pass 4 of 10", long: "Pass 4 of 10" });
+    expect(passWords(1, 10)).toEqual({ short: "pass 1 of 10", long: "Pass 1 of 10" });
+    expect("pass 4 of 10".length).toBe(PASS_LINE_BUDGET);
+    // "pass 10 of 12" is one character over the budget the narrowest phone allows, so the word goes and the numbers stay.
+    expect(passWords(10, 12)).toEqual({ short: "10 of 12", long: "Pass 10 of 12" });
+    expect(passWords(99, 100)).toEqual({ short: "99 of 100", long: "Pass 99 of 100" });
+    // At the target, the timer's own shape and no full stop; past it, the timer's overtime shape.
+    expect(passWords(10, 10)).toEqual({ short: "10 passes done", long: "10 passes done" });
+    expect(passWords(12, 10)).toEqual({ short: "10 done, +2", long: "10 passes done, 2 more" });
+    expect(passWords(1, 1)).toEqual({ short: "1 pass done", long: "1 pass done" });
+    expect(passWords(3, 1)).toEqual({ short: "1 done, +2", long: "1 pass done, 2 more" });
+    for (const [pass, target] of [[4, 10], [10, 10], [12, 10]] as const) {
+      const w = passWords(pass, target);
+      expect(w.short).not.toMatch(/clean/i);
+      expect(w.long).not.toMatch(/clean/i);
+    }
   });
 
   it("counts from the start, writes each whole minute as it completes and nothing under a minute", () => {
@@ -54,7 +130,7 @@ describe("the practice timer", () => {
       // Reset writes the leftover seconds and clears the timer.
       resetTimer(storage, at(T0 + 3 * MIN + 45_000));
       expect(seconds(storage, "c1")).toBe(225);
-      expect(readTimer(storage)).toEqual({ target: 10, running: null });
+      expect(readTimer(storage)).toEqual({ target: 10, unit: "minutes", passTarget: 10, running: null });
       expect(seen.length).toBeGreaterThan(0);
     } finally { off(); }
   });

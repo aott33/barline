@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, subscribeSettings, unlogPracticeDay, type StorageLike } from "../settings";
-import { TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setTimerTarget, startTimer, timerClock, timerLine, timerPaused, undoForgotten, type TimerState } from "../timer";
+import { PASS_MAX_TARGET, PASS_MIN_TARGET, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setPassTarget, setTimerTarget, setTimerUnit, startTimer, timerClock, timerLine, timerPaused, undoForgotten, type TimerState, type TimerUnit } from "../timer";
 import { NumberField } from "../NumberField";
 import { useHoldStep } from "../dock/holdStep";
 import { CheckIcon, RestartIcon } from "../icons";
@@ -28,8 +28,22 @@ import { CheckIcon, RestartIcon } from "../icons";
  *    a session ends. On another chart the row is Start here, which closes the
  *    running timer and starts one on this chart.
  *
+ * Above the target sits the unit, Minutes or Passes (M3-111): one target
+ * with a unit, never two running at once. Under Passes the pill counts
+ * passes, 1 to 100, and the Start row is not there, because Play owns the
+ * count: passes only move while the chart plays, Stop then Play is the
+ * reset, and a clock's buttons have nothing to do. The switch is not offered
+ * while a timer runs, since the clock row has taken the pill's place and a
+ * control that cannot act should not sit there refusing; it comes back when
+ * the timer is reset. The dock's Loop button carries the count.
+ *
  * Nothing here is amber: Play is the one filled button on the chart screen.
  */
+
+const UNITS: readonly TimerUnit[] = ["minutes", "passes"];
+const UNIT_NAME: Record<TimerUnit, string> = { minutes: "Minutes", passes: "Passes" };
+/** The one line under the passes pill, where the clock's buttons would be. */
+export const PASSES_LINE = "Passes count while the chart plays.";
 
 /** How often the day is re-read: a chart left open on the stand crosses midnight, and the button then reads fresh for the new day. */
 const DAY_CHECK_MS = 60_000;
@@ -69,9 +83,15 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
   const running = timer.running;
   const here = running?.chartId === chart.id;
   const paused = timerPaused(timer);
-  const setTarget = (m: number) => setTimerTarget(storage, m);
-  const shorter = useHoldStep((by) => setTarget(timer.target + by), -1);
-  const longer = useHoldStep((by) => setTarget(timer.target + by), 1);
+  const passes = timer.unit === "passes";
+  // The pill for the unit in play: minutes on the clock, or passes the chart plays. One row, two sets of words.
+  const pill = passes
+    ? { id: "timer-passes", group: "Target passes", value: timer.passTarget, min: PASS_MIN_TARGET, max: PASS_MAX_TARGET, set: (n: number) => setPassTarget(storage, n),
+        less: "Fewer by 1 pass, hold for 5 at a time", more: "More by 1 pass, hold for 5 at a time", label: "Target, type the passes", suffix: "passes", digits: 3 }
+    : { id: "timer-minutes", group: "Timer minutes", value: timer.target, min: TIMER_MIN_MINUTES, max: TIMER_MAX_MINUTES, set: (m: number) => setTimerTarget(storage, m),
+        less: "Shorter by 1 minute, hold for 5 at a time", more: "Longer by 1 minute, hold for 5 at a time", label: "Timer, type the minutes", suffix: "min", digits: 2 };
+  const stepDown = useHoldStep((by) => pill.set(pill.value + by), -1);
+  const stepUp = useHoldStep((by) => pill.set(pill.value + by), 1);
 
   /** The middle row while the timer runs: the clock counting down to the target, then up past it. */
   const clock = timerClock(timer, now);
@@ -90,21 +110,31 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
           </div>
         : <button type="button" className="btn practice-row" onClick={() => logPracticeDay(storage, chart.id, Date.now())} tabIndex={tab}>{LOG_LABEL}</button>}
 
+      {!running && (
+        <div className="segmented segmented--fill practice-row practice-row--unit" role="group" aria-label="What the target counts">
+          {UNITS.map((u) => (
+            <button key={u} type="button" className="segmented__item" aria-pressed={timer.unit === u} onClick={() => setTimerUnit(storage, u)} tabIndex={tab}>{UNIT_NAME[u]}</button>
+          ))}
+        </div>
+      )}
+
       {running && clock
         ? <div className="practice-row practice-row--clock" role="status" aria-live="off">
             {!here && <span className="practice-row__chart">{running.chartTitle}</span>}
             <span className="practice-row__clock">{clock.clock}</span>
             <span className="practice-row__clock-label">{clock.label}</span>
           </div>
-        : <div className="practice-row practice-row--target" role="group" aria-label="Timer minutes">
-            <button type="button" className="practice-row__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
-            <label className="practice-row__field" htmlFor="timer-minutes">
-              <NumberField id="timer-minutes" value={timer.target} min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} onChange={setTarget} label="Timer, type the minutes" suffix="min" tabIndex={tab} digits={2} />
+        : <div className="practice-row practice-row--target" role="group" aria-label={pill.group}>
+            <button type="button" className="practice-row__step" aria-label={pill.less} disabled={pill.value <= pill.min} tabIndex={tab} {...stepDown}>−</button>
+            <label className="practice-row__field" htmlFor={pill.id}>
+              <NumberField id={pill.id} value={pill.value} min={pill.min} max={pill.max} onChange={pill.set} label={pill.label} suffix={pill.suffix} tabIndex={tab} digits={pill.digits} />
             </label>
-            <button type="button" className="practice-row__step" aria-label="Longer by 1 minute, hold for 5 at a time" disabled={timer.target >= TIMER_MAX_MINUTES} tabIndex={tab} {...longer}>+</button>
+            <button type="button" className="practice-row__step" aria-label={pill.more} disabled={pill.value >= pill.max} tabIndex={tab} {...stepUp}>+</button>
           </div>}
 
-      <div className="practice-row practice-row--actions">
+      {passes && !running && <p className="sheet-note practice-row practice-row--note">{PASSES_LINE}</p>}
+
+      {(running || !passes) && <div className="practice-row practice-row--actions">
         {!running && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start timer</button>}
         {running && here && (
           paused
@@ -113,7 +143,7 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
         )}
         {running && !here && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start here</button>}
         {running && <button type="button" className="btn practice-row__reset" aria-label="Reset the timer" title="Reset the timer" onClick={() => resetTimer(storage)} tabIndex={tab}><RestartIcon /></button>}
-      </div>
+      </div>}
 
       {timer.forgotten && !running && (
         <div className="practice-row practice-row--note" role="status">

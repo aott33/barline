@@ -6,6 +6,7 @@ import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeC
 import { DEVICE_KEY, addPracticeSeconds, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
 import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
+import { PASSES_LINE } from "./PracticeControls";
 import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
 
 /**
@@ -547,6 +548,60 @@ describe("the practice timer on the chart screen", () => {
       expect(readPracticeDays(localStorage, chart.id)[0]!.seconds).toBe(331); // the first second, two minutes, then three and a half
       expect(strip()).toBeNull();
       expect(sheet().getByRole("button", { name: "Start timer" })).toBeTruthy();
+      expect(sheet().getByRole("group", { name: "Timer minutes" })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers one target with a unit: Passes swaps the pill for passes and takes the clock's buttons away, and each unit keeps its number", () => {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+    render(<ChartScreen chart={chart} />);
+    openSheet();
+    const unit = sheet().getByRole("group", { name: "What the target counts" });
+    const minutesBtn = within(unit).getByRole("button", { name: "Minutes" });
+    const passesBtn = within(unit).getByRole("button", { name: "Passes" });
+    // Minutes is what someone who has never touched it gets, and the switch sits directly above the pill.
+    expect(minutesBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(unit.nextElementSibling!.getAttribute("aria-label")).toBe("Timer minutes");
+    fireEvent.click(passesBtn);
+    expect(passesBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(readTimer(localStorage).unit).toBe("passes");
+    const passes = sheet().getByRole("group", { name: "Target passes" });
+    const field = within(passes).getByRole("textbox", { name: "Target, type the passes" }) as HTMLInputElement;
+    expect(field.value).toBe("10");
+    expect(within(passes).getByText("passes")).toBeTruthy();
+    // Play owns the count, so Start, Pause and the reset are not there, and one line says so.
+    expect(sheet().queryByRole("button", { name: "Start timer" })).toBeNull();
+    expect(sheet().queryByRole("button", { name: "Reset the timer" })).toBeNull();
+    expect(sheet().getByText(PASSES_LINE)).toBeTruthy();
+    // Stepped by one, and typed; held to 1 to 100.
+    fireEvent.click(within(passes).getByRole("button", { name: "More by 1 pass, hold for 5 at a time" }));
+    expect(readTimer(localStorage).passTarget).toBe(11);
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "250" } });
+    fireEvent.blur(field);
+    expect(readTimer(localStorage).passTarget).toBe(100);
+    expect(within(passes).getByRole("button", { name: "More by 1 pass, hold for 5 at a time" }).hasAttribute("disabled")).toBe(true);
+    // Back to Minutes: the minutes are as they were, Start is back, and the passes wait.
+    fireEvent.click(minutesBtn);
+    expect((within(sheet().getByRole("group", { name: "Timer minutes" })).getByRole("textbox", { name: "Timer, type the minutes" }) as HTMLInputElement).value).toBe("10");
+    expect(sheet().getByRole("button", { name: "Start timer" })).toBeTruthy();
+    expect(readTimer(localStorage)).toMatchObject({ target: 10, unit: "minutes", passTarget: 100 });
+  });
+
+  it("does not offer the unit switch while a timer runs, and brings it back with the pill on reset", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem(DEVICE_KEY, JSON.stringify({ id: "device-me" }));
+      render(<ChartScreen chart={chart} />);
+      openSheet();
+      fireEvent.click(sheet().getByRole("button", { name: "Start timer" }));
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(sheet().queryByRole("group", { name: "What the target counts" })).toBeNull();
+      expect(document.querySelector(".practice-row__clock")).toBeTruthy();
+      fireEvent.click(sheet().getByRole("button", { name: "Reset the timer" }));
+      expect(sheet().getByRole("group", { name: "What the target counts" })).toBeTruthy();
       expect(sheet().getByRole("group", { name: "Timer minutes" })).toBeTruthy();
     } finally {
       vi.useRealTimers();

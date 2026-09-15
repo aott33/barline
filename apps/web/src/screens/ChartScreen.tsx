@@ -23,7 +23,7 @@ import { useRemoteSettings } from "./useRemoteSettings";
 import { useAccount } from "../sync/useAccount";
 import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
-import { useTimer } from "../timer";
+import { chimeDue, playChime, primeChime, useTimer } from "../timer";
 import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
 import type { NextCard } from "../firstMonth";
 
@@ -178,6 +178,18 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   // The practice timer (M3-49): while it runs for this chart it owns the minutes, so a pass adds its tempo and no seconds.
   const timer = useTimer(storage);
   const timerHere = timer.state.running?.chartId === chart.id;
+  // A target in passes (M3-111): the transport counts the passes, this says when they reach the target. The sound plays
+  // once per run, the first time the count gets there, and a run is one Play; a tempo nudge mid-run carries the count.
+  const passTarget = timer.state.unit === "passes" ? timer.state.passTarget : null;
+  const prevPass = useRef(0);
+  useEffect(() => {
+    const pass = transport.state.playing ? transport.state.pass : 0;
+    const prev = prevPass.current;
+    prevPass.current = pass;
+    if (passTarget !== null && chimeDue(prev, pass, passTarget)) playChime();
+  }, [transport.state.playing, transport.state.pass, passTarget]);
+  // Play is a tap, and a phone only lets a tap open the audio: under passes the sound at the target is made ready here.
+  const togglePlay = useCallback(() => { if (passTarget !== null) primeChime(); transport.toggle(); }, [passTarget, transport.toggle]);
   const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
   const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
   // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
@@ -217,8 +229,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   };
 
   // Keyboard: Space plays, arrows nudge tempo, T taps the tempo, [ ] set loop ends at the selected (or sounding) bar, C cycles the count mode, Escape closes sheets.
-  const live = useRef({ settings, selected, transport, setLoop, setBpm, update, tap });
-  live.current = { settings, selected, transport, setLoop, setBpm, update, tap };
+  const live = useRef({ settings, selected, transport, togglePlay, setLoop, setBpm, update, tap });
+  live.current = { settings, selected, transport, togglePlay, setLoop, setBpm, update, tap };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -229,7 +241,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       if (e.key === " " || e.code === "Space") {
         if (tag === "BUTTON") return; // the focused button handles its own activation
         e.preventDefault();
-        tr.toggle();
+        live.current.togglePlay(); // the same as a tap on Play, so under passes the sound is made ready here too
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
         live.current.setBpm(s.bpm + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 5 : 1));
@@ -384,7 +396,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         playing={transport.state.playing}
         countIn={transport.state.countIn}
         pass={transport.state.pass}
-        onTogglePlay={transport.toggle}
+        passTarget={passTarget}
+        onTogglePlay={togglePlay}
         bpm={settings.bpm}
         chartBpm={meta.bpm}
         tempoGlyph={meta.tempoGlyph}

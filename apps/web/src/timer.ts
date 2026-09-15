@@ -33,6 +33,19 @@ import { addPracticeSeconds, removePracticeSeconds, safeStorage, type StorageLik
  *
  * The state lives on the device only, under its own key, and never syncs:
  * what syncs is the practice row the minutes are written to.
+ *
+ * A target in passes (M3-111) shares the record. The owner's call: one
+ * target with a unit, minutes or passes, never two running at once, so
+ * passes replace the timer rather than sit beside it. The coach's ruling:
+ * the number is ten, what a teacher says out loud and writes as x10; the
+ * switch is two words above the pill with Minutes the default, since
+ * minutes count whether or not Play is pressed and passes only move while
+ * the chart plays; each unit keeps its own number; the words are "pass 4
+ * of 10", then "10 passes done", then "10 done, +2" as the loop keeps
+ * going; and a tempo nudge carries the count, never resets it. Passes are
+ * counted by the transport, so nothing here runs a clock for them: the
+ * record holds the unit and the number, and `passWords` turns a count into
+ * the two strings the dock shows and speaks.
  */
 
 export const TIMER_KEY = "barline.timer.v1";
@@ -41,6 +54,22 @@ export const TIMER_MIN_MINUTES = 1;
 export const TIMER_MAX_MINUTES = 60;
 /** Nothing shorter than this is written: an accidental start is not a practice day. */
 export const TIMER_MIN_SECONDS = 60;
+export const PASS_DEFAULT_TARGET = 10;
+export const PASS_MIN_TARGET = 1;
+export const PASS_MAX_TARGET = 100;
+/**
+ * Characters the Loop button's second line holds at the narrowest phone
+ * width before the counting form wraps: "pass 4 of 10" fits and "pass 10
+ * of 12" drops its word. It governs the counting form only; the words at
+ * and past the target are the coach's as ruled and are not shortened. A
+ * working guess until M3-33 measures it on a real phone; the strings are a
+ * pure function of this number, so the tests pin the strings and the
+ * measurement changes one constant.
+ */
+export const PASS_LINE_BUDGET = 12;
+
+/** What the target counts: minutes on the clock, or passes the chart plays. */
+export type TimerUnit = "minutes" | "passes";
 
 /** One write the timer made to a practice row: when, and how many seconds. Kept so a forgotten session can be taken back. */
 export interface TimerWrite { at: number; seconds: number }
@@ -73,6 +102,10 @@ export interface ForgottenTimer {
 export interface TimerState {
   /** The target, in minutes. */
   target: number;
+  /** Which target is in play. Minutes unless the drummer chose passes. */
+  unit: TimerUnit;
+  /** The target in passes, kept whether or not passes is the unit in play, so switching back finds it. */
+  passTarget: number;
   running: RunningTimer | null;
   /** The last timer stopped itself; shown until Undo, OK or the next start. */
   forgotten?: ForgottenTimer;
@@ -91,21 +124,27 @@ export function subscribeTimer(listener: () => void): () => void {
 }
 
 const isTarget = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= TIMER_MIN_MINUTES && v <= TIMER_MAX_MINUTES;
+const isPassTarget = (v: unknown): v is number => isNum(v) && Number.isInteger(v) && v >= PASS_MIN_TARGET && v <= PASS_MAX_TARGET;
+const isUnit = (v: unknown): v is TimerUnit => v === "minutes" || v === "passes";
+
+/** The fields every write carries forward, whatever else it sets: the targets and the unit. */
+const kept = (state: TimerState): Pick<TimerState, "target" | "unit" | "passTarget"> => ({ target: state.target, unit: state.unit, passTarget: state.passTarget });
 
 const readWrites = (v: unknown): TimerWrite[] =>
   Array.isArray(v) ? v.flatMap((w) => (w && typeof w === "object" && isNum((w as TimerWrite).at) && isNum((w as TimerWrite).seconds) ? [{ at: (w as TimerWrite).at, seconds: (w as TimerWrite).seconds }] : [])) : [];
 
 /** The stored state, checked field by field; anything malformed reads as the default with no timer running. */
 export function readTimer(storage: StorageLike | null | undefined): TimerState {
-  const fallback: TimerState = { target: TIMER_DEFAULT_MINUTES, running: null };
+  const fallback: TimerState = { target: TIMER_DEFAULT_MINUTES, unit: "minutes", passTarget: PASS_DEFAULT_TARGET, running: null };
   if (!storage) return fallback;
   try {
     const raw = storage.getItem(TIMER_KEY);
     if (!raw) return fallback;
     const v: unknown = JSON.parse(raw);
     if (!v || typeof v !== "object") return fallback;
-    const { target, running, forgotten } = v as { target?: unknown; running?: unknown; forgotten?: unknown };
-    const out: TimerState = { target: isTarget(target) ? target : TIMER_DEFAULT_MINUTES, running: null };
+    const { target, unit, passTarget, running, forgotten } = v as { target?: unknown; unit?: unknown; passTarget?: unknown; running?: unknown; forgotten?: unknown };
+    // A record written by 1.1 has neither unit nor pass target: it reads as minutes with a target of ten passes it has never used.
+    const out: TimerState = { target: isTarget(target) ? target : TIMER_DEFAULT_MINUTES, unit: isUnit(unit) ? unit : "minutes", passTarget: isPassTarget(passTarget) ? passTarget : PASS_DEFAULT_TARGET, running: null };
     if (running && typeof running === "object") {
       const r = running as Record<string, unknown>;
       if (typeof r.chartId === "string" && r.chartId && isNum(r.written) && r.written >= 0) {
@@ -183,6 +222,56 @@ export function setTimerTarget(storage: StorageLike | null | undefined, minutes:
   writeTimer(storage, { ...state, target });
 }
 
+/** Remember which target is in play. Choosing passes is a tap, so the sound at the target is made ready here. */
+export function setTimerUnit(storage: StorageLike | null | undefined, unit: TimerUnit): void {
+  if (!storage || !isUnit(unit)) return;
+  if (unit === "passes") primeChime();
+  const state = readTimer(storage);
+  if (unit === state.unit) return;
+  writeTimer(storage, { ...state, unit });
+}
+
+/** Remember the target in passes, held to whole passes between 1 and 100. */
+export function setPassTarget(storage: StorageLike | null | undefined, passes: number): void {
+  if (!storage || !isNum(passes)) return;
+  const passTarget = Math.min(PASS_MAX_TARGET, Math.max(PASS_MIN_TARGET, Math.round(passes)));
+  const state = readTimer(storage);
+  if (passTarget === state.passTarget) return;
+  writeTimer(storage, { ...state, passTarget });
+}
+
+/**
+ * The count against the target, in the coach's words. `short` is the Loop
+ * button's second line: "pass 4 of 10", or "4 of 10" where the word would
+ * wrap; "10 passes done" at the target; "10 done, +2" past it, the timer's
+ * own overtime shape. `long` is what a screen reader says: "Pass 4 of 10",
+ * "10 passes done", "10 passes done, 2 more". Nothing is called clean: the
+ * app cannot hear whether a pass was.
+ */
+export function passWords(pass: number, target: number): { short: string; long: string } {
+  if (pass < target) {
+    const full = `pass ${pass} of ${target}`;
+    return { short: full.length <= PASS_LINE_BUDGET ? full : `${pass} of ${target}`, long: `Pass ${pass} of ${target}` };
+  }
+  const done = `${target} ${target === 1 ? "pass" : "passes"} done`;
+  if (pass === target) return { short: done, long: done };
+  const over = pass - target;
+  return { short: `${target} done, +${over}`, long: `${done}, ${over} more` };
+}
+
+/**
+ * Whether the count has just reached the target, so the sound plays: once
+ * per run, the first time the count gets there. A run is one Play, or one
+ * loop, since a new loop starts its own count without stopping: the count
+ * dropping back to 1 is a new run, and reaching the target again on it
+ * sounds again. Past the target nothing sounds, and a target changed under
+ * a count that already stands past it does not sound either, because the
+ * count did not reach anything.
+ */
+export function chimeDue(prev: number, next: number, target: number): boolean {
+  return next !== prev && next >= target && (prev < target || next <= 1);
+}
+
 /**
  * Writes what the running timer owes the practice row: every completed
  * minute not yet written, or, when `closing`, everything past a minute.
@@ -210,11 +299,11 @@ export function startTimer(storage: StorageLike | null | undefined, chartId: str
   const t = now();
   const state = readTimer(storage);
   if (state.running && state.running.chartId === chartId && state.running.segmentStart === null) {
-    writeTimer(storage, { target: state.target, running: { ...state.running, segmentStart: t } });
+    writeTimer(storage, { ...kept(state), running: { ...state.running, segmentStart: t } });
     return;
   }
   const settled = settle(storage, state, t, true);
-  writeTimer(storage, { target: settled.target, running: { chartId, chartTitle, banked: 0, segmentStart: t, written: 0, writes: [], chimed: false } });
+  writeTimer(storage, { ...kept(settled), running: { chartId, chartTitle, banked: 0, segmentStart: t, written: 0, writes: [], chimed: false } });
 }
 
 /** Pauses the timer: the seconds so far are banked and the clock stops. Nothing is written until a minute completes or the timer is reset. */
@@ -234,7 +323,7 @@ export function resetTimer(storage: StorageLike | null | undefined, now: Clock =
   const state = readTimer(storage);
   if (!state.running) return;
   settle(storage, state, now(), true);
-  writeTimer(storage, { target: state.target, running: null });
+  writeTimer(storage, { ...kept(state), running: null });
 }
 
 /**
@@ -252,7 +341,7 @@ export function tickTimer(storage: StorageLike | null | undefined, now: Clock = 
   if (timerForgotten(before, t)) {
     const closed = settle(storage, before, t, true);
     const r = closed.running!;
-    writeTimer(storage, { target: before.target, running: null, forgotten: { chartId: r.chartId, chartTitle: r.chartTitle, minutes: Math.round(forgottenAt(before.target) / 60), writes: r.writes } });
+    writeTimer(storage, { ...kept(before), running: null, forgotten: { chartId: r.chartId, chartTitle: r.chartTitle, minutes: Math.round(forgottenAt(before.target) / 60), writes: r.writes } });
     return;
   }
   let state = settle(storage, before, t, false);
@@ -270,14 +359,14 @@ export function undoForgotten(storage: StorageLike | null | undefined): void {
   const f = state.forgotten;
   if (!f) return;
   for (const w of f.writes) removePracticeSeconds(storage, f.chartId, w.seconds, w.at);
-  writeTimer(storage, { target: state.target, running: state.running });
+  writeTimer(storage, { ...kept(state), running: state.running });
 }
 
 /** Keeps the forgotten session's minutes and clears the note. */
 export function dismissForgotten(storage: StorageLike | null | undefined): void {
   if (!storage) return;
   const state = readTimer(storage);
-  if (state.forgotten) writeTimer(storage, { target: state.target, running: state.running });
+  if (state.forgotten) writeTimer(storage, { ...kept(state), running: state.running });
 }
 
 /** The note when the last timer stopped itself: "The timer was left running and stopped itself at 20 minutes, twice its target. Those minutes went on the day." */
