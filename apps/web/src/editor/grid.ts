@@ -712,22 +712,83 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
   return withDerivedTags({ ...meta, bars });
 }
 
+/** The counting grid a chart is in, as `tags.subdivision` holds it. */
+export type Subdivision = NonNullable<NonNullable<Chart["tags"]>["subdivision"]>;
+
+const QUARTER_GRID = F(1, 4);
+/** Whether a position lands on this grid: divisible by its unit, with nothing left over. */
+const onGrid = (pos: Frac, unit: Frac): boolean => pos.div(unit).d === 1;
+
+/**
+ * The subdivision a chart counts in (M3-9.5), on the notation expert's
+ * ruling: the one grid a student can count the whole chart in. Straight grids
+ * nest, so eighths beside sixteenths is sixteenths and never mixed; "mixed"
+ * is for two grids that do not nest, straight sixteenths beside a triplet or
+ * sextuplet, or a ratio the tag has no word for. Read off every struck note
+ * (rests never count): a note outside a tuplet takes the grid of its onset
+ * in the bar, quarter, eighth or sixteenth, since where it lands is what is
+ * counted and the written value never matters; a note inside a tuplet takes
+ * the tuplet's grid, whatever its position, a quarter or eighth triplet
+ * being triplet and a sixteenth triplet or sextuplet being sextuplet. The
+ * coarsest grid a bar can contribute is its own unit, so 6/8, 12/8 and 7/8
+ * are counted in eighths and a 12/8 shuffle of dotted-quarter kicks is
+ * eighth, never quarter. No recurrence threshold: a lone sixteenth does
+ * change how that beat is counted, and a threshold would make the tag flip
+ * when a second bar is added, which no one can explain at the kit.
+ *
+ * The rule was measured against every catalogue chart and agrees with all
+ * of them, six of which were retagged on the ruling. A chart with no struck
+ * note has no subdivision.
+ */
+export function subdivisionOf(chart: Chart): Subdivision | undefined {
+  const contexts = barContexts(chart);
+  const seen = new Set<Subdivision>();
+  chart.bars.forEach((bar, i) => {
+    const den = contexts[i]?.ts.den ?? 4;
+    for (const voice of bar.voices) {
+      for (const p of placeVoice(voice)) {
+        if (p.rest || p.notes.length === 0) continue;
+        if (p.tuplet) {
+          // The real length of one inner base note: base scaled by normal over actual.
+          const unit = Frac.parse(p.tuplet.base).mul(F(p.tuplet.normal, p.tuplet.actual));
+          seen.add(unit.eq(F(1, 6)) || unit.eq(F(1, 12)) ? "triplet" : unit.eq(F(1, 24)) ? "sextuplet" : "mixed");
+          continue;
+        }
+        const grid: Subdivision = onGrid(p.pos, QUARTER_GRID) ? "quarter" : onGrid(p.pos, EIGHTH) ? "eighth" : onGrid(p.pos, SIXTEENTH) ? "sixteenth" : "mixed";
+        // The floor per meter: an x/8 meter is counted in eighths, so a note on the beat is an eighth there.
+        seen.add(grid === "quarter" && den >= 8 ? "eighth" : grid);
+      }
+    }
+  });
+  if (seen.size === 0) return undefined;
+  if (seen.has("mixed")) return "mixed";
+  const tuplet: Subdivision | null = seen.has("sextuplet") ? "sextuplet" : seen.has("triplet") ? "triplet" : null;
+  const straight: Subdivision | null = seen.has("sixteenth") ? "sixteenth" : seen.has("eighth") ? "eighth" : seen.has("quarter") ? "quarter" : null;
+  // Eighths and quarters under a triplet fill do not make it mixed: the triplet is what the chart adds. Sixteenths do.
+  if (tuplet) return straight === "sixteenth" ? "mixed" : tuplet;
+  return straight ?? undefined;
+}
+
 /**
  * A chart with the tags the app works out from its own notes, which is what a
  * save writes (M3-9.1). One place, so the editor's preview, a photo draft and
  * the check for unsaved work all see the same chart.
  *
  * Recomputed rather than kept: a chart that gains a kick has gained a foot,
- * and a stale tag is worse than none. A chart that already names its limbs and
- * still plays the same ones is handed back untouched.
+ * a chart that gains a sixteenth is counted in sixteenths, and a stale tag is
+ * worse than none. A chart that already names its limbs and its subdivision
+ * and still plays the same ones is handed back untouched.
  */
 export function withDerivedTags(chart: Chart): Chart {
   const limbs = limbsOf(chart.bars);
-  const { limbs: stale, ...rest } = chart.tags ?? {};
-  // A chart whose notes were all deleted names no limbs: the old tag goes with them rather than staying on.
-  const tags = limbs.length ? { ...rest, limbs } : rest;
+  const subdivision = subdivisionOf(chart);
+  const { limbs: staleLimbs, subdivision: staleSubdivision, ...rest } = chart.tags ?? {};
+  // A chart whose notes were all deleted names no limbs and counts in nothing: the old tags go with them rather than staying on.
+  const tags: NonNullable<Chart["tags"]> = { ...rest };
+  if (limbs.length) tags.limbs = limbs;
+  if (subdivision) tags.subdivision = subdivision;
   if (Object.keys(tags).length) return { ...chart, tags };
-  if (stale === undefined && chart.tags === undefined) return chart;
+  if (staleLimbs === undefined && staleSubdivision === undefined && chart.tags === undefined) return chart;
   const { tags: _dropped, ...bare } = chart;
   return bare;
 }

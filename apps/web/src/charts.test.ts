@@ -72,7 +72,8 @@ describe("library data", () => {
     const ghostChart = findChart(CHARTS, "01J9Y5W0P4X8K3M2R7Q6V1T0ZC")!;
     expect(chartMeta(teacherChart)).toEqual({ bpm: 80, tempoGlyph: "♩", tempoUnit: "quarter", ts: "4/4", bars: 6, author: "Teacher" });
     expect(chartMeta(ghostChart)).toMatchObject({ bpm: 84, ts: "4/4", bars: 4, author: "Bar Line" });
-    expect(libraryLine(ghostChart)).toEqual(["Straight", "Sixteenths", "♩ 84", "Level 3"]);
+    // A sixteenth groove with a triplet fill counts in two grids that do not nest, so it reads Mixed (the subdivision ruling, M3-9.4).
+    expect(libraryLine(ghostChart)).toEqual(["Straight", "Mixed", "♩ 84", "Level 3"]);
   });
   it("shows a compound-meter chart's tempo in its written unit: dotted quarter 64, not quarter 96", () => {
     const shuffle = CHARTS.find((c) => c.timeSignature?.num === 12 && c.timeSignature.den === 8)!;
