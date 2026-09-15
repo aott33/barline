@@ -81,6 +81,7 @@ export const BUCKETS: Bucket[] = [
       "A chart you can print, one page for the folder or the stand.",
       "Duplicate a chart and change one thing.",
       "Each chart of your own says when you last sent it.",
+      "After your first week, one offer to keep a copy of your practice, your charts and your settings as a file.",
       "Once you have opened it, it works in a garage with no signal.",
       "The first beat everyone learns as its own chart, an eight bar phrase with fills, and more charts at the first level.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
@@ -96,7 +97,6 @@ export const BUCKETS: Bucket[] = [
     done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     items: [
       "Your own charts turn up in Help me choose, without you having to tag them.",
-      "One offer to download everything, once there is something worth keeping.",
     ],
   },
   {
@@ -125,7 +125,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-15";
-export const COPY_FINGERPRINT = "05a10f6b";
+export const COPY_FINGERPRINT = "f87e2057";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

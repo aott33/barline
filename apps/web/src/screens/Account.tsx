@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type RefObject } from "react";
+import { DATA_FILE_NAME, saveJson } from "../saveFile";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { CHARTS, findChart } from "../charts";
@@ -29,20 +30,6 @@ export const RESEND_COOLDOWN_MS = 60_000;
 export function resendWait(codeSentAt: number | null, now: number): number {
   if (codeSentAt === null) return 0;
   return Math.max(0, Math.ceil((codeSentAt + RESEND_COOLDOWN_MS - now) / 1000));
-}
-
-/** Saves the account data as a JSON file through a temporary link, the only way a web page can offer a download. */
-function saveJson(data: unknown, filename: string): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** Which form is on screen. Focus moves to its heading when this changes, so a screen reader hears the new step. */
@@ -246,7 +233,7 @@ function YourData({ actions, charts, signedIn }: { actions: Props["actions"]; ch
     setBusy("download");
     setLine(null);
     try {
-      saveJson(await actions.downloadData(), "barline-data.json");
+      saveJson(await actions.downloadData(), DATA_FILE_NAME);
     } catch {
       setLine({ text: "That did not work. Check the connection and try again.", ok: false });
     } finally {

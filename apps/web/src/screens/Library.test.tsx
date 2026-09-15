@@ -12,6 +12,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 }));
 
 import { Library } from "./Library";
+import { AUTH_STORAGE_KEY } from "../sync/supabaseBackend";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -390,5 +391,26 @@ describe("Library ways into the practice finder", () => {
     recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
+  });
+
+  it("offers to keep a copy in the first run card's slot after a first week of practice here, signed out, and not signed in", () => {
+    const DAY = 24 * 3600_000;
+    for (let i = 0; i < 5; i++) recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 + i * DAY }, () => T0 + i * DAY);
+    const { unmount } = render(<Library charts={CHARTS} />);
+    const offer = screen.getByRole("complementary", { name: "Keep a copy" });
+    // Where the first run card sat: above the filters, and the first run card itself is gone.
+    expect(offer.compareDocumentPosition(document.querySelector(".library__filters")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/^New here\?/)).toBeNull();
+    unmount();
+    fake.state = { ...base, status: "signed_in", user: { id: "u1", email: "drummer@example.com" } as AccountState["user"] };
+    const signedIn = render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("complementary", { name: "Keep a copy" })).toBeNull();
+    signedIn.unmount();
+    // A cold load: the account state is still signed out while the session is looked up, but the stored
+    // session says whose practice this is, so the card never flashes for a drummer whose account holds it.
+    fake.state = base;
+    localStorage.setItem(AUTH_STORAGE_KEY, "{}");
+    render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("complementary", { name: "Keep a copy" })).toBeNull();
   });
 });

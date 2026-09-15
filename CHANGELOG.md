@@ -32,6 +32,10 @@ How it works:
   charts: "Sent 12 September", or "Sent today, 3:40 pm". It is the moment the
   link left this phone, not a word about whether it arrived, and a chart you
   never sent says nothing.
+- Keep a copy. After your first five days of practice, the library offers
+  once to download a file with your practice, your charts and your settings
+  as they are that day, the same file as Download my data. One tap downloads
+  it, Not now puts it away, and either way the offer does not come back.
 
 ### Fixed
 
