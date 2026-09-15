@@ -45,14 +45,10 @@ const UNIT_NAME: Record<TimerUnit, string> = { minutes: "Minutes", passes: "Pass
 /** The one line under the passes pill, where the clock's buttons would be. */
 export const PASSES_LINE = "Passes count while the chart plays.";
 /**
- * The line under the clock while a timer runs (M3-114), in the coach's words.
- * A timer belongs to the chart it was started on, so its minutes land on that
- * chart's day even while another chart is open, and nothing on screen said
- * so: the owner had to read the code to find out. On this chart the line
- * warns before you wander; on another chart it says the first chart keeps
- * its minutes, that Start here is a fresh timer, and that the arrow ends it.
- * Only while a timer runs: with none there is nothing to explain, and under
- * Passes the slot holds the passes line, so the sheet never carries two notes.
+ * The line under the clock while a timer runs (M3-114): only then, in the
+ * passes line's slot so the sheet never carries two notes; HERE on the timer's
+ * own chart and AWAY on any other, where Start here and the arrow are what the
+ * sentence names. The words and the reasoning are in docs/briefs/M3-114.md.
  */
 export const TIMER_HERE_LINE = "Minutes count for this chart, even if you open another.";
 export const TIMER_AWAY_LINE = "Minutes stay there. Start here starts a new timer, and the arrow ends it.";

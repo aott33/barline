@@ -609,6 +609,8 @@ describe("the practice timer on the chart screen", () => {
       expect(sheet().queryByText(TIMER_HERE_LINE)).toBeNull();
       fireEvent.click(start);
       expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, chartTitle: chart.title });
+      // In the sheet and nowhere else: not the landscape head, not the dock's strip.
+      expect(screen.getAllByText(TIMER_HERE_LINE)).toHaveLength(1);
       expect(sheet().getByText(TIMER_HERE_LINE)).toBeTruthy();
       // The target row becomes the clock, Start becomes Pause with a reset beside it, and the handle carries the line.
       act(() => { vi.advanceTimersByTime(1000); });
