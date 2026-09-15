@@ -51,6 +51,10 @@ How it works:
   line under the clock says the minutes count for the chart it was started
   on, even if you open another. On another chart it says the minutes stay
   there, that Start here starts a new timer, and that the arrow ends it.
+- A chart you wrote now says what it counts in, quarters, eighths or
+  sixteenths, worked out from the notes when you save, the way a catalogue
+  chart does. Six catalogue charts had that word wrong and now read the
+  same rule: a fill in sixteenths over an eighth groove counts in sixteenths.
 
 ### Fixed
 

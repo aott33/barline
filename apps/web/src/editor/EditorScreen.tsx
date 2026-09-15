@@ -224,8 +224,8 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
   const dirty = useMemo(() => {
     if (!stored) return true;
     const candidate = { id, title: savedTitle, chart, rightsSource, updatedAt: 0, deletedAt: null } as PrivateChartRecord;
-    // A chart saved before the app worked out its limbs differs from what a save would write by that tag
-    // alone. Nobody changed anything, so there is nothing to save: the stored chart is compared as the
+    // A chart saved before the app worked out its tags, the limbs and the subdivision, differs from what a save
+    // would write by those tags alone. Nobody changed anything, so there is nothing to save: the stored chart is compared as the
     // same derivation would leave it. Without this every chart written before today opens already unsaved,
     // and the question about leaving fires on a chart the drummer has not touched.
     const settled = { ...stored, chart: withDerivedTags(stored.chart) };

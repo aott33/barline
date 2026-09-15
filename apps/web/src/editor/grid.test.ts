@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Chart, Event, TimeSignature } from "@barline/chart-schema";
+import type { VoiceItem, Chart, Event, TimeSignature } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { newChartDocument } from "../myCharts";
@@ -9,6 +9,7 @@ import {
   chartFromGrid,
   gridFromChart,
   limbsOf,
+  subdivisionOf,
   newGrid,
   withDerivedTags,
   roundTrip,
@@ -308,8 +309,8 @@ describe("refusing what the editor cannot edit", () => {
     if ("reason" in read) return;
     expect(read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L", "R", "L"]);
     const trip = roundTrip(chart);
-    // Unchanged but for the limbs it now derives: a pad chart is two hands, which this chart's own sticking says too.
-    expect(trip.ok && trip.chart).toEqual({ ...chart, tags: { limbs: ["RH", "LH"] } });
+    // Unchanged but for the tags it now derives: a pad chart is two hands, which this chart's own sticking says too, and four notes on the beat count in quarters.
+    expect(trip.ok && trip.chart).toEqual({ ...chart, tags: { limbs: ["RH", "LH"], subdivision: "quarter" } });
   });
 
   it("keeps sticking through a change of resolution, which is where a copy would drop it", () => {
@@ -367,7 +368,7 @@ describe("refusing what the editor cannot edit", () => {
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.grid.bars[0]!.cells.snare![0]!.art).toEqual(["ghost"]);
-    expect(chartFromGrid(read.grid, read.meta)).toEqual({ ...chart, tags: { limbs: ["RH", "LH"] } });
+    expect(chartFromGrid(read.grid, read.meta)).toEqual({ ...chart, tags: { limbs: ["RH", "LH"], subdivision: "quarter" } });
   });
 });
 
@@ -977,6 +978,53 @@ describe("hands on up stems, feet on down stems", () => {
   });
 });
 
+describe("the subdivision a chart counts in", () => {
+  const barOf = (events: VoiceItem[], ts?: { num: number; den: number }): Chart => ({ ...(META as Chart), ...(ts ? { timeSignature: ts } : {}), bars: [{ voices: [{ stem: "up", events }] }] } as Chart);
+  const hit = (dur: Event["dur"], drum = "snare"): Event => ({ dur, notes: [{ drum }] });
+  const tuplet = (base: Event["dur"], actual: number, normal: number): VoiceItem => ({ tuplet: { actual, normal, base }, events: Array.from({ length: actual }, () => hit(base)) });
+
+  it("agrees with every subdivision a person tagged by hand across the catalogue", () => {
+    // The notation expert's rule, measured against the catalogue: six charts were retagged on the ruling, the rest already agreed.
+    const tagged = Object.entries(CATALOGUE).filter(([, chart]) => chart.tags?.subdivision);
+    expect(tagged.length).toBeGreaterThan(40);
+    for (const [slug, chart] of tagged) {
+      expect([slug, subdivisionOf(chart)]).toEqual([slug, chart.tags!.subdivision]);
+    }
+  });
+
+  it("reads the grid off where a note lands, never its written value, and straight grids nest", () => {
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), hit("1/4")]))).toBe("quarter");
+    // A dotted quarter then an eighth: the eighth lands off the beat, so the bar is counted in eighths.
+    expect(subdivisionOf(barOf([{ dur: "1/4", dots: 1, notes: [{ drum: "snare" }] }, hit("1/8"), hit("1/2")]))).toBe("eighth");
+    // One sixteenth in a bar of eighths is sixteenths: it changes how that beat is counted, and there is no threshold.
+    expect(subdivisionOf(barOf([hit("1/8"), hit("1/8"), hit("1/8"), hit("1/16"), hit("1/16"), hit("1/4"), hit("1/4")]))).toBe("sixteenth");
+    // A rest never counts, and a chart with nothing struck counts in nothing.
+    expect(subdivisionOf(barOf([{ dur: "1/8", rest: true }, hit("1/8"), hit("1/4"), hit("1/2")]))).toBe("eighth");
+    expect(subdivisionOf(barOf([{ dur: "1/1", rest: true }]))).toBeUndefined();
+  });
+
+  it("counts an x/8 meter in eighths, so a 12/8 bar of dotted quarters is eighth and never quarter, and a bar's own meter is read", () => {
+    const dotted: Event = { dur: "1/4", dots: 1, notes: [{ drum: "kick" }] };
+    expect(subdivisionOf(barOf([dotted, dotted, dotted, dotted], { num: 12, den: 8 }))).toBe("eighth");
+    expect(subdivisionOf(barOf([dotted, dotted], { num: 6, den: 8 }))).toBe("eighth");
+    // A 4/4 chart whose second bar is its own 6/8: that bar's unit is the floor there, through the bar's own meter.
+    const quarters = barOf([hit("1/4"), hit("1/4"), hit("1/4"), hit("1/4")]);
+    const twoMeters: Chart = { ...quarters, bars: [quarters.bars[0]!, { timeSignature: { num: 6, den: 8 }, voices: [{ stem: "up", events: [dotted, dotted] }] }] };
+    expect(subdivisionOf(twoMeters)).toBe("eighth");
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), hit("1/4")]))).toBe("quarter");
+  });
+
+  it("takes a tuplet's grid whatever its position, calls sixteenths beside a tuplet mixed, and has no word for the rest", () => {
+    // An eighth triplet over quarters is triplet: the triplet is what the chart adds.
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/8", 3, 2)]))).toBe("triplet");
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/16", 6, 4)]))).toBe("sextuplet");
+    expect(subdivisionOf(barOf([hit("1/8"), hit("1/16"), hit("1/16"), hit("1/4"), hit("1/4"), tuplet("1/8", 3, 2)]))).toBe("mixed");
+    // A quintuplet, and a note landing on a thirty-second: grids the tag has no word for.
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/16", 5, 4)]))).toBe("mixed");
+    expect(subdivisionOf(barOf([hit("1/32"), hit("1/32"), hit("1/16"), hit("1/8"), hit("1/4"), hit("1/2")]))).toBe("mixed");
+  });
+});
+
 describe("withDerivedTags", () => {
   it("writes the limbs a chart plays, hands back one that already names them, and drops a stale tag when the notes are gone", () => {
     const money = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
@@ -985,13 +1033,15 @@ describe("withDerivedTags", () => {
     const bar = money.bars[0]!;
     const tagged = withDerivedTags({ ...fresh, bars: [bar] });
     expect(tagged.tags?.limbs).toEqual(money.tags!.limbs);
+    expect(tagged.tags?.subdivision).toBe(money.tags!.subdivision);
     // Every note deleted: the limbs the chart used to name go with them, and a tag bag left empty goes too.
     const silent = { ...tagged, bars: [{ voices: [{ stem: "up" as const, events: [{ dur: "1/4" as const, rest: true }] }] }] };
     const settled = withDerivedTags(silent);
     expect(settled.tags?.limbs).toBeUndefined();
+    expect(settled.tags?.subdivision).toBeUndefined();
     expect("tags" in settled).toBe(false);
-    // A chart with other tags keeps them and loses only the stale limbs.
-    const kept = withDerivedTags({ ...silent, tags: { limbs: ["RH"], difficulty: 1 } });
+    // A chart with other tags keeps them and loses only the stale limbs and subdivision.
+    const kept = withDerivedTags({ ...silent, tags: { limbs: ["RH"], subdivision: "eighth", difficulty: 1 } });
     expect(kept.tags).toEqual({ difficulty: 1 });
   });
 });

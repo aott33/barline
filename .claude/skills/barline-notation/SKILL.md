@@ -43,3 +43,7 @@ Section labels italic above the bar. Tempo mark at the first bar and at changes,
 ## Time
 
 Every position and duration is an exact fraction of a whole note. Tuplets are explicit wrappers: 3:2 over 1/8 is the eighth-note triplet. No floats, no tick resolution.
+
+## Tags worked out from the notes
+
+`tags.limbs` and `tags.subdivision` are derived on save for a chart written in the editor, never asked. The subdivision is the finest onset grid, floored at the meter's unit (x/8 meters count in eighths), a tuplet winning as triplet or sextuplet, and sixteenths beside a tuplet are mixed. The rule is in `docs/briefs/M3-9.md` and agrees with every catalogue chart.
