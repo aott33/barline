@@ -168,6 +168,31 @@ export function saveMyChart(storage: StorageLike | null | undefined, input: MyCh
   }
 }
 
+/** What a drummer can say a chart of theirs is (M3-9.3): the four kinds a teacher writes, never an etude or a song, and never a level. */
+export type OwnKind = "groove" | "fill" | "exercise" | "rudiment";
+export const OWN_KINDS: readonly OwnKind[] = ["groove", "fill", "rudiment", "exercise"];
+
+/**
+ * Sets the two tags the notation cannot say on a chart of your own: what it
+ * is and what music it belongs to (M3-9.3). Everything else on the record and
+ * in its tags (the limbs written on save) is kept; a kind of null or an empty
+ * genre list takes that tag off. The ordinary save does the writing, so the
+ * change is stamped, validated and, signed in, sent like any edit.
+ */
+export function tagMyChart(storage: StorageLike | null | undefined, id: string, tags: { kind?: OwnKind | null; genre?: readonly string[] }, now: Clock = Date.now): SaveResult {
+  const record = readMyChartRecord(storage, id);
+  if (!record || record.deletedAt !== null) return "invalid";
+  const { kind: oldKind, genre: oldGenre, ...rest } = record.chart.tags ?? {};
+  const next: NonNullable<Chart["tags"]> = { ...rest };
+  const kind = tags.kind === undefined ? oldKind : tags.kind;
+  const genre = tags.genre === undefined ? oldGenre : [...tags.genre];
+  if (kind) next.kind = kind;
+  if (genre && genre.length) next.genre = genre;
+  const { tags: _old, ...bare } = record.chart;
+  const chart: Chart = Object.keys(next).length ? { ...bare, tags: next } : bare;
+  return saveMyChart(storage, { id, title: record.title, chart, rightsSource: record.rightsSource }, now);
+}
+
 /**
  * Deletes one chart the soft way: `deletedAt` is set and the row stays, so
  * the deletion travels to the account like any other write and lists hide

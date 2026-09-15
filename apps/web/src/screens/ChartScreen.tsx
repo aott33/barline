@@ -25,6 +25,7 @@ import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
 import { chimeDue, playChime, primeChime, useTimer } from "../timer";
 import { markSent, sentLine, useSent } from "../sent";
+import { OwnTags } from "./OwnTags";
 import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
 import type { NextCard } from "../firstMonth";
 
@@ -377,6 +378,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             </span>
           )}
           {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
+          {/* What it is and what music, under the row and above the Sent line, which is a receipt about the past and reads last (M3-9.3). */}
+          {mine && !confirming && <OwnTags key={chart.id} chart={chart} storage={storage} />}
           {sent && <p className="title-block__sent" role="status">{sent}</p>}
           {/* "Sent 12 September": you sent it, not that it arrived. Nothing at all when it never was. */}
           {mine && sentAtMs !== undefined && <p className="title-block__sent-at">{sentLine(sentAtMs, Date.now())}</p>}

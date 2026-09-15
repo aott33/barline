@@ -9,7 +9,7 @@ import {
   findCharts,
   finderAnswer,
   matchesAnswer,
-  matchesFromNotes,
+  matchesOwn,
   ownResults,
   rankCharts,
   resultsLine,
@@ -136,10 +136,24 @@ describe("the charts a drummer wrote, in the finder", () => {
   it("answers from the notes alone: a foot is My feet whatever a catalogue author would have tagged, and a kind or a technique alone is not answered", () => {
     const myFeet = finderAnswer("focus", "My feet")!;
     expect(matchesAnswer(feet, myFeet)).toBe(false);
-    expect(matchesFromNotes(feet, myFeet)).toBe(true);
-    expect(matchesFromNotes(hands, myFeet)).toBe(false);
-    expect(matchesFromNotes(feet, finderAnswer("focus", "Fills and breaks")!)).toBe(false);
-    expect(matchesFromNotes(feet, finderAnswer("genre", "Anything")!)).toBe(false);
+    expect(matchesOwn(feet, myFeet)).toBe(true);
+    expect(matchesOwn(hands, myFeet)).toBe(false);
+    expect(matchesOwn(feet, finderAnswer("focus", "Fills and breaks")!)).toBe(false);
+    expect(matchesOwn(feet, finderAnswer("genre", "Anything")!)).toBe(false);
+  });
+
+  it("answers by the kind and the music set on the chart screen, once they are set", () => {
+    const fill: Chart = { ...hands, tags: { limbs: ["RH", "LH"], kind: "fill", genre: ["funk", "soul"] } };
+    const rudiment: Chart = { ...hands, id: "own-rud", tags: { limbs: ["RH", "LH"], kind: "rudiment" } };
+    expect(matchesOwn(fill, finderAnswer("focus", "Fills and breaks")!)).toBe(true);
+    expect(matchesOwn(fill, finderAnswer("focus", "Keeping a steady beat")!)).toBe(false);
+    // "Faster hands" asks for a rudiment or a technique: the kind answers it, the technique is left out of the reckoning.
+    expect(matchesOwn(rudiment, finderAnswer("focus", "Faster hands")!)).toBe(true);
+    expect(matchesOwn(fill, finderAnswer("focus", "Faster hands")!)).toBe(false);
+    // Genre ranks rather than filters: the funk fill comes first for Funk and soul, and nothing is dropped.
+    expect(ids(ownResults([feet, fill, rudiment], { genre: ["Funk and soul"] }))).toEqual(["own-hands", "own-feet", "own-rud"]);
+    expect(ids(ownResults([feet, fill, rudiment], { genre: ["Jazz and blues"] }))).toEqual(["own-feet", "own-hands", "own-rud"]);
+    expect(ids(ownResults([feet, fill, rudiment], { focus: ["Fills and breaks"], genre: ["Jazz and blues"] }))).toEqual(["own-hands"]);
   });
 
   it("answers a focus the notes can answer, and none of them for one the app cannot read from your notes", () => {

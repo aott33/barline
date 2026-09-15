@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import {
   MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, duplicateMyChart, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
-  listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
+  listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart, tagMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
 import { validateChart } from "barline-engrave";
@@ -333,5 +333,37 @@ describe("the name a chart is given when nobody names it", () => {
     full.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); };
     expect(saveMyChart(full, { id, title: "Full", chart })).toBe("no_room");
     expect(saveMyChart(null, { id, title: "Full", chart })).toBe("no_storage");
+  });
+});
+
+describe("tagMyChart", () => {
+  it("sets what the chart is and what music, keeps the limbs, takes a tag off on null or empty, and is an ordinary save", () => {
+    const s = fakeStorage();
+    const chart: Chart = { ...chartFor(ID, "Lesson beat"), tags: { limbs: ["RH", "LH"] } };
+    expect(saveMyChart(s, { id: ID, title: "Lesson beat", chart }, () => 1_000)).toBe("saved");
+    const seen = watch(() => { expect(tagMyChart(s, ID, { kind: "fill" }, () => 2_000)).toBe("saved"); });
+    expect(seen).toEqual([{ kind: "chart_doc", id: ID, source: "local" }]);
+    let rec = readMyChartRecord(s, ID)!;
+    expect(rec.chart.tags).toEqual({ limbs: ["RH", "LH"], kind: "fill" });
+    expect(rec.updatedAt).toBe(2_000);
+    expect(tagMyChart(s, ID, { genre: ["funk", "soul"] }, () => 3_000)).toBe("saved");
+    rec = readMyChartRecord(s, ID)!;
+    expect(rec.chart.tags).toEqual({ limbs: ["RH", "LH"], kind: "fill", genre: ["funk", "soul"] });
+    expect(tagMyChart(s, ID, { kind: null, genre: [] }, () => 4_000)).toBe("saved");
+    expect(readMyChartRecord(s, ID)!.chart.tags).toEqual({ limbs: ["RH", "LH"] });
+    // The same answer again changes nothing; a chart that is not there, or deleted, is refused.
+    expect(tagMyChart(s, ID, { kind: null }, () => 5_000)).toBe("unchanged");
+    expect(tagMyChart(s, OTHER, { kind: "groove" })).toBe("invalid");
+    deleteMyChart(s, ID, () => 6_000);
+    expect(tagMyChart(s, ID, { kind: "groove" })).toBe("invalid");
+    expect(tagMyChart(null, ID, { kind: "groove" })).toBe("invalid");
+  });
+
+  it("leaves a chart with no tags bare rather than carrying an empty tags object", () => {
+    const s = fakeStorage();
+    saveMyChart(s, { id: ID, title: "Bare", chart: chartFor(ID, "Bare") }, () => 1_000);
+    expect(tagMyChart(s, ID, { kind: "groove" }, () => 2_000)).toBe("saved");
+    expect(tagMyChart(s, ID, { kind: null }, () => 3_000)).toBe("saved");
+    expect(readMyChartRecord(s, ID)!.chart).not.toHaveProperty("tags");
   });
 });
