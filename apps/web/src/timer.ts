@@ -60,8 +60,9 @@ export const PASS_MAX_TARGET = 100;
 /**
  * Characters the Loop button's second line holds at the narrowest phone
  * width before "pass 4 of 10" wraps: "pass 4 of 10" fits and "pass 10 of
- * 10" drops its word. Read off a real phone once (M3-33); the strings are
- * a pure function of this number, so the tests pin the strings.
+ * 10" drops its word. A working guess until M3-33 measures it on a real
+ * phone; the strings are a pure function of this number, so the tests pin
+ * the strings and the measurement changes one constant.
  */
 export const PASS_LINE_BUDGET = 12;
 
@@ -254,6 +255,19 @@ export function passWords(pass: number, target: number): { short: string; long: 
   if (pass === target) return { short: done, long: done };
   const over = pass - target;
   return { short: `${target} done, +${over}`, long: `${done}, ${over} more` };
+}
+
+/**
+ * Whether the count has just reached the target, so the sound plays: once
+ * per run, the first time the count gets there. A run is one Play, or one
+ * loop, since a new loop starts its own count without stopping: the count
+ * dropping back to 1 is a new run, and reaching the target again on it
+ * sounds again. Past the target nothing sounds, and a target changed under
+ * a count that already stands past it does not sound either, because the
+ * count did not reach anything.
+ */
+export function chimeDue(prev: number, next: number, target: number): boolean {
+  return next !== prev && next >= target && (prev < target || next <= 1);
 }
 
 /**

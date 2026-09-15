@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEVICE_KEY, localDay, readPracticeDays, type StorageLike } from "./settings";
-import { PASS_DEFAULT_TARGET, PASS_LINE_BUDGET, TIMER_DEFAULT_MINUTES, TIMER_KEY, dismissForgotten, forgottenLine, passWords, pauseTimer, readTimer, resetTimer, setPassTarget, setTimerTarget, setTimerUnit, splitByDay, startTimer, subscribeTimer, tickTimer, timerClock, timerDone, timerLine, undoForgotten } from "./timer";
+import { PASS_DEFAULT_TARGET, PASS_LINE_BUDGET, TIMER_DEFAULT_MINUTES, TIMER_KEY, chimeDue, dismissForgotten, forgottenLine, passWords, pauseTimer, readTimer, resetTimer, setPassTarget, setTimerTarget, setTimerUnit, splitByDay, startTimer, subscribeTimer, tickTimer, timerClock, timerDone, timerLine, undoForgotten } from "./timer";
 
 function fakeStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
@@ -72,6 +72,25 @@ describe("the practice timer", () => {
     expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5 });
     undoForgotten(storage);
     expect(readTimer(storage)).toMatchObject({ target: 7, unit: "passes", passTarget: 5, running: null });
+  });
+
+  it("sounds once per run, the first time the count reaches the target, and again on a loop that starts its own count", () => {
+    // Counting up to ten: silent until the tenth, then silent past it.
+    const climb = (from: number, to: number, target: number) => Array.from({ length: to - from }, (_, i) => chimeDue(from + i, from + i + 1, target));
+    expect(climb(0, 12, 10)).toEqual([false, false, false, false, false, false, false, false, false, true, false, false]);
+    // Stop and Play again: the count falls to 0 and climbs to a second sound.
+    expect(chimeDue(12, 0, 10)).toBe(false);
+    expect(chimeDue(9, 10, 10)).toBe(true);
+    // A new loop mid-run drops the count to 1 without stopping, and reaching the target on it sounds again.
+    expect(chimeDue(10, 1, 10)).toBe(false);
+    expect(climb(1, 10, 10).filter(Boolean).length).toBe(1);
+    // A target of one sounds on the first pass of every run, a new loop's included.
+    expect(chimeDue(0, 1, 1)).toBe(true);
+    expect(chimeDue(5, 1, 1)).toBe(true);
+    expect(chimeDue(1, 2, 1)).toBe(false);
+    // The target changed under a count already past it: nothing was reached, so nothing sounds. A nudge that moves nothing is silent too.
+    expect(chimeDue(12, 12, 10)).toBe(false);
+    expect(chimeDue(1, 1, 1)).toBe(false);
   });
 
   it("says the count against the target in the coach's words, dropping the word where it would wrap", () => {
