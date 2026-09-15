@@ -41,6 +41,12 @@ How it works:
   beat with a kick is My feet, a chart in one voice is Reading music, and a
   hands-only snare study is there with the pad toggle on. A chart you wrote
   has no level, so it shows at every level.
+- Say what a chart of yours is and what music it belongs to. On a chart you
+  wrote, under Edit and the other buttons, two questions as chips: Groove,
+  Fill, Rudiment or Exercise, and the music, Rock and pop, Funk and soul and
+  the rest. Both are optional. Once answered they fold to one line, "A
+  groove. Rock and pop.", with Change. Help me choose answers with them: a
+  chart you called a fill turns up under Fills and breaks.
 
 ### Fixed
 

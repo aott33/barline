@@ -295,6 +295,22 @@ describe("ChartScreen copying", () => {
     expect(screen.getByRole("status").textContent).toBe(MY_CHARTS_FULL);
   });
 
+  it("asks what a chart of your own is and what music, under the row and above the Sent line, and not while Delete is being confirmed", () => {
+    const ID = "11111111-0000-0000-0000-000000000007";
+    createMyChart(localStorage, () => 1000, () => ID);
+    render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
+    const actions = document.querySelector<HTMLElement>(".chart-actions")!;
+    const kinds = within(actions).getByRole("group", { name: "What is this?" });
+    // Under the row of buttons, so a teacher reads the chart, then the buttons, then the questions.
+    expect(within(actions).getByRole("button", { name: "Duplicate" }).compareDocumentPosition(kinds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(within(kinds).getByRole("button", { name: "Groove" }));
+    expect(readMyChartRecord(localStorage, ID)!.chart.tags?.kind).toBe("groove");
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(within(actions).queryByRole("group", { name: "What is this?" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+    expect(within(actions).getByRole("group", { name: "What is this?" })).toBeTruthy();
+  });
+
   it("remembers when you sent a chart of your own, on this device, only once the link really left", async () => {
     const ID = "11111111-0000-0000-0000-000000000006";
     createMyChart(localStorage, () => 1000, () => ID);

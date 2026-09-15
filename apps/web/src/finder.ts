@@ -69,10 +69,6 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
   return matchesNotes(chart, answer);
 }
 
-/** Whether the answer carries any filter the notes themselves can answer: the limbs written on save, the drums sounded, one voice or two. */
-const readsNotes = (answer: FinderAnswer): boolean =>
-  (answer.limbs?.length ?? 0) > 0 || answer.limbsWithin !== undefined || answer.drumsWithin !== undefined || answer.notationStyle !== undefined;
-
 /** The filters read from the notation rather than from a tag the catalogue's author wrote. */
 function matchesNotes(chart: Chart, answer: FinderAnswer): boolean {
   const t = chart.tags ?? {};
@@ -87,15 +83,27 @@ function matchesNotes(chart: Chart, answer: FinderAnswer): boolean {
 }
 
 /**
- * Whether a chart the drummer wrote answers this answer, from its notes alone
- * (M3-9.2). Such a chart carries no kind, techniques, genre or difficulty, so
- * an answer that asks only for those is not passed, since the app does not
- * know which of your charts is a fill; an answer that also asks something the
- * notes can say, like "My feet" (a technique, or a foot), is answered by that
- * part, so a beat with a kick is your feet whatever a catalogue author would
- * have tagged it.
+ * Whether a chart the drummer wrote answers this answer, from what the chart
+ * itself can say (M3-9.2, M3-9.3): its notes (the limbs written on save, the
+ * drums sounded, one voice or two) and the two tags a drummer sets on the
+ * chart screen, what it is and what music it belongs to. A filter the chart
+ * can never carry, a technique or a level, is left out of the reckoning
+ * rather than failed, so "My feet" (a technique, or a foot) is answered by
+ * the foot, and "Faster hands" (a rudiment, or a technique) by the kind. An
+ * answer that asks only for what the chart cannot say is not passed: the app
+ * does not know which of your charts is a fill until you say so. Genre never
+ * filters here, as it never does; `ownResults` ranks on it.
  */
-export const matchesFromNotes = (chart: Chart, answer: FinderAnswer): boolean => readsNotes(answer) && matchesNotes(chart, answer);
+export function matchesOwn(chart: Chart, answer: FinderAnswer): boolean {
+  const t = chart.tags ?? {};
+  const asked: boolean[] = [];
+  if (answer.kind && answer.kind.length > 0) asked.push(t.kind !== undefined && answer.kind.includes(t.kind));
+  if (answer.limbs && answer.limbs.length > 0) asked.push(overlaps(answer.limbs, t.limbs));
+  if (answer.limbsWithin) asked.push(!(t.limbs ?? []).some((l) => !answer.limbsWithin!.includes(l)));
+  if (answer.drumsWithin) asked.push(![...chartDrums(chart)].some((d) => !answer.drumsWithin!.includes(d)));
+  if (answer.notationStyle) asked.push((answer.notationStyle === "single") === chart.bars.every((b) => b.voices.length <= 1));
+  return asked.length > 0 && asked.every(Boolean);
+}
 
 /** A chart's opening tempo in quarter notes per minute, so a dotted quarter 64 sorts as the 96 it plays at. */
 /** The finder's order is the library's: the first chart, then easiest, slowest, shortest, title. */
@@ -194,24 +202,35 @@ export function rankCharts(charts: readonly Chart[], choices: FinderChoices, ext
 
 /**
  * The charts a drummer wrote, against the same answers (M3-9.2). They pass
- * every answered focus the way a catalogue chart does, with one exception: the
- * level question, which they are exempt from, because a chart you wrote has
- * no level and never will (no self-rated difficulty, by the brief). So "My
- * feet" finds the ones whose notes use a foot, from the limbs written on save,
- * "Reading music" the single-voice ones, and the pad toggle the hands-only
- * snare-only ones, each answered from the notes alone (`matchesFromNotes`);
- * "Fills and breaks" finds none, since nothing yet says which of your charts
- * is a fill. Genre neither excludes nor ranks here: the list is in the order
- * given, which is the caller's newest change first. The catalogue's ladder
- * does not reach this list either way: it sets a focus aside when the level
- * emptied the catalogue, and these carry no level, so an answered focus is
- * always applied and the section goes quiet when none pass.
+ * every answered focus by what they can say (`matchesOwn`): the notes, and
+ * the kind and music set on the chart screen (M3-9.3). They are exempt from
+ * the level question, because a chart you wrote has no level and never will
+ * (no self-rated difficulty, by the brief). Genre ranks rather than excludes,
+ * as it does for the catalogue: the ones you said are in the music asked for
+ * come first, then the rest, each group in the order given, which is the
+ * caller's newest change first; one with no music set is never in the first
+ * group, since that would make the ranking say nothing.
+ * The catalogue's ladder does not reach this list either way: it sets a
+ * focus aside when the level emptied the catalogue, and these carry no
+ * level, so an answered focus is always applied and the section goes quiet
+ * when none pass.
  */
 export function ownResults(charts: readonly Chart[], choices: FinderChoices, extra: readonly FinderAnswer[] = []): Chart[] {
   const asked = FINDER_QUESTIONS.map((q) => q.id)
     .filter((id) => id !== LEVEL_QUESTION && id !== GENRE_QUESTION && chosenAnswers(choices, id).length > 0);
-  return charts.filter((c) => extra.every((a) => matchesFromNotes(c, a)) && asked.every((id) => chosenAnswers(choices, id).some((a) => matchesFromNotes(c, a))));
+  const pool = charts.filter((c) => extra.every((a) => matchesOwn(c, a)) && asked.every((id) => chosenAnswers(choices, id).some((a) => matchesOwn(c, a))));
+  // "Anything" carries no genres and asks for no order, so it leaves the list as it came.
+  const genre = chosenAnswers(choices, GENRE_QUESTION).filter((a) => (a.genre?.length ?? 0) > 0);
+  if (genre.length === 0) return pool;
+  // Unlike the catalogue's rule, where a chart with no genre suits any answer, a chart of yours with no music
+  // set is not put in the top group: it would make the ranking a no-op on most of them.
+  const inMusic = (c: Chart) => (c.tags?.genre?.length ?? 0) > 0 && genre.some((a) => matchesAnswer(c, a));
+  return [...pool.filter(inMusic), ...pool.filter((c) => !inMusic(c))];
 }
+
+/** The finder's music groups, as chips on a chart of your own (M3-9.3): the label and the genres it writes. "Anything" writes none and is not one. */
+export const GENRE_GROUPS: readonly { label: string; genre: readonly string[] }[] =
+  (FINDER_QUESTIONS.find((q) => q.id === GENRE_QUESTION)?.options ?? []).filter((o) => (o.genre?.length ?? 0) > 0).map((o) => ({ label: o.label, genre: o.genre! }));
 
 /**
  * The line under "Your charts" (M3-9.2), in the coach's words: the count

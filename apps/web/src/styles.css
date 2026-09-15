@@ -1838,6 +1838,13 @@ button.practice__cell { cursor: pointer; }
 .chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
 /* When the chart was last sent from this device: one quiet line, and nothing at all when it never was. */
 .chart-actions .title-block__sent-at { margin: 0; font-size: 13px; color: var(--text-muted); }
+/* The two questions on a chart of your own: a label over a row of chips that wraps, and the folded line with Change beside it. */
+.own-tags { display: grid; gap: 10px; }
+.own-tags__q { display: grid; gap: 6px; }
+.own-tags__label { margin: 0; font-size: 13px; color: var(--text-muted); }
+.own-tags--folded { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.own-tags__line { margin: 0; font-size: 14px; }
+.own-tags__change { flex: 0 0 auto; }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* The one offer to keep a copy: the first-run card's shape with a heading, and its paragraph reads as a paragraph. */
 .keep-copy__title { margin: 0; font-size: 15px; font-weight: 600; }
