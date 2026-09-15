@@ -33,12 +33,6 @@ How it works:
 - A chart you wrote now says which limbs it works, the way a catalogue chart
   does, worked out from the notes rather than asked for. It is written when
   you save and nothing shows it yet; the practice finder is what will read it.
-- Leaving the editor with work you have not saved now asks first, with Save
-  and leave, Stay, or Leave without saving. A chart you have never saved
-  lives nowhere else, so one stray tap on the way back used to end it. The
-  question takes the controls' place while it is up, and the way out that
-  keeps nothing is last and full width, where a thumb aiming for Save will
-  not find it.
 
 ## 1.1.19, 12 September 2026
 
