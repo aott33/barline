@@ -230,13 +230,14 @@ describe("App routing to the practice finder", () => {
     await waitFor(() => expect(location.pathname).toBe("/find"));
   });
 
-  it("lists the catalogue only: a chart of your own is not in the results", () => {
+  it("keeps a chart of your own out of the catalogue's list and puts it under Your charts", () => {
     saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
     history.replaceState(null, "", "/find");
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    expect(screen.queryByText("My own beat")).toBeNull();
-    expect(screen.getAllByRole("listitem").length).toBe(CHARTS.length);
+    expect(within(screen.getByRole("list", { name: "Charts" })).queryByText("My own beat")).toBeNull();
+    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem").length).toBe(CHARTS.length);
+    expect(within(screen.getByRole("region", { name: "Your charts" })).getByText("My own beat")).toBeTruthy();
   });
 });
 

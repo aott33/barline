@@ -16,6 +16,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 
 import { Finder, startingOnly } from "./Finder";
 import { FIRST_MONTH_START } from "../firstMonth";
+import { newChartDocument, saveMyChart } from "../myCharts";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -553,5 +554,62 @@ describe("Finder results", () => {
     // A finder pass is a starting point, not a preference: nothing is queued for an account.
     expect(localStorage.getItem(OUTBOX_KEY)).toBeNull();
     expect(readOutbox(localStorage)).toEqual([]);
+  });
+});
+
+describe("Your charts, under the results", () => {
+  const FEET = "11111111-0000-0000-0000-000000000031";
+  const HANDS = "11111111-0000-0000-0000-000000000032";
+  /** A chart of your own as the editor saves it: the limbs worked out from the notes, and no other tag. */
+  const mine = (id: string, title: string, drums: string[], limbs: ("RH" | "LH" | "RF" | "LF")[], at: number) => {
+    const events = [...drums.map((drum) => ({ dur: "1/4" as const, notes: [{ drum }] })), ...Array.from({ length: 4 - drums.length }, () => ({ dur: "1/4" as const, rest: true }))];
+    const chart: Chart = { ...newChartDocument(id, title), tags: { limbs }, bars: [{ voices: [{ stem: "up", events }] }] };
+    expect(saveMyChart(localStorage, { id, title, chart }, () => at)).toBe("saved");
+  };
+  const section = () => screen.queryByRole("region", { name: "Your charts" });
+  const ownTitles = () => within(section()!).getAllByRole("listitem").map((li) => li.querySelector(".list__title")!.textContent);
+
+  it("is not there with no charts of your own, and lists them newest first under the catalogue with the count and the order", () => {
+    const { unmount } = render(<Finder charts={CHARTS} />);
+    expect(section()).toBeNull();
+    unmount();
+    mine(FEET, "Lesson beat", ["kick", "snare", "hihat"], ["RH", "LH", "RF"], 1_000);
+    mine(HANDS, "Pad study", ["snare"], ["RH", "LH"], 2_000);
+    render(<Finder charts={CHARTS} />);
+    expect(section()).toBeTruthy();
+    expect(ownTitles()).toEqual(["Pad study", "Lesson beat"]);
+    expect(within(section()!).getByText("2 charts, newest first.")).toBeTruthy();
+    // Under the catalogue, never in its count: the heading keeps the catalogue's number and the bar says the section is there.
+    expect(heading()).toBe(`${CHARTS.length} charts`);
+    expect(within(bar()).getByText(`${CHARTS.length} charts and 2 of yours`)).toBeTruthy();
+    expect(status().textContent).toContain("and 2 of yours");
+    // The rows are your own: they carry the saved time, as My charts does.
+    expect(within(section()!).getAllByRole("listitem")[0]!.querySelector(".list__meta")!.textContent).toMatch(/saved /);
+  });
+
+  it("is exempt from the level, and says so in the coach's words", () => {
+    mine(FEET, "Lesson beat", ["kick", "snare", "hihat"], ["RH", "LH", "RF"], 1_000);
+    render(<Finder charts={CHARTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ghost notes and shuffles" }));
+    expect(within(section()!).getByText("1 chart. No level on a chart you wrote, so it shows at every level.")).toBeTruthy();
+    expect(ownTitles()).toEqual(["Lesson beat"]);
+  });
+
+  it("answers a focus from the notes, says nothing for one it cannot read, and holds the pad toggle", () => {
+    mine(FEET, "Lesson beat", ["kick", "snare", "hihat"], ["RH", "LH", "RF"], 1_000);
+    mine(HANDS, "Pad study", ["snare"], ["RH", "LH"], 2_000);
+    saveFinderAnswers(localStorage, { focus: ["My feet"] });
+    const { unmount } = render(<Finder charts={CHARTS} />);
+    expect(ownTitles()).toEqual(["Lesson beat"]);
+    unmount();
+    saveFinderAnswers(localStorage, { focus: ["Fills and breaks"] });
+    const again = render(<Finder charts={CHARTS} />);
+    expect(section()).toBeNull();
+    expect(within(bar()).queryByText(/of yours/)).toBeNull();
+    again.unmount();
+    saveFinderAnswers(localStorage, {});
+    saveFinderPad(localStorage, true);
+    render(<Finder charts={CHARTS} />);
+    expect(ownTitles()).toEqual(["Pad study"]);
   });
 });

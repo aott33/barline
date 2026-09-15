@@ -66,6 +66,16 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
   }
   if (answer.kind && answer.kind.length > 0 && (!t.kind || !answer.kind.includes(t.kind))) return false;
   if (!overlaps(answer.techniques, t.techniques)) return false;
+  return matchesNotes(chart, answer);
+}
+
+/** Whether the answer carries any filter the notes themselves can answer: the limbs written on save, the drums sounded, one voice or two. */
+const readsNotes = (answer: FinderAnswer): boolean =>
+  (answer.limbs?.length ?? 0) > 0 || answer.limbsWithin !== undefined || answer.drumsWithin !== undefined || answer.notationStyle !== undefined;
+
+/** The filters read from the notation rather than from a tag the catalogue's author wrote. */
+function matchesNotes(chart: Chart, answer: FinderAnswer): boolean {
+  const t = chart.tags ?? {};
   if (!overlaps(answer.limbs, t.limbs)) return false;
   if (answer.limbsWithin && (t.limbs ?? []).some((l) => !answer.limbsWithin!.includes(l))) return false;
   if (answer.drumsWithin && [...chartDrums(chart)].some((d) => !answer.drumsWithin!.includes(d))) return false;
@@ -75,6 +85,17 @@ export function matchesAnswer(chart: Chart, answer: FinderAnswer): boolean {
   }
   return true;
 }
+
+/**
+ * Whether a chart the drummer wrote answers this answer, from its notes alone
+ * (M3-9.2). Such a chart carries no kind, techniques, genre or difficulty, so
+ * an answer that asks only for those is not passed, since the app does not
+ * know which of your charts is a fill; an answer that also asks something the
+ * notes can say, like "My feet" (a technique, or a foot), is answered by that
+ * part, so a beat with a kick is your feet whatever a catalogue author would
+ * have tagged it.
+ */
+export const matchesFromNotes = (chart: Chart, answer: FinderAnswer): boolean => readsNotes(answer) && matchesNotes(chart, answer);
 
 /** A chart's opening tempo in quarter notes per minute, so a dotted quarter 64 sorts as the 96 it plays at. */
 /** The finder's order is the library's: the first chart, then easiest, slowest, shortest, title. */
@@ -170,6 +191,44 @@ export function rankCharts(charts: readonly Chart[], choices: FinderChoices, ext
   const rest = pool.filter((c) => !matched.includes(c));
   return { charts: [...finderOrder(matched), ...finderOrder(rest)], genreMatches: matched.length, dropped };
 }
+
+/**
+ * The charts a drummer wrote, against the same answers (M3-9.2). They pass
+ * every answered focus the way a catalogue chart does, with one exception: the
+ * level question, which they are exempt from, because a chart you wrote has
+ * no level and never will (no self-rated difficulty, by the brief). So "My
+ * feet" finds the ones whose notes use a foot, from the limbs written on save,
+ * "Reading music" the single-voice ones, and the pad toggle the hands-only
+ * snare-only ones, each answered from the notes alone (`matchesFromNotes`);
+ * "Fills and breaks" finds none, since nothing yet says which of your charts
+ * is a fill. Genre neither excludes nor ranks here: the list is in the order
+ * given, which is the caller's newest change first. The catalogue's ladder
+ * does not reach this list either way: it sets a focus aside when the level
+ * emptied the catalogue, and these carry no level, so an answered focus is
+ * always applied and the section goes quiet when none pass.
+ */
+export function ownResults(charts: readonly Chart[], choices: FinderChoices, extra: readonly FinderAnswer[] = []): Chart[] {
+  const asked = FINDER_QUESTIONS.map((q) => q.id)
+    .filter((id) => id !== LEVEL_QUESTION && id !== GENRE_QUESTION && chosenAnswers(choices, id).length > 0);
+  return charts.filter((c) => extra.every((a) => matchesFromNotes(c, a)) && asked.every((id) => chosenAnswers(choices, id).some((a) => matchesFromNotes(c, a))));
+}
+
+/**
+ * The line under "Your charts" (M3-9.2), in the coach's words: the count
+ * first, in the catalogue's own words, then, when a level was answered and
+ * kept, that a chart you wrote has no level and so shows at every one, and
+ * the order, since the list above just said easiest first and a second list
+ * in another order that stays quiet would be read as the same. One chart
+ * needs no order.
+ */
+export function ownCountLine(count: number, levelKept: boolean): string {
+  const n = count === 1 ? "1 chart" : `${count} charts`;
+  if (count === 1) return levelKept ? `${n}. No level on a chart you wrote, so it shows at every level.` : `${n}.`;
+  return levelKept ? `${n}. No level on a chart you wrote, so they show at every level. Newest first.` : `${n}, newest first.`;
+}
+
+/** The bar's and the announcement's count when some of your charts are shown too: "12 charts and 3 of yours". */
+export const withOwnCount = (countLabel: string, own: number): string => (own > 0 ? `${countLabel} and ${own} of yours` : countLabel);
 
 /**
  * The plain gloss for what an answer looks for: the first tag it names with a

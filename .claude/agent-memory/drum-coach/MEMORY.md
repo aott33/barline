@@ -220,3 +220,10 @@ Photo import was cut from the product later the same day, so the scoring and the
 - Home: the library, in the first-run card's slot under Continue, which is empty once practice exists. Never on the chart screen (sticks in hand) and never as a dialog.
 - Once only: gone after one download or one Not now, a device flag like the home screen hint. Signed out only; signed in the account holds it.
 - Copy rule I applied: name what is in the file, say "as they are today" so nobody reads it as a backup that keeps itself, and one plain sentence about why (a browser can clear it) with no alarm words.
+
+## Own charts in the finder, first slice of M3-9 (15 September 2026)
+- Section heading "Your charts": the finder speaks to the person ("your level"), so the section does too. "Mine" is the chip (the person's word for a filter), "My charts" is a place in the menu; neither is a heading over a list the app is handing over.
+- Count never folded into the heading: "Your charts, 3" at arm's length reads as chart number 3. Count opens the line as words ("3 charts"), the heading slot holds the name.
+- Line, level answered: "3 charts. No level on a chart you wrote, so they show at every level. Newest first." No level answered: "3 charts, newest first." A second list in a different order must always say its order, because the catalogue list just said easiest first.
+- Focus the app cannot read from notes (steady beat, fills, less stiff, faster hands): no section, no line. A standing "cannot answer this yet" under the most-used focus is a permanent apology and a heading with nothing under it, which reads as a bug on a phone. The wonder costs one trip to My charts.
+- Under the catalogue is right: this week's sheet on top, the student's own scribbles under it. The risk is discovery, so the sticky bar count and the live announcement should say the section exists once ("and 3 of yours").
