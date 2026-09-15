@@ -4,7 +4,7 @@ import { barContexts, drumDef } from "barline-engrave";
 import { usedDrums } from "../key/legend";
 import { CHARTS, chartDefaults, chartMeta, isBeginner } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
-import { copyMyChart, deleteMyChart } from "../myCharts";
+import { copyMyChart, deleteMyChart, duplicateMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
 import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
@@ -78,16 +78,16 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
    * editor, and a copy that cannot be kept is never made: the cap's own line
    * shows in the row instead.
    */
-  const copyToEditor = (keep: "catalogue" | "own") => {
-    const { result, record } = copyMyChart(safeStorage(), chart, undefined, undefined, keep);
+  const copyToEditor = (copy: typeof copyMyChart) => {
+    const { result, record } = copy(safeStorage(), chart);
     if (!record) {
       setSent(result === "full" ? MY_CHARTS_FULL : result === "no_room" ? "This device is out of room, so the copy could not be kept." : MY_CHARTS_NO_STORAGE);
       return;
     }
     navigate(editHref(record.id));
   };
-  const editCopy = () => copyToEditor("catalogue");
-  const duplicate = () => copyToEditor("own");
+  const editCopy = () => copyToEditor(copyMyChart);
+  const duplicate = () => copyToEditor(duplicateMyChart);
 
   /**
    * The chart, the tempo and the loop as one link (M3-6, M3-16). The whole chart

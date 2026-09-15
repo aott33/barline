@@ -370,6 +370,10 @@ export function copyMyChart(storage: StorageLike | null | undefined, source: Cha
   return { result, record: readMyChartRecord(storage, id) };
 }
 
+/** Duplicates one of the drummer's own charts (M3-126): the same move as copyMyChart with everything on the chart kept. */
+export const duplicateMyChart = (storage: StorageLike | null | undefined, source: Chart, now: Clock = Date.now, makeId: () => string = newChartId) =>
+  copyMyChart(storage, source, now, makeId, "own");
+
 /**
  * Makes a new chart and saves it. Returns the record, or null when the
  * device is full or has no storage; the library says which. The id is

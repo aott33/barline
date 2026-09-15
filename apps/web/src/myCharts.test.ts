@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import {
-  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, duplicateMyChart, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
   listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
@@ -259,7 +259,7 @@ describe("a catalogue chart as the start of a copy", () => {
     for (const key of ["createdAt", "updatedAt"]) expect(key in copy, key).toBe(false);
     expect(validateChart(copy)).toEqual([]);
     const storage = fakeStorage();
-    const { result, record } = copyMyChart(storage, own, at(5_000), () => ID, "own");
+    const { result, record } = duplicateMyChart(storage, own, at(5_000), () => ID);
     expect(result).toBe("saved");
     expect(record!.chart.notes).toBe(own.notes);
     expect(takeCopied(ID)).toBe(true);
@@ -270,6 +270,9 @@ describe("a catalogue chart as the start of a copy", () => {
     expect(copyChartDocument(imported, ID).rights).toEqual({ source: "imported", status: "private" });
     const storage = fakeStorage();
     expect(copyMyChart(storage, imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
+    // A duplicate of a kept chart is still a kept chart.
+    expect(copyChartDocument(imported, ID, "own").rights).toEqual({ source: "imported", status: "private" });
+    expect(duplicateMyChart(fakeStorage(), imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
   });
 });
 

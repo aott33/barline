@@ -287,7 +287,7 @@ describe("ChartScreen copying", () => {
 
   it("makes no duplicate when the account is full, and says so in the row", () => {
     const ID = "11111111-0000-0000-0000-000000000005";
-    for (let i = 0; i < MY_CHARTS_CAP; i++) createMyChart(localStorage, () => 1000 + i, () => (i === 0 ? ID : `11111111-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`));
+    for (let i = 0; i < MY_CHARTS_CAP; i++) createMyChart(localStorage, () => 1000 + i, () => (i === 0 ? ID : `22222222-0000-0000-0000-00000000${String(i).padStart(4, "0")}`));
     render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(listMyCharts(localStorage)).toHaveLength(MY_CHARTS_CAP);
