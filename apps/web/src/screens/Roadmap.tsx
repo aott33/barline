@@ -84,6 +84,7 @@ export const BUCKETS: Bucket[] = [
       "After your first week, one offer to keep a copy of your practice, your charts and your settings as a file.",
       "Your own charts turn up in Help me choose, without you having to tag them.",
       "Say what a chart of yours is, a groove or a fill, and the music it belongs to, and Help me choose answers with it.",
+      "The practice timer says which chart its minutes go to.",
       "Once you have opened it, it works in a garage with no signal.",
       "The first beat everyone learns as its own chart, an eight bar phrase with fills, and more charts at the first level.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
@@ -98,7 +99,7 @@ export const BUCKETS: Bucket[] = [
     release: "Fixes and small improvements",
     done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     items: [
-      "The practice timer says which chart its minutes go to.",
+      "A chart you wrote says whether it counts in eighths or sixteenths, the way a catalogue chart does.",
     ],
   },
   {
@@ -127,7 +128,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-15";
-export const COPY_FINGERPRINT = "1eb16126";
+export const COPY_FINGERPRINT = "3ab5d8ef";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

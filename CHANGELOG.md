@@ -47,6 +47,10 @@ How it works:
   the rest. Both are optional. Once answered they fold to one line, "A
   groove. Rock and pop.", with Change. Help me choose answers with them: a
   chart you called a fill turns up under Fills and breaks.
+- The practice timer says whose minutes they are. While a timer runs, one
+  line under the clock says the minutes count for the chart it was started
+  on, even if you open another. On another chart it says the minutes stay
+  there, that Start here starts a new timer, and that the arrow ends it.
 
 ### Fixed
 

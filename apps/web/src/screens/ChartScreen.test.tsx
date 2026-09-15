@@ -8,7 +8,7 @@ import { readSent } from "../sent";
 import { DEVICE_KEY, addPracticeSeconds, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
 import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
-import { PASSES_LINE } from "./PracticeControls";
+import { PASSES_LINE, TIMER_AWAY_LINE, TIMER_HERE_LINE } from "./PracticeControls";
 import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
 
 /**
@@ -605,8 +605,13 @@ describe("the practice timer on the chart screen", () => {
       // Start is plain, never amber: Play is the one filled button on the chart screen.
       const start = sheet().getByRole("button", { name: "Start timer" });
       expect(start.className).not.toContain("btn--primary");
+      // Nothing to explain until a timer runs (M3-114).
+      expect(sheet().queryByText(TIMER_HERE_LINE)).toBeNull();
       fireEvent.click(start);
       expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, chartTitle: chart.title });
+      // In the sheet and nowhere else: not the landscape head, not the dock's strip.
+      expect(screen.getAllByText(TIMER_HERE_LINE)).toHaveLength(1);
+      expect(sheet().getByText(TIMER_HERE_LINE)).toBeTruthy();
       // The target row becomes the clock, Start becomes Pause with a reset beside it, and the handle carries the line.
       act(() => { vi.advanceTimersByTime(1000); });
       expect(sheet().queryByRole("group", { name: "Timer minutes" })).toBeNull();
@@ -623,6 +628,7 @@ describe("the practice timer on the chart screen", () => {
       act(() => { vi.advanceTimersByTime(60_000); });
       expect(strip()!.textContent).toBe("Timer: 2:59 left, paused");
       expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min, paused");
+      expect(sheet().getByText(TIMER_HERE_LINE)).toBeTruthy(); // paused is still this chart's timer
       fireEvent.click(sheet().getByRole("button", { name: "Start" }));
       // The target: the line says so and the timer keeps counting.
       act(() => { vi.advanceTimersByTime(3 * 60_000 + 30_000); });
@@ -635,6 +641,7 @@ describe("the practice timer on the chart screen", () => {
       expect(strip()).toBeNull();
       expect(sheet().getByRole("button", { name: "Start timer" })).toBeTruthy();
       expect(sheet().getByRole("group", { name: "Timer minutes" })).toBeTruthy();
+      expect(sheet().queryByText(TIMER_HERE_LINE)).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -704,9 +711,14 @@ describe("the practice timer on the chart screen", () => {
       expect(strip()!.textContent).toBe(`Timer: ${other.title}, 8:30 left`);
       expect(document.querySelector(".practice-row__chart")!.textContent).toBe(other.title);
       expect(document.querySelector(".practice-row__clock")!.textContent).toBe("8:30");
+      // The sheet says whose minutes these are and what the two buttons do, under the clock (M3-114).
+      expect(sheet().getByText(TIMER_AWAY_LINE)).toBeTruthy();
+      expect(sheet().queryByText(TIMER_HERE_LINE)).toBeNull();
       fireEvent.click(sheet().getByRole("button", { name: "Start here" }));
       expect(readPracticeDays(localStorage, other.id)[0]!.seconds).toBe(30); // the 60 already written, plus the 30 left over
       expect(readTimer(localStorage).running).toMatchObject({ chartId: chart.id, written: 0 });
+      expect(sheet().getByText(TIMER_HERE_LINE)).toBeTruthy();
+      expect(sheet().queryByText(TIMER_AWAY_LINE)).toBeNull();
       act(() => { vi.advanceTimersByTime(1000); });
       expect(strip()!.textContent).toBe("Timer: 9:59 left");
     } finally {

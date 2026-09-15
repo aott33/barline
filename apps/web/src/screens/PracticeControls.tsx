@@ -44,6 +44,14 @@ const UNITS: readonly TimerUnit[] = ["minutes", "passes"];
 const UNIT_NAME: Record<TimerUnit, string> = { minutes: "Minutes", passes: "Passes" };
 /** The one line under the passes pill, where the clock's buttons would be. */
 export const PASSES_LINE = "Passes count while the chart plays.";
+/**
+ * The line under the clock while a timer runs (M3-114): only then, in the
+ * passes line's slot so the sheet never carries two notes; HERE on the timer's
+ * own chart and AWAY on any other, where Start here and the arrow are what the
+ * sentence names. The words and the reasoning are in docs/briefs/M3-114.md.
+ */
+export const TIMER_HERE_LINE = "Minutes count for this chart, even if you open another.";
+export const TIMER_AWAY_LINE = "Minutes stay there. Start here starts a new timer, and the arrow ends it.";
 
 /** How often the day is re-read: a chart left open on the stand crosses midnight, and the button then reads fresh for the new day. */
 const DAY_CHECK_MS = 60_000;
@@ -133,6 +141,7 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
           </div>}
 
       {passes && !running && <p className="sheet-note practice-row practice-row--note">{PASSES_LINE}</p>}
+      {running && <p className="sheet-note practice-row practice-row--note">{here ? TIMER_HERE_LINE : TIMER_AWAY_LINE}</p>}
 
       {(running || !passes) && <div className="practice-row practice-row--actions">
         {!running && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start timer</button>}
