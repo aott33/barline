@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.1.20, 15 September 2026
+
+A chart you can print: one page for the folder or the stand.
+
 ### Added
 
 - Print a chart. Print is in the dock's tools on every chart, and on a chart
