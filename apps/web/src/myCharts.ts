@@ -331,11 +331,19 @@ export function newChartDocument(id: string, title: string = NEW_CHART_TITLE): C
 const copiedSource = (source: Chart): "original" | "imported" => (source.rights?.source === "imported" ? "imported" : "original");
 
 const NOT_COPIED = new Set(["author", "subtitle", "notes", "tags", "x", "createdAt", "updatedAt"]);
+/**
+ * A duplicate of the drummer's own chart (M3-126) keeps everything the copy
+ * of a catalogue chart drops: the notes are the teacher's own line, the tags
+ * are theirs or worked out from the notes, and nothing was rated by anyone
+ * else. Only the stamps go, since the copy is a new chart from now.
+ */
+const NOT_DUPLICATED = new Set(["createdAt", "updatedAt"]);
 
-export function copyChartDocument(source: Chart, id: string): Chart {
+export function copyChartDocument(source: Chart, id: string, keep: "catalogue" | "own" = "catalogue"): Chart {
+  const dropped = keep === "own" ? NOT_DUPLICATED : NOT_COPIED;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
-    if (NOT_COPIED.has(key)) continue;
+    if (dropped.has(key)) continue;
     out[key] = key === "id" ? id : key === "rights" ? { source: copiedSource(source), status: "private" } : JSON.parse(JSON.stringify(value));
   }
   if (!("rights" in out)) out.rights = { source: copiedSource(source), status: "private" };
@@ -346,10 +354,16 @@ export function copyChartDocument(source: Chart, id: string): Chart {
 const justCopied = new Set<string>();
 export const takeCopied = (id: string): boolean => justCopied.delete(id);
 
-/** Copies a catalogue chart into My charts and saves it. The record when it saved, and otherwise the save's own answer so the screen can say which. */
-export function copyMyChart(storage: StorageLike | null | undefined, source: Chart, now: Clock = Date.now, makeId: () => string = newChartId): { result: SaveResult; record: PrivateChartRecord | null } {
+/**
+ * Copies a chart into My charts and saves it: a catalogue chart as the start
+ * of the drummer's own, or one of their own duplicated to change one thing
+ * (M3-126, `keep: "own"`). The record when it saved, and otherwise the save's
+ * own answer so the screen can say which. A duplicate counts toward the cap
+ * like any chart, and a copy that cannot be kept is never made.
+ */
+export function copyMyChart(storage: StorageLike | null | undefined, source: Chart, now: Clock = Date.now, makeId: () => string = newChartId, keep: "catalogue" | "own" = "catalogue"): { result: SaveResult; record: PrivateChartRecord | null } {
   const id = makeId();
-  const chart = copyChartDocument(source, id);
+  const chart = copyChartDocument(source, id, keep);
   const result = saveMyChart(storage, { id, title: chart.title, chart, rightsSource: copiedSource(source) }, now);
   if (result !== "saved") return { result, record: null };
   justCopied.add(id);

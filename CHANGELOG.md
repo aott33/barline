@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Duplicate a chart. On a chart of your own, Duplicate sits beside Edit and
+  makes a copy with everything on it, then opens the editor asking for a name
+  with the title selected, so last week's sheet with one note moved is a
+  backspace, a character and a nudge. The copy is at the top of My charts.
+
 ## 1.1.20, 15 September 2026
 
 A chart you can print, and a target in passes.
