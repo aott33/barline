@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isEightWeeksShown, setEightWeeksShown, DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, DRUM_LEVELS, stepDrumLevel, logPracticeDay, unlogPracticeDay, clearFinderAnswers, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
+import { isEightWeeksShown, setEightWeeksShown, DEFAULT_GLOBAL, DEVICE_KEY, clampNudge, FAVOURITES_KEY, LEGACY_PREFS_KEY, LEGACY_STORAGE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, applyRemoteFavourite, applyRemotePreferences, clampLevel, defaultSettings, isFavourite, listChartRecords, listFavouriteRecords, loadFavourites, loadGlobalSettings, loadSettings, readChartRecord, readFavouriteRecord, readPreferencesRecord, safeStorage, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, validateRemoteChartSettings, validateRemoteFavourite, validateRemotePreferences, type SettingsChange, type StorageLike, LAST_CHART_KEY, PRACTICE_KEY, applyRemoteLastChart, applyRemotePracticeDay, deviceId, latestPracticeByChart, listPracticeDays, localDay, mergePracticeDays, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, samePracticeContent, sumPracticeDays, validateRemoteLastChart, validateRemotePracticeDay, addPracticeSeconds, emptyPracticeDay, DRUM_LEVELS, stepDrumLevel, logPracticeDay, unlogPracticeDay, clearFinderAnswers, closeDownloadOffer, isDownloadOfferDone, readFinderAnswers, readFinderPad, saveFinderAnswers, saveFinderPad, type PracticeDayRecord } from "./settings";
 import type { BarMeter } from "./chart/loop";
 
 function fakeStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -1069,5 +1069,23 @@ describe("the last eight weeks as squares, on this device", () => {
     expect(isEightWeeksShown(s)).toBe(false);
     expect(JSON.parse(s.data[DEVICE_KEY]!)).not.toHaveProperty("eightWeeks");
     setEightWeeksShown(null, true);
+  });
+});
+
+describe("the offer to download everything, once, on this device", () => {
+  it("is open until taken or dismissed, closes for good on either, ignores a malformed value, and never touches the account record", () => {
+    const s = fakeStorage();
+    expect(isDownloadOfferDone(s)).toBe(false);
+    expect(isDownloadOfferDone(null)).toBe(false);
+    s.data[DEVICE_KEY] = JSON.stringify({ downloadOfferDone: "yes", keepAwake: true });
+    expect(isDownloadOfferDone(s)).toBe(false);
+    closeDownloadOffer(s);
+    expect(isDownloadOfferDone(s)).toBe(true);
+    // The rest of the device record is kept, and the account record is not written.
+    expect(JSON.parse(s.data[DEVICE_KEY]!)).toMatchObject({ downloadOfferDone: true, keepAwake: true });
+    expect(s.data[PREFS_KEY]).toBeUndefined();
+    closeDownloadOffer(s);
+    closeDownloadOffer(null);
+    expect(isDownloadOfferDone(s)).toBe(true);
   });
 });

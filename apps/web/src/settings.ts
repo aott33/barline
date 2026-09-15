@@ -256,6 +256,8 @@ export interface DeviceRecord {
   labels: Record<string, boolean>;
   /** True once Not now was tapped on the landing page's home screen hint; the hint never shows again on this device. */
   homeScreenHintDismissed?: boolean;
+  /** True once the offer to download everything was taken or dismissed on this device; it never shows again here (M3-22). */
+  downloadOfferDone?: boolean;
   /** The practice finder's answers and pad toggle. Absent until either is set here. */
   finder?: FinderRecord;
   /** Drum level, 0 to 100. Absent means full, so a device that never touched the slider stores the record it always did. */
@@ -472,6 +474,7 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (typeof entry.id === "string" && entry.id) device.id = entry.id;
   if (typeof entry.lastAccountId === "string" && entry.lastAccountId) device.lastAccountId = entry.lastAccountId;
   if (entry.homeScreenHintDismissed === true) device.homeScreenHintDismissed = true;
+  if (entry.downloadOfferDone === true) device.downloadOfferDone = true;
   if (isNum(entry.drumLevel) && clampLevel(entry.drumLevel) !== DRUM_LEVEL_DEFAULT) device.drumLevel = clampLevel(entry.drumLevel);
   if (isNum(entry.voiceNudgeMs) && clampNudge(entry.voiceNudgeMs) !== 0) device.voiceNudgeMs = clampNudge(entry.voiceNudgeMs);
   if (isNum(entry.screenNudgeMs) && clampNudge(entry.screenNudgeMs) !== 0) device.screenNudgeMs = clampNudge(entry.screenNudgeMs);
@@ -607,6 +610,23 @@ export function dismissHomeScreenHint(storage: StorageLike | null | undefined): 
     writeJson(storage, DEVICE_KEY, { ...device, homeScreenHintDismissed: true } satisfies DeviceRecord);
   } catch {
     /* full or disabled storage: the hint may show once more */
+  }
+}
+
+/** Whether the offer to download everything was taken or dismissed on this device. */
+export function isDownloadOfferDone(storage: StorageLike | null | undefined): boolean {
+  return readDevice(storage).downloadOfferDone === true;
+}
+
+/** Records that the offer to download everything was taken or dismissed: it is shown once, and never again on this device. Never throws. */
+export function closeDownloadOffer(storage: StorageLike | null | undefined): void {
+  if (!storage) return;
+  try {
+    const device = readDevice(storage);
+    if (device.downloadOfferDone) return;
+    writeJson(storage, DEVICE_KEY, { ...device, downloadOfferDone: true } satisfies DeviceRecord);
+  } catch {
+    /* full or disabled storage: the offer may show once more */
   }
 }
 

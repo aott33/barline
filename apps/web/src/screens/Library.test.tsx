@@ -391,4 +391,18 @@ describe("Library ways into the practice finder", () => {
     render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
   });
+
+  it("offers to keep a copy in the first run card's slot after a first week of practice here, signed out, and not signed in", () => {
+    const DAY = 24 * 3600_000;
+    for (let i = 0; i < 5; i++) recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 + i * DAY }, () => T0 + i * DAY);
+    const { unmount } = render(<Library charts={CHARTS} />);
+    const offer = screen.getByRole("complementary", { name: "Keep a copy" });
+    // Where the first run card sat: above the filters, and the first run card itself is gone.
+    expect(offer.compareDocumentPosition(document.querySelector(".library__filters")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/^New here\?/)).toBeNull();
+    unmount();
+    fake.state = { ...base, status: "signed_in", user: { id: "u1", email: "drummer@example.com" } as AccountState["user"] };
+    render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("complementary", { name: "Keep a copy" })).toBeNull();
+  });
 });

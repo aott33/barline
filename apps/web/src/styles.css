@@ -1837,6 +1837,9 @@ button.practice__cell { cursor: pointer; }
 /* When the chart was last sent from this device: one quiet line, and nothing at all when it never was. */
 .chart-actions .title-block__sent-at { margin: 0; font-size: 13px; color: var(--text-muted); }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The one offer to keep a copy: the first-run card's shape with a heading, and its paragraph reads as a paragraph. */
+.keep-copy__title { margin: 0; font-size: 15px; font-weight: 600; }
+.keep-copy p { margin: 0; line-height: 1.45; }
 /* The list header: the list's name and count on the left, the order flip on the right. */
 .library__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 4px; }
 .library__count { margin: 0; font-size: 13px; color: var(--text-muted); }
