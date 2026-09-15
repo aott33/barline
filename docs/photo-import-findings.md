@@ -7,7 +7,8 @@ three findings that outlived the feature are filed as M3-122, M3-123 and M3-124.
 
 
 Written 12 September 2026, the day photo import was taken back out of the
-trunk (PR 84). The code is on the branch `photo-import-workshop`; this is what
+trunk (PR 84). The code was on the branch `photo-import-workshop`, deleted on 15
+September 2026, and is in main's history before that revert; this is what
 was learned from it, so the second attempt starts from the findings rather
 than from the diff.
 
