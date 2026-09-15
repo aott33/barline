@@ -38,10 +38,11 @@ export function systemWindows(boxes: BarBox[]): SystemWindow[] {
 }
 
 /**
- * Each shape given to the one system whose window holds the middle of its
- * ink, so a page break between two systems' SVGs cannot fall through a beam
- * or a stem. A shape outside every window (there are none today: the
- * engraver packs each system from its own bounds) goes to the nearest one.
+ * Each shape given to the system whose window holds the middle of its ink,
+ * so a page break between two systems' SVGs cannot fall through a beam or a
+ * stem. The engraver packs each system from the bounds of its own shapes, so
+ * every shape's middle lies inside one window; the last window starting
+ * above the middle is that one, and nothing is ever left over.
  */
 export function shapesBySystem(shapes: Shapes, systems: SystemWindow[]): Shapes[] {
   const out: Shapes[] = systems.map(() => []);
@@ -49,14 +50,8 @@ export function shapesBySystem(shapes: Shapes, systems: SystemWindow[]): Shapes[
   for (const s of shapes) {
     const b = bounds([s]);
     const mid = (b.minY + b.maxY) / 2;
-    let at = systems.findIndex((w) => mid >= w.y - SYSTEM_BLEED && mid <= w.y + w.h + SYSTEM_BLEED);
-    if (at < 0) {
-      let best = Infinity;
-      systems.forEach((w, i) => {
-        const d = Math.min(Math.abs(mid - w.y), Math.abs(mid - (w.y + w.h)));
-        if (d < best) { best = d; at = i; }
-      });
-    }
+    let at = 0;
+    for (let i = 1; i < systems.length; i++) if (mid >= systems[i]!.y - SYSTEM_BLEED) at = i;
     out[at]!.push(s);
   }
   return out;

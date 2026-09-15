@@ -2,11 +2,11 @@ import { useEffect, useMemo } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts, engrave } from "barline-engrave";
 import { ShapeEl } from "../chart/ShapeEl";
-import { chartMeta } from "../charts";
+import { chartDefaults } from "../charts";
 import { drumKeyRow } from "../key/legend";
 import { AppBar } from "../nav/AppBar";
 import { chartHref } from "../route";
-import { defaultSettings, loadSettings, safeStorage } from "../settings";
+import { loadSettings, safeStorage } from "../settings";
 import { PAGE_WIDTH, SYSTEM_BLEED, printBarNumbers, shapesBySystem, systemLabel, systemWindows } from "./printSheet";
 
 /** The one line on screen above the button, in the coach's words. Not printed. */
@@ -107,9 +107,7 @@ export function PrintScreen({ chart, back, counts, labels }: PrintScreenProps) {
   // so a beginner chart prints with both on the way the reference render has them.
   const shown = useMemo(() => {
     if (counts !== undefined && labels !== undefined) return { counts, labels };
-    const meta = chartMeta(chart);
-    const beginner = (chart.tags?.difficulty ?? 9) <= 2;
-    const s = loadSettings(safeStorage(), chart.id, defaultSettings(meta.bpm, false, beginner), barContexts(chart));
+    const s = loadSettings(safeStorage(), chart.id, chartDefaults(chart, false), barContexts(chart));
     return { counts: counts ?? s.counts, labels: labels ?? s.labels };
   }, [chart, counts, labels]);
 

@@ -10,6 +10,7 @@ import {
   gridFromChart,
   limbsOf,
   newGrid,
+  withDerivedTags,
   roundTrip,
   setVoicing,
   wantsTwoVoices,
@@ -973,5 +974,24 @@ describe("hands on up stems, feet on down stems", () => {
     // Dropping the row here would throw away notes the teacher wrote.
     expect(back.rows).toContain("hhfoot");
     expect(back.bars[0]!.cells["hhfoot"]![2]!.on).toBe(true);
+  });
+});
+
+describe("withDerivedTags", () => {
+  it("writes the limbs a chart plays, hands back one that already names them, and drops a stale tag when the notes are gone", () => {
+    const money = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    expect(withDerivedTags(money)).toEqual(money);
+    const fresh = newChartDocument("11111111-0000-0000-0000-000000000031", "Untagged");
+    const bar = money.bars[0]!;
+    const tagged = withDerivedTags({ ...fresh, bars: [bar] });
+    expect(tagged.tags?.limbs).toEqual(money.tags!.limbs);
+    // Every note deleted: the limbs the chart used to name go with them, and a tag bag left empty goes too.
+    const silent = { ...tagged, bars: [{ voices: [{ stem: "up" as const, events: [{ dur: "1/4" as const, rest: true }] }] }] };
+    const settled = withDerivedTags(silent);
+    expect(settled.tags?.limbs).toBeUndefined();
+    expect("tags" in settled).toBe(false);
+    // A chart with other tags keeps them and loses only the stale limbs.
+    const kept = withDerivedTags({ ...silent, tags: { limbs: ["RH"], difficulty: 1 } });
+    expect(kept.tags).toEqual({ difficulty: 1 });
   });
 });

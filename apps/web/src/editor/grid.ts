@@ -723,8 +723,13 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
  */
 export function withDerivedTags(chart: Chart): Chart {
   const limbs = limbsOf(chart.bars);
-  const tags = { ...chart.tags, ...(limbs.length ? { limbs } : {}) };
-  return Object.keys(tags).length ? { ...chart, tags } : chart;
+  const { limbs: stale, ...rest } = chart.tags ?? {};
+  // A chart whose notes were all deleted names no limbs: the old tag goes with them rather than staying on.
+  const tags = limbs.length ? { ...rest, limbs } : rest;
+  if (Object.keys(tags).length) return { ...chart, tags };
+  if (stale === undefined && chart.tags === undefined) return chart;
+  const { tags: _dropped, ...bare } = chart;
+  return bare;
 }
 
 /**

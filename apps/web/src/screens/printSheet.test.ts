@@ -60,6 +60,25 @@ describe("shapesBySystem", () => {
     });
   });
 
+  it("holds the bar numbers and the section labels above each line inside that line's window, on a chart past eight bars", () => {
+    const long = { ...teacherBeats, bars: [...teacherBeats.bars, ...teacherBeats.bars, ...teacherBeats.bars] };
+    expect(printBarNumbers(long)).toBe(true);
+    const e = engrave(long, { width: PAGE_WIDTH, counts: true, labels: true, barNumbers: true });
+    const systems = systemWindows(e.boxes);
+    expect(systems.length).toBeGreaterThan(3);
+    const per = shapesBySystem(e.shapes, systems);
+    expect(per.reduce((n, s) => n + s.length, 0)).toBe(e.shapes.length);
+    per.forEach((shapes, i) => {
+      const w = systems[i]!;
+      // Every line carries a number and a section label of its own, and all of its ink lies in its window.
+      expect(shapes.some((s) => s.k === "number")).toBe(true);
+      expect(shapes.some((s) => s.t === "text" && s.s.startsWith("Beat"))).toBe(true);
+      const b = bounds(shapes);
+      expect(b.minY).toBeGreaterThanOrEqual(w.y - SYSTEM_BLEED);
+      expect(b.maxY).toBeLessThanOrEqual(w.y + w.h + SYSTEM_BLEED);
+    });
+  });
+
   it("puts the drum names with the first system only, where the engraver draws them", () => {
     const e = engrave(teacherBeats, { width: PAGE_WIDTH, counts: true, labels: true });
     const per = shapesBySystem(e.shapes, systemWindows(e.boxes));
