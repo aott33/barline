@@ -30,6 +30,12 @@ import { useEffect, useState } from "react";
  * about the app rather than a screen of it, so it sits beside `/about` and is
  * reachable from the menu and from the foot of the landing page.
  *
+ * `/chart/<id>/print` is the chart as one page to print (M3-125): the same
+ * document, laid out for paper, with the browser's print window doing the
+ * rest. `#/s/<payload>/print` is the same page for a chart somebody sent,
+ * before it is kept, so a parent with a link and a printer needs no account
+ * and no lesson in the app first.
+ *
  * `/practice` is your practice across every chart (M3-20): what was played,
  * timed or logged, on which days, newest first, one screen instead of one
  * chart at a time. It sits beside `/my-charts` in the menu.
@@ -56,12 +62,13 @@ import { useEffect, useState } from "react";
  */
 export type Route =
   | { screen: "library"; focus?: "mine" }
-  | { screen: "shared"; payload: string }
+  | { screen: "shared"; payload: string; print?: true }
   | { screen: "about" }
   | { screen: "roadmap" }
   | { screen: "report" }
   | { screen: "chart"; id: string }
   | { screen: "practice"; id: string }
+  | { screen: "print"; id: string }
   | { screen: "practice_all" }
   | { screen: "words" }
   | { screen: "credits" }
@@ -73,6 +80,8 @@ export const LIBRARY_HREF = "/";
 export const MY_CHARTS_HREF = "/my-charts";
 /** A chart in a link. The payload is the chart itself, so this fragment is long and is never typed by hand; it stays a fragment so it never reaches a server. */
 export const sharedHref = (payload: string) => `#/s/${payload}`;
+/** A chart somebody sent, as a page to print, before it is kept. */
+export const sharedPrintHref = (payload: string) => `${sharedHref(payload)}/print`;
 export const ABOUT_HREF = "/about";
 export const ROADMAP_HREF = "/roadmap";
 /** Report a problem, or an idea: filed as an issue by the API, no account needed. */
@@ -88,8 +97,10 @@ export const FINDER_HREF = "/find";
 export const chartHref = (id: string) => `/chart/${encodeURIComponent(id)}`;
 export const practiceHref = (id: string) => `${chartHref(id)}/practice`;
 export const editHref = (id: string) => `${chartHref(id)}/edit`;
+/** The chart as one page to print. */
+export const printHref = (id: string) => `${chartHref(id)}/print`;
 
-const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit)?\/?$/;
+const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit|\/print)?\/?$/;
 const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
 const ROADMAP = /^\/roadmap\/?$/;
@@ -99,7 +110,7 @@ const PRACTICE_ALL = /^\/practice\/?$/;
 const WORDS = /^\/words\/?$/;
 const CREDITS = /^\/credits\/?$/;
 /** `#/s/<payload>`: base64url, so letters, digits, dash and underscore, and never a slash. */
-const SHARED = /^\/s\/([A-Za-z0-9_-]+)\/?$/;
+const SHARED = /^\/s\/([A-Za-z0-9_-]+)(\/print)?\/?$/;
 /** `/find`, and the four routes the wizard used, which are aliases for it now. */
 const FIND = /^\/find(\/[^/?#]*)?\/?$/;
 
@@ -115,7 +126,7 @@ export function parseRoute(hash: string): Route {
   if (WORDS.test(path)) return { screen: "words" };
   if (CREDITS.test(path)) return { screen: "credits" };
   const shared = SHARED.exec(path);
-  if (shared) return { screen: "shared", payload: shared[1]! };
+  if (shared) return shared[2] ? { screen: "shared", payload: shared[1]!, print: true } : { screen: "shared", payload: shared[1]! };
   if (FIND.test(path)) return { screen: "finder" };
   const m = CHART.exec(path);
   if (!m) return { screen: "library" };
@@ -124,6 +135,7 @@ export function parseRoute(hash: string): Route {
     if (!id) return { screen: "library" };
     if (m[2] === "/practice") return { screen: "practice", id };
     if (m[2] === "/edit") return { screen: "edit", id };
+    if (m[2] === "/print") return { screen: "print", id };
     return { screen: "chart", id };
   } catch {
     return { screen: "library" };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, CREDITS_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, parseRoute, practiceHref } from "./route";
+import { ACCOUNT_HREF, CREDITS_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, parseRoute, practiceHref, printHref, sharedHref, sharedPrintHref } from "./route";
 import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
@@ -44,6 +44,17 @@ describe("parseRoute", () => {
     expect(parseRoute("/chart/abc/edit/")).toEqual({ screen: "edit", id: "abc" });
     expect(parseRoute(editHref("beats (lesson 1)"))).toEqual({ screen: "edit", id: "beats (lesson 1)" });
     expect(parseRoute("/chart/abc/editor")).toEqual({ screen: "library" });
+  });
+
+  it("parses a chart's print route, and the print route of a chart somebody sent", () => {
+    expect(printHref("abc")).toBe("/chart/abc/print");
+    expect(parseRoute(printHref("abc"))).toEqual({ screen: "print", id: "abc" });
+    expect(parseRoute("/chart/abc/print/")).toEqual({ screen: "print", id: "abc" });
+    expect(parseRoute("/chart/abc/printed")).toEqual({ screen: "library" });
+    expect(sharedPrintHref("AbC_-9")).toBe("#/s/AbC_-9/print");
+    expect(parseRoute(sharedHref("AbC_-9"))).toEqual({ screen: "shared", payload: "AbC_-9" });
+    expect(parseRoute(sharedPrintHref("AbC_-9"))).toEqual({ screen: "shared", payload: "AbC_-9", print: true });
+    expect(parseRoute("#/s/AbC_-9/printed")).toEqual({ screen: "library" });
   });
 
   it("parses a chart's practice route, and nothing else under a chart", () => {

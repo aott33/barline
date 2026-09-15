@@ -78,6 +78,7 @@ export const BUCKETS: Bucket[] = [
       "3/4, 6/8 and 12/8, repeat marks, and any catalogue beat as the start of your own.",
       "A line from your teacher on the chart.",
       "Send a chart with one link, at the right tempo and with the right bars looped, and keep one that was sent to you with no account.",
+      "A chart you can print, one page for the folder or the stand.",
       "Once you have opened it, it works in a garage with no signal.",
       "The first beat everyone learns as its own chart, an eight bar phrase with fills, and more charts at the first level.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
@@ -103,7 +104,6 @@ export const BUCKETS: Bucket[] = [
     done: null,
     items: [
       "Record a pass from the phone and listen back.",
-      "A chart you can print.",
       "A second kit to play the charts through.",
       "Your charts in sets, and a set sent as one link.",
       "Duplicate a chart and change one thing.",
@@ -124,8 +124,8 @@ export const BUCKETS: Bucket[] = [
  * it is to set both. A build date would move on every deploy and say nothing;
  * this moves when, and only when, the page says something new.
  */
-export const LAST_UPDATED = "2026-09-12";
-export const COPY_FINGERPRINT = "cc90d999";
+export const LAST_UPDATED = "2026-09-15";
+export const COPY_FINGERPRINT = "03f7b802";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {

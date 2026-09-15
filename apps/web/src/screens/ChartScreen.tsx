@@ -7,7 +7,7 @@ import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -16,7 +16,7 @@ import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { drumLevelKey, useTransport, useWakeLock, type LoopRange } from "../playback";
 import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, PrinterIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
@@ -378,6 +378,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <button type="button" className="sheet-tool" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={false} tabIndex={sheet === "settings" ? 0 : -1}
               onClick={() => setSheet("help")}><HelpIcon /><span>Key</span></button>
             <button type="button" className="sheet-tool" aria-label="Jump to start" tabIndex={sheet === "settings" ? 0 : -1} onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
+            {/* Print (M3-125) lives here and only here, on the coach's ruling: a teacher prints catalogue charts as often as their own, and the Edit, Send, Delete row is only on a chart they own. */}
+            <a className="sheet-tool" href={printHref(chart.id)} aria-label="Print this chart" tabIndex={sheet === "settings" ? 0 : -1}><PrinterIcon /><span>Print</span></a>
           </>
         }
         playing={transport.state.playing}
