@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { CHARTS } from "../charts";
 import { MY_CHARTS_CAP, createMyChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
 import { MY_CHARTS_FULL } from "./MyCharts";
+import { readSent } from "../sent";
 import { DEVICE_KEY, addPracticeSeconds, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
 import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
@@ -292,6 +293,39 @@ describe("ChartScreen copying", () => {
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
     expect(listMyCharts(localStorage)).toHaveLength(MY_CHARTS_CAP);
     expect(screen.getByRole("status").textContent).toBe(MY_CHARTS_FULL);
+  });
+
+  it("remembers when you sent a chart of your own, on this device, only once the link really left", async () => {
+    const ID = "11111111-0000-0000-0000-000000000006";
+    createMyChart(localStorage, () => 1000, () => ID);
+    const nav = navigator as Navigator & { share?: unknown; clipboard: unknown };
+    const had = { share: Object.getOwnPropertyDescriptor(nav, "share"), clipboard: Object.getOwnPropertyDescriptor(nav, "clipboard") };
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(nav, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      // The share sheet dismissed: nothing left the phone by it, but the clipboard fallback copies the link, and that is real.
+      Object.defineProperty(nav, "share", { value: vi.fn().mockRejectedValue(new Error("dismissed")), configurable: true });
+      render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
+      expect(document.querySelector(".title-block__sent-at")).toBeNull();
+      expect(readSent(localStorage)).toEqual({});
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await screen.findByText("Link copied. Paste it to your student.");
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(readSent(localStorage)[ID]).toBeTypeOf("number");
+      expect(document.querySelector(".title-block__sent-at")!.textContent).toMatch(/^Sent today, \d{1,2}:\d{2} [ap]m$/);
+      // The sheet resolving is a real result too, with no clipboard involved.
+      const before = readSent(localStorage)[ID]!;
+      Object.defineProperty(nav, "share", { value: vi.fn().mockResolvedValue(undefined), configurable: true });
+      await new Promise((r) => setTimeout(r, 2));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await vi.waitFor(() => expect(readSent(localStorage)[ID]).toBeGreaterThan(before));
+      expect(writeText).toHaveBeenCalledTimes(1);
+    } finally {
+      // Put the navigator back the way jsdom had it, so no later test meets a share sheet or a clipboard that was not there.
+      for (const k of ["share", "clipboard"] as const) {
+        if (had[k]) Object.defineProperty(nav, k, had[k]); else delete (nav as unknown as Record<string, unknown>)[k];
+      }
+    }
   });
 
   it("copies the chart into My charts under its own title and opens the editor on it", () => {

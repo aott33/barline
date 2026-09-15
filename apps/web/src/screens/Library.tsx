@@ -11,6 +11,7 @@ import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
 import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
+import { useSent } from "../sent";
 import { chartHome } from "./chartHome";
 import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
 
@@ -98,6 +99,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
   // Where each of the drummer's own charts lives; read on every render, since the account state moves with each flush.
   const [account] = useAccount();
+  // When each of your own charts was last sent from this device (M3-128), for the row's second line.
+  const sent = useSent();
   const showingMine = kind === MINE_FILTER;
   const showingPracticed = kind === PRACTICED_FILTER;
   // Everything that can be opened from here, in the order Mine then the catalogue.
@@ -188,7 +191,8 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <span className="continue__body">
             <span className="continue__kicker">Continue</span>
             <span className="continue__title">{resume.chart.title}</span>
-            <ChartMetaLine chart={resume.chart} />
+            {/* The card says which kind of chart the way the row does: a chart of your own reads its bars and meter, not the tempo alone. */}
+            <ChartMetaLine chart={resume.chart} savedAt={savedAt.get(resume.chart.id)} sentAt={savedAt.has(resume.chart.id) ? sent[resume.chart.id] : undefined} />
             <span className="continue__summary">{resume.summary}</span>
           </span>
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
@@ -246,7 +250,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={kind === "all" ? "Charts" : listName}>
-          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} home={savedAt.has(c.id) ? chartHome(safeStorage(), account, c.id) : undefined} />)}
+          {shown.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} home={savedAt.has(c.id) ? chartHome(safeStorage(), account, c.id) : undefined} sentAt={savedAt.has(c.id) ? sent[c.id] : undefined} />)}
         </ul>
       ) : noMine ? (
         <div className="empty">
