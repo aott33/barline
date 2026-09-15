@@ -666,7 +666,7 @@ describe("the practice timer on the chart screen", () => {
     const field = within(passes).getByRole("textbox", { name: "Target, type the passes" }) as HTMLInputElement;
     expect(field.value).toBe("10");
     expect(within(passes).getByText("passes")).toBeTruthy();
-    // Play owns the count, so Start, Pause and the reset are not there, and one line says so.
+    // Play owns the count, so Start, Pause and Stop are not there, and one line says so.
     expect(sheet().queryByRole("button", { name: "Start timer" })).toBeNull();
     expect(sheet().queryByRole("button", { name: "Stop the timer" })).toBeNull();
     expect(sheet().getByText(PASSES_LINE)).toBeTruthy();
