@@ -116,7 +116,7 @@ function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit" | "p
   const chart: Chart | undefined = catalogue ?? own?.chart;
   if (!chart) return <NotFound />;
   if (screen === "edit") return <EditorScreen chart={chart} mine={!catalogue} />;
-  if (screen === "print") return <PrintScreen chart={chart} mine={!catalogue} back={printBack(chart)} />;
+  if (screen === "print") return <PrintScreen chart={chart} back={printBack(chart)} />;
   return screen === "chart" ? <ChartScreen chart={chart} mine={!catalogue} /> : <PracticeScreen chart={chart} />;
 }
 

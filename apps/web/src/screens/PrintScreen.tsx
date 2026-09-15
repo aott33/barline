@@ -18,14 +18,12 @@ export interface PrintSheetProps {
   chart: Chart;
   counts: boolean;
   labels: boolean;
-  /** One of the drummer's own charts prints no author line: their name is not in the record, and "by you" is wrong on a student's copy. */
-  mine: boolean;
 }
 
 /**
  * The chart as a page (M3-125). The same engraving the chart screen draws,
  * black on white, with nothing that only means something on a screen: no
- * dock, no playhead, no loop, no month line, no next-step card.
+ * dock, no playhead, no loop, no month line, no next-step card, no author.
  *
  * Each system is its own SVG, a window onto the engraving, so the browser
  * can only break a page between systems and never through one. The header
@@ -35,8 +33,7 @@ export interface PrintSheetProps {
  * boundary rather than shrinking: the notation expert ruled the staff size
  * is right for a student and stays.
  */
-export function PrintSheet({ chart, counts, labels, mine }: PrintSheetProps) {
-  const meta = useMemo(() => chartMeta(chart), [chart]);
+export function PrintSheet({ chart, counts, labels }: PrintSheetProps) {
   const subtitle = chart.subtitle?.trim();
   const notes = chart.notes?.trim();
   const barNumbers = printBarNumbers(chart);
@@ -53,7 +50,7 @@ export function PrintSheet({ chart, counts, labels, mine }: PrintSheetProps) {
       <header className="print-sheet__head">
         <h1 className="print-sheet__title">{chart.title}</h1>
         {subtitle && <p className="print-sheet__subtitle">{subtitle}</p>}
-        {!mine && <p className="print-sheet__author">{meta.author}</p>}
+        {/* No author line, on the coach's second look: a bare word under the subtitle reads as a label with nothing after it, and the foot already says where the chart came from. */}
       </header>
       {key && (
         <div className="print-sheet__key">
@@ -92,7 +89,6 @@ export function PrintSheet({ chart, counts, labels, mine }: PrintSheetProps) {
 
 export interface PrintScreenProps {
   chart: Chart;
-  mine: boolean;
   /** Where Back goes: the chart, or the shared chart's doorway. */
   back: { href: string; label: string };
   /** Counts and labels as the chart shows them; absent, the chart's own saved setting is read. */
@@ -106,7 +102,7 @@ export interface PrintScreenProps {
  * print window. On screen the page is shown on paper colours so what you see
  * is what prints; in print the bar, the line and the button are not there.
  */
-export function PrintScreen({ chart, mine, back, counts, labels }: PrintScreenProps) {
+export function PrintScreen({ chart, back, counts, labels }: PrintScreenProps) {
   // The counts and the drum names follow the chart's own setting, the same one the screen reads,
   // so a beginner chart prints with both on the way the reference render has them.
   const shown = useMemo(() => {
@@ -126,7 +122,7 @@ export function PrintScreen({ chart, mine, back, counts, labels }: PrintScreenPr
         <p className="print-screen__line">{PRINT_LINE}</p>
         <button type="button" className="btn btn--primary print-screen__print" onClick={() => window.print()}>Print</button>
       </div>
-      <PrintSheet chart={chart} counts={shown.counts} labels={shown.labels} mine={mine} />
+      <PrintSheet chart={chart} counts={shown.counts} labels={shown.labels} />
     </main>
   );
 }

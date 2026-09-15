@@ -37,7 +37,7 @@ export function SharedScreen({ payload, print = false }: { payload: string; prin
   if (state === "reading") return <Waiting line="Opening the chart" />;
   if (state === "bad") return <Waiting line="This link does not open. Ask for a new one." />;
   // The page to print, before the chart is kept (M3-125): a parent with a link and a printer needs no account and no lesson in the app first.
-  if (print) return <PrintScreen chart={state.chart} mine back={{ href: sharedHref(payload), label: "Chart" }} counts labels />;
+  if (print) return <PrintScreen chart={state.chart} back={{ href: sharedHref(payload), label: "Chart" }} counts labels />;
   return <Arrived shared={state} payload={payload} problem={problem} setProblem={setProblem} />;
 }
 

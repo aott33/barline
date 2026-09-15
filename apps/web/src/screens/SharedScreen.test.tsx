@@ -63,8 +63,7 @@ describe("a chart that arrived in a link", () => {
     expect(document.querySelector(".print-sheet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/s/${payload}`);
-    // A chart somebody sent prints as theirs: no author line, and nothing was kept by looking.
-    expect(document.querySelector(".print-sheet__author")).toBeNull();
+    // Nothing was kept by looking.
     expect(listMyCharts(safeStorage()).length).toBe(0);
   });
 

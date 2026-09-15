@@ -1787,7 +1787,6 @@ button.practice__cell { cursor: pointer; }
 .print-sheet__head { margin: 0 0 12px; }
 .print-sheet__title { margin: 0; font-family: var(--font-title); font-size: 26px; font-weight: 600; line-height: 1.2; }
 .print-sheet__subtitle { margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
-.print-sheet__author { margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
 .print-sheet__key { margin: 0 0 8px; }
 .print-sheet__key-svg { display: block; }
 .print-sheet__systems { display: block; }
@@ -1803,7 +1802,7 @@ button.practice__cell { cursor: pointer; }
   .print-screen { width: auto; max-width: none; margin: 0; padding: 0; }
   .print-screen__bar { display: none !important; }
   .print-sheet { max-width: none; margin: 0; padding: 0; border-radius: 0; overflow: visible; background: #FFFFFF; }
-  .print-sheet__title, .print-sheet__subtitle, .print-sheet__author, .print-sheet__notes-body { color: #000000; }
+  .print-sheet__title, .print-sheet__subtitle, .print-sheet__notes-body { color: #000000; }
   /* Only between systems, never through one; the title stays with the first line and the words with the last. */
   .print-sheet__head, .print-sheet__key { break-after: avoid; page-break-after: avoid; }
   .print-sheet__system { break-inside: avoid; page-break-inside: avoid; }
