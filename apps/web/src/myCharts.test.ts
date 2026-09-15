@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chart } from "@barline/chart-schema";
 import {
-  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
+  MY_CHARTS_CAP, MY_CHARTS_KEY, NEW_CHART_TITLE, applyRemoteChart, clearMyCharts, copyChartDocument, copyMyChart, countMyCharts, duplicateMyChart, countUnreadableCharts, createMyChart, deleteMyChart, isAutoTitle, takeCopied, untitledName,
   listMyChartRecords, listMyCharts, newChartDocument, newChartId, readMyChart, readMyChartRecord, saveMyChart,
 } from "./myCharts";
 import { subscribeSettings, type SettingsChange, type StorageLike } from "./settings";
@@ -247,11 +247,32 @@ describe("a catalogue chart as the start of a copy", () => {
     expect(takeCopied(ID)).toBe(false);
   });
 
+  it("a duplicate of the drummer's own chart keeps the paragraph and the tags, and only the stamps go", () => {
+    const own = { ...source(), createdAt: "2026-09-01T00:00:00Z", updatedAt: "2026-09-02T00:00:00Z", subtitle: "Week 3", x: { note: "kept" } } as Chart;
+    const copy = copyChartDocument(own, ID, "own");
+    expect(copy.id).toBe(ID);
+    expect(copy.notes).toBe("Rated 1 because bar 1 is the whole chart.");
+    expect(copy.tags).toEqual({ difficulty: 1, kind: "groove" });
+    expect(copy.subtitle).toBe("Week 3");
+    expect(copy.x).toEqual({ note: "kept" });
+    expect(copy.bars).toEqual(own.bars);
+    for (const key of ["createdAt", "updatedAt"]) expect(key in copy, key).toBe(false);
+    expect(validateChart(copy)).toEqual([]);
+    const storage = fakeStorage();
+    const { result, record } = duplicateMyChart(storage, own, at(5_000), () => ID);
+    expect(result).toBe("saved");
+    expect(record!.chart.notes).toBe(own.notes);
+    expect(takeCopied(ID)).toBe(true);
+  });
+
   it("a copy of an imported chart stays imported, so it can never be published as the drummer's own", () => {
     const imported = { ...source(), rights: { source: "imported" as const, status: "private" as const } };
     expect(copyChartDocument(imported, ID).rights).toEqual({ source: "imported", status: "private" });
     const storage = fakeStorage();
     expect(copyMyChart(storage, imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
+    // A duplicate of a kept chart is still a kept chart.
+    expect(copyChartDocument(imported, ID, "own").rights).toEqual({ source: "imported", status: "private" });
+    expect(duplicateMyChart(fakeStorage(), imported, at(5_000), () => ID).record!.rightsSource).toBe("imported");
   });
 });
 

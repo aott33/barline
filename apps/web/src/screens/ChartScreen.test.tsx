@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CHARTS } from "../charts";
-import { createMyChart, listMyCharts, newChartDocument, readMyChartRecord, takeCopied } from "../myCharts";
+import { MY_CHARTS_CAP, createMyChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
+import { MY_CHARTS_FULL } from "./MyCharts";
 import { DEVICE_KEY, addPracticeSeconds, applyRemoteFavourite, applyRemotePracticeDay, isFavourite, localDay, readPracticeDay, readPracticeDays } from "../settings";
 import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
@@ -232,7 +233,7 @@ describe("ChartScreen copying", () => {
     createMyChart(localStorage, () => 1000, () => ID);
     render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
     const row = document.querySelector<HTMLElement>(".title-block__own")!;
-    expect(within(row).getAllByRole("button").map((b) => b.textContent).concat(within(row).getAllByRole("link").map((a) => a.textContent))).toEqual(["Send", "Delete", "Edit"]);
+    expect(within(row).getAllByRole("button").map((b) => b.textContent).concat(within(row).getAllByRole("link").map((a) => a.textContent))).toEqual(["Duplicate", "Send", "Delete", "Edit"]);
     fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
     // The question takes the row's place: nothing covers the screen, and a mis-tap costs one tap.
     expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
@@ -256,6 +257,41 @@ describe("ChartScreen copying", () => {
     expect(readMyChartRecord(localStorage, ID)!.deletedAt).not.toBeNull();
     expect(listMyCharts(localStorage)).toEqual([]);
     expect(location.pathname).toBe("/my-charts");
+  });
+
+  it("duplicates your own chart with everything on it, opens the editor asking for a name, and never offers it on a catalogue chart", () => {
+    const ID = "11111111-0000-0000-0000-000000000004";
+    createMyChart(localStorage, () => 1000, () => ID);
+    const own = { ...readMyChartRecord(localStorage, ID)!.chart, notes: "Hi-hat first.", tags: { kind: "groove" as const } };
+    saveMyChart(localStorage, { id: ID, title: own.title, chart: own, rightsSource: "original" }, () => 2000);
+    render(<ChartScreen chart={own} mine />);
+    // Second in the row, after Edit, on the coach's ruling.
+    const row = document.querySelector<HTMLElement>(".title-block__own")!;
+    expect(Array.from(row.children).map((b) => b.textContent)).toEqual(["Edit", "Duplicate", "Send", "Delete"]);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    const mine = listMyCharts(localStorage);
+    expect(mine).toHaveLength(2);
+    // Newest first, so the copy is at the top, and it is a chart like any other with a new id.
+    const copy = mine[0]!;
+    expect(copy.id).not.toBe(ID);
+    expect(copy.title).toBe(own.title);
+    expect(copy.chart.bars).toEqual(own.bars);
+    expect(copy.chart.notes).toBe("Hi-hat first.");
+    expect(copy.chart.tags?.kind).toBe("groove");
+    expect(location.pathname).toBe(`/chart/${copy.id}/edit`);
+    expect(takeCopied(copy.id)).toBe(true);
+    cleanup();
+    render(<ChartScreen chart={editable} />);
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+  });
+
+  it("makes no duplicate when the account is full, and says so in the row", () => {
+    const ID = "11111111-0000-0000-0000-000000000005";
+    for (let i = 0; i < MY_CHARTS_CAP; i++) createMyChart(localStorage, () => 1000 + i, () => (i === 0 ? ID : `22222222-0000-0000-0000-00000000${String(i).padStart(4, "0")}`));
+    render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(listMyCharts(localStorage)).toHaveLength(MY_CHARTS_CAP);
+    expect(screen.getByRole("status").textContent).toBe(MY_CHARTS_FULL);
   });
 
   it("copies the chart into My charts under its own title and opens the editor on it", () => {

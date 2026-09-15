@@ -4,7 +4,7 @@ import { barContexts, drumDef } from "barline-engrave";
 import { usedDrums } from "../key/legend";
 import { CHARTS, chartDefaults, chartMeta, isBeginner } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
-import { copyMyChart, deleteMyChart } from "../myCharts";
+import { copyMyChart, deleteMyChart, duplicateMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
 import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
@@ -70,14 +70,24 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
    * Read once per chart: the check walks every bar.
    */
   const editable = useMemo(() => (mine ? null : gridFromChart(chart)), [chart, mine]);
-  const editCopy = () => {
-    const { result, record } = copyMyChart(safeStorage(), chart);
+  /**
+   * A copy that opens in the editor asking for a name: a catalogue chart as the
+   * start of the teacher's own (M3-5), or the teacher's own chart duplicated
+   * to change one thing (M3-126), which keeps its paragraph and tags. The
+   * copy is saved first so it exists even if the teacher backs out of the
+   * editor, and a copy that cannot be kept is never made: the cap's own line
+   * shows in the row instead.
+   */
+  const copyToEditor = (copy: typeof copyMyChart) => {
+    const { result, record } = copy(safeStorage(), chart);
     if (!record) {
       setSent(result === "full" ? MY_CHARTS_FULL : result === "no_room" ? "This device is out of room, so the copy could not be kept." : MY_CHARTS_NO_STORAGE);
       return;
     }
     navigate(editHref(record.id));
   };
+  const editCopy = () => copyToEditor(copyMyChart);
+  const duplicate = () => copyToEditor(duplicateMyChart);
 
   /**
    * The chart, the tempo and the loop as one link (M3-6, M3-16). The whole chart
@@ -334,8 +344,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
         <section className="chart-actions" aria-label="Chart actions">
           {mine && !confirming && (
             <span className="title-block__own">
-              {/* Three in a row, so three short words: the full phrases were two lines each on a phone. */}
+              {/* Four in a row, so four short words: the full phrases were two lines each on a phone. Duplicate sits
+                  second on the coach's ruling: it is the teacher's move, made right after looking at the chart, and
+                  nearly every sheet a teacher writes is last week's with one note moved. The row wraps to two and two
+                  where four will not fit. */}
               <a className="btn title-block__edit" href={editHref(chart.id)}>Edit</a>
+              <button type="button" className="btn title-block__duplicate" onClick={duplicate}>Duplicate</button>
               <button type="button" className="btn title-block__share" onClick={() => void share()}>Send</button>
               <button type="button" className="btn btn--danger title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
             </span>

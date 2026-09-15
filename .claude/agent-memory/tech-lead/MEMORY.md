@@ -78,3 +78,6 @@
 - `PracticeDayRecord.lastAt` now means "last touched by anything" (tap, timer, pass) but `sumPracticeDays` still uses it to choose the last tempo across devices. Overloaded stamps: ask for a second field before the meaning drifts further.
 - Hooks that take `now` from `useTimer` only advance while a timer runs; a chart screen held open with the wake lock across midnight keeps yesterday's `today`. Read the clock inside the hook.
 - An AudioContext created inside a setInterval callback starts suspended on iOS; a chime at a timer target must be unlocked from the Start tap.
+
+## Copy paths in myCharts.ts (M3-126, 2026-09-15)
+- `copyChartDocument` / `copyMyChart` carry a `keep` mode ("catalogue" drops author, subtitle, notes, tags, x, stamps; "own" drops stamps only). Rights are always rewritten to `{ source: copiedSource(source), status: "private" }` and the record's `rightsSource` must equal `chart.rights.source` or records.ts:156 refuses the row, so "imported" survives any copy. Watch for callers passing `undefined, undefined, keep` positionally; an options object was asked for.
