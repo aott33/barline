@@ -194,22 +194,22 @@ export function rankCharts(charts: readonly Chart[], choices: FinderChoices, ext
 
 /**
  * The charts a drummer wrote, against the same answers (M3-9.2). They pass
- * every kept answer the way a catalogue chart does, with one exception: the
+ * every answered focus the way a catalogue chart does, with one exception: the
  * level question, which they are exempt from, because a chart you wrote has
  * no level and never will (no self-rated difficulty, by the brief). So "My
  * feet" finds the ones whose notes use a foot, from the limbs written on save,
  * "Reading music" the single-voice ones, and the pad toggle the hands-only
  * snare-only ones, each answered from the notes alone (`matchesFromNotes`);
  * "Fills and breaks" finds none, since nothing yet says which of your charts
- * is a fill. Genre never excludes here either, and does not
- * rank: the list is in the order given, which is the caller's newest change
- * first. `dropped` is what the catalogue's ladder set aside, so an answer with
- * nothing in the catalogue is not applied to your charts either; the same
- * question is asked of both lists.
+ * is a fill. Genre neither excludes nor ranks here: the list is in the order
+ * given, which is the caller's newest change first. The catalogue's ladder
+ * does not reach this list either way: it sets a focus aside when the level
+ * emptied the catalogue, and these carry no level, so an answered focus is
+ * always applied and the section goes quiet when none pass.
  */
-export function ownResults(charts: readonly Chart[], choices: FinderChoices, dropped: readonly string[], extra: readonly FinderAnswer[] = []): Chart[] {
+export function ownResults(charts: readonly Chart[], choices: FinderChoices, extra: readonly FinderAnswer[] = []): Chart[] {
   const asked = FINDER_QUESTIONS.map((q) => q.id)
-    .filter((id) => id !== LEVEL_QUESTION && id !== GENRE_QUESTION && !dropped.includes(id) && chosenAnswers(choices, id).length > 0);
+    .filter((id) => id !== LEVEL_QUESTION && id !== GENRE_QUESTION && chosenAnswers(choices, id).length > 0);
   return charts.filter((c) => extra.every((a) => matchesFromNotes(c, a)) && asked.every((id) => chosenAnswers(choices, id).some((a) => matchesFromNotes(c, a))));
 }
 
@@ -221,7 +221,7 @@ export function ownResults(charts: readonly Chart[], choices: FinderChoices, dro
  * in another order that stays quiet would be read as the same. One chart
  * needs no order.
  */
-export function ownLine(count: number, levelKept: boolean): string {
+export function ownCountLine(count: number, levelKept: boolean): string {
   const n = count === 1 ? "1 chart" : `${count} charts`;
   if (count === 1) return levelKept ? `${n}. No level on a chart you wrote, so it shows at every level.` : `${n}.`;
   return levelKept ? `${n}. No level on a chart you wrote, so they show at every level. Newest first.` : `${n}, newest first.`;

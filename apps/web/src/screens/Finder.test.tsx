@@ -567,7 +567,7 @@ describe("Your charts, under the results", () => {
     expect(saveMyChart(localStorage, { id, title, chart }, () => at)).toBe("saved");
   };
   const section = () => screen.queryByRole("region", { name: "Your charts" });
-  const ownTitles = () => within(screen.getByRole("list", { name: "Your charts" })).getAllByRole("listitem").map((li) => li.querySelector(".list__title")!.textContent);
+  const ownTitles = () => within(section()!).getAllByRole("listitem").map((li) => li.querySelector(".list__title")!.textContent);
 
   it("is not there with no charts of your own, and lists them newest first under the catalogue with the count and the order", () => {
     const { unmount } = render(<Finder charts={CHARTS} />);

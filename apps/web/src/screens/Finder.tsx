@@ -5,7 +5,7 @@ import {
   LEVEL_QUESTION,
   PAD_ANSWER,
   chosenAnswers,
-  ownLine,
+  ownCountLine,
   ownResults,
   rankCharts,
   resultsLine,
@@ -101,7 +101,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
   const line = resultsLine(answers, ranking, pad);
   // Your charts, newest change first as My charts lists them, against the same answers less the level.
   const mine = useMyCharts();
-  const own = useMemo(() => ownResults(mine.map((r) => r.chart), answers, ranking.dropped, pad ? [PAD_ANSWER] : []), [mine, answers, ranking.dropped, pad]);
+  const own = useMemo(() => ownResults(mine.map((r) => r.chart), answers, pad ? [PAD_ANSWER] : []), [mine, answers, pad]);
   const savedAt = useMemo(() => new Map(mine.map((r) => [r.id, r.updatedAt])), [mine]);
   const levelKept = chosenAnswers(answers, LEVEL_QUESTION).length > 0 && !ranking.dropped.includes(LEVEL_QUESTION);
   const spoken = withOwnCount(countLabel, own.length);
@@ -340,8 +340,9 @@ export function Finder({ charts }: { charts: Chart[] }) {
       {own.length > 0 && (
         <section className="finder__own" aria-labelledby="finder-own-title">
           <h2 id="finder-own-title" className="finder__more">Your charts</h2>
-          <p className="finder__line">{ownLine(own.length, levelKept)}</p>
-          <ul className="list" aria-label="Your charts">
+          <p className="finder__line">{ownCountLine(own.length, levelKept)}</p>
+          {/* The region carries the name; the list inside it is not named again, so a screen reader hears it once. */}
+          <ul className="list">
             {own.map((c) => <ChartRow key={c.id} chart={c} favourite={favourites.has(c.id)} savedAt={savedAt.get(c.id)} />)}
           </ul>
         </section>

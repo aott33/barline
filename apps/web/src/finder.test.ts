@@ -129,8 +129,8 @@ describe("the charts a drummer wrote, in the finder", () => {
   const own = [twoVoices, pad, hands, feet];
 
   it("keeps the order given and passes every one with nothing answered, or with only a level, which a chart you wrote does not have", () => {
-    expect(ids(ownResults(own, {}, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
-    expect(ids(ownResults(own, { level: ["Ghost notes and shuffles"] }, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+    expect(ids(ownResults(own, {}))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+    expect(ids(ownResults(own, { level: ["Ghost notes and shuffles"] }))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
   });
 
   it("answers from the notes alone: a foot is My feet whatever a catalogue author would have tagged, and a kind or a technique alone is not answered", () => {
@@ -143,21 +143,24 @@ describe("the charts a drummer wrote, in the finder", () => {
   });
 
   it("answers a focus the notes can answer, and none of them for one the app cannot read from your notes", () => {
-    expect(ids(ownResults(own, { focus: ["My feet"] }, []))).toEqual(["own-two", "own-feet"]);
-    expect(ids(ownResults(own, { focus: ["Reading music"] }, []))).toEqual(["own-pad", "own-hands", "own-feet"]);
+    expect(ids(ownResults(own, { focus: ["My feet"] }))).toEqual(["own-two", "own-feet"]);
+    expect(ids(ownResults(own, { focus: ["Reading music"] }))).toEqual(["own-pad", "own-hands", "own-feet"]);
     for (const label of ["Fills and breaks", "Keeping a steady beat", "Faster hands", "Making it sound less stiff"]) {
-      expect(ownResults(own, { focus: [label] }, []), label).toEqual([]);
+      expect(ownResults(own, { focus: [label] }), label).toEqual([]);
     }
   });
 
-  it("neither excludes nor reorders on genre, and skips a focus the catalogue's ladder set aside", () => {
-    expect(ids(ownResults(own, { genre: ["Jazz and blues"] }, []))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
-    expect(ids(ownResults(own, { focus: ["Fills and breaks"] }, ["focus"]))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+  it("neither excludes nor reorders on genre, and applies an answered focus whatever the catalogue's ladder set aside", () => {
+    expect(ids(ownResults(own, { genre: ["Jazz and blues"] }))).toEqual(["own-two", "own-pad", "own-hands", "own-feet"]);
+    // The ladder drops a focus when the level emptied the catalogue; these carry no level, so the focus still holds here.
+    const answers = { level: ["Just starting"], focus: ["Reading music"] };
+    expect(rankCharts([], answers).dropped).toContain("focus");
+    expect(ids(ownResults(own, answers))).toEqual(["own-pad", "own-hands", "own-feet"]);
   });
 
   it("holds the pad toggle: hands only and the snare only, read from the notes", () => {
-    expect(ids(ownResults(own, {}, [], [PAD_ANSWER]))).toEqual(["own-pad", "own-hands"]);
-    expect(ids(ownResults(own, { focus: ["My feet"] }, [], [PAD_ANSWER]))).toEqual([]);
+    expect(ids(ownResults(own, {}, [PAD_ANSWER]))).toEqual(["own-pad", "own-hands"]);
+    expect(ids(ownResults(own, { focus: ["My feet"] }, [PAD_ANSWER]))).toEqual([]);
   });
 });
 

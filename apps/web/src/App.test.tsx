@@ -237,7 +237,7 @@ describe("App routing to the practice finder", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Charts" })).queryByText("My own beat")).toBeNull();
     expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem").length).toBe(CHARTS.length);
-    expect(within(screen.getByRole("list", { name: "Your charts" })).getByText("My own beat")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Your charts" })).getByText("My own beat")).toBeTruthy();
   });
 });
 
