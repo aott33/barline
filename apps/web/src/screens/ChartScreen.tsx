@@ -24,6 +24,7 @@ import { useAccount } from "../sync/useAccount";
 import { CHART_HOME_LINE, chartHome } from "./chartHome";
 import { usePracticeRecorder } from "./usePracticeRecorder";
 import { chimeDue, playChime, primeChime, useTimer } from "../timer";
+import { markSent, sentLine, useSent } from "../sent";
 import { LOGGED_LABEL, LOG_LABEL, PracticeControls, timerHeadLine, useTodayLog } from "./PracticeControls";
 import type { NextCard } from "../firstMonth";
 
@@ -109,6 +110,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     if (typeof nav.share === "function") {
       try {
         await nav.share({ title: chart.title, url: link });
+        if (mine) markSent(storage, chart.id);
         return;
       } catch {
         /* the sheet was dismissed, or the phone refused it: fall through to the clipboard */
@@ -120,7 +122,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     } catch {
       setSent(link);
     }
+    // The link was copied or is on the screen: a real result, so the moment is kept for a chart of your own (M3-128).
+    // A sheet that merely opened is not, because "Sent" when nothing left the phone is the worse false answer.
+    if (mine) markSent(storage, chart.id);
   };
+  // When this chart was last sent from this device, for the line under the row.
+  const sentAtMs = useSent(storage)[chart.id];
   const frameSink: FrameSink = useRef(null);
   // The count readout is written straight into the DOM on every beat, like the playhead, to keep React out of the hot path.
   const countEl = useRef<HTMLSpanElement>(null);
@@ -371,6 +378,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
           )}
           {editable && !editable.ok && <p className="title-block__refusal">Edit a copy is not available: {editable.why}.</p>}
           {sent && <p className="title-block__sent" role="status">{sent}</p>}
+          {/* "Sent 12 September": you sent it, not that it arrived. Nothing at all when it never was. */}
+          {mine && sentAtMs !== undefined && <p className="title-block__sent-at">{sentLine(sentAtMs, Date.now())}</p>}
         </section>
       )}
 

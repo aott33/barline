@@ -1834,6 +1834,8 @@ button.practice__cell { cursor: pointer; }
 .chart-actions__ask { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
 .chart-actions .title-block__refusal { margin: 0; }
 .chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
+/* When the chart was last sent from this device: one quiet line, and nothing at all when it never was. */
+.chart-actions .title-block__sent-at { margin: 0; font-size: 13px; color: var(--text-muted); }
 .library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* The list header: the list's name and count on the left, the order flip on the right. */
 .library__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 4px; }

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
 import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart } from "../myCharts";
+import { markSent } from "../sent";
 import { isFavourite } from "../settings";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
@@ -246,5 +247,28 @@ describe("the library row says when your chart last saved", () => {
     // A catalogue chart has no saved time to speak of, so it says nothing rather than guessing.
     render(<Library charts={CHARTS} />);
     expect(rows()[0]!.querySelector(".list__meta")!.textContent).not.toMatch(/saved /);
+  });
+
+  it("still reads bars, meter, saved time and home once the chart names the limbs it works", () => {
+    // A chart of your own carries tags.limbs from its first save (1.1.20); the row must not read it as a catalogue chart.
+    const chart = { ...newChartDocument(ID, "Lesson beat"), tags: { limbs: ["RH", "LH", "RF"] as ("RH" | "LH" | "RF" | "LF")[] } };
+    saveMyChart(localStorage, { id: ID, title: "Lesson beat", chart }, () => Date.now() - 60_000);
+    render(<Library charts={CHARTS} focus="mine" />);
+    const meta = rows()[0]!.querySelector(".list__meta")!.textContent!;
+    expect(meta).toContain("1 bar");
+    expect(meta).toContain("4/4");
+    expect(meta).toMatch(/saved /);
+    expect(meta).toContain("On this device only");
+  });
+
+  it("says when you sent the chart from this device, after the saved time, and nothing when you never did", () => {
+    // M3-128: one date, never a log, never a claim it arrived.
+    write(ID, "Lesson beat", Date.now() - 60_000);
+    render(<Library charts={CHARTS} focus="mine" />);
+    expect(rows()[0]!.querySelector(".list__meta")!.textContent).not.toMatch(/sent/);
+    act(() => { markSent(localStorage, ID); });
+    const meta = rows()[0]!.querySelector(".list__meta")!.textContent!;
+    expect(meta).toMatch(/saved .*sent today, \d{1,2}:\d{2} [ap]m.*On this device only/);
+    expect(meta).not.toMatch(/last sent|deliver/);
   });
 });

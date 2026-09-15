@@ -28,6 +28,16 @@ How it works:
   makes a copy with everything on it, then opens the editor asking for a name
   with the title selected, so last week's sheet with one note moved is a
   backspace, a character and a nudge. The copy is at the top of My charts.
+- Each chart of your own says when you last sent it, under the row and in My
+  charts: "Sent 12 September", or "Sent today, 3:40 pm". It is the moment the
+  link left this phone, not a word about whether it arrived, and a chart you
+  never sent says nothing.
+
+### Fixed
+
+- A chart of your own read only its tempo in My charts once it had been saved
+  in 1.1.20. The row now reads the bars, the meter, the tempo, when it saved
+  and where it lives again.
 
 ## 1.1.20, 15 September 2026
 
