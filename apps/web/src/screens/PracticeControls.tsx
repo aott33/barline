@@ -4,7 +4,7 @@ import { deviceId, localDay, logPracticeDay, readPracticeDay, readPracticeDays, 
 import { PASS_MAX_TARGET, PASS_MIN_TARGET, TIMER_MAX_MINUTES, TIMER_MIN_MINUTES, dismissForgotten, forgottenLine, pauseTimer, resetTimer, setPassTarget, setTimerTarget, setTimerUnit, startTimer, timerClock, timerLine, timerPaused, undoForgotten, type TimerState, type TimerUnit } from "../timer";
 import { NumberField } from "../NumberField";
 import { useHoldStep } from "../dock/holdStep";
-import { CheckIcon, RestartIcon } from "../icons";
+import { CheckIcon } from "../icons";
 
 /**
  * The two ways to count practice with Play never pressed (docs/releases.md,
@@ -47,11 +47,11 @@ export const PASSES_LINE = "Passes count while the chart plays.";
 /**
  * The line under the clock while a timer runs (M3-114): only then, in the
  * passes line's slot so the sheet never carries two notes; HERE on the timer's
- * own chart and AWAY on any other, where Start here and the arrow are what the
+ * own chart and AWAY on any other, where Start here and Stop are what the
  * sentence names. The words and the reasoning are in docs/briefs/M3-114.md.
  */
 export const TIMER_HERE_LINE = "Minutes count for this chart, even if you open another.";
-export const TIMER_AWAY_LINE = "Minutes stay there. Start here starts a new timer, and the arrow ends it.";
+export const TIMER_AWAY_LINE = "Minutes stay there. Start here starts a new timer, and Stop ends it.";
 
 /** How often the day is re-read: a chart left open on the stand crosses midnight, and the button then reads fresh for the new day. */
 const DAY_CHECK_MS = 60_000;
@@ -151,7 +151,9 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
             : <button type="button" className="btn practice-row__main" onClick={() => pauseTimer(storage)} tabIndex={tab}>Pause</button>
         )}
         {running && !here && <button type="button" className="btn practice-row__main" onClick={() => startTimer(storage, chart.id, chart.title)} tabIndex={tab}>Start here</button>}
-        {running && <button type="button" className="btn practice-row__reset" aria-label="Reset the timer" title="Reset the timer" onClick={() => resetTimer(storage)} tabIndex={tab}><RestartIcon /></button>}
+        {/* Stop, in a word (M3-129): the restart arrow said start over, and what this does is end the session and keep
+            its minutes. Stop beside Pause is the pair every student reads on a metronome or a stopwatch. */}
+        {running && <button type="button" className="btn practice-row__stop" aria-label="Stop the timer" title="Stop the timer" onClick={() => resetTimer(storage)} tabIndex={tab}>Stop</button>}
       </div>}
 
       {timer.forgotten && !running && (

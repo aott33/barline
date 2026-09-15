@@ -635,7 +635,9 @@ describe("the practice timer on the chart screen", () => {
       expect(strip()!.textContent).toBe("Timer: 5 min done, +0:31"); // the first second, two minutes, a minute paused, then three and a half
       expect(document.querySelector(".practice-row__clock")!.textContent).toBe("+0:31");
       expect(document.querySelector(".practice-row__clock-label")!.textContent).toBe("5 min done");
-      fireEvent.click(sheet().getByRole("button", { name: "Reset the timer" }));
+      // Stop, in a word, beside Pause: it ends the session and keeps the minutes, which is not a reset (M3-129).
+      expect(sheet().getByRole("button", { name: "Stop the timer" }).textContent).toBe("Stop");
+      fireEvent.click(sheet().getByRole("button", { name: "Stop the timer" }));
       expect(readTimer(localStorage).running).toBeNull();
       expect(readPracticeDays(localStorage, chart.id)[0]!.seconds).toBe(331); // the first second, two minutes, then three and a half
       expect(strip()).toBeNull();
@@ -666,7 +668,7 @@ describe("the practice timer on the chart screen", () => {
     expect(within(passes).getByText("passes")).toBeTruthy();
     // Play owns the count, so Start, Pause and the reset are not there, and one line says so.
     expect(sheet().queryByRole("button", { name: "Start timer" })).toBeNull();
-    expect(sheet().queryByRole("button", { name: "Reset the timer" })).toBeNull();
+    expect(sheet().queryByRole("button", { name: "Stop the timer" })).toBeNull();
     expect(sheet().getByText(PASSES_LINE)).toBeTruthy();
     // Stepped by one, and typed; held to 1 to 100.
     fireEvent.click(within(passes).getByRole("button", { name: "More by 1 pass, hold for 5 at a time" }));
@@ -693,7 +695,7 @@ describe("the practice timer on the chart screen", () => {
       act(() => { vi.advanceTimersByTime(1000); });
       expect(sheet().queryByRole("group", { name: "What the target counts" })).toBeNull();
       expect(document.querySelector(".practice-row__clock")).toBeTruthy();
-      fireEvent.click(sheet().getByRole("button", { name: "Reset the timer" }));
+      fireEvent.click(sheet().getByRole("button", { name: "Stop the timer" }));
       expect(sheet().getByRole("group", { name: "What the target counts" })).toBeTruthy();
       expect(sheet().getByRole("group", { name: "Timer minutes" })).toBeTruthy();
     } finally {

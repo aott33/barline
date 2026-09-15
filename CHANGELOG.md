@@ -50,11 +50,17 @@ How it works:
 - The practice timer says whose minutes they are. While a timer runs, one
   line under the clock says the minutes count for the chart it was started
   on, even if you open another. On another chart it says the minutes stay
-  there, that Start here starts a new timer, and that the arrow ends it.
+  there, that Start here starts a new timer, and that Stop ends it.
 - A chart you wrote now says what it counts in, quarters, eighths or
   sixteenths, worked out from the notes when you save, the way a catalogue
   chart does. Six catalogue charts had that word wrong and now read the
   same rule: a fill in sixteenths over an eighth groove counts in sixteenths.
+
+### Changed
+
+- The timer's reset arrow is now a Stop button, in a word, beside Pause.
+  Pause holds the minutes and Stop ends the session and keeps them. That is
+  what the arrow always did. Only the picture said start over.
 
 ### Fixed
 
