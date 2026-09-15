@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Chart, Event, TimeSignature } from "@barline/chart-schema";
+import type { VoiceItem, Chart, Event, TimeSignature } from "@barline/chart-schema";
 import { validateChart } from "barline-engrave";
 import { CHARTS } from "../charts";
 import { newChartDocument } from "../myCharts";
@@ -979,8 +979,9 @@ describe("hands on up stems, feet on down stems", () => {
 });
 
 describe("the subdivision a chart counts in", () => {
-  const barOf = (events: Event[], ts?: { num: number; den: number }): Chart => ({ ...(META as Chart), ...(ts ? { timeSignature: ts } : {}), bars: [{ voices: [{ stem: "up", events }] }] } as Chart);
+  const barOf = (events: VoiceItem[], ts?: { num: number; den: number }): Chart => ({ ...(META as Chart), ...(ts ? { timeSignature: ts } : {}), bars: [{ voices: [{ stem: "up", events }] }] } as Chart);
   const hit = (dur: Event["dur"], drum = "snare"): Event => ({ dur, notes: [{ drum }] });
+  const tuplet = (base: Event["dur"], actual: number, normal: number): VoiceItem => ({ tuplet: { actual, normal, base }, events: Array.from({ length: actual }, () => hit(base)) });
 
   it("agrees with every subdivision a person tagged by hand across the catalogue", () => {
     // The notation expert's rule, measured against the catalogue: six charts were retagged on the ruling, the rest already agreed.
@@ -1002,19 +1003,25 @@ describe("the subdivision a chart counts in", () => {
     expect(subdivisionOf(barOf([{ dur: "1/1", rest: true }]))).toBeUndefined();
   });
 
-  it("counts an x/8 meter in eighths, so a 12/8 bar of dotted quarters is eighth and never quarter", () => {
+  it("counts an x/8 meter in eighths, so a 12/8 bar of dotted quarters is eighth and never quarter, and a bar's own meter is read", () => {
     const dotted: Event = { dur: "1/4", dots: 1, notes: [{ drum: "kick" }] };
     expect(subdivisionOf(barOf([dotted, dotted, dotted, dotted], { num: 12, den: 8 }))).toBe("eighth");
     expect(subdivisionOf(barOf([dotted, dotted], { num: 6, den: 8 }))).toBe("eighth");
+    // A 4/4 chart whose second bar is its own 6/8: that bar's unit is the floor there, through the bar's own meter.
+    const quarters = barOf([hit("1/4"), hit("1/4"), hit("1/4"), hit("1/4")]);
+    const twoMeters: Chart = { ...quarters, bars: [quarters.bars[0]!, { timeSignature: { num: 6, den: 8 }, voices: [{ stem: "up", events: [dotted, dotted] }] }] };
+    expect(subdivisionOf(twoMeters)).toBe("eighth");
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), hit("1/4")]))).toBe("quarter");
   });
 
-  it("takes a tuplet's grid whatever its position, and calls sixteenths beside a tuplet mixed", () => {
-    const triplet = (base: Event["dur"], n: number): Event | { tuplet: { actual: number; normal: number; base: Event["dur"] }; events: Event[] } =>
-      ({ tuplet: { actual: n, normal: n === 6 ? 4 : 2, base }, events: Array.from({ length: n }, () => hit(base)) });
+  it("takes a tuplet's grid whatever its position, calls sixteenths beside a tuplet mixed, and has no word for the rest", () => {
     // An eighth triplet over quarters is triplet: the triplet is what the chart adds.
-    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), triplet("1/8", 3) as Event]))).toBe("triplet");
-    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), triplet("1/16", 6) as Event]))).toBe("sextuplet");
-    expect(subdivisionOf(barOf([hit("1/8"), hit("1/16"), hit("1/16"), hit("1/4"), hit("1/4"), triplet("1/8", 3) as Event]))).toBe("mixed");
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/8", 3, 2)]))).toBe("triplet");
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/16", 6, 4)]))).toBe("sextuplet");
+    expect(subdivisionOf(barOf([hit("1/8"), hit("1/16"), hit("1/16"), hit("1/4"), hit("1/4"), tuplet("1/8", 3, 2)]))).toBe("mixed");
+    // A quintuplet, and a note landing on a thirty-second: grids the tag has no word for.
+    expect(subdivisionOf(barOf([hit("1/4"), hit("1/4"), hit("1/4"), tuplet("1/16", 5, 4)]))).toBe("mixed");
+    expect(subdivisionOf(barOf([hit("1/32"), hit("1/32"), hit("1/16"), hit("1/8"), hit("1/4"), hit("1/2")]))).toBe("mixed");
   });
 });
 

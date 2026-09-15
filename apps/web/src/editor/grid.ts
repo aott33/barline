@@ -716,6 +716,8 @@ export function chartFromGrid(grid: Grid, meta: GridMeta): Chart {
 export type Subdivision = NonNullable<NonNullable<Chart["tags"]>["subdivision"]>;
 
 const QUARTER_GRID = F(1, 4);
+/** The straight grids, coarsest first, so the finer of two is the later one. */
+const STRAIGHT: readonly Subdivision[] = ["quarter", "eighth", "sixteenth"];
 /** Whether a position lands on this grid: divisible by its unit, with nothing left over. */
 const onGrid = (pos: Frac, unit: Frac): boolean => pos.div(unit).d === 1;
 
@@ -744,7 +746,9 @@ export function subdivisionOf(chart: Chart): Subdivision | undefined {
   const contexts = barContexts(chart);
   const seen = new Set<Subdivision>();
   chart.bars.forEach((bar, i) => {
-    const den = contexts[i]?.ts.den ?? 4;
+    // The floor per meter: the coarsest grid a bar can contribute is its own unit, so x/8 is counted in eighths and x/16 in sixteenths.
+    const den = contexts[i]!.ts.den;
+    const floor = STRAIGHT.indexOf(den >= 16 ? "sixteenth" : den >= 8 ? "eighth" : "quarter");
     for (const voice of bar.voices) {
       for (const p of placeVoice(voice)) {
         if (p.rest || p.notes.length === 0) continue;
@@ -755,8 +759,7 @@ export function subdivisionOf(chart: Chart): Subdivision | undefined {
           continue;
         }
         const grid: Subdivision = onGrid(p.pos, QUARTER_GRID) ? "quarter" : onGrid(p.pos, EIGHTH) ? "eighth" : onGrid(p.pos, SIXTEENTH) ? "sixteenth" : "mixed";
-        // The floor per meter: an x/8 meter is counted in eighths, so a note on the beat is an eighth there.
-        seen.add(grid === "quarter" && den >= 8 ? "eighth" : grid);
+        seen.add(grid === "mixed" ? grid : STRAIGHT[Math.max(STRAIGHT.indexOf(grid), floor)]!);
       }
     }
   });

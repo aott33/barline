@@ -62,6 +62,8 @@ straight, swing, shuffle, halfTime, doubleTime, latin, linear
 ### subdivision (one)
 quarter, eighth, sixteenth, triplet, sextuplet, mixed
 
+The counting grid: the one grid a student can count the whole chart in. Straight grids nest, so eighths beside sixteenths is sixteenth and never mixed; mixed is two grids that do not nest, straight sixteenths beside a triplet or sextuplet. Derived on save for a chart written in the editor, by the rule in `docs/briefs/M3-9.md`, which agrees with every catalogue chart.
+
 ### kind (one)
 groove, fill, exercise, etude, rudiment, song
 
@@ -75,6 +77,8 @@ Grouped for the editor UI; stored flat.
 
 ### limbs (multi)
 RH, LH, RF, LF
+
+Derived on save for a chart written in the editor, from the drums struck and the sticking written; the rule is in `apps/web/src/editor/grid.ts` and agrees with every catalogue chart.
 
 ### notation_style (derived)
 single, two
