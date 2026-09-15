@@ -12,6 +12,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 }));
 
 import { Library } from "./Library";
+import { AUTH_STORAGE_KEY } from "../sync/supabaseBackend";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
@@ -402,6 +403,13 @@ describe("Library ways into the practice finder", () => {
     expect(screen.queryByText(/^New here\?/)).toBeNull();
     unmount();
     fake.state = { ...base, status: "signed_in", user: { id: "u1", email: "drummer@example.com" } as AccountState["user"] };
+    const signedIn = render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("complementary", { name: "Keep a copy" })).toBeNull();
+    signedIn.unmount();
+    // A cold load: the account state is still signed out while the session is looked up, but the stored
+    // session says whose practice this is, so the card never flashes for a drummer whose account holds it.
+    fake.state = base;
+    localStorage.setItem(AUTH_STORAGE_KEY, "{}");
     render(<Library charts={CHARTS} />);
     expect(screen.queryByRole("complementary", { name: "Keep a copy" })).toBeNull();
   });

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CHARTS } from "../charts";
 import { DATA_FILE_NAME } from "../saveFile";
 import { closeDownloadOffer, isDownloadOfferDone, logPracticeDay, recordPass } from "../settings";
+import { exportLocalData } from "../sync/dataFile";
 import { KEEP_COPY_BODY, KEEP_COPY_BUTTON, KEEP_COPY_DAYS, KEEP_COPY_NOT_NOW, KEEP_COPY_TITLE, KeepCopyCard, keepCopyDue, practiceDaysHere } from "./KeepCopyCard";
 
 const DAY = 24 * 3600_000;
@@ -23,8 +24,16 @@ function practiceFor(n: number) {
 
 const card = () => screen.queryByRole("complementary", { name: KEEP_COPY_TITLE });
 
+/** The blob's text through a FileReader, which is what jsdom's Blob offers. */
+const readText = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(r.error);
+  r.readAsText(blob);
+});
+
 beforeEach(() => { localStorage.clear(); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("when the offer to keep a copy is due", () => {
   it("counts distinct days on this device across every chart, a pass or a day logged by hand alike", () => {
@@ -72,11 +81,11 @@ describe("the card", () => {
     expect(card()).toBeNull();
   });
 
-  it("downloads the device's records as the same file Download my data makes, then never comes back", () => {
+  it("downloads the device's records as the same file Download my data makes, then never comes back", async () => {
     practiceFor(KEEP_COPY_DAYS);
     const createObjectURL = vi.fn((_blob: Blob) => "blob:copy");
     const revokeObjectURL = vi.fn();
-    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    vi.stubGlobal("URL", Object.assign(Object.create(URL), { createObjectURL, revokeObjectURL }));
     const clicked: HTMLAnchorElement[] = [];
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     try {
@@ -84,9 +93,12 @@ describe("the card", () => {
       fireEvent.click(screen.getByRole("button", { name: KEEP_COPY_BUTTON }));
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(clicked[0]!.download).toBe(DATA_FILE_NAME);
-      // The file is what this device holds: the practice days just recorded are in it.
+      // The file is exactly what Download my data makes signed out: this device's own records, the practice days just recorded in them.
       const blob = createObjectURL.mock.calls[0]![0];
       expect(blob.type).toBe("application/json");
+      const written = JSON.parse(await readText(blob)) as unknown;
+      expect(written).toEqual(JSON.parse(JSON.stringify(exportLocalData(localStorage))));
+      expect((written as { practiceDays: unknown[] }).practiceDays.length).toBeGreaterThanOrEqual(KEEP_COPY_DAYS);
       expect(card()).toBeNull();
       expect(isDownloadOfferDone(localStorage)).toBe(true);
       unmount();

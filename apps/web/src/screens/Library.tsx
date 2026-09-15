@@ -13,6 +13,7 @@ import { AppBar } from "../nav/AppBar";
 import { useAccount } from "../sync/useAccount";
 import { useSent } from "../sent";
 import { KeepCopyCard } from "./KeepCopyCard";
+import { hasStoredSession } from "../sync/supabaseBackend";
 import { chartHome } from "./chartHome";
 import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
 
@@ -199,8 +200,10 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </a>
       )}
-      {/* The one offer to keep a copy (M3-22) takes the first-run card's slot once there is practice here; signed out only. */}
-      {!firstRun && <KeepCopyCard storage={safeStorage()} signedIn={account.status === "signed_in"} />}
+      {/* The one offer to keep a copy (M3-22) takes the first-run card's slot once there is practice here; signed out only.
+          The account state starts signed out and settles after a lookup, so a stored session counts as signed in on the
+          first paint too, the way the first visit check reads it: the card must never flash for a drummer whose account holds it. */}
+      {!firstRun && <KeepCopyCard storage={safeStorage()} signedIn={account.status === "signed_in" || hasStoredSession(safeStorage())} />}
       {firstRun && (
         <div className="library__first-run">
           <p>New here? Start your first month with the first beat, or answer three questions and get a list to start on.</p>
