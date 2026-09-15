@@ -3,7 +3,8 @@ import type { Chart } from "@barline/chart-schema";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopLabel } from "../chart/loop";
 import { chartMeta } from "../charts";
-import { MY_CHARTS_HREF, chartHref, navigate } from "../route";
+import { MY_CHARTS_HREF, chartHref, navigate, sharedHref, sharedPrintHref } from "../route";
+import { PrintScreen } from "./PrintScreen";
 import { decodeShare, type SharedChart } from "../share";
 import { saveMyChart, newChartId, MY_CHARTS_CAP } from "../myCharts";
 import { safeStorage, saveSettings, defaultSettings } from "../settings";
@@ -22,7 +23,7 @@ import { AppBar } from "../nav/AppBar";
  * Nothing here needs an account. A chart arrives, it is read, and it is kept on
  * the device, which is the whole product signed out.
  */
-export function SharedScreen({ payload }: { payload: string }) {
+export function SharedScreen({ payload, print = false }: { payload: string; print?: boolean }) {
   const [state, setState] = useState<"reading" | "bad" | SharedChart>("reading");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -35,7 +36,9 @@ export function SharedScreen({ payload }: { payload: string }) {
 
   if (state === "reading") return <Waiting line="Opening the chart" />;
   if (state === "bad") return <Waiting line="This link does not open. Ask for a new one." />;
-  return <Arrived shared={state} problem={problem} setProblem={setProblem} />;
+  // The page to print, before the chart is kept (M3-125): a parent with a link and a printer needs no account and no lesson in the app first.
+  if (print) return <PrintScreen chart={state.chart} back={{ href: sharedHref(payload), label: "Chart" }} counts labels />;
+  return <Arrived shared={state} payload={payload} problem={problem} setProblem={setProblem} />;
 }
 
 function Waiting({ line }: { line: string }) {
@@ -47,7 +50,7 @@ function Waiting({ line }: { line: string }) {
   );
 }
 
-function Arrived({ shared, problem, setProblem }: { shared: SharedChart; problem: string | null; setProblem: (s: string | null) => void }) {
+function Arrived({ shared, payload, problem, setProblem }: { shared: SharedChart; payload: string; problem: string | null; setProblem: (s: string | null) => void }) {
   const meta = useMemo(() => chartMeta(shared.chart), [shared.chart]);
   // Nothing plays on this screen, so the sink is only here to satisfy the shared view.
   const frameSink: FrameSink = useRef(null);
@@ -102,6 +105,9 @@ function Arrived({ shared, problem, setProblem }: { shared: SharedChart; problem
         <button type="button" className="btn btn--primary" onClick={keep}>Keep this chart</button>
       </div>
       <p className="shared__note">Keeping it puts it in My charts on this device, at the tempo and loop it was sent with.</p>
+      <div className="shared__actions">
+        <a className="btn" href={sharedPrintHref(payload)}>Print</a>
+      </div>
     </main>
   );
 }

@@ -52,6 +52,21 @@ describe("a chart that arrived in a link", () => {
     expect(location.pathname).toBe(`/chart/${kept[0]!.id}`);
   });
 
+  it("offers the page to print before the chart is kept, and the print page finds its way back", async () => {
+    const payload = await encodeShare({ chart: chart() });
+    render(<SharedScreen payload={payload} />);
+    await screen.findByRole("heading", { level: 1, name: "Lesson beat" });
+    expect(screen.getByRole("link", { name: "Print" }).getAttribute("href")).toBe(`#/s/${payload}/print`);
+    cleanup();
+    render(<SharedScreen payload={payload} print />);
+    await screen.findByRole("heading", { level: 1, name: "Lesson beat" });
+    expect(document.querySelector(".print-sheet")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Print" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Chart" }).getAttribute("href")).toBe(`#/s/${payload}`);
+    // Nothing was kept by looking.
+    expect(listMyCharts(safeStorage()).length).toBe(0);
+  });
+
   it("says so plainly when a link does not open, and keeps nothing", async () => {
     render(<SharedScreen payload="1notarealpayload" />);
     await waitFor(() => expect(screen.getByText(/This link does not open/)).toBeTruthy());

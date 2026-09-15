@@ -8,7 +8,9 @@ import {
   addBar,
   chartFromGrid,
   gridFromChart,
+  limbsOf,
   newGrid,
+  withDerivedTags,
   roundTrip,
   setVoicing,
   wantsTwoVoices,
@@ -76,6 +78,68 @@ function bar(resolution: "1/8" | "1/16", hits: Record<string, number[]>): Grid {
   for (const [row, at] of Object.entries(hits)) for (const slot of at) grid = toggleCell(grid, 0, row, slot);
   return grid;
 }
+
+describe("the limbs a chart exercises", () => {
+  const barOf = (events: Event[]): Chart => ({ ...(META as Chart), bars: [{ voices: [{ stem: "up", events }] }] });
+
+  it("agrees with every limb a person tagged by hand across the catalogue", () => {
+    // The rule was read off these charts rather than invented, so this is what makes it a rule and not a guess.
+    // A disagreement here means either the rule is wrong or a new catalogue chart was tagged by a different one.
+    const tagged = Object.entries(CATALOGUE).filter(([, chart]) => chart.tags?.limbs);
+    expect(tagged.length).toBeGreaterThan(40);
+    for (const [slug, chart] of tagged) {
+      expect([slug, limbsOf(chart.bars)]).toEqual([slug, chart.tags!.limbs]);
+    }
+  });
+
+  it("counts a single hand drum among feet as one hand, and a pad chart as two", () => {
+    // A ride pattern over a kick is the right hand alone; the same drum with nothing on the feet is a pad
+    // exercise, which is both hands on one surface. Without the second clause every pad chart loses a hand.
+    const ride = barOf([{ dur: "1/4", notes: [{ drum: "ride" }, { drum: "kick" }] }, { dur: "1/4", notes: [{ drum: "ride" }] }, { dur: "1/4", notes: [{ drum: "ride" }, { drum: "kick" }] }, { dur: "1/4", notes: [{ drum: "ride" }] }]);
+    expect(limbsOf(ride.bars)).toEqual(["RH", "RF"]);
+    const pad = barOf([{ dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }]);
+    expect(limbsOf(pad.bars)).toEqual(["RH", "LH"]);
+  });
+
+  it("counts the left foot when the hi-hat is opened, even though it strikes nothing", () => {
+    // The foot is what opens the hat. Five catalogue charts carry a left foot with no hi-hat foot note at all.
+    const open = barOf([{ dur: "1/4", notes: [{ drum: "hihat", art: ["open"] }, { drum: "kick" }] }, { dur: "1/4", notes: [{ drum: "hihat" }, { drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "hihat" }] }, { dur: "1/4", notes: [{ drum: "hihat" }, { drum: "snare" }] }]);
+    expect(limbsOf(open.bars)).toEqual(["RH", "LH", "RF", "LF"]);
+    const shut = barOf([{ dur: "1/4", notes: [{ drum: "hihat" }, { drum: "kick" }] }, { dur: "1/4", notes: [{ drum: "hihat" }, { drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "hihat" }] }, { dur: "1/4", notes: [{ drum: "hihat" }, { drum: "snare" }] }]);
+    expect(limbsOf(shut.bars)).toEqual(["RH", "LH", "RF"]);
+  });
+
+  it("does not put a foot on every hi-hat groove ever written just because the hats are marked closed", () => {
+    // Some drummers write the closed mark on every hat as a reminder. A hat held shut is not a foot moving.
+    const marked = barOf([{ dur: "1/4", notes: [{ drum: "hihat", art: ["closed"] }, { drum: "kick" }] }, { dur: "1/4", notes: [{ drum: "hihat", art: ["closed"] }, { drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "hihat", art: ["closed"] }] }, { dur: "1/4", notes: [{ drum: "hihat", art: ["closed"] }, { drum: "snare" }] }]);
+    expect(limbsOf(marked.bars)).toEqual(["RH", "LH", "RF"]);
+  });
+
+  it("reads the hands off the sticking when the chart wrote it, rather than guessing from the drums", () => {
+    // A one-handed endurance study is all R. The drum-count rule would call it a pad chart and hand it a left hand.
+    const oneHand = barOf([{ dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }]);
+    expect(limbsOf(oneHand.bars)).toEqual(["RH"]);
+    // Sticking on some notes only is not an answer, so the drums decide as before.
+    const partial = barOf([{ dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }]);
+    expect(limbsOf(partial.bars)).toEqual(["RH", "LH"]);
+  });
+
+  it("reads inside a tuplet, so a triplet chart is not a chart with no notes in it", () => {
+    // The catalogue's four triplet charts hold every note inside a tuplet group. A walk that does not
+    // descend into one reads them as empty, which is a mistake that looks like a clean pass.
+    const shuffle = CATALOGUE["2-shuffle-hihat-backbeat"]!;
+    expect(limbsOf(shuffle.bars)).toEqual(shuffle.tags!.limbs);
+    expect(limbsOf(shuffle.bars).length).toBeGreaterThan(0);
+  });
+
+  it("is empty for a chart with no notes at all, so nothing is written rather than an empty list", () => {
+    expect(limbsOf([{ voices: [{ stem: "up", events: [{ dur: "1/1", rest: true }] }] }])).toEqual([]);
+    // A new chart in the editor is a bar of hi-hats and nothing else. That is one hand keeping time,
+    // not a pad exercise, and it is the most common chart in the app, so the lone-drum clause must not catch it.
+    const chart = chartFromGrid(newGrid(), { ...META });
+    expect(chart.tags?.limbs).toEqual(["RH"]);
+  });
+});
 
 describe("chart to grid to chart", () => {
   it("is the same document for the teacher's lesson sheet", () => {
@@ -244,7 +308,8 @@ describe("refusing what the editor cannot edit", () => {
     if ("reason" in read) return;
     expect(read.grid.bars[0]!.cells.snare!.filter((c) => c.on).map((c) => c.sticking)).toEqual(["R", "L", "R", "L"]);
     const trip = roundTrip(chart);
-    expect(trip.ok && trip.same).toBe(true);
+    // Unchanged but for the limbs it now derives: a pad chart is two hands, which this chart's own sticking says too.
+    expect(trip.ok && trip.chart).toEqual({ ...chart, tags: { limbs: ["RH", "LH"] } });
   });
 
   it("keeps sticking through a change of resolution, which is where a copy would drop it", () => {
@@ -302,7 +367,7 @@ describe("refusing what the editor cannot edit", () => {
     expect(read.ok).toBe(true);
     if (!read.ok) return;
     expect(read.grid.bars[0]!.cells.snare![0]!.art).toEqual(["ghost"]);
-    expect(chartFromGrid(read.grid, read.meta)).toEqual(chart);
+    expect(chartFromGrid(read.grid, read.meta)).toEqual({ ...chart, tags: { limbs: ["RH", "LH"] } });
   });
 });
 
@@ -909,5 +974,24 @@ describe("hands on up stems, feet on down stems", () => {
     // Dropping the row here would throw away notes the teacher wrote.
     expect(back.rows).toContain("hhfoot");
     expect(back.bars[0]!.cells["hhfoot"]![2]!.on).toBe(true);
+  });
+});
+
+describe("withDerivedTags", () => {
+  it("writes the limbs a chart plays, hands back one that already names them, and drops a stale tag when the notes are gone", () => {
+    const money = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    expect(withDerivedTags(money)).toEqual(money);
+    const fresh = newChartDocument("11111111-0000-0000-0000-000000000031", "Untagged");
+    const bar = money.bars[0]!;
+    const tagged = withDerivedTags({ ...fresh, bars: [bar] });
+    expect(tagged.tags?.limbs).toEqual(money.tags!.limbs);
+    // Every note deleted: the limbs the chart used to name go with them, and a tag bag left empty goes too.
+    const silent = { ...tagged, bars: [{ voices: [{ stem: "up" as const, events: [{ dur: "1/4" as const, rest: true }] }] }] };
+    const settled = withDerivedTags(silent);
+    expect(settled.tags?.limbs).toBeUndefined();
+    expect("tags" in settled).toBe(false);
+    // A chart with other tags keeps them and loses only the stale limbs.
+    const kept = withDerivedTags({ ...silent, tags: { limbs: ["RH"], difficulty: 1 } });
+    expect(kept.tags).toEqual({ difficulty: 1 });
   });
 });

@@ -29,6 +29,14 @@ describe("ChartScreen app bar", () => {
     expect(within(document.querySelector<HTMLElement>(".dock__sheet-tools")!).getByRole("link", { name: "Back to library" })).toBeTruthy();
     expect(document.querySelector(".dock")).toBeTruthy();
   });
+
+  it("offers Print in the sheet's tools, on every chart, and nowhere else", () => {
+    render(<ChartScreen chart={CHARTS[0]!} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show practice settings" }));
+    const tools = document.querySelector<HTMLElement>(".dock__sheet-tools")!;
+    expect(within(tools).getByRole("link", { name: "Print this chart" }).getAttribute("href")).toBe(`/chart/${CHARTS[0]!.id}/print`);
+    expect(screen.getAllByRole("link", { name: "Print this chart" }).length).toBe(1);
+  });
 });
 
 describe("the tempo buttons", () => {

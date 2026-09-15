@@ -1,5 +1,6 @@
 import type { Chart } from "@barline/chart-schema";
 import { barContexts, type TempoMark } from "barline-engrave";
+import { defaultSettings, type ChartSettings } from "./settings";
 /**
  * The library: every chart file under packages/chart-schema/fixtures, including
  * the catalogue folder, picked up at build time. Drop a validated *.chart.json
@@ -159,6 +160,12 @@ export const tempoUnitWords = (mark: Pick<TempoMark, "unit" | "dots">): string =
  * normalises to quarters itself.
  */
 export interface ChartMeta { bpm: number; tempoGlyph: string; tempoUnit: string; ts: string; bars: number; author: string }
+
+/** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
+export const isBeginner = (chart: Chart): boolean => (chart.tags?.difficulty ?? 9) <= 2;
+
+/** The settings a chart starts from before anything is saved for it: its own tempo, and the beginner rule for counts and names. The chart screen and the printed page read the same ones. */
+export const chartDefaults = (chart: Chart, wide: boolean): ChartSettings => defaultSettings(chartMeta(chart).bpm, wide, isBeginner(chart));
 
 export function chartMeta(chart: Chart): ChartMeta {
   const first = barContexts(chart)[0];

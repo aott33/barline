@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts, drumDef } from "barline-engrave";
 import { usedDrums } from "../key/legend";
-import { CHARTS, chartMeta } from "../charts";
+import { CHARTS, chartDefaults, chartMeta, isBeginner } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
 import { copyMyChart, deleteMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -15,8 +15,8 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { drumLevelKey, useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, defaultSettings, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
-import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, SkipStartIcon, SlidersIcon } from "../icons";
+import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, PrinterIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
 import { useRemoteSettings } from "./useRemoteSettings";
@@ -50,13 +50,12 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const ctx = useMemo(() => barContexts(chart), [chart]);
   const storage = useMemo(() => safeStorage(), []);
   const [account] = useAccount();
-  /** A level 1 or 2 chart opens with the counts and the drum names showing at every width, the way the reference render looks (M3-18). */
-  const beginner = (chart.tags?.difficulty ?? 9) <= 2;
+  const beginner = isBeginner(chart);
   // The teacher's paragraph is open on a beginner chart and folded to its heading on the rest, the
   // same rule the counts and the drum names follow (M3-18): the drummer who needs it most never has
   // to find it, and a level 4 chart on a PC is not half a screen of prose. Per visit, not remembered.
   const [notesOpen, setNotesOpen] = useState(beginner);
-  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx));
+  const [settings, setSettings] = useState<ChartSettings>(() => loadSettings(storage, chart.id, chartDefaults(chart, isWide()), ctx));
   const [prefs, setPrefs] = useState<GlobalSettings>(() => loadGlobalSettings(storage));
   /** Delete asked and not yet answered: the row's three buttons give way to the question and Delete or Keep. */
   const [confirming, setConfirming] = useState(false);
@@ -186,7 +185,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
 
   // Settings that arrive from the account never touch a running loop: a remote change to this chart waits
   // until playback stops. Global preferences (guide level, last chart) apply at once, as a local change would.
-  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, defaultSettings(meta.bpm, isWide(), beginner), ctx)), [storage, chart.id, meta.bpm, ctx, beginner]);
+  const rereadChart = useCallback(() => setSettings(loadSettings(storage, chart.id, chartDefaults(chart, isWide()), ctx)), [storage, chart, ctx]);
   const rereadGlobal = useCallback(() => setPrefs(loadGlobalSettings(storage)), [storage]);
   useRemoteSettings(chart.id, transport.state.playing, rereadChart, rereadGlobal);
   // The favourite flag is not a playback setting: a change from any source shows at once, playing or not.
@@ -378,6 +377,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
             <button type="button" className="sheet-tool" aria-label="Notation help" aria-haspopup="dialog" aria-pressed={false} tabIndex={sheet === "settings" ? 0 : -1}
               onClick={() => setSheet("help")}><HelpIcon /><span>Key</span></button>
             <button type="button" className="sheet-tool" aria-label="Jump to start" tabIndex={sheet === "settings" ? 0 : -1} onClick={jumpToStart}><SkipStartIcon /><span>Rewind</span></button>
+            {/* Print (M3-125) lives here and only here, on the coach's ruling: a teacher prints catalogue charts as often as their own, and the Edit, Send, Delete row is only on a chart they own. */}
+            <a className="sheet-tool" href={printHref(chart.id)} aria-label="Print this chart" tabIndex={sheet === "settings" ? 0 : -1}><PrinterIcon /><span>Print</span></a>
           </>
         }
         playing={transport.state.playing}

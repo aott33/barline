@@ -146,3 +146,10 @@ Asked to rule on MusicXML vs the chart format as the thing a photo reader answer
   hhfoot 4.5), which is exactly what pitched-notation OMR treats as noise; note VALUE rides on hand-drawn beam count and
   sixteenth stubs; crash/china live on ledger lines above the staff; the teacher's key is a hand-drawn row label, and
   non-standard positions are what `kit` overrides are for.
+
+## Print sheet ruling for M3-125 (2026-09-15)
+- Page: 680 CSS px = 179.9 mm at 96 dpi (A4 inside 15 mm margins; Letter gets 3 mm more each side). Engrave at 680, scale 1:1, never scale the SVG up or down. SP 9 px = 2.38 mm, staff 9.5 mm: top of the method-book range (Hal Leonard/Alfred beginner staves 8 to 9.5 mm; Gould part size 7 to 7.5 mm). Stroke weights are already Bravura defaults (staff 1 px = 0.13 SP, thin barline 1.4 px = 0.16 SP), so print them black, not grey.
+- Bars per system at 680: eighth-note beginner bars 2 per system (need ~220 px, avail 582 with labels); sixteenth bars 2; simple quarters 4. systemH 124 to 168 px, SYS_GAP 16.
+- Page budget: design to Letter (the shorter page): 279.4 - 30 = 249 mm = 941 px; A4 gives 1009 px. Header ~110 px, paragraph ~100 px, so 4 to 5 systems on page 1. Never shrink to fit; flow at system boundaries; header stays with the first system; paragraph stays with the last system.
+- Page content order: title, subtitle, staff (tempo and time signature live on the staff only, not repeated as text), teacher's line, practice paragraph, small footer (app name, page x of y). Counts and labels follow the chart's on-screen setting; when labels are off print a one-line drum key. Bar numbers for charts over 8 bars only, at system starts.
+- Ink on paper: everything #000000; labels and bar numbers may be #444444 at most; staff lines never grey.

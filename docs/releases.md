@@ -290,7 +290,8 @@ sheets, taken back out in PR 84 and cut from the product on 12 September 2026.
 It is not here any more and it is not anywhere: see the Cut list below. Four of these got ids on 12 September 2026, because they are what the paid plan
 would be selling beyond storage and sync, and the owner will not charge for a box
 that is mostly empty: M3-125 a chart you can print, which had been promised on the
-public page since before it had an id, M3-126 duplicate a chart and change one
+public page since before it had an id (shipped 15 September 2026, as browser
+print of one page fitted to A4 and Letter alike), M3-126 duplicate a chart and change one
 thing, M3-127 sets of your own charts and a set in one link, and M3-128 what you
 sent and when. The Later entry used to say "grouping charts by student", and the
 wording went with the id: a set is a folder of your own charts with a name you

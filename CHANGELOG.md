@@ -22,6 +22,18 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Print a chart. Print is in the dock's tools on every chart, and on a chart
+  somebody sent you, and opens the chart as one page: black on white, the
+  title and the teacher's words on it, nothing that only means something on a
+  screen, and fitted to A4 and Letter alike. The browser's own print window
+  does the rest. A long chart goes onto a second page between lines rather
+  than shrinking.
+- A chart you wrote now says which limbs it works, the way a catalogue chart
+  does, worked out from the notes rather than asked for. It is written when
+  you save and nothing shows it yet; the practice finder is what will read it.
+
 ## 1.1.19, 12 September 2026
 
 Nothing in the app moved. The plan and the promises did.

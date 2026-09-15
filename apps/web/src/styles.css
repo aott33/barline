@@ -1744,6 +1744,65 @@ button.practice__cell { cursor: pointer; }
   .loop-tint, .bar-current, .bar-selected, .playhead, .loop-handle { display: none; }
 }
 
+/* ---- A chart you can print (M3-125) ----------------------------------------
+   The page a teacher hands over. On screen it sits on paper colours so what
+   you see is what prints; the bar above it, with the one line and the Print
+   button, is screen only. The sheet is engraved at 680px, the A4 width inside
+   a 15mm margin, which Letter also holds (printSheet.ts). Each system is its
+   own SVG so a page can only break between systems. */
+
+.print-screen { padding-bottom: 32px; }
+.print-screen__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0 12px; }
+.print-screen__line { margin: 0; font-size: 13px; color: var(--text-muted); }
+.print-screen__print { flex: 0 0 auto; }
+.print-sheet {
+  /* Paper. The notation expert's ink: everything the engraver draws is black on paper, and only the names and the numbers may be grey. */
+  --bg: var(--paper);
+  --text: var(--paper-ink);
+  --text-muted: #444444;
+  --ink: #000000;
+  --ink-staff: #000000;
+  --ink-barline: #000000;
+  --ink-header: #000000;
+  --ink-muted: #444444;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 20px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: auto;
+}
+.print-sheet__head { margin: 0 0 12px; }
+.print-sheet__title { margin: 0; font-family: var(--font-title); font-size: 26px; font-weight: 600; line-height: 1.2; }
+.print-sheet__subtitle { margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
+.print-sheet__key { margin: 0 0 8px; }
+.print-sheet__key-svg { display: block; }
+.print-sheet__systems { display: block; }
+/* The engraver's 16px gap between systems, less the bleed each window already carries above and below. */
+.print-sheet__system { display: block; margin: 0 0 4px; }
+.print-sheet__notes { margin: 16px 0 0; max-width: 680px; }
+.print-sheet__notes-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.print-sheet__notes-body { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.print-sheet__foot { margin: 24px 0 0; font-size: 11px; color: var(--text-muted); }
+
+@media print {
+  @page { margin: 15mm; }
+  .print-screen { width: auto; max-width: none; margin: 0; padding: 0; }
+  .print-screen__bar { display: none !important; }
+  .print-sheet { max-width: none; margin: 0; padding: 0; border-radius: 0; overflow: visible; background: #FFFFFF; }
+  .print-sheet__title, .print-sheet__subtitle, .print-sheet__notes-body { color: #000000; }
+  /* Only between systems, never through one; the title stays with the first line and the words with the last. */
+  .print-sheet__head, .print-sheet__key { break-after: avoid; page-break-after: avoid; }
+  .print-sheet__system { break-inside: avoid; page-break-inside: avoid; }
+  .print-sheet__system--first { break-before: avoid; page-break-before: avoid; }
+  .print-sheet__system--last { break-after: avoid; page-break-after: avoid; }
+  .print-sheet__notes { break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
+  .print-sheet__foot { break-before: avoid; page-break-before: avoid; }
+}
+
 /* A chart somebody sent (M3-6). A doorway, not a second chart screen: read it, then keep it. */
 .shared { padding: 0 12px 32px; }
 .shared__head { margin: 8px 0 12px; }

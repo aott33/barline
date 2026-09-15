@@ -198,6 +198,17 @@ describe("the rest of the screen", () => {
     expect("notes" in stored()!.chart).toBe(false);
   });
 
+  it("opens a chart stored before the app worked out its limbs as Saved, and a save writes them without moving the stamp", () => {
+    const source = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    const { tags: _tags, ...untagged } = { ...own(), bars: source.bars };
+    saveMyChart(localStorage, { id: ID, title: untagged.title, chart: untagged, rightsSource: "original" }, () => 1000);
+    expect(stored()!.chart.tags).toBeUndefined();
+    render(<EditorScreen chart={stored()!.chart} mine />);
+    // Nothing of the drummer's differs from the store, so the tag alone is not unsaved work.
+    expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
+    expect(stored()!.updatedAt).toBe(1000);
+  });
+
   it("opens a chart that already has a line with the line in the field", () => {
     const chart: Chart = { ...own(), notes: "Hi-hat first." };
     saveMyChart(localStorage, { id: ID, title: chart.title, chart, rightsSource: "original" }, () => 1000);

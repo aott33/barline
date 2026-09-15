@@ -13,6 +13,7 @@ import { ReportScreen } from "./screens/ReportScreen";
 import { noteError, noteScreen } from "./diagnostics";
 import { SharedScreen } from "./screens/SharedScreen";
 import { ChartScreen } from "./screens/ChartScreen";
+import { PrintScreen, printBack } from "./screens/PrintScreen";
 import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { PracticeAllScreen } from "./screens/PracticeAllScreen";
@@ -70,7 +71,7 @@ function Routed() {
     if (route.screen !== "report") noteScreen(...describeRoute(route));
   }, [key, opened]);
 
-  if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
+  if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit" || route.screen === "print") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "practice_all") return <PracticeAllScreen charts={CHARTS} />;
   if (route.screen === "words") return <WordsScreen />;
@@ -79,7 +80,7 @@ function Routed() {
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;
   if (route.screen === "report") return <ReportScreen />;
-  if (route.screen === "shared") return <SharedScreen payload={route.payload} />;
+  if (route.screen === "shared") return <SharedScreen payload={route.payload} print={route.print} />;
   // The landing page is what a first-time visitor sees at the root; anyone with app data or a session lands in the library.
   if (!opened && isFirstVisit(storage)) return <Landing onOpen={open} onLeave={settle} />;
   return <Library charts={CHARTS} focus={route.focus} />;
@@ -102,7 +103,7 @@ export function describeRoute(route: Route): [string, string] {
  * open, so a chart the account changed or deleted on another device is
  * followed here too.
  */
-function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit"; id: string }) {
+function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit" | "print"; id: string }) {
   const catalogue = findChart(CHARTS, id);
   const [own, setOwn] = useState(() => (catalogue ? null : readMyChart(safeStorage(), id)));
   useEffect(() => {
@@ -115,6 +116,7 @@ function ChartRoute({ screen, id }: { screen: "chart" | "practice" | "edit"; id:
   const chart: Chart | undefined = catalogue ?? own?.chart;
   if (!chart) return <NotFound />;
   if (screen === "edit") return <EditorScreen chart={chart} mine={!catalogue} />;
+  if (screen === "print") return <PrintScreen chart={chart} back={printBack(chart)} />;
   return screen === "chart" ? <ChartScreen chart={chart} mine={!catalogue} /> : <PracticeScreen chart={chart} />;
 }
 
