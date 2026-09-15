@@ -927,7 +927,7 @@ button.practice__cell { cursor: pointer; }
 .practice-row__clock-label { font-size: 13px; color: var(--text-muted); }
 .practice-row__chart { font-size: 14px; font-weight: 500; }
 .practice-row__main { flex: 1 1 auto; min-height: 48px; }
-.practice-row__reset { flex: 0 0 48px; width: 48px; min-height: 48px; padding: 0; }
+.practice-row__stop { flex: 0 0 auto; min-height: 48px; }
 .practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
 .practice-row--note .sheet-note { margin: 0; }
 /* The timing nudges in the Sound section: the name muted, the value in figures. */

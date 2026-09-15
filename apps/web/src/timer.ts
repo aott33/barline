@@ -317,7 +317,7 @@ export function pauseTimer(storage: StorageLike | null | undefined, now: Clock =
   writeTimer(storage, { ...state, running: { ...r, banked, segmentStart: null } });
 }
 
-/** Resets the timer, writing the seconds past the last whole minute. Nothing is running afterwards; this is how a session ends. */
+/** Ends the session (the sheet's Stop), writing the seconds past the last whole minute. Nothing is running afterwards. */
 export function resetTimer(storage: StorageLike | null | undefined, now: Clock = Date.now): void {
   if (!storage) return;
   const state = readTimer(storage);
