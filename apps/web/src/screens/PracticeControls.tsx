@@ -83,13 +83,15 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
   const running = timer.running;
   const here = running?.chartId === chart.id;
   const paused = timerPaused(timer);
-  const setTarget = (m: number) => setTimerTarget(storage, m);
-  const shorter = useHoldStep((by) => setTarget(timer.target + by), -1);
-  const longer = useHoldStep((by) => setTarget(timer.target + by), 1);
-  const setPasses = (n: number) => setPassTarget(storage, n);
-  const fewer = useHoldStep((by) => setPasses(timer.passTarget + by), -1);
-  const more = useHoldStep((by) => setPasses(timer.passTarget + by), 1);
   const passes = timer.unit === "passes";
+  // The pill for the unit in play: minutes on the clock, or passes the chart plays. One row, two sets of words.
+  const pill = passes
+    ? { id: "timer-passes", group: "Target passes", value: timer.passTarget, min: PASS_MIN_TARGET, max: PASS_MAX_TARGET, set: (n: number) => setPassTarget(storage, n),
+        less: "Fewer by 1 pass, hold for 5 at a time", more: "More by 1 pass, hold for 5 at a time", label: "Target, type the passes", suffix: "passes", digits: 3 }
+    : { id: "timer-minutes", group: "Timer minutes", value: timer.target, min: TIMER_MIN_MINUTES, max: TIMER_MAX_MINUTES, set: (m: number) => setTimerTarget(storage, m),
+        less: "Shorter by 1 minute, hold for 5 at a time", more: "Longer by 1 minute, hold for 5 at a time", label: "Timer, type the minutes", suffix: "min", digits: 2 };
+  const stepDown = useHoldStep((by) => pill.set(pill.value + by), -1);
+  const stepUp = useHoldStep((by) => pill.set(pill.value + by), 1);
 
   /** The middle row while the timer runs: the clock counting down to the target, then up past it. */
   const clock = timerClock(timer, now);
@@ -122,21 +124,13 @@ export function PracticeControls({ chart, storage, timer, now, focusable }: { ch
             <span className="practice-row__clock">{clock.clock}</span>
             <span className="practice-row__clock-label">{clock.label}</span>
           </div>
-        : passes
-          ? <div className="practice-row practice-row--target" role="group" aria-label="Target passes">
-              <button type="button" className="practice-row__step" aria-label="Fewer by 1 pass, hold for 5 at a time" disabled={timer.passTarget <= PASS_MIN_TARGET} tabIndex={tab} {...fewer}>−</button>
-              <label className="practice-row__field" htmlFor="timer-passes">
-                <NumberField id="timer-passes" value={timer.passTarget} min={PASS_MIN_TARGET} max={PASS_MAX_TARGET} onChange={setPasses} label="Target, type the passes" suffix="passes" tabIndex={tab} digits={3} />
-              </label>
-              <button type="button" className="practice-row__step" aria-label="More by 1 pass, hold for 5 at a time" disabled={timer.passTarget >= PASS_MAX_TARGET} tabIndex={tab} {...more}>+</button>
-            </div>
-          : <div className="practice-row practice-row--target" role="group" aria-label="Timer minutes">
-              <button type="button" className="practice-row__step" aria-label="Shorter by 1 minute, hold for 5 at a time" disabled={timer.target <= TIMER_MIN_MINUTES} tabIndex={tab} {...shorter}>−</button>
-              <label className="practice-row__field" htmlFor="timer-minutes">
-                <NumberField id="timer-minutes" value={timer.target} min={TIMER_MIN_MINUTES} max={TIMER_MAX_MINUTES} onChange={setTarget} label="Timer, type the minutes" suffix="min" tabIndex={tab} digits={2} />
-              </label>
-              <button type="button" className="practice-row__step" aria-label="Longer by 1 minute, hold for 5 at a time" disabled={timer.target >= TIMER_MAX_MINUTES} tabIndex={tab} {...longer}>+</button>
-            </div>}
+        : <div className="practice-row practice-row--target" role="group" aria-label={pill.group}>
+            <button type="button" className="practice-row__step" aria-label={pill.less} disabled={pill.value <= pill.min} tabIndex={tab} {...stepDown}>−</button>
+            <label className="practice-row__field" htmlFor={pill.id}>
+              <NumberField id={pill.id} value={pill.value} min={pill.min} max={pill.max} onChange={pill.set} label={pill.label} suffix={pill.suffix} tabIndex={tab} digits={pill.digits} />
+            </label>
+            <button type="button" className="practice-row__step" aria-label={pill.more} disabled={pill.value >= pill.max} tabIndex={tab} {...stepUp}>+</button>
+          </div>}
 
       {passes && !running && <p className="sheet-note practice-row practice-row--note">{PASSES_LINE}</p>}
 

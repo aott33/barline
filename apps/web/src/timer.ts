@@ -59,10 +59,12 @@ export const PASS_MIN_TARGET = 1;
 export const PASS_MAX_TARGET = 100;
 /**
  * Characters the Loop button's second line holds at the narrowest phone
- * width before "pass 4 of 10" wraps: "pass 4 of 10" fits and "pass 10 of
- * 10" drops its word. A working guess until M3-33 measures it on a real
- * phone; the strings are a pure function of this number, so the tests pin
- * the strings and the measurement changes one constant.
+ * width before the counting form wraps: "pass 4 of 10" fits and "pass 10
+ * of 12" drops its word. It governs the counting form only; the words at
+ * and past the target are the coach's as ruled and are not shortened. A
+ * working guess until M3-33 measures it on a real phone; the strings are a
+ * pure function of this number, so the tests pin the strings and the
+ * measurement changes one constant.
  */
 export const PASS_LINE_BUDGET = 12;
 

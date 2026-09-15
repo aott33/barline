@@ -189,7 +189,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
     if (passTarget !== null && chimeDue(prev, pass, passTarget)) playChime();
   }, [transport.state.playing, transport.state.pass, passTarget]);
   // Play is a tap, and a phone only lets a tap open the audio: under passes the sound at the target is made ready here.
-  const togglePlay = useCallback(() => { if (passTarget !== null) primeChime(); transport.toggle(); }, [passTarget, transport]);
+  const togglePlay = useCallback(() => { if (passTarget !== null) primeChime(); transport.toggle(); }, [passTarget, transport.toggle]);
   const passLost = usePracticeRecorder(chart.id, transport.state, settings.bpm, storage, timerHere);
   const timerHead = timerHeadLine(chart.id, timer.state, timer.now);
   // I practiced this today (M3-19), for the landscape icon row; the sheet carries the words.
@@ -229,8 +229,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   };
 
   // Keyboard: Space plays, arrows nudge tempo, T taps the tempo, [ ] set loop ends at the selected (or sounding) bar, C cycles the count mode, Escape closes sheets.
-  const live = useRef({ settings, selected, transport, setLoop, setBpm, update, tap });
-  live.current = { settings, selected, transport, setLoop, setBpm, update, tap };
+  const live = useRef({ settings, selected, transport, togglePlay, setLoop, setBpm, update, tap });
+  live.current = { settings, selected, transport, togglePlay, setLoop, setBpm, update, tap };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -241,7 +241,7 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       if (e.key === " " || e.code === "Space") {
         if (tag === "BUTTON") return; // the focused button handles its own activation
         e.preventDefault();
-        tr.toggle();
+        live.current.togglePlay(); // the same as a tap on Play, so under passes the sound is made ready here too
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
         live.current.setBpm(s.bpm + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 5 : 1));
