@@ -318,16 +318,22 @@ describe("ChartScreen copying", () => {
     const had = { share: Object.getOwnPropertyDescriptor(nav, "share"), clipboard: Object.getOwnPropertyDescriptor(nav, "clipboard") };
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(nav, "clipboard", { value: { writeText }, configurable: true });
-    const abort = () => Object.assign(new Error("closed"), { name: "AbortError" });
+    const abort = () => new DOMException("closed", "AbortError");
     try {
       // The share sheet closed without an app picked: nothing left the phone, so nothing happens, not the clipboard,
       // not the link on screen, and no date. (The owner closed the sheet and found the whole link printed and "Sent today".)
-      const closed = vi.fn().mockRejectedValue(abort());
+      // The sheet stays open a while; a second tap meanwhile is one send, not two.
+      let close: (e: unknown) => void = () => undefined;
+      const closed = vi.fn(() => new Promise<void>((_, reject) => { close = reject; }));
       Object.defineProperty(nav, "share", { value: closed, configurable: true });
       render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
       expect(document.querySelector(".title-block__sent-at")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       await vi.waitFor(() => expect(closed).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(closed).toHaveBeenCalledTimes(1);
+      close(abort());
       await new Promise((r) => setTimeout(r, 20));
       expect(writeText).not.toHaveBeenCalled();
       expect(document.querySelector(".title-block__sent")).toBeNull();
