@@ -906,6 +906,17 @@ describe("what a mark means", () => {
     expect(within(screen.getByRole("dialog", { name: "Notation help" })).queryByText("Rests in this chart")).toBeNull();
   });
 
+  it("says what the 3 over a shuffle means, beside the chart's own figure", () => {
+    const shuffle = CHARTS.find((c) => c.bars.some((b) => b.voices.some((v) => v.events.some((e) => "tuplet" in e))))!;
+    render(<ChartScreen chart={shuffle} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    const row = within(help).getByText("Triplet").closest(".key-row")!;
+    expect(row.querySelector(".key-row__meaning")!.textContent).toBe("Three notes in the space of one beat, counted 1 trip let 2 trip let.");
+    expect(row.querySelector("svg")).toBeTruthy();
+  });
+
   it("puts no words of its own on the chart: what a word means is one page, in the menu", () => {
     render(<ChartScreen chart={withWords} />);
     expect(document.querySelector(".chart-words")).toBeNull();

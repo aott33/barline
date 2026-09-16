@@ -28,6 +28,9 @@ How it works:
   each rest value with its name and how long to wait in the chart's own
   counting, and a line on reading rests when the hands and the feet are
   written on their own stems.
+- Notation help also explains a dot after a note, a tie, and the 3 or 6 over a
+  group of notes, each drawn the way the chart writes it, when the chart has
+  one. What a dot and a tie mean is on the Drum words page too.
 
 ### Changed
 
