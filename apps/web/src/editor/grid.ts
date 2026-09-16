@@ -1,4 +1,4 @@
-import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
+import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice, VoiceItem } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
 import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice, quarterBpm, tempoMarkOf } from "barline-engrave";
 
@@ -57,8 +57,13 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoic
 
 // ---- Shape ---------------------------------------------------------------
 
-/** How finely a bar is divided. Per bar, as the owner decided (D1). */
-export type Resolution = "1/8" | "1/16";
+/**
+ * How finely a bar is divided, per bar as the owner decided (D1): eighths,
+ * sixteenths, or eighth-note triplets (M3-59), three cells a beat in a simple
+ * meter. Time is exact: a triplet cell is a twelfth of a whole note, never a
+ * rounded eighth.
+ */
+export type Resolution = "1/8" | "1/16" | "1/12";
 
 /** A row of the grid: a drum id. */
 export type RowId = string;
@@ -312,7 +317,10 @@ const SIXTEENTH = F(1, 16);
 const EIGHTH = F(1, 8);
 
 /** The unit one slot of a bar is worth. */
-export const slotLength = (resolution: Resolution): Frac => (resolution === "1/8" ? EIGHTH : SIXTEENTH);
+const TWELFTH = F(1, 12);
+export const slotLength = (resolution: Resolution): Frac => (resolution === "1/8" ? EIGHTH : resolution === "1/16" ? SIXTEENTH : TWELFTH);
+/** The 3:2 wrapper the triplet grid writes, one per beat: three eighths in the time of two. */
+const TRIPLET = { actual: 3, normal: 2, base: "1/8" as Duration };
 
 /** How many slots a bar of this meter holds at this resolution. */
 export const slotCount = (ts: TimeSignature, resolution: Resolution): number => barLength(ts).div(slotLength(resolution)).toNumber();
@@ -408,9 +416,10 @@ function barExtra(bar: Bar): BarExtra | undefined {
 }
 
 /**
- * Reads a chart into a grid, or says why it cannot. Refuses two voices,
- * tuplets, sticking, tremolo, ties and any mark outside the kept set, plus a
- * meter the first cut does not write and anything finer than sixteenths.
+ * Reads a chart into a grid, or says why it cannot. Refuses any tuplet but
+ * eighth-note triplets on the beat in a simple meter, a bar that mixes those
+ * with straight notes, tremolo, ties and any mark outside the kept set, plus
+ * a meter the editor does not write and anything finer than sixteenths.
  */
 export function gridFromChart(chart: Chart): GridResult {
   if (!chart.bars.length) return refuse("bars", "it has no bars");
@@ -442,7 +451,8 @@ export function gridFromChart(chart: Chart): GridResult {
       // an author put, say, a floor tom ostinato in the down voice. Coercing that into
       // the up voice on save would move a drum the author put somewhere on purpose,
       // so a chart that is not hands over feet is refused instead.
-      const drumsIn = (v: Voice) => new Set((v.events as Event[]).flatMap((e) => ("notes" in e ? e.notes ?? [] : []).map((n) => n.drum)));
+      // Placed rather than read off the items, so a drum inside a triplet wrapper is seen too (M3-59).
+      const drumsIn = (v: Voice) => new Set(placeVoice(v).flatMap((p) => p.notes.map((n) => n.drum)));
       // A drum in both voices needs no check of its own: it is either a foot, which
       // the up-voice line catches, or it is not, which the down-voice line catches.
       const upDrums = drumsIn(up);
@@ -451,21 +461,40 @@ export function gridFromChart(chart: Chart): GridResult {
       for (const d of upDrums) if (isFootRow(d)) return refuse("voicing", `it writes the ${d} on up stems while a down voice exists`, index);
     }
 
-    for (const item of bar.voices.flatMap((v) => v.events as Event[])) {
-      if (isTuplet(item)) return refuse("tuplet", "it has triplets or another tuplet", index);
-      if (item.tie) return refuse("tie", "it has tied notes", index);
-      if (item.tremolo) return refuse("tremolo", "it has tremolo marks", index);
-      for (const note of item.notes ?? []) {
-        for (const art of note.art ?? []) if (!KEPT_ART.includes(art)) return refuse("articulation", `it uses the ${art} mark`, index);
+    // The one tuplet the grid can hold (M3-59): eighth-note triplets, three to a beat, in a simple meter.
+    // Anything else, a sextuplet, a quarter triplet, a triplet in six or twelve, is still outside the editor.
+    let triplets = false;
+    for (const item of bar.voices.flatMap((v) => v.events)) {
+      const events: Event[] = isTuplet(item) ? item.events : [item];
+      if (isTuplet(item)) {
+        const t = item.tuplet;
+        const shape = t.actual === TRIPLET.actual && t.normal === TRIPLET.normal && t.base === TRIPLET.base && !isCompound(ts)
+          && item.events.every((e) => (e.dur === "1/8" || e.dur === "1/4") && !e.dots);
+        if (!shape) return refuse("tuplet", "it has a tuplet the grid cannot hold", index);
+        triplets = true;
+      }
+      for (const e of events) {
+        if (e.tie) return refuse("tie", "it has tied notes", index);
+        if (e.tremolo) return refuse("tremolo", "it has tremolo marks", index);
+        for (const note of e.notes ?? []) {
+          for (const art of note.art ?? []) if (!KEPT_ART.includes(art)) return refuse("articulation", `it uses the ${art} mark`, index);
+        }
       }
     }
 
-    const placed = bar.voices.flatMap((v) => placeVoice(v)).filter((p) => !p.rest && p.notes.length > 0);
-    let resolution: Resolution = "1/8";
+    const all = bar.voices.flatMap((v) => placeVoice(v));
+    // A triplet group is one beat: it starts on the beat and runs to its end, which the 3:2 over eighths already sums to.
+    for (const p of all) if (p.tuplet && p.tuplet.index === 0 && p.pos.div(F(1, 4)).d !== 1) return refuse("tuplet", "it has a triplet that does not start on the beat", index);
+    const placed = all.filter((p) => !p.rest && p.notes.length > 0);
+    let resolution: Resolution = triplets ? "1/12" : "1/8";
     for (const p of placed) {
       // The slot number is the onset over the slot length; a whole number means the onset lands on the grid.
-      if (p.pos.div(SIXTEENTH).d !== 1) return refuse("resolution", "its notes are finer than sixteenths", index);
-      if (p.pos.div(EIGHTH).d !== 1) resolution = "1/16";
+      if (triplets) {
+        if (p.pos.div(TWELFTH).d !== 1) return refuse("resolution", "it mixes triplets with straight eighths or sixteenths", index);
+      } else {
+        if (p.pos.div(SIXTEENTH).d !== 1) return refuse("resolution", "its notes are finer than sixteenths", index);
+        if (p.pos.div(EIGHTH).d !== 1) resolution = "1/16";
+      }
       for (const note of p.notes) used.add(note.drum);
     }
     read.push({ ts, resolution, placed, bar });
@@ -494,6 +523,8 @@ export function gridFromChart(chart: Chart): GridResult {
   });
 
   read.forEach(({ resolution, bar }, index) => {
+    // A triplet bar is written by its own rule and never at one uniform value, so there is nothing to remember.
+    if (resolution === "1/12") return;
     const unit = slotLength(resolution).toString();
     const uniform = bar.voices
       .filter((v) => {
@@ -533,12 +564,12 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
 }
 
 /** Writes one bar's events: the notes by the rule above, then the rests that fill what is left. */
-function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): Event[] {
+function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): VoiceItem[] {
   const unit = slotLength(bar.resolution);
   const length = barLength(ts);
   const slots = slotCount(ts, bar.resolution);
   const onsets = Array.from({ length: slots }, (_, i) => i).filter((slot) => rows.some((row) => bar.cells[row]?.[slot]?.on));
-  const events: Event[] = [];
+  const events: VoiceItem[] = [];
 
   /**
    * Fewest rests from `at` to `to`, largest first, obeying the same boundaries.
@@ -578,6 +609,36 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
     const whole = exactWritten(length);
     if (whole) events.push({ ...written(whole), rest: true });
     else rests(Frac.zero, length);
+    return events;
+  }
+
+  if (bar.resolution === "1/12") {
+    // The triplet grid (M3-59), one beat at a time, by the notation expert's rule. An empty beat is a rest the
+    // ordinary rule spells (so the feet's empty half bar is still one half rest); a beat with only its first
+    // cell struck is a plain quarter, no wrapper; anything else is one 3:2 wrapper over eighths, each note
+    // running to the next struck cell or the end of the beat, each empty cell before a note an explicit
+    // eighth rest, and never a wrapper holding only rests.
+    let cursor = Frac.zero;
+    const beats = slots / 3;
+    for (let beat = 0; beat < beats; beat++) {
+      const at = F(beat, 4);
+      const struck = [0, 1, 2].filter((k) => onsets.includes(beat * 3 + k));
+      if (!struck.length) continue;
+      rests(cursor, at);
+      if (struck.length === 1 && struck[0] === 0) {
+        events.push({ dur: "1/4", notes: notesAt(bar, rows, beat * 3, meta) });
+      } else {
+        const inner: Event[] = [];
+        for (let k = 0; k < struck[0]!; k++) inner.push({ dur: "1/8", rest: true });
+        struck.forEach((k, i) => {
+          const to = i + 1 < struck.length ? struck[i + 1]! : 3;
+          inner.push({ dur: to - k === 2 ? "1/4" : "1/8", notes: notesAt(bar, rows, beat * 3 + k, meta) });
+        });
+        events.push({ tuplet: { ...TRIPLET }, events: inner });
+      }
+      cursor = at.add(F(1, 4));
+    }
+    rests(cursor, length);
     return events;
   }
 
@@ -848,9 +909,11 @@ export const hatRow = (grid: Grid): HatRow => (grid.rows.includes("ride") && !gr
 /** An empty bar, with the hat row struck on every eighth, which is where a beginner's bar starts. */
 export function emptyBar(rows: RowId[], resolution: Resolution, hat: HatRow, ts: TimeSignature = { num: 4, den: 4 }): GridBar {
   const slots = slotCount(ts, resolution);
-  const step = resolution === "1/8" ? 1 : 2;
+  // Every eighth, or on the triplet grid the first and third cell of each beat: the shuffle hat, which is what
+  // switching an eighth bar to triplets gives too.
+  const struck = (slot: number) => (resolution === "1/12" ? slot % 3 !== 1 : slot % (resolution === "1/8" ? 1 : 2) === 0);
   const cells: Record<RowId, GridCell[]> = {};
-  for (const row of rows) cells[row] = Array.from({ length: slots }, (_, slot) => ({ on: row === hat && slot % step === 0, art: [] }));
+  for (const row of rows) cells[row] = Array.from({ length: slots }, (_, slot) => ({ on: row === hat && struck(slot), art: [] }));
   return { resolution, cells };
 }
 
@@ -923,22 +986,57 @@ export function setBarLabel(grid: Grid, index: number, label: string): Grid {
   return mapBar(grid, index, (bar) => ({ ...bar, label: trimmed ? trimmed : undefined }));
 }
 
-/** Switches one bar between eighths and sixteenths. Narrowing keeps what still lands on an eighth. */
+/**
+ * Cells a beat on each grid in a simple meter, and where a cell goes when the
+ * grid changes to or from triplets (M3-59): the beat stays the beat, and the
+ * half of the beat and the third cell of a triplet swap places, because
+ * "shuffle it" is what a drummer means by taking an eighth bar to triplets and
+ * straightening it is the way back. The second cell of a triplet, and the e
+ * and a of a sixteenth bar, have no home on the other grid and are dropped.
+ */
+export const PER_BEAT: Record<Resolution, number> = { "1/8": 2, "1/16": 4, "1/12": 3 };
+// A quarter beat throughout: the triplet grid exists in simple meters only, the pad never offers it in six or
+// twelve, and a meter change to those straightens every triplet bar first (setTimeSignature).
+const SWING: Record<string, Record<number, number>> = {
+  "1/8>1/12": { 0: 0, 1: 2 }, "1/16>1/12": { 0: 0, 2: 2 },
+  "1/12>1/8": { 0: 0, 2: 1 }, "1/12>1/16": { 0: 0, 2: 2 },
+};
+
+/**
+ * Switches one bar between eighths, sixteenths and triplets. Between eighths
+ * and sixteenths, narrowing keeps what still lands on an eighth; to or from
+ * triplets the beat and its half keep their notes and the rest are dropped.
+ */
 export function setBarResolution(grid: Grid, index: number, resolution: Resolution): Grid {
   if (grid.bars[index]?.resolution === resolution) return grid;
   return mapBar(revealed(grid, index), index, (bar) => {
-    const widen = resolution === "1/16";
+    const swing = SWING[`${bar.resolution}>${resolution}`];
     const cells: Record<RowId, GridCell[]> = {};
-    for (const [row, slots] of Object.entries(bar.cells)) {
-      cells[row] = widen
-        ? slots.flatMap((cell) => [copyCell(cell), { on: false, art: [] as Articulation[] }])
-        : slots.filter((_, i) => i % 2 === 0).map(copyCell);
-    }
     const order: Record<number, RowId[]> = {};
-    for (const [slot, rows] of Object.entries(bar.order ?? {})) {
-      const at = Number(slot);
-      if (widen) order[at * 2] = rows;
-      else if (at % 2 === 0) order[at / 2] = rows;
+    if (swing) {
+      const from = PER_BEAT[bar.resolution], to = PER_BEAT[resolution];
+      const target = (slot: number): number | undefined => {
+        const k = swing[slot % from];
+        return k === undefined ? undefined : Math.floor(slot / from) * to + k;
+      };
+      for (const [row, slots] of Object.entries(bar.cells)) {
+        const next: GridCell[] = Array.from({ length: (slots.length / from) * to }, () => ({ on: false, art: [] }));
+        slots.forEach((cell, slot) => { const t = target(slot); if (t !== undefined) next[t] = copyCell(cell); });
+        cells[row] = next;
+      }
+      for (const [slot, rows] of Object.entries(bar.order ?? {})) { const t = target(Number(slot)); if (t !== undefined) order[t] = rows; }
+    } else {
+      const widen = resolution === "1/16";
+      for (const [row, slots] of Object.entries(bar.cells)) {
+        cells[row] = widen
+          ? slots.flatMap((cell) => [copyCell(cell), { on: false, art: [] as Articulation[] }])
+          : slots.filter((_, i) => i % 2 === 0).map(copyCell);
+      }
+      for (const [slot, rows] of Object.entries(bar.order ?? {})) {
+        const at = Number(slot);
+        if (widen) order[at * 2] = rows;
+        else if (at % 2 === 0) order[at / 2] = rows;
+      }
     }
     // The recorded spelling was about the old unit, so it does not survive a change
     // of unit: writing every note at the new one is not what the author chose.
@@ -1127,7 +1225,9 @@ export const sameMeter = (a: TimeSignature, b: TimeSignature): boolean => a.num 
  * number, and a simple meter counts plain quarters again.
  */
 export function setTimeSignature(grid: Grid, meta: GridMeta, ts: TimeSignature): { grid: Grid; meta: GridMeta } {
-  const bars = grid.bars.map((bar) => {
+  // A triplet bar has no place in six or twelve, where the beat is already three eighths: it goes back to eighths first.
+  const straight = isCompound(ts) ? grid.bars.reduce((g, bar, i) => (bar.resolution === "1/12" ? setBarResolution(g, i, "1/8") : g), grid) : grid;
+  const bars = straight.bars.map((bar) => {
     const slots = slotCount(ts, bar.resolution);
     const cells: Record<RowId, GridCell[]> = {};
     for (const [row, had] of Object.entries(bar.cells)) cells[row] = Array.from({ length: slots }, (_, i) => (had[i] ? copyCell(had[i]!) : { on: false, art: [] }));

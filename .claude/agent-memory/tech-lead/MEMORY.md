@@ -98,3 +98,11 @@
 - Census harness (scratchpad vitest config, root apps/web, environment node, walk packages/chart-schema/fixtures recursively): 48 fixtures, 39 open in the editor and all round-trip `same`; 9 refused (five tuplets, one endings, one 7/8, two bell mark). Run it whenever a fixture is retagged or a derived tag is added; the in-repo tests only cover named slugs plus the tagged census.
 - `subdivisionOf` floors at "den >= 8 means eighth", not the brief's "1/den"; the schema allows den 16 and 32, the editor writes neither. If x/16 ever enters the editor, the floor needs to come from den.
 - The engraver never reads `tags` (grep packages/engrave/src), so a retag can never move a golden SVG.
+
+## Triplets in the editor review (M3-59, 2026-09-16)
+- `Resolution` is now three-way ("1/8" | "1/16" | "1/12"). Any `res === "1/8" ? a : b` ternary silently treats Trips as sixteenths; grep for them when a fourth grid (M3-131 sextuplet) lands. `PER_BEAT` is duplicated in grid.ts and GridPad.tsx; asked for one export.
+- `gridFromChart`'s hands-feet voicing check (`drumsIn`, grid.ts ~453) looks at `"notes" in e` on top-level items only, so a drum inside a tuplet wrapper is invisible to it. Harmless while tuplets were refused; with 1/12 accepted a hand drum in a down-voice wrapper is read and written back into the up voice. Any new per-item scan of `voice.events` must go through `placeVoice` or recurse on `isTuplet`.
+- `eventsOf` returns `Event[]` and casts the wrapper `as unknown as Event`; asked for `VoiceItem[]`. Callers already assign into `Voice.events: VoiceItem[]`.
+- The 1/12 write path assumes quarter beats (`F(beat, 4)`, `slots / 3`); it is only safe because compound meters never get a 1/12 bar (button hidden, `setTimeSignature` straightens first). `setBarResolution` itself has no ts and would happily make a 1/12 bar in 6/8.
+- Wrapper inner sum is pinned by validator rule 2 (engrave/src/validate.ts:46), not by the editor's read; the read relies on charts being validated on arrival.
+- HEAD moved mid-review again (a follow-up commit landed); `git log --oneline main..HEAD` before and after, and review the range.

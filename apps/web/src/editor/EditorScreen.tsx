@@ -2,7 +2,7 @@ import { useHoldStep } from "../dock/holdStep";
 import { NumberField } from "../NumberField";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Articulation, Chart } from "@barline/chart-schema";
-import { tempoMarkOf } from "barline-engrave";
+import { isCompound, tempoMarkOf } from "barline-engrave";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { tempoGlyph } from "../charts";
 import { MY_CHARTS_CAP, isAutoTitle, readMyChartRecord, saveMyChart, takeCopied } from "../myCharts";
@@ -274,9 +274,12 @@ function Editor({ chart: source, grid, meta }: { chart: Chart; grid: Grid; meta:
     setOpen(null);
     const next = setTimeSignature(doc.grid, doc.meta, pick);
     apply(next);
-    // A shorter bar drops the notes past its end, silently otherwise: say so, and say the way back.
+    // A shorter bar drops the notes past its end, and six or twelve straighten a triplet bar, dropping its middle
+    // cells: silently otherwise, so say so, and say the way back.
     const lost = struck(doc.grid) - struck(next.grid);
-    setNotice(lost > 0 ? `${label}: ${lost} ${lost === 1 ? "note" : "notes"} past the end of the shorter bar ${lost === 1 ? "was" : "were"} dropped. Undo to get ${lost === 1 ? "it" : "them"} back.` : null);
+    const straightened = doc.grid.bars.some((b) => b.resolution === "1/12") && isCompound(pick);
+    const where = straightened ? "" : " past the end of the shorter bar";
+    setNotice(lost > 0 ? `${label}: ${lost} ${lost === 1 ? "note" : "notes"}${where} ${lost === 1 ? "was" : "were"} dropped. Undo to get ${lost === 1 ? "it" : "them"} back.` : null);
   };
   /**
    * Offered, never thrown. The single voice starts telling a lie the moment a

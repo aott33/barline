@@ -387,7 +387,7 @@ describe("ChartScreen copying", () => {
   it("shows the editor's refusal line instead of the button for a chart outside the editor", () => {
     render(<ChartScreen chart={outside} />);
     expect(screen.queryByRole("button", { name: "Edit a copy" })).toBeNull();
-    expect(screen.getByText("Edit a copy is not available: it has triplets or another tuplet.")).toBeTruthy();
+    expect(screen.getByText("Edit a copy is not available: it has a tuplet the grid cannot hold.")).toBeTruthy();
     expect(listMyCharts(localStorage)).toHaveLength(0);
   });
 });

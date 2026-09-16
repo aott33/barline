@@ -3,7 +3,7 @@ import type { PointerEvent as RPointerEvent } from "react";
 import type { Grid, Resolution, RowId } from "./grid";
 import type { TimeSignature } from "@barline/chart-schema";
 import { beatGroups, isCompound } from "barline-engrave";
-import { hatRow, rowLabel, slotLength } from "./grid";
+import { PER_BEAT, hatRow, rowLabel, slotLength } from "./grid";
 
 /**
  * The pad a teacher taps: one block per bar, rows top to bottom in staff
@@ -24,10 +24,17 @@ export function slotName(ts: TimeSignature, resolution: Resolution, slot: number
     const per = resolution === "1/8" ? 1 : 2;
     return `count ${Math.floor(slot / per) + 1}${slot % per ? " and" : ""}`;
   }
-  const per = resolution === "1/8" ? 2 : 4;
-  const sub = resolution === "1/8" ? ["", "and"] : ["", "e", "and", "a"];
+  const per = PER_BEAT[resolution];
+  const sub = SLOT_WORDS[resolution];
   return `beat ${Math.floor(slot / per) + 1}${sub[slot % per] ? ` ${sub[slot % per]}` : ""}`;
 }
+
+/** The words for the cells of one beat on each grid, spoken, and as a teacher writes them over the staff. */
+const SLOT_WORDS: Record<Resolution, string[]> = { "1/8": ["", "and"], "1/16": ["", "e", "and", "a"], "1/12": ["", "trip", "let"] };
+const SLOT_COUNTS: Record<Resolution, string[]> = { "1/8": ["", "+"], "1/16": ["", "e", "+", "a"], "1/12": ["", "trip", "let"] };
+/** The word on the grid control and the collapsed bar's header. */
+export const RESOLUTION_WORD: Record<Resolution, string> = { "1/8": "8ths", "1/16": "16ths", "1/12": "Trips" };
+const RESOLUTION_NAME: Record<Resolution, string> = { "1/8": "Eighths", "1/16": "Sixteenths", "1/12": "Triplets" };
 
 /** The count over a slot, as a teacher writes it above the staff: the engraver's own spelling. */
 export function slotCountLabel(ts: TimeSignature, resolution: Resolution, slot: number): string {
@@ -35,8 +42,9 @@ export function slotCountLabel(ts: TimeSignature, resolution: Resolution, slot: 
     const per = resolution === "1/8" ? 1 : 2;
     return slot % per ? "+" : String(Math.floor(slot / per) + 1);
   }
-  const per = resolution === "1/8" ? 2 : 4;
-  const sub = resolution === "1/8" ? ["", "+"] : ["", "e", "+", "a"];
+  const per = PER_BEAT[resolution];
+  // "1 trip let" is how the engraver counts a triplet beat and how the catalogue's notes tell a student to say it.
+  const sub = SLOT_COUNTS[resolution];
   return sub[slot % per] || String(Math.floor(slot / per) + 1);
 }
 
@@ -78,7 +86,7 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               <span className="pad__barno">Bar {index + 1}</span>
               {/* The label, then the bar's own text and whether it repeats the bar before, so the bar with the fill can be found from the list. */}
               <span className="pad__barlabel">{[bar.label, bar.extra?.text, bar.extra?.simile ? `as bar ${index}` : undefined].filter(Boolean).join(" · ")}</span>
-              <span className="pad__barres">{bar.resolution === "1/8" ? "8ths" : "16ths"}</span>
+              <span className="pad__barres">{RESOLUTION_WORD[bar.resolution]}</span>
             </button>
           ) : (
           <div className="pad__barhead">
@@ -93,16 +101,17 @@ export function GridPad({ grid, ts, onSwapHatRow, onToggle, onLongPress, onLabel
               onChange={(e) => onLabel(index, e.target.value)}
             />
             <div className="pad__res" role="group" aria-label={`Grid for bar ${index + 1}`}>
-              {(["1/8", "1/16"] as Resolution[]).map((res) => (
+              {/* Triplets are a simple-meter grid: in six or twelve the beat is already three eighths, so the button is not there. */}
+              {((isCompound(ts) ? ["1/8", "1/16"] : ["1/8", "1/16", "1/12"]) as Resolution[]).map((res) => (
                 <button
                   key={res}
                   type="button"
                   className={"pad__res-btn" + (bar.resolution === res ? " is-on" : "")}
                   aria-pressed={bar.resolution === res}
-                  aria-label={res === "1/8" ? `Eighths in bar ${index + 1}` : `Sixteenths in bar ${index + 1}`}
+                  aria-label={`${RESOLUTION_NAME[res]} in bar ${index + 1}`}
                   onClick={() => onResolution(index, res)}
                 >
-                  {res === "1/8" ? "8ths" : "16ths"}
+                  {RESOLUTION_WORD[res]}
                 </button>
               ))}
             </div>
