@@ -149,10 +149,7 @@ input { font: inherit; color: inherit; }
 .btn--primary:active:not(:disabled) { background: var(--accent-press); }
 .btn--quiet { background: transparent; color: var(--text-muted); }
 .btn--quiet:hover { background: var(--toggle-off); color: var(--text); }
-/* Delete in a row of ordinary buttons: the danger colour on the word only, since it asks before it acts. */
-.btn--quiet-danger { background: transparent; color: var(--danger); }
-.btn--quiet-danger:hover { background: var(--toggle-off); }
-/* Destructive action that acts at once: the answer to a delete question, and deleting the account. */
+/* Destructive action: Delete on a chart of your own, the answer to its question, and deleting the account. */
 .btn--danger { background: var(--danger); color: #FFFFFF; font-weight: 600; }
 .btn--danger:hover { background: var(--danger-hover); }
 .btn--danger:active:not(:disabled) { background: var(--danger-press); }

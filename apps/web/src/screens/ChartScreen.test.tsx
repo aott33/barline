@@ -236,13 +236,12 @@ describe("ChartScreen copying", () => {
     const row = document.querySelector<HTMLElement>(".title-block__own")!;
     expect(within(row).getAllByRole("button").map((b) => b.textContent).concat(within(row).getAllByRole("link").map((a) => a.textContent))).toEqual(["Duplicate", "Send", "Delete", "Edit"]);
     // Edit across the top and the three under it, on a grid rather than a wrapping row: a wrapping row of four put
-    // Delete alone on a second line stretched across the page on the owner's phone. In the row Delete is quiet, the
-    // danger colour on the word only, because it asks first; the button that answers the question is the filled one.
+    // Delete alone on a second line stretched across the page on the owner's phone. Delete keeps its red at the
+    // row's size, on the owner's call; red text alone read too quiet.
     expect(row.classList.contains("title-block__own--mine")).toBe(true);
     expect(within(row).getByRole("link", { name: "Edit" }).classList.contains("title-block__edit")).toBe(true);
     const del = within(row).getByRole("button", { name: "Delete" });
-    expect(del.classList.contains("btn--quiet-danger")).toBe(true);
-    expect(del.classList.contains("btn--danger")).toBe(false);
+    expect(del.classList.contains("btn--danger")).toBe(true);
     fireEvent.click(del);
     const confirm = document.querySelector<HTMLElement>(".chart-actions__confirm")!;
     expect(within(confirm).getByRole("button", { name: "Delete" }).classList.contains("btn--danger")).toBe(true);
