@@ -114,21 +114,24 @@ export function usedMarks(chart: Chart): MarkItem[] {
  */
 function lengthMarks(chart: Chart): MarkItem[] {
   const items: MarkItem[] = [];
-  let dotted: { dur: Frac; drum: string } | null = null;
+  let dotted: { dur: Frac; dots: number; drum: string } | null = null;
   let tied: string | null = null;
   eachEvent(chart, (e) => {
     const first = e.notes?.[0];
     if (!first) return;
-    if (e.dots && !dotted) dotted = { dur: Frac.parse(e.dur), drum: first.drum };
+    if (e.dots && !dotted) dotted = { dur: Frac.parse(e.dur), dots: e.dots, drum: first.drum };
     if (e.tie && !tied) tied = first.drum;
   });
   if (dotted) {
-    // The dotted note and the short note that fills out its beat, on the drum first seen: the pair the student sees.
-    const d: { dur: Frac; drum: string } = dotted;
-    const short = d.dur.div(2);
+    // The dotted note and the short note that fills out its bar, on the drum first seen: the pair the student sees.
+    // The bar is twice the plain value, so the filler is what the dots leave (an eighth after a dotted quarter, a
+    // sixteenth after a double dotted one).
+    const d: { dur: Frac; dots: number; drum: string } = dotted;
+    const real = d.dur.mul(2).sub(d.dur.div(2 ** d.dots));
+    const filler = d.dur.mul(2).sub(real);
     items.push({
       label: "Dot", muted: drumDef(chart, d.drum).label, ts: meterOf(d.dur.mul(2)), width: 96,
-      bar: { voices: [{ stem: "up", events: [{ dur: asDuration(d.dur), dots: 1, notes: [{ drum: d.drum }] }, { dur: asDuration(short), notes: [{ drum: d.drum }] }] }] },
+      bar: { voices: [{ stem: "up", events: [{ dur: asDuration(d.dur), dots: d.dots, notes: [{ drum: d.drum }] }, { dur: asDuration(filler), notes: [{ drum: d.drum }] }] }] },
     });
   }
   if (tied) {
@@ -155,7 +158,9 @@ function lengthMarks(chart: Chart): MarkItem[] {
   for (const { tuplet, events, drum } of shapes.values()) {
     const { actual, normal, base } = tuplet;
     const label = actual === 3 && base === "1/4" ? "Quarter-note triplet" : actual === 3 ? "Triplet" : actual === 6 ? "Sextuplet" : "Tuplet";
-    const muted = label === "Tuplet" ? `${actual} in the space of ${normal}` : drumDef(chart, drum).label;
+    // The glossary's triplet is three in a beat; a quarter-note triplet spans two, so its row says so itself.
+    const muted = label === "Tuplet" ? `${actual} in the space of ${normal}`
+      : label === "Quarter-note triplet" ? `${drumDef(chart, drum).label}, three notes over two beats` : drumDef(chart, drum).label;
     const even: Event[] = Array.from({ length: actual }, () => ({ dur: base, notes: [{ drum }] }));
     items.push({
       label, muted, ts: meterOf(Frac.parse(base).mul(normal)), width: actual >= 6 ? 120 : 96,
@@ -219,7 +224,7 @@ function wholeBarRest(ts: TimeSignature): Bar {
   const len = barLength(ts);
   const dotted = len.mul(2).div(3);
   const dur = [F(1, 1), F(1, 2), F(1, 4), F(1, 8), F(1, 16)].find((d) => d.eq(len) || d.eq(dotted));
-  const dots = dur && dur.eq(len) ? {} : { dots: 1 };
+  const dots = dur && dur.eq(dotted) ? { dots: 1 } : {};
   return { voices: [{ stem: "up", events: [{ dur: asDuration(dur ?? len), ...dots, rest: true }] }] };
 }
 const snareHit = (): Bar => ({ voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }] }] });
@@ -242,12 +247,13 @@ export function usedSigns(chart: Chart): SignItem[] {
  */
 function excerpt(chart: Chart, items: { label: string; muted: string; bar: Bar; ts?: TimeSignature }[], barWidth: number, labelChars: number, keep: (s: Shape) => boolean, withLabels = true): Legend | null {
   if (!items.length) return null;
-  // The meter is the first item's, one beat of 4/4 unless it says otherwise; a row holds one item, so it never changes mid-row.
+  // One beat of 4/4 unless an item says otherwise. Each item's bar carries its own meter, so a row of several items
+  // with different meters still draws every note; the meter glyph is a header shape and the marks crop drops it.
   const ts = items[0]!.ts ?? { num: 1, den: 4 };
   const mini: Chart = {
     schemaVersion: "1.0", id: "legend", title: "legend",
     timeSignature: ts, tempo: { bpm: 100 }, kit: chart.kit,
-    bars: [wholeBarRest(ts), ...items.map((it) => it.bar)],
+    bars: [wholeBarRest(ts), ...items.map((it) => (it.ts ? { ...it.bar, timeSignature: it.ts } : it.bar))],
   };
   // Every bar has to land on one system, or the crop keeps the next line's clef and time signature: with one
   // item the two bars fit tightly, so the canvas widens until they do rather than being guessed at once.

@@ -147,6 +147,11 @@ describe("a dot, a tie and a tuplet in the key", () => {
     expect((dot.bar.voices[0]!.events as Event[]).map((e) => [e.dur, e.dots ?? 0])).toEqual([["1/4", 1], ["1/8", 0]]);
     const hats = catalogue("3-sixteenth-hihat-open-hats.chart.json");
     expect(usedMarks(hats).find((m) => m.label === "Dot")!.ts).toEqual({ num: 1, den: 4 });
+    // A double dotted note keeps both dots, and the filler is what the dots leave.
+    const twice = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [{ dur: "1/4", dots: 2, notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] }]);
+    const twiceDot = usedMarks(twice).find((m) => m.label === "Dot")!;
+    expect((twiceDot.bar.voices[0]!.events as Event[]).map((e) => [e.dur, e.dots ?? 0])).toEqual([["1/4", 2], ["1/16", 0]]);
+    expect(twiceDot.ts).toEqual({ num: 2, den: 4 });
     // A dotted rest is not a dot on a note: the rests row says what it is.
     const rested = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [{ dur: "1/4", dots: 1, rest: true }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] }]);
     expect(labels(rested)).toEqual([]);
@@ -168,8 +173,21 @@ describe("a dot, a tie and a tuplet in the key", () => {
     const inner = (trip.bar.voices[0]!.events[0] as { events: { dur: string }[] }).events.map((e) => e.dur);
     expect(inner).toEqual(["1/4", "1/8"]);
     expect(labels(catalogue("4-sextuplet-fill.chart.json"))).toContain("Sextuplet");
-    const sheet = labels(fixture("conventions-sheet.chart.json"));
-    expect(sheet.filter((l) => l.endsWith("riplet") || l === "Sextuplet")).toEqual(["Triplet", "Quarter-note triplet", "Sextuplet"].filter((l) => sheet.includes(l)));
+    const sheetMarks = usedMarks(fixture("conventions-sheet.chart.json"));
+    expect(sheetMarks.map((m) => m.label).filter((l) => l.endsWith("riplet") || l === "Sextuplet")).toEqual(["Triplet", "Quarter-note triplet", "Sextuplet"]);
+    // A quarter-note triplet spans two beats, so its row says so and takes no meaning line from the one-beat triplet.
+    const quarterTrip = sheetMarks.find((m) => m.label === "Quarter-note triplet")!;
+    expect(quarterTrip.ts).toEqual({ num: 2, den: 4 });
+    expect(quarterTrip.muted).toMatch(/, three notes over two beats$/);
+    expect(sheetMarks.find((m) => m.label === "Sextuplet")!.width).toBe(120);
+    // Other shapes: a triplet over sixteenths fits an eighth, and an odd one is named by its numbers.
+    const odd = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/16" }, events: [{ dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }] },
+      { dur: "1/8", notes: [{ drum: "snare" }] },
+      { tuplet: { actual: 5, normal: 4, base: "1/16" }, events: Array.from({ length: 5 }, () => ({ dur: "1/16" as const, notes: [{ drum: "snare" }] })) },
+      { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] }]);
+    expect(usedMarks(odd).map((m) => [m.label, m.muted, m.ts])).toEqual([["Triplet", "Snare", { num: 1, den: 8 }], ["Tuplet", "5 in the space of 4", { num: 1, den: 4 }]]);
     // Order: head marks, the roll, then the length marks, then sticking and dynamics.
     const ghost = catalogue("4-half-time-shuffle-ghost-notes.chart.json");
     const order = labels(ghost);
@@ -193,7 +211,8 @@ describe("a dot, a tie and a tuplet in the key", () => {
     const trip = rows.find((r) => r.label === "Triplet")!;
     expect(trip.legend.shapes.some((s) => s.t === "text" && s.s === "3")).toBe(true);
     const tie = markRows(fixture("conventions-sheet.chart.json")).find((r) => r.label === "Tie")!;
-    expect(tie.legend.shapes.length).toBeGreaterThan(5);
+    // The arc is the one unfilled path in the row; flags and heads are filled.
+    expect(tie.legend.shapes.some((s) => s.t === "path" && !s.fill)).toBe(true);
     const dot = markRows(catalogue("3-bossa-cross-stick.chart.json")).find((r) => r.label === "Dot")!;
     expect(dot.legend.shapes.some((s) => s.t === "circle")).toBe(true);
   });
