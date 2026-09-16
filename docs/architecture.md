@@ -282,9 +282,11 @@ work kept off the page.
 
 ## Notation help
 
-`key/` draws the key for one chart. `legend.ts` finds the drums, the marks and
-the structural signs the chart uses and lays each set out on a staff with the
-engraver's own glyphs (`drumKeyRow`, `marksExcerpt`, `signsExcerpt`);
+`key/` draws the key for one chart. `legend.ts` finds the drums, the rests, the
+marks and the structural signs the chart uses and lays each out on a staff with
+the engraver's own glyphs (`drumKeyRow`, `restRows`, `markRows`, `signRows`;
+a rest is drawn directly at its single-voice height, never engraved, since a
+lone rest that fills a bar prints as a whole rest);
 `NotationHelp.tsx` is the bottom sheet on the chart screen that shows them,
 so a learner reads what a ghost note or a repeat sign means beside the chart
 that uses it, and never a sign the chart does not.

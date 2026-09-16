@@ -5,7 +5,7 @@ export { engrave, bounds } from "./engrave";
 export type { EngraveOptions, BarBox, Engraved, Bounds } from "./engrave";
 export { toSvg, shapeToSvg } from "./svg";
 export type { Shape, Shapes, ShapeKind } from "./glyphs";
-export { SP, line, notehead, percussionClef } from "./glyphs";
+export { SP, line, notehead, percussionClef, restGlyph, wholeRest, halfRest, dot } from "./glyphs";
 export { expandRepeats, buildTimeline } from "./playback";
 export type { Timeline, TimelineEvent, TimelineBar } from "./playback";
 export { validateChart } from "./validate";

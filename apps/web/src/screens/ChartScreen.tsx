@@ -364,15 +364,17 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       {(mine || editable) && (
         <section className="chart-actions" aria-label="Chart actions">
           {mine && !confirming && (
-            <span className="title-block__own">
-              {/* Four in a row, so four short words: the full phrases were two lines each on a phone. Duplicate sits
-                  second on the coach's ruling: it is the teacher's move, made right after looking at the chart, and
-                  nearly every sheet a teacher writes is last week's with one note moved. The row wraps to two and two
-                  where four will not fit. */}
+            <span className="title-block__own title-block__own--mine">
+              {/* Edit on its own row, the most used, and the three others under it, three across at any phone width.
+                  Four in one wrapping row put Delete alone on a second line stretched across the page on the owner's
+                  phone, the most dangerous button as the biggest thing on the screen. Duplicate sits first of the three
+                  on the coach's ruling: it is the teacher's move, made right after looking at the chart, and nearly
+                  every sheet a teacher writes is last week's with one note moved. Delete is quiet here because it asks
+                  first; the filled red button is the answer to that question. */}
               <a className="btn title-block__edit" href={editHref(chart.id)}>Edit</a>
               <button type="button" className="btn title-block__duplicate" onClick={duplicate}>Duplicate</button>
               <button type="button" className="btn title-block__share" onClick={() => void share()}>Send</button>
-              <button type="button" className="btn btn--danger title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
+              <button type="button" className="btn btn--quiet-danger title-block__delete" onClick={() => setConfirming(true)}>Delete</button>
             </span>
           )}
           {mine && confirming && (

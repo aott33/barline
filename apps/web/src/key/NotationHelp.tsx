@@ -3,15 +3,17 @@ import type { ReactNode } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { ShapeEl } from "../chart/ShapeEl";
 import { ChevronLeftIcon, ChevronRightIcon } from "../icons";
-import { drumKeyRow, markRows, signRows, type Legend, type LegendRow } from "./legend";
+import { drumKeyRow, markRows, restRows, restsNote, signRows, type Legend, type LegendRow } from "./legend";
 import { termForArticulation, termForMark, wordLabel, type Term } from "../words";
 import type { Articulation } from "@barline/chart-schema";
 
-/** Bottom sheet listing the drums, marks and structural signs used in this chart, drawn on a staff. */
+/** Bottom sheet listing the drums, rests, marks and structural signs used in this chart, drawn on a staff. */
 export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   const drums = useMemo(() => drumKeyRow(chart), [chart]);
+  const rests = useMemo(() => restRows(chart), [chart]);
+  const restsLine = useMemo(() => restsNote(chart), [chart]);
   const marks = useMemo(() => markRows(chart), [chart]);
   const signs = useMemo(() => signRows(chart), [chart]);
   const drumNames = drums.labels.map((l) => l.lines.join(" ")).join(", ");
@@ -31,6 +33,18 @@ export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void
               <LegendSvg legend={drums} label={`Drum key: ${drumNames}`} />
             </ScrollRow>
           </div>
+          {rests.length > 0 && (
+            <div className="sheet__group">
+              {/* Straight after the drums, on the coach's order: which drum, then played or not, then how it is hit,
+                  then where to go next. One row per rest value with how long to wait in this chart's counting, and
+                  one line for the group rather than the same glossary sentence under every row. */}
+              <h3 className="sheet__group-title">Rests in this chart</h3>
+              {restsLine && <p className="sheet__note key-group__note">{restsLine}</p>}
+              <ul className="key-list">
+                {rests.map((row) => <KeyRow key={row.label} row={row} />)}
+              </ul>
+            </div>
+          )}
           {marks.length > 0 && (
             <div className="sheet__group">
               <h3 className="sheet__group-title">Marks in this chart</h3>
@@ -74,7 +88,7 @@ function KeyRow({ row }: { row: LegendRow }) {
   const term = meaningOf(row.label);
   return (
     <li className="key-row">
-      <span className="key-row__art"><LegendSvg legend={row.legend} label={`${row.label}, ${row.muted}`} /></span>
+      <span className="key-row__art"><LegendSvg legend={row.legend} label={row.muted ? `${row.label}, ${row.muted}` : row.label} /></span>
       <span className="key-row__body">
         <span className="key-row__label">{wordLabel(row.label)}</span>
         <span className="key-row__muted">{row.muted}</span>
