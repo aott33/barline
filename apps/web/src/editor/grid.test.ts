@@ -1055,6 +1055,28 @@ describe("the triplet grid", () => {
     expect(refusal(six)?.reason).toBe("tuplet");
   });
 
+  it("sees a hand drum hidden inside a feet wrapper, and a foot inside a hands wrapper, and refuses the voicing", () => {
+    // A wrapper in the down voice carrying a snare would be moved to the hands on save: the check reads inside it.
+    const two = (up: VoiceItem[], down: VoiceItem[]): Chart => ({ ...(META as Chart), bars: [{ voices: [{ stem: "up", events: up }, { stem: "down", events: down }] }] });
+    const kick = (dur: Event["dur"]): Event => ({ dur, notes: [{ drum: "kick" }] });
+    const feetWithSnare = two([snare("1/4"), snare("1/4"), snare("1/4"), snare("1/4")], [wrapped([kick("1/4"), snare("1/8")]), kick("1/4"), { dur: "1/2", rest: true }]);
+    expect(refusal(feetWithSnare)?.reason).toBe("voicing");
+    const handsWithKick = two([wrapped([snare("1/4"), kick("1/8")]), snare("1/4"), { dur: "1/2", rest: true }], [kick("1/4"), kick("1/4"), kick("1/4"), kick("1/4")]);
+    expect(refusal(handsWithKick)?.reason).toBe("voicing");
+  });
+
+  it("never leaves a triplet bar in six or twelve, whichever way the meter goes", () => {
+    let grid = setBarResolution(newGrid(), 0, "1/12");
+    grid = addBar(grid, 0);
+    const six = setTimeSignature(grid, META as GridMeta, { num: 6, den: 8 });
+    expect(six.grid.bars.map((b) => b.resolution)).toEqual(["1/8", "1/8"]);
+    const twelve = setTimeSignature(grid, META as GridMeta, { num: 12, den: 8 });
+    expect(twelve.grid.bars.map((b) => b.resolution)).toEqual(["1/8", "1/8"]);
+    // Back in four the bars stay on eighths: straightening is not undone by a meter change.
+    const four = setTimeSignature(six.grid, six.meta, { num: 4, den: 4 });
+    expect(four.grid.bars.map((b) => b.resolution)).toEqual(["1/8", "1/8"]);
+  });
+
   it("swings an eighth bar to triplets and straightens it back, keeping the beat and its half and dropping the rest", () => {
     // 8ths to Trips: the beat stays, the "and" becomes the third cell, so a straight hat becomes the shuffle hat.
     const eighths = newGrid();

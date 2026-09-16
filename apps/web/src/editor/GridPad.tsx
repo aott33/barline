@@ -3,7 +3,7 @@ import type { PointerEvent as RPointerEvent } from "react";
 import type { Grid, Resolution, RowId } from "./grid";
 import type { TimeSignature } from "@barline/chart-schema";
 import { beatGroups, isCompound } from "barline-engrave";
-import { hatRow, rowLabel, slotLength } from "./grid";
+import { PER_BEAT, hatRow, rowLabel, slotLength } from "./grid";
 
 /**
  * The pad a teacher taps: one block per bar, rows top to bottom in staff
@@ -25,12 +25,13 @@ export function slotName(ts: TimeSignature, resolution: Resolution, slot: number
     return `count ${Math.floor(slot / per) + 1}${slot % per ? " and" : ""}`;
   }
   const per = PER_BEAT[resolution];
-  const sub = resolution === "1/8" ? ["", "and"] : resolution === "1/16" ? ["", "e", "and", "a"] : ["", "trip", "let"];
+  const sub = SLOT_WORDS[resolution];
   return `beat ${Math.floor(slot / per) + 1}${sub[slot % per] ? ` ${sub[slot % per]}` : ""}`;
 }
 
-/** Cells a beat on each grid in a simple meter. */
-const PER_BEAT: Record<Resolution, number> = { "1/8": 2, "1/16": 4, "1/12": 3 };
+/** The words for the cells of one beat on each grid, spoken, and as a teacher writes them over the staff. */
+const SLOT_WORDS: Record<Resolution, string[]> = { "1/8": ["", "and"], "1/16": ["", "e", "and", "a"], "1/12": ["", "trip", "let"] };
+const SLOT_COUNTS: Record<Resolution, string[]> = { "1/8": ["", "+"], "1/16": ["", "e", "+", "a"], "1/12": ["", "trip", "let"] };
 /** The word on the grid control and the collapsed bar's header. */
 export const RESOLUTION_WORD: Record<Resolution, string> = { "1/8": "8ths", "1/16": "16ths", "1/12": "Trips" };
 const RESOLUTION_NAME: Record<Resolution, string> = { "1/8": "Eighths", "1/16": "Sixteenths", "1/12": "Triplets" };
@@ -43,7 +44,7 @@ export function slotCountLabel(ts: TimeSignature, resolution: Resolution, slot: 
   }
   const per = PER_BEAT[resolution];
   // "1 trip let" is how the engraver counts a triplet beat and how the catalogue's notes tell a student to say it.
-  const sub = resolution === "1/8" ? ["", "+"] : resolution === "1/16" ? ["", "e", "+", "a"] : ["", "trip", "let"];
+  const sub = SLOT_COUNTS[resolution];
   return sub[slot % per] || String(Math.floor(slot / per) + 1);
 }
 

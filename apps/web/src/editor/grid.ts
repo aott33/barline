@@ -1,4 +1,4 @@
-import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice } from "@barline/chart-schema";
+import type { Articulation, Bar, Chart, Duration, Event, Note, TimeSignature, Voice, VoiceItem } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
 import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoice, quarterBpm, tempoMarkOf } from "barline-engrave";
 
@@ -57,11 +57,11 @@ import { F, Frac, KEY, barContexts, barLength, beatGroups, isCompound, placeVoic
 
 // ---- Shape ---------------------------------------------------------------
 
-/** How finely a bar is divided. Per bar, as the owner decided (D1). */
 /**
- * The grid a bar is tapped on: eighths, sixteenths, or eighth-note triplets
- * (M3-59), three cells a beat in a simple meter. Time is exact: a triplet
- * cell is a twelfth of a whole note, never a rounded eighth.
+ * How finely a bar is divided, per bar as the owner decided (D1): eighths,
+ * sixteenths, or eighth-note triplets (M3-59), three cells a beat in a simple
+ * meter. Time is exact: a triplet cell is a twelfth of a whole note, never a
+ * rounded eighth.
  */
 export type Resolution = "1/8" | "1/16" | "1/12";
 
@@ -416,9 +416,10 @@ function barExtra(bar: Bar): BarExtra | undefined {
 }
 
 /**
- * Reads a chart into a grid, or says why it cannot. Refuses two voices,
- * tuplets, sticking, tremolo, ties and any mark outside the kept set, plus a
- * meter the first cut does not write and anything finer than sixteenths.
+ * Reads a chart into a grid, or says why it cannot. Refuses any tuplet but
+ * eighth-note triplets on the beat in a simple meter, a bar that mixes those
+ * with straight notes, tremolo, ties and any mark outside the kept set, plus
+ * a meter the editor does not write and anything finer than sixteenths.
  */
 export function gridFromChart(chart: Chart): GridResult {
   if (!chart.bars.length) return refuse("bars", "it has no bars");
@@ -450,7 +451,8 @@ export function gridFromChart(chart: Chart): GridResult {
       // an author put, say, a floor tom ostinato in the down voice. Coercing that into
       // the up voice on save would move a drum the author put somewhere on purpose,
       // so a chart that is not hands over feet is refused instead.
-      const drumsIn = (v: Voice) => new Set((v.events as Event[]).flatMap((e) => ("notes" in e ? e.notes ?? [] : []).map((n) => n.drum)));
+      // Placed rather than read off the items, so a drum inside a triplet wrapper is seen too (M3-59).
+      const drumsIn = (v: Voice) => new Set(placeVoice(v).flatMap((p) => p.notes.map((n) => n.drum)));
       // A drum in both voices needs no check of its own: it is either a foot, which
       // the up-voice line catches, or it is not, which the down-voice line catches.
       const upDrums = drumsIn(up);
@@ -521,6 +523,8 @@ export function gridFromChart(chart: Chart): GridResult {
   });
 
   read.forEach(({ resolution, bar }, index) => {
+    // A triplet bar is written by its own rule and never at one uniform value, so there is nothing to remember.
+    if (resolution === "1/12") return;
     const unit = slotLength(resolution).toString();
     const uniform = bar.voices
       .filter((v) => {
@@ -560,12 +564,12 @@ function notesAt(bar: GridBar, rows: RowId[], slot: number, meta: GridMeta): Not
 }
 
 /** Writes one bar's events: the notes by the rule above, then the rests that fill what is left. */
-function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): Event[] {
+function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta, halfRests = false, uniform = false): VoiceItem[] {
   const unit = slotLength(bar.resolution);
   const length = barLength(ts);
   const slots = slotCount(ts, bar.resolution);
   const onsets = Array.from({ length: slots }, (_, i) => i).filter((slot) => rows.some((row) => bar.cells[row]?.[slot]?.on));
-  const events: Event[] = [];
+  const events: VoiceItem[] = [];
 
   /**
    * Fewest rests from `at` to `to`, largest first, obeying the same boundaries.
@@ -630,7 +634,7 @@ function eventsOf(bar: GridBar, rows: RowId[], ts: TimeSignature, meta: GridMeta
           const to = i + 1 < struck.length ? struck[i + 1]! : 3;
           inner.push({ dur: to - k === 2 ? "1/4" : "1/8", notes: notesAt(bar, rows, beat * 3 + k, meta) });
         });
-        events.push({ tuplet: { ...TRIPLET }, events: inner } as unknown as Event);
+        events.push({ tuplet: { ...TRIPLET }, events: inner });
       }
       cursor = at.add(F(1, 4));
     }
@@ -990,7 +994,9 @@ export function setBarLabel(grid: Grid, index: number, label: string): Grid {
  * straightening it is the way back. The second cell of a triplet, and the e
  * and a of a sixteenth bar, have no home on the other grid and are dropped.
  */
-const PER_BEAT: Record<Resolution, number> = { "1/8": 2, "1/16": 4, "1/12": 3 };
+export const PER_BEAT: Record<Resolution, number> = { "1/8": 2, "1/16": 4, "1/12": 3 };
+// A quarter beat throughout: the triplet grid exists in simple meters only, the pad never offers it in six or
+// twelve, and a meter change to those straightens every triplet bar first (setTimeSignature).
 const SWING: Record<string, Record<number, number>> = {
   "1/8>1/12": { 0: 0, 1: 2 }, "1/16>1/12": { 0: 0, 2: 2 },
   "1/12>1/8": { 0: 0, 2: 1 }, "1/12>1/16": { 0: 0, 2: 2 },
