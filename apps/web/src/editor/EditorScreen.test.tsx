@@ -331,6 +331,28 @@ describe("the rest of the screen", () => {
     expect(screen.getByRole("button", { name: /^Kick, bar 1, beat 1 e/ })).toBeTruthy();
   });
 
+  it("switches one bar to triplets, where the counts read trip and let and the hat swings, and offers no Trips in six", () => {
+    render(<EditorScreen chart={own()} mine />);
+    fireEvent.click(screen.getByRole("button", { name: "Triplets in bar 1" }));
+    // Three cells a beat, named the way the count is said.
+    expect(screen.getByRole("button", { name: /^Kick, bar 1, beat 2 trip$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Kick, bar 1, beat 2 let$/ })).toBeTruthy();
+    expect(Array.from(document.querySelectorAll(".pad__count")).map((c) => c.textContent)).toEqual(["1", "trip", "let", "2", "trip", "let", "3", "trip", "let", "4", "trip", "let"]);
+    // The straight hat became the shuffle hat: the beat and the third cell, the middle one empty.
+    const hats = screen.getAllByRole("button", { name: /^Hi-hat, bar 1/ }).map((b) => b.getAttribute("aria-pressed") === "true");
+    expect(hats).toEqual([true, false, true, true, false, true, true, false, true, true, false, true]);
+    // The saved chart carries the wrapper and validates.
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const saved = stored()!.chart;
+    expect(JSON.stringify(saved.bars[0])).toContain('"tuplet"');
+    expect(validateChart(saved)).toEqual([]);
+    expect(saved.tags?.subdivision).toBe("triplet");
+    // In six the beat is already three eighths, so Trips is not offered and the bar is back on eighths.
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature" }), { target: { value: "6/8" } });
+    expect(screen.queryByRole("button", { name: "Triplets in bar 1" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Eighths in bar 1" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("swaps the hi-hat row for the ride and back", () => {
     render(<EditorScreen chart={own()} mine />);
     fireEvent.click(screen.getByRole("button", { name: /^Hi-hat row\./ }));
