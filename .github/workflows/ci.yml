@@ -23,6 +23,7 @@ jobs:
       - run: python3 scripts/unslop/unslop_code_scan.py --severity high packages/engrave/src
       - run: python3 scripts/unslop/unslop_code_scan.py --severity high services/api
       - run: python3 scripts/backlog_length.py
+      - run: python3 scripts/release_heading.py
   py:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: services/api } }
