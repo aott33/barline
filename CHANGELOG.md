@@ -55,6 +55,13 @@ How it works:
   sixteenths, worked out from the notes when you save, the way a catalogue
   chart does. Six catalogue charts had that word wrong and now read the
   same rule: a fill in sixteenths over an eighth groove counts in sixteenths.
+- Triplets in the editor, so you can write a shuffle. A bar now has a third
+  grid beside 8ths and 16ths, Trips, three cells to a beat, and the counts
+  read 1 trip let. Tapping Trips on a bar of eighths swings it: the beat
+  stays and the and moves to the third cell, which is the shuffle. The
+  shuffle, the jazz ride and the half-time shuffle from the catalogue now
+  open in the editor. A bar that mixes straight beats with a triplet beat,
+  and sextuplets, still wait.
 
 ### Changed
 

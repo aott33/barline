@@ -31,6 +31,7 @@ import {
   toggleCell,
   type Grid,
   type GridMeta,
+  type RowId,
 } from "./grid";
 import teacherBeats from "../../../../packages/chart-schema/fixtures/teacher-beats.chart.json";
 
@@ -48,6 +49,10 @@ const ROUND_TRIP = [
   "2-kick-doubles-groove",
   "2-open-hihat-and-of-4",
   "4-linear-funk",
+  // The triplet grid (M3-59): the shuffle, the jazz ride and the half-time shuffle come back as written.
+  "2-shuffle-hihat-backbeat",
+  "3-jazz-swing-ride-hihat-foot",
+  "4-half-time-shuffle-ghost-notes",
 ];
 
 /** A catalogue chart by the slug of its file, which is the tail of its title-free id in the library. */
@@ -279,17 +284,25 @@ describe("refusing what the editor cannot edit", () => {
     expect(refusal(chart)?.reason).toBe("stem");
   });
 
-  it("refuses tuplets", () => {
-    const chart: Chart = {
-      ...(META as Chart),
-      bars: [{ voices: [{ stem: "up", events: [
-        { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [{ dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }] },
-        { dur: "1/4", rest: true }, { dur: "1/4", rest: true }, { dur: "1/4", rest: true },
-      ] }] }],
-    };
-    const out = refusal(chart);
+  it("opens eighth-note triplets on the triplet grid, and refuses every other tuplet", () => {
+    const three = oneBar([
+      { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [{ dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }] },
+      { dur: "1/4", notes: [{ drum: "snare" }] },
+      { dur: "1/2", rest: true },
+    ] as VoiceItem[] as Event[]);
+    const read = gridFromChart(three);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.grid.bars[0]!.resolution).toBe("1/12");
+    expect(read.grid.bars[0]!.cells.snare!.map((c) => c.on)).toEqual([true, true, true, true, false, false, false, false, false, false, false, false]);
+    const six = oneBar([
+      { tuplet: { actual: 6, normal: 4, base: "1/16" }, events: Array.from({ length: 6 }, () => ({ dur: "1/16", notes: [{ drum: "snare" }] })) },
+      { dur: "1/4", notes: [{ drum: "snare" }] },
+      { dur: "1/2", rest: true },
+    ] as VoiceItem[] as Event[]);
+    const out = refusal(six);
     expect(out?.reason).toBe("tuplet");
-    expect(out?.message).toContain("triplets");
+    expect(out?.message).toContain("tuplet");
   });
 
   it("refuses ties and tremolo", () => {
@@ -975,6 +988,98 @@ describe("hands on up stems, feet on down stems", () => {
     // Dropping the row here would throw away notes the teacher wrote.
     expect(back.rows).toContain("hhfoot");
     expect(back.bars[0]!.cells["hhfoot"]![2]!.on).toBe(true);
+  });
+});
+
+describe("the triplet grid", () => {
+  const refusal = (chart: Chart) => { const r = gridFromChart(chart); return "reason" in r ? r : null; };
+  const oneBar = (events: VoiceItem[]): Chart => ({ ...(META as Chart), bars: [{ voices: [{ stem: "up", events }] }] });
+  const cell = (grid: Grid, row: RowId, slot: number, on = true): Grid => (on === grid.bars[0]!.cells[row]![slot]!.on ? grid : toggleCell(grid, 0, row, slot));
+  /** A 4/4 triplet bar with the hat row cleared, so a test sets exactly the cells it names. */
+  const blank = (): Grid => {
+    let grid = setBarResolution(newGrid(), 0, "1/12");
+    for (let slot = 0; slot < 12; slot++) grid = cell(grid, "hihat", slot, false);
+    return grid;
+  };
+  const beat = (grid: Grid, ...struck: number[]): VoiceItem => {
+    let g = grid;
+    for (const k of struck) g = cell(g, "snare", k);
+    return chartFromGrid(g, META as GridMeta).bars[0]!.voices[0]!.events[0]!;
+  };
+  const wrapped = (inner: (Event | { rest: true })[]): VoiceItem => ({ tuplet: { actual: 3, normal: 2, base: "1/8" }, events: inner.map((e) => ("rest" in e && e.rest ? { dur: "1/8", rest: true } : e)) as Event[] });
+  const snare = (dur: Event["dur"]): Event => ({ dur, notes: [{ drum: "snare" }] });
+
+  it("writes each beat by the notation expert's table: a plain quarter, or one wrapper over eighths, never a wrapper of rests", () => {
+    expect(beat(blank(), 0)).toEqual(snare("1/4"));
+    expect(beat(blank(), 0, 2)).toEqual(wrapped([snare("1/4"), snare("1/8")]));
+    expect(beat(blank(), 0, 1)).toEqual(wrapped([snare("1/8"), snare("1/4")]));
+    expect(beat(blank(), 1)).toEqual(wrapped([{ rest: true }, snare("1/4")]));
+    expect(beat(blank(), 2)).toEqual(wrapped([{ rest: true }, { rest: true }, snare("1/8")]));
+    expect(beat(blank(), 1, 2)).toEqual(wrapped([{ rest: true }, snare("1/8"), snare("1/8")]));
+    expect(beat(blank(), 0, 1, 2)).toEqual(wrapped([snare("1/8"), snare("1/8"), snare("1/8")]));
+    // An empty bar is a whole rest, and an empty beat a quarter rest, as on any grid; no bracket key is written.
+    expect(chartFromGrid(blank(), META as GridMeta).bars[0]!.voices[0]!.events).toEqual([{ dur: "1/1", rest: true }]);
+    const second = chartFromGrid(cell(blank(), "snare", 3), META as GridMeta).bars[0]!.voices[0]!.events;
+    // The hands keep one quarter rest per empty beat, as on any grid; the feet's half-bar rest is the feet's.
+    expect(second).toEqual([{ dur: "1/4", rest: true }, snare("1/4"), { dur: "1/4", rest: true }, { dur: "1/4", rest: true }]);
+    expect(JSON.stringify(beat(blank(), 0, 2))).not.toContain("bracket");
+  });
+
+  it("reads back what it wrote, passes the format's rules, and counts in triplets on save", () => {
+    let grid = blank();
+    for (const k of [0, 2, 3, 5, 6, 8, 9, 11]) grid = cell(grid, "hihat", k);
+    grid = cell(grid, "snare", 3); grid = cell(grid, "snare", 9); grid = cell(grid, "kick", 0); grid = cell(grid, "kick", 6);
+    const chart = chartFromGrid(grid, META as GridMeta);
+    expect(validateChart(chart)).toEqual([]);
+    expect(chart.tags?.subdivision).toBe("triplet");
+    const trip = roundTrip(chart);
+    expect(trip.ok && trip.same).toBe(true);
+    const read = gridFromChart(chart);
+    expect(read.ok && read.grid.bars[0]!.resolution).toBe("1/12");
+  });
+
+  it("still refuses a straight bar with one triplet beat, a sextuplet, a gospel fill, and a triplet in six", () => {
+    // The triplet fill is two straight beats then two of triplets (and endings besides): still outside the editor.
+    expect(refusal(CATALOGUE["3-triplet-fill-around-kit"]!)).not.toBeNull();
+    const mixed = oneBar([snare("1/8"), snare("1/8"), snare("1/4"), snare("1/4"), wrapped([snare("1/8"), snare("1/8"), snare("1/8")])]);
+    expect(refusal(mixed)?.reason).toBe("resolution");
+    expect(refusal(mixed)?.message).toContain("mixes triplets");
+    expect(refusal(CATALOGUE["4-sextuplet-fill"]!)?.reason).toBe("tuplet");
+    // The gospel fill is refused on its first mark before its sextuplets are reached: still outside, either way.
+    expect(refusal(CATALOGUE["5-gospel-fill-hihat-foot"]!)).not.toBeNull();
+    const six: Chart = { ...(META as Chart), timeSignature: { num: 6, den: 8 }, bars: [{ voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [snare("1/8"), snare("1/8"), snare("1/8")] } as unknown as Event,
+      { dur: "1/4", dots: 1, notes: [{ drum: "snare" }] },
+      { dur: "1/8", rest: true },
+    ] }] }] };
+    expect(refusal(six)?.reason).toBe("tuplet");
+  });
+
+  it("swings an eighth bar to triplets and straightens it back, keeping the beat and its half and dropping the rest", () => {
+    // 8ths to Trips: the beat stays, the "and" becomes the third cell, so a straight hat becomes the shuffle hat.
+    const eighths = newGrid();
+    const trips = setBarResolution(eighths, 0, "1/12");
+    expect(trips.bars[0]!.resolution).toBe("1/12");
+    expect(trips.bars[0]!.cells.hihat!.map((c) => c.on)).toEqual([true, false, true, true, false, true, true, false, true, true, false, true]);
+    // Trips to 8ths drops the middle cell and the shuffle hat is straight eighths again.
+    const middle = cell(trips, "snare", 1);
+    const back = setBarResolution(middle, 0, "1/8");
+    expect(back.bars[0]!.cells.hihat!.map((c) => c.on)).toEqual([true, true, true, true, true, true, true, true]);
+    expect(back.bars[0]!.cells.snare!.some((c) => c.on)).toBe(false);
+    // 16ths to Trips keeps the beat and the "+", dropping e and a; Trips to 16ths drops the middle cell.
+    let sixteenths = setBarResolution(newGrid(), 0, "1/16");
+    sixteenths = cell(sixteenths, "snare", 1); sixteenths = cell(sixteenths, "snare", 2); sixteenths = cell(sixteenths, "snare", 3);
+    const fromSixteenths = setBarResolution(sixteenths, 0, "1/12");
+    expect(fromSixteenths.bars[0]!.cells.snare!.slice(0, 3).map((c) => c.on)).toEqual([false, false, true]);
+    const toSixteenths = setBarResolution(cell(fromSixteenths, "snare", 1), 0, "1/16");
+    expect(toSixteenths.bars[0]!.cells.snare!.slice(0, 4).map((c) => c.on)).toEqual([false, false, true, false]);
+    // A bar added after a triplet bar is a triplet bar with the shuffle hat.
+    const added = addBar(trips, 0);
+    expect(added.bars[1]!.resolution).toBe("1/12");
+    expect(added.bars[1]!.cells.hihat!.map((c) => c.on)).toEqual(trips.bars[0]!.cells.hihat!.map((c) => c.on));
+    // A meter change to six takes a triplet bar back to eighths first, since the beat there is already three eighths.
+    const inSix = setTimeSignature(trips, META as GridMeta, { num: 6, den: 8 });
+    expect(inSix.grid.bars[0]!.resolution).toBe("1/8");
   });
 });
 

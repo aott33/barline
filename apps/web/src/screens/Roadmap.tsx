@@ -87,6 +87,7 @@ export const BUCKETS: Bucket[] = [
       "The practice timer says which chart its minutes go to.",
       "A chart you wrote says whether it counts in eighths or sixteenths, the way a catalogue chart does.",
       "The timer's Stop button says what it does.",
+      "Triplets, so you can write a shuffle.",
       "Once you have opened it, it works in a garage with no signal.",
       "The first beat everyone learns as its own chart, an eight bar phrase with fills, and more charts at the first level.",
       `${COUNT_TOKEN} charts to play, at five levels.`,
@@ -101,7 +102,7 @@ export const BUCKETS: Bucket[] = [
     release: "Fixes and small improvements",
     done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
     items: [
-      "Triplets, so you can write a shuffle.",
+      "Fixes and small improvements as drummers report them.",
     ],
   },
   {
@@ -129,7 +130,7 @@ export const BUCKETS: Bucket[] = [
  * this moves when, and only when, the page says something new.
  */
 export const LAST_UPDATED = "2026-09-15";
-export const COPY_FINGERPRINT = "f9ba4389";
+export const COPY_FINGERPRINT = "7b905456";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
