@@ -22,7 +22,7 @@ How it works:
 
 ## Unreleased
 
-## 1.2, 16 September 2026
+## 1.2.0, 16 September 2026
 
 Your own charts: duplicate them, say what they are, find them in Help me
 choose, keep a copy, and write a shuffle.
