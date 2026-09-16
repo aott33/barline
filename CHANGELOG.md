@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Notation help now lists the rests in the chart, straight after the drums:
+  each rest value with its name and how long to wait in the chart's own
+  counting, and a line on reading rests when the hands and the feet are
+  written on their own stems.
+
 ### Changed
 
 - On a chart of your own, Edit has the top row to itself and Duplicate, Send

@@ -1,6 +1,6 @@
 import type { Articulation, Bar, Chart, Event, Note } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { SP, bounds, drumDef, engrave, line, notehead, percussionClef, type Shape, type Shapes } from "barline-engrave";
+import { DEFAULT_TS, F, Frac, SP, barLength, beamLevel, bounds, dot, drumDef, engrave, halfRest, line, notehead, percussionClef, placeVoice, restGlyph, wholeRest, type Shape, type Shapes } from "barline-engrave";
 
 /** Every event in the chart, tuplets flattened, with the bar it belongs to. */
 export function eachEvent(chart: Chart, fn: (e: Event, bar: Bar) => void): void {
@@ -215,3 +215,114 @@ export const markRows = (chart: Chart): LegendRow[] => rows(chart, usedMarks(cha
 /** The structural signs in this chart, one per row. Wider, since a repeat sign is a bar with dots at both ends. */
 export const signRows = (chart: Chart): LegendRow[] =>
   rows(chart, usedSigns(chart), 120, (s) => s.k === undefined || s.k === "barline" || s.k === "header");
+
+/**
+ * One rest value the chart draws, classified the way the engraver draws it
+ * rather than by its written duration: a voice that is one rest of its bar's
+ * length prints a whole rest whatever the value says, and so does a written
+ * 1/1, so both are the whole rest here and carry no dot.
+ */
+export interface RestItem { label: string; muted: string; written: Frac; dots: number; whole: boolean }
+
+const REST_NAME: [Frac, string][] = [[F(1, 2), "Half"], [F(1, 4), "Quarter"], [F(1, 8), "Eighth"], [F(1, 16), "Sixteenth"], [F(1, 32), "Thirty-second"]];
+
+/** The teacher's name for a rest: "Quarter rest", "Dotted eighth rest", "Whole rest". */
+function restLabel(written: Frac, dots: number, whole: boolean): string {
+  if (whole) return "Whole rest";
+  const name = REST_NAME.find(([w]) => w.eq(written))?.[1] ?? "";
+  const word = dots >= 2 ? `Double dotted ${name.toLowerCase()}` : dots === 1 ? `Dotted ${name.toLowerCase()}` : name;
+  return `${word} rest`.trim();
+}
+
+/**
+ * How long to wait, in the chart's own counting, on the coach's words: beats
+ * where the count row counts quarters, counts where it counts eighths (6/8,
+ * 12/8, 7/8), since a quarter rest there is two of the numbers the student is
+ * saying. Keyed by the rest's length in the meter's unit. A length with no
+ * words leaves the name to stand alone.
+ */
+const WAIT_IN_BEATS: Record<string, string> = {
+  "1/1": "Wait one beat", "2/1": "Wait two beats", "3/1": "Wait three beats", "1/2": "Wait half a beat",
+  "1/4": "Wait a quarter of a beat", "3/2": "Wait a beat and a half", "3/4": "Wait three sixteenths",
+};
+const WAIT_IN_COUNTS: Record<string, string> = {
+  "1/1": "Wait one count", "2/1": "Wait two counts", "3/1": "Wait one beat, three counts", "4/1": "Wait four counts",
+  "6/1": "Wait six counts", "1/2": "Wait half a count", "3/2": "Wait a count and a half",
+};
+
+function restWait(written: Frac, dots: number, whole: boolean, den: number): string {
+  if (whole) return "Wait the whole bar";
+  const real = written.mul(2).sub(written.div(2 ** dots));
+  const units = real.mul(den);
+  const key = `${units.n}/${units.d}`;
+  return (den >= 8 ? WAIT_IN_COUNTS : WAIT_IN_BEATS)[key] ?? "";
+}
+
+/** The rest values the chart draws, longest first with the dotted value before its plain one, the whole rest always leading. */
+export function usedRests(chart: Chart): RestItem[] {
+  const seen = new Map<string, RestItem & { real: Frac }>();
+  const ts = chart.timeSignature ?? DEFAULT_TS;
+  for (const bar of chart.bars) {
+    const len = barLength(bar.timeSignature ?? ts);
+    for (const v of bar.voices) {
+      const placed = placeVoice(v);
+      for (const p of placed) {
+        if (!p.rest) continue;
+        const whole = (placed.length === 1 && p.len.eq(len)) || p.written.gte(F(1, 1));
+        const key = whole ? "whole" : `${p.written.n}/${p.written.d}:${p.dots}`;
+        if (seen.has(key)) continue;
+        const dots = whole ? 0 : p.dots;
+        const real = whole ? F(8, 1) : p.written.mul(2).sub(p.written.div(2 ** dots));
+        seen.set(key, {
+          label: restLabel(p.written, dots, whole), muted: restWait(p.written, dots, whole, ts.den),
+          written: p.written, dots, whole, real,
+        });
+      }
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.real.cmp(a.real)).map(({ real: _real, ...it }) => it);
+}
+
+/**
+ * The rest at the single-voice height the engraver uses, its dictionary form:
+ * the whole rest hanging from the second line, the half rest sitting on the
+ * middle line, the others centred on it, a dot in the space above. Drawn
+ * directly rather than through `excerpt`, because a lone rest that fills its
+ * excerpt bar prints as a whole rest whatever it is called. The heights mirror
+ * `engrave.ts` and a test holds them to it.
+ */
+export function restShapes(S: Shapes, it: { written: Frac; dots: number; whole: boolean }, x: number, top: number): void {
+  const mid = top + 2 * SP;
+  if (it.whole) { wholeRest(S, x, top + SP); return; }
+  if (it.written.gte(F(1, 2))) halfRest(S, x, mid);
+  else restGlyph(S, beamLevel(it.written), x, mid);
+  if (it.dots) dot(S, x + 9, mid - SP / 2, 1.8);
+}
+
+const REST_W = 88;
+
+/** The rests in this chart, one per row: the picture on a bare staff, no clef, the words beside it in HTML. */
+export function restRows(chart: Chart): LegendRow[] {
+  return usedRests(chart).map((it) => {
+    const top = 10;
+    const S: Shapes = [];
+    for (let i = 0; i < 5; i++) line(S, 6, top + i * SP, REST_W - 6, top + i * SP, 1, undefined, "staff");
+    restShapes(S, it, REST_W / 2, top);
+    return { label: it.label, muted: it.muted, legend: { shapes: S, width: REST_W, height: top + 4 * SP + 10, dx: 0, labels: [] } };
+  });
+}
+
+export const ONE_VOICE_RESTS = "Keep counting through a rest.";
+export const TWO_VOICE_RESTS = "Rests low on the staff belong to the feet, the notes with stems down. Rests high up belong to the hands. The other line keeps playing, so keep counting.";
+
+/**
+ * The line under the rests heading, on the coach's ruling: one sentence when
+ * the chart is one voice, and the two heights explained when any bar writes
+ * the hands and the feet on their own stems with a rest in either. Null when
+ * the chart has no rest.
+ */
+export function restsNote(chart: Chart): string | null {
+  if (!usedRests(chart).length) return null;
+  const two = chart.bars.some((b) => b.voices.length > 1 && b.voices.some((v) => placeVoice(v).some((p) => p.rest)));
+  return two ? TWO_VOICE_RESTS : ONE_VOICE_RESTS;
+}

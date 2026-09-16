@@ -166,3 +166,9 @@ Asked to rule on MusicXML vs the chart format as the thing a photo reader answer
 - Read: accept only 3:2 over 1/8 in a simple meter, starting on the beat, inner events 1/8 or 1/4 with no dots, tie or tremolo; a bar with one is a 1/12 bar and any onset not a twelfth is refused as mixing. Everything else stays refused as "tuplet". 2-shuffle-hihat-backbeat, 3-jazz-swing-ride-hihat-foot and 4-half-time-shuffle-ghost-notes round-trip unchanged.
 - Switching: 8ths to Trips maps beat to cell 1 and "and" to cell 3 (swing it); Trips to 8ths drops cell 2; 16ths to Trips keeps beat and "+"; Trips to 16ths drops cell 2.
 - Nothing changes in the engraver or playback; counts already read "1 trip let". Per-beat mixing and the 1/24 sextuplet grid are M3-131.
+
+## The Key's rest rows (M3-132, 16 September 2026)
+
+- Rests in Notation help are drawn directly with the engraver's glyphs at the single-voice heights (whole hanging from the second line, half on the middle line, the rest glyphs centred on it, one dot in the space above), one row per value, longest first, no clef. Never through `excerpt`: a lone rest that fills its excerpt bar prints as a whole rest whatever it is called (engrave.ts, the whole-bar test). A test in legend.test.ts holds the key's heights to the engraver's.
+- Classify a rest the way the engraver draws it: a voice that is one rest of its bar's length is a whole rest whatever its written value, and so is a written 1/1; a rest inside a tuplet is the plain rest of its written value.
+- Note values, ties and tuplets, if drawn (M3-133), go through `excerpt` with a meter per item: 3/8 for a dotted quarter and for an eighth tied to a quarter, 2/4 for a half note and a quarter triplet, 4/4 for a whole note. A tie on the last event of a bar draws nothing.

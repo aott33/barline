@@ -165,6 +165,8 @@ and M3-22 shipped in 1.2. The number 2.0 is still kept for the next step change.
 
 - M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
 - M3-131 Per-beat triplets and the sextuplet grid (Write a beat). Filed 16 September 2026 when M3-59 shipped triplets as a whole-bar grid: a straight bar with one triplet beat, and a 1/24 grid, are a different shape of grid.
+- M3-133 A dot, a tie and a tuplet in the Key (Read a chart). Filed 16 September 2026 with the rests in the Key: rows under Marks for a dotted note, a tie and a tuplet, only when the chart has them, with the two glossary terms the coach wrote. Small, and it waits for a chart that has one.
+- M3-134 A crash and a hi-hat on one stem print as one blob (Under the hood). Found on the owner's groove: two x heads half a space apart overlap on one stem. The expert decides whether the engraver offsets the second head or draws the crash alone.
 
 ### Cut
 

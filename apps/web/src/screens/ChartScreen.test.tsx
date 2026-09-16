@@ -875,6 +875,37 @@ describe("what a mark means", () => {
     expect(row.querySelector(".key-row__meaning")!.textContent).toContain("At the closing sign go back to the opening one.");
   });
 
+  it("lists the rests a chart of your own uses, with how long to wait and the two heights, and nothing when there are none", () => {
+    const ID = "11111111-0000-0000-0000-000000000009";
+    createMyChart(localStorage, () => 1000, () => ID);
+    const own = readMyChartRecord(localStorage, ID)!.chart;
+    const groove = { ...own, bars: [{ voices: [
+      { stem: "up" as const, events: Array.from({ length: 8 }, () => ({ dur: "1/8" as const, notes: [{ drum: "hihat" }] })) },
+      { stem: "down" as const, events: [
+        { dur: "1/4" as const, notes: [{ drum: "kick" }] }, { dur: "1/4" as const, rest: true },
+        { dur: "1/4" as const, notes: [{ drum: "kick" }] }, { dur: "1/4" as const, rest: true },
+      ] },
+    ] }] };
+    render(<ChartScreen chart={groove} mine />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    const help = screen.getByRole("dialog", { name: "Notation help" });
+    // Second group, straight after the drums: which drum, then played or not, then how it is hit, then where to go.
+    expect(within(help).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Drums in this chart", "Rests in this chart"]);
+    const row = within(help).getByText("Quarter rest").closest(".key-row")!;
+    expect(row.querySelector(".key-row__muted")!.textContent).toBe("Wait one beat");
+    expect(row.querySelector(".key-row__meaning")).toBeNull();
+    expect(row.querySelector("svg")).toBeTruthy();
+    expect(within(help).getByText(/Rests low on the staff belong to the feet/)).toBeTruthy();
+    cleanup();
+    // The money beat is written without a rest, so the group is not there to read.
+    const plain = CHARTS.find((c) => c.title.startsWith("The money beat"))!;
+    render(<ChartScreen chart={plain} />);
+    fireEvent.click(document.querySelector<HTMLElement>(".dock__grab")!);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#dock-sheet")!).getByRole("button", { name: "Notation help" }));
+    expect(within(screen.getByRole("dialog", { name: "Notation help" })).queryByText("Rests in this chart")).toBeNull();
+  });
+
   it("puts no words of its own on the chart: what a word means is one page, in the menu", () => {
     render(<ChartScreen chart={withWords} />);
     expect(document.querySelector(".chart-words")).toBeNull();

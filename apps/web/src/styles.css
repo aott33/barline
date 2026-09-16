@@ -1190,6 +1190,7 @@ button.practice__cell { cursor: pointer; }
 
 /* Horizontal row that fades at whichever edge still has content, with a nudge button on that side. */
 /* The Key's marks and signs: the picture beside the words, because a sentence does not fit under a column (M3-48). */
+.key-group__note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
 .key-list { list-style: none; margin: 0; padding: 0 16px; display: grid; gap: 14px; }
 .key-row { display: flex; align-items: flex-start; gap: 12px; }
 /* The drawing is scaled to a fixed column so the words keep their width on a phone; it is vector, so it stays crisp. */
