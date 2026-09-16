@@ -28,13 +28,16 @@ How it works:
   each rest value with its name and how long to wait in the chart's own
   counting, and a line on reading rests when the hands and the feet are
   written on their own stems.
+- Notation help also explains a dot after a note, a tie, and the 3 or 6 over a
+  group of notes, each drawn the way the chart writes it, when the chart has
+  one. What a dot and a tie mean is on the Drum words page too.
 
 ### Changed
 
 - On a chart of your own, Edit has the top row to itself and Duplicate, Send
-  and Delete sit three across under it. Delete is a plain button with red
-  text now, and asks before it acts as before. On some phones the old row put
-  Delete alone on a second line, stretched across the page.
+  and Delete sit three across under it, Delete the same size as its
+  neighbours. On some phones the old row put Delete alone on a second line,
+  stretched across the page.
 
 ## 1.2.0, 16 September 2026
 

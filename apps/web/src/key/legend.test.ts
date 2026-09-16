@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Bar, Chart, TimeSignature } from "@barline/chart-schema";
+import type { Bar, Chart, Event, TimeSignature } from "@barline/chart-schema";
 import { F, SP, engrave, type Shapes } from "barline-engrave";
-import { ONE_VOICE_RESTS, TWO_VOICE_RESTS, drumKeyRow, marksExcerpt, restRows, restShapes, restsNote, signsExcerpt, usedRests, usedSigns } from "./legend";
+import { ONE_VOICE_RESTS, TWO_VOICE_RESTS, drumKeyRow, markRows, marksExcerpt, restRows, restShapes, restsNote, signsExcerpt, usedMarks, usedRests, usedSigns } from "./legend";
 
 const fixture = (name: string): Chart => JSON.parse(readFileSync(new URL(`../../../../packages/chart-schema/fixtures/${name}`, import.meta.url), "utf8"));
 
@@ -132,5 +132,88 @@ describe("rests in the key", () => {
     restShapes(keyDotted, { written: F(1, 8), dots: 1, whole: false }, 0, dotted.boxes[0]!.staffTop);
     const dotsOf = (S: Shapes) => S.filter((s) => s.t === "circle" && s.r === 1.8).map((s) => (s.t === "circle" ? s.cy : NaN));
     expect(dotsOf(keyDotted)).toEqual(dotsOf(dotted.shapes));
+  });
+});
+
+describe("a dot, a tie and a tuplet in the key", () => {
+  const catalogue = (name: string) => fixture(`catalogue/${name}`);
+  const labels = (c: Chart) => usedMarks(c).map((m) => m.label);
+
+  it("gives a chart a Dot row for its first dotted note, drawn with the note that fills out its beat", () => {
+    const bossa = catalogue("3-bossa-cross-stick.chart.json");
+    const dot = usedMarks(bossa).find((m) => m.label === "Dot")!;
+    expect(dot.muted).toBe("Kick");
+    expect(dot.ts).toEqual({ num: 2, den: 4 });
+    expect((dot.bar.voices[0]!.events as Event[]).map((e) => [e.dur, e.dots ?? 0])).toEqual([["1/4", 1], ["1/8", 0]]);
+    const hats = catalogue("3-sixteenth-hihat-open-hats.chart.json");
+    expect(usedMarks(hats).find((m) => m.label === "Dot")!.ts).toEqual({ num: 1, den: 4 });
+    // A double dotted note keeps both dots, and the filler is what the dots leave.
+    const twice = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [{ dur: "1/4", dots: 2, notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] }]);
+    const twiceDot = usedMarks(twice).find((m) => m.label === "Dot")!;
+    expect((twiceDot.bar.voices[0]!.events as Event[]).map((e) => [e.dur, e.dots ?? 0])).toEqual([["1/4", 2], ["1/16", 0]]);
+    expect(twiceDot.ts).toEqual({ num: 2, den: 4 });
+    // A dotted rest is not a dot on a note: the rests row says what it is.
+    const rested = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [{ dur: "1/4", dots: 1, rest: true }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] }]);
+    expect(labels(rested)).toEqual([]);
+  });
+
+  it("gives a chart with a tie one Tie row, an eighth held into a quarter on the cymbal it ties", () => {
+    const sheet = fixture("conventions-sheet.chart.json");
+    const tie = usedMarks(sheet).find((m) => m.label === "Tie")!;
+    expect(tie.ts).toEqual({ num: 3, den: 8 });
+    expect((tie.bar.voices[0]!.events as Event[]).map((e) => [e.dur, !!e.tie])).toEqual([["1/8", true], ["1/4", false]]);
+    expect(labels(catalogue("2-shuffle-hihat-backbeat.chart.json"))).not.toContain("Tie");
+  });
+
+  it("names the tuplet the chart has and draws the chart's own first clean one, after the head marks and before sticking", () => {
+    const shuffle = catalogue("2-shuffle-hihat-backbeat.chart.json");
+    const trip = usedMarks(shuffle).find((m) => m.label === "Triplet")!;
+    expect(trip.ts).toEqual({ num: 1, den: 4 });
+    // The shuffle's own figure under the 3, a quarter and an eighth, not three even notes it never plays.
+    const inner = (trip.bar.voices[0]!.events[0] as { events: { dur: string }[] }).events.map((e) => e.dur);
+    expect(inner).toEqual(["1/4", "1/8"]);
+    expect(labels(catalogue("4-sextuplet-fill.chart.json"))).toContain("Sextuplet");
+    const sheetMarks = usedMarks(fixture("conventions-sheet.chart.json"));
+    expect(sheetMarks.map((m) => m.label).filter((l) => l.endsWith("riplet") || l === "Sextuplet")).toEqual(["Triplet", "Quarter-note triplet", "Sextuplet"]);
+    // A quarter-note triplet spans two beats, so its row says so and takes no meaning line from the one-beat triplet.
+    const quarterTrip = sheetMarks.find((m) => m.label === "Quarter-note triplet")!;
+    expect(quarterTrip.ts).toEqual({ num: 2, den: 4 });
+    expect(quarterTrip.muted).toMatch(/, three notes over two beats$/);
+    expect(sheetMarks.find((m) => m.label === "Sextuplet")!.width).toBe(120);
+    // Other shapes: a triplet over sixteenths fits an eighth, and an odd one is named by its numbers.
+    const odd = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/16" }, events: [{ dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/16", notes: [{ drum: "snare" }] }] },
+      { dur: "1/8", notes: [{ drum: "snare" }] },
+      { tuplet: { actual: 5, normal: 4, base: "1/16" }, events: Array.from({ length: 5 }, () => ({ dur: "1/16" as const, notes: [{ drum: "snare" }] })) },
+      { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] }]);
+    expect(usedMarks(odd).map((m) => [m.label, m.muted, m.ts])).toEqual([["Triplet", "Snare", { num: 1, den: 8 }], ["Tuplet", "5 in the space of 4", { num: 1, den: 4 }]]);
+    // Order: head marks, the roll, then the length marks, then sticking and dynamics.
+    const ghost = catalogue("4-half-time-shuffle-ghost-notes.chart.json");
+    const order = labels(ghost);
+    expect(order.indexOf("Ghost note")).toBeLessThan(order.indexOf("Triplet"));
+    const withSticking = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [{ dur: "1/8", notes: [{ drum: "snare", sticking: "R" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", notes: [{ drum: "snare" }] }] },
+      { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] }]);
+    expect(labels(withSticking)).toEqual(["Triplet", "Sticking"]);
+    // A tuplet with a rest in it is drawn as even notes; the rest has its own row.
+    const rested = chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [
+      { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [{ dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", rest: true }, { dur: "1/8", notes: [{ drum: "snare" }] }] },
+      { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] }]);
+    const even = (usedMarks(rested)[0]!.bar.voices[0]!.events[0] as { events: { rest?: boolean }[] }).events;
+    expect(even.every((e) => !e.rest)).toBe(true);
+  });
+
+  it("engraves each length mark in its own meter, so the 3 and the tie survive the crop", () => {
+    const rows = markRows(catalogue("2-shuffle-hihat-backbeat.chart.json"));
+    const trip = rows.find((r) => r.label === "Triplet")!;
+    expect(trip.legend.shapes.some((s) => s.t === "text" && s.s === "3")).toBe(true);
+    const tie = markRows(fixture("conventions-sheet.chart.json")).find((r) => r.label === "Tie")!;
+    // The arc is the one unfilled path in the row; flags and heads are filled.
+    expect(tie.legend.shapes.some((s) => s.t === "path" && !s.fill)).toBe(true);
+    const dot = markRows(catalogue("3-bossa-cross-stick.chart.json")).find((r) => r.label === "Dot")!;
+    expect(dot.legend.shapes.some((s) => s.t === "circle")).toBe(true);
   });
 });

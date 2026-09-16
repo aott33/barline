@@ -80,5 +80,5 @@ export const termForArticulation = (art: Articulation): Term | null => {
 /** The word behind a mark the Key draws that is not an articulation: the sticking row, a dynamic. */
 export const termForMark = (label: string): Term | null => {
   const key = label.toLowerCase();
-  return termFor(key === "dynamic" ? "dynamics" : key === "buzz roll" ? "buzz roll" : key);
+  return termFor(key === "dynamic" ? "dynamics" : key);
 };

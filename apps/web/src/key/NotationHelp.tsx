@@ -49,7 +49,7 @@ export function NotationHelp({ chart, onClose }: { chart: Chart; onClose(): void
             <div className="sheet__group">
               <h3 className="sheet__group-title">Marks in this chart</h3>
               <ul className="key-list">
-                {marks.map((row) => <KeyRow key={row.label + row.muted} row={row} />)}
+                {marks.map((row, i) => <KeyRow key={`${i}-${row.label}`} row={row} />)}
               </ul>
             </div>
           )}

@@ -215,6 +215,8 @@
       "line": "The crash cymbal hit with the kick on beat 1, usually the first beat after a fill.",
       "more": "Then the right hand goes straight back to the hi-hat for the and."
     },
+    "dot": { "line": "A dot after a note makes it half as long again.", "more": "A dotted quarter is a quarter plus an eighth: in 4/4 a beat and a half." },
+    "tie": { "line": "A curve joining two notes on the same drum: hit the first and let it ring through the second.", "more": "Do not hit the second one. The tie only makes the first note longer." },
     "one stem": {
       "line": "The line on a note; beginner charts put every note in a beat on one stem.",
       "more": "Kick, snare and hi-hat that land together read as one thing."
