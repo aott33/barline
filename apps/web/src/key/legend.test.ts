@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Chart } from "@barline/chart-schema";
-import type { Bar, TimeSignature } from "@barline/chart-schema";
+import type { Bar, Chart, TimeSignature } from "@barline/chart-schema";
 import { F, SP, engrave, type Shapes } from "barline-engrave";
 import { ONE_VOICE_RESTS, TWO_VOICE_RESTS, drumKeyRow, marksExcerpt, restRows, restShapes, restsNote, signsExcerpt, usedRests, usedSigns } from "./legend";
 
@@ -74,6 +73,17 @@ describe("rests in the key", () => {
     expect(usedRests(six).map((r) => [r.label, r.muted])).toEqual([
       ["Whole rest", "Wait the whole bar"], ["Dotted quarter rest", "Wait one beat, three counts"], ["Eighth rest", "Wait one count"],
     ]);
+    // 7/8 counts in eighths too, but three of them are not a beat there.
+    const seven = chartOf({ num: 7, den: 8 }, [{ voices: [{ stem: "up", events: [
+      { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/4", rest: true }, { dur: "1/4", dots: 1, rest: true },
+    ] }] }]);
+    expect(usedRests(seven).map((r) => [r.label, r.muted])).toEqual([["Dotted quarter rest", "Wait three counts"], ["Quarter rest", "Wait two counts"]]);
+    // A bar's meter carries forward to the bars after it, the way the engraver reads it.
+    const change = chartOf({ num: 4, den: 4 }, [
+      { timeSignature: { num: 3, den: 4 }, voices: [{ stem: "up", events: [{ dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] },
+      { voices: [{ stem: "up", events: [{ dur: "1/2", dots: 1, rest: true }] }] },
+    ]);
+    expect(usedRests(change).map((r) => r.label)).toEqual(["Whole rest"]);
   });
 
   it("counts a rest inside a triplet as the plain eighth rest the reader sees, and says nothing for a chart without rests", () => {
@@ -81,7 +91,12 @@ describe("rests in the key", () => {
       { tuplet: { actual: 3, normal: 2, base: "1/8" }, events: [{ dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/8", rest: true }, { dur: "1/8", notes: [{ drum: "snare" }] }] },
       { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] },
     ] }] }]);
-    expect(usedRests(shuffle).map((r) => r.label)).toEqual(["Eighth rest"]);
+    // The label is the plain one the reader sees under the 3; the length is the real third of a beat.
+    expect(usedRests(shuffle).map((r) => [r.label, r.muted])).toEqual([["Eighth rest", "Wait a third of a beat"]]);
+    expect(usedRests(fixture("catalogue/4-half-time-shuffle-ghost-notes.chart.json")).find((r) => r.label === "Eighth rest")!.muted).toBe("Wait a third of a beat");
+    // With a plain eighth rest in the chart as well, the plain length wins the row.
+    const both = chartOf({ num: 4, den: 4 }, [...shuffle.bars, { voices: [{ stem: "up", events: [{ dur: "1/8", rest: true }, { dur: "1/8", notes: [{ drum: "snare" }] }, { dur: "1/2", rest: true }, { dur: "1/4", notes: [{ drum: "snare" }] }] }] }]);
+    expect(usedRests(both).map((r) => [r.label, r.muted])).toEqual([["Half rest", "Wait two beats"], ["Eighth rest", "Wait half a beat"]]);
     expect(usedRests(fixture("teacher-beats.chart.json"))).toEqual([]);
     expect(restsNote(fixture("teacher-beats.chart.json"))).toBeNull();
     expect(restRows(fixture("teacher-beats.chart.json"))).toEqual([]);
@@ -104,5 +119,18 @@ describe("rests in the key", () => {
     const keyWhole: Shapes = [];
     restShapes(keyWhole, { written: F(1, 1), dots: 0, whole: true }, 0, whole.boxes[0]!.staffTop);
     expect(yOf(keyWhole)).toEqual(yOf(whole.shapes.filter((s) => s.t === "rect" && s.h === 4.5)));
+
+    // The half rest sits on its own line and the dot has its own offset in the engraver, so both are held too.
+    const half = engrave(chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [{ dur: "1/2", rest: true }, { dur: "1/2", notes: [{ drum: "snare" }] }] }] }]), { width: 400 });
+    const keyHalf: Shapes = [];
+    restShapes(keyHalf, { written: F(1, 2), dots: 0, whole: false }, 0, half.boxes[0]!.staffTop);
+    expect(yOf(keyHalf)).toEqual(yOf(half.shapes.filter((s) => s.t === "rect" && s.h === 4.5)));
+    const dotted = engrave(chartOf({ num: 4, den: 4 }, [{ voices: [{ stem: "up", events: [
+      { dur: "1/8", dots: 1, rest: true }, { dur: "1/16", notes: [{ drum: "snare" }] }, { dur: "1/4", notes: [{ drum: "snare" }] }, { dur: "1/2", notes: [{ drum: "snare" }] },
+    ] }] }]), { width: 400 });
+    const keyDotted: Shapes = [];
+    restShapes(keyDotted, { written: F(1, 8), dots: 1, whole: false }, 0, dotted.boxes[0]!.staffTop);
+    const dotsOf = (S: Shapes) => S.filter((s) => s.t === "circle" && s.r === 1.8).map((s) => (s.t === "circle" ? s.cy : NaN));
+    expect(dotsOf(keyDotted)).toEqual(dotsOf(dotted.shapes));
   });
 });

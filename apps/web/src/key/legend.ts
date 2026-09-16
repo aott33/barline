@@ -1,6 +1,6 @@
-import type { Articulation, Bar, Chart, Event, Note } from "@barline/chart-schema";
+import type { Articulation, Bar, Chart, Event, Note, TimeSignature } from "@barline/chart-schema";
 import { isTuplet } from "@barline/chart-schema";
-import { DEFAULT_TS, F, Frac, SP, barLength, beamLevel, bounds, dot, drumDef, engrave, halfRest, line, notehead, percussionClef, placeVoice, restGlyph, wholeRest, type Shape, type Shapes } from "barline-engrave";
+import { F, Frac, SP, barContexts, barLength, beamLevel, bounds, dot, drumDef, engrave, halfRest, line, notehead, percussionClef, countUnit, isCompound, placeVoice, restGlyph, wholeRest, type Shape, type Shapes } from "barline-engrave";
 
 /** Every event in the chart, tuplets flattened, with the bar it belongs to. */
 export function eachEvent(chart: Chart, fn: (e: Event, bar: Bar) => void): void {
@@ -224,7 +224,7 @@ export const signRows = (chart: Chart): LegendRow[] =>
  */
 export interface RestItem { label: string; muted: string; written: Frac; dots: number; whole: boolean }
 
-const REST_NAME: [Frac, string][] = [[F(1, 2), "Half"], [F(1, 4), "Quarter"], [F(1, 8), "Eighth"], [F(1, 16), "Sixteenth"], [F(1, 32), "Thirty-second"]];
+const REST_NAME: [Frac, string][] = [[F(1, 2), "Half"], [F(1, 4), "Quarter"], [F(1, 8), "Eighth"], [F(1, 16), "Sixteenth"], [F(1, 32), "Thirty-second"], [F(1, 64), "Sixty-fourth"]];
 
 /** The teacher's name for a rest: "Quarter rest", "Dotted eighth rest", "Whole rest". */
 function restLabel(written: Frac, dots: number, whole: boolean): string {
@@ -238,49 +238,60 @@ function restLabel(written: Frac, dots: number, whole: boolean): string {
  * How long to wait, in the chart's own counting, on the coach's words: beats
  * where the count row counts quarters, counts where it counts eighths (6/8,
  * 12/8, 7/8), since a quarter rest there is two of the numbers the student is
- * saying. Keyed by the rest's length in the meter's unit. A length with no
- * words leaves the name to stand alone.
+ * saying. The unit is the count row's own (`countUnit`), so the sheet and the
+ * numbers over the staff come from one rule. Keyed by the rest's real length
+ * in that unit, tuplets included, so an eighth rest inside a triplet says a
+ * third of a beat. A length with no words leaves the name to stand alone.
  */
 const WAIT_IN_BEATS: Record<string, string> = {
   "1/1": "Wait one beat", "2/1": "Wait two beats", "3/1": "Wait three beats", "1/2": "Wait half a beat",
   "1/4": "Wait a quarter of a beat", "3/2": "Wait a beat and a half", "3/4": "Wait three sixteenths",
+  "1/3": "Wait a third of a beat", "1/6": "Wait a sixth of a beat",
 };
 const WAIT_IN_COUNTS: Record<string, string> = {
-  "1/1": "Wait one count", "2/1": "Wait two counts", "3/1": "Wait one beat, three counts", "4/1": "Wait four counts",
+  "1/1": "Wait one count", "2/1": "Wait two counts", "3/1": "Wait three counts", "4/1": "Wait four counts",
   "6/1": "Wait six counts", "1/2": "Wait half a count", "3/2": "Wait a count and a half",
 };
 
-function restWait(written: Frac, dots: number, whole: boolean, den: number): string {
+function restWait(len: Frac, whole: boolean, ts: TimeSignature): string {
   if (whole) return "Wait the whole bar";
-  const real = written.mul(2).sub(written.div(2 ** dots));
-  const units = real.mul(den);
+  const unit = countUnit(ts);
+  const units = len.div(unit);
   const key = `${units.n}/${units.d}`;
-  return (den >= 8 ? WAIT_IN_COUNTS : WAIT_IN_BEATS)[key] ?? "";
+  if (unit.eq(F(1, 4))) return WAIT_IN_BEATS[key] ?? "";
+  // In 6/8 and 12/8 three counts are the beat, and the dotted quarter rest is the one place both words are needed.
+  if (key === "3/1" && isCompound(ts)) return "Wait one beat, three counts";
+  return WAIT_IN_COUNTS[key] ?? "";
 }
 
 /** The rest values the chart draws, longest first with the dotted value before its plain one, the whole rest always leading. */
 export function usedRests(chart: Chart): RestItem[] {
-  const seen = new Map<string, RestItem & { real: Frac }>();
-  const ts = chart.timeSignature ?? DEFAULT_TS;
-  for (const bar of chart.bars) {
-    const len = barLength(bar.timeSignature ?? ts);
+  const seen = new Map<string, RestItem & { real: Frac; inTuplet: boolean }>();
+  // The meter each bar is in, carried forward from the last change the way the engraver carries it.
+  const ctx = barContexts(chart);
+  chart.bars.forEach((bar, i) => {
+    const ts = ctx[i]!.ts;
+    const len = barLength(ts);
     for (const v of bar.voices) {
       const placed = placeVoice(v);
       for (const p of placed) {
         if (!p.rest) continue;
         const whole = (placed.length === 1 && p.len.eq(len)) || p.written.gte(F(1, 1));
         const key = whole ? "whole" : `${p.written.n}/${p.written.d}:${p.dots}`;
-        if (seen.has(key)) continue;
+        const inTuplet = !whole && !!p.tuplet;
+        const had = seen.get(key);
+        // One row per written value. A plain occurrence outranks one inside a tuplet for the length words, so a
+        // chart with both says the plain length.
+        if (had && (inTuplet || !had.inTuplet)) continue;
         const dots = whole ? 0 : p.dots;
-        const real = whole ? F(8, 1) : p.written.mul(2).sub(p.written.div(2 ** dots));
         seen.set(key, {
-          label: restLabel(p.written, dots, whole), muted: restWait(p.written, dots, whole, ts.den),
-          written: p.written, dots, whole, real,
+          label: restLabel(p.written, dots, whole), muted: restWait(p.len, whole, ts),
+          written: p.written, dots, whole, real: whole ? F(8, 1) : p.len, inTuplet,
         });
       }
     }
-  }
-  return [...seen.values()].sort((a, b) => b.real.cmp(a.real)).map(({ real: _real, ...it }) => it);
+  });
+  return [...seen.values()].sort((a, b) => b.real.cmp(a.real)).map(({ real: _real, inTuplet: _t, ...it }) => it);
 }
 
 /**
@@ -299,7 +310,8 @@ export function restShapes(S: Shapes, it: { written: Frac; dots: number; whole: 
   if (it.dots) dot(S, x + 9, mid - SP / 2, 1.8);
 }
 
-const REST_W = 88;
+/** The same width as a marks row, so the two staffs scale alike inside the 132px art column. */
+const REST_W = 176;
 
 /** The rests in this chart, one per row: the picture on a bare staff, no clef, the words beside it in HTML. */
 export function restRows(chart: Chart): LegendRow[] {
@@ -322,7 +334,11 @@ export const TWO_VOICE_RESTS = "Rests low on the staff belong to the feet, the n
  * the chart has no rest.
  */
 export function restsNote(chart: Chart): string | null {
-  if (!usedRests(chart).length) return null;
-  const two = chart.bars.some((b) => b.voices.length > 1 && b.voices.some((v) => placeVoice(v).some((p) => p.rest)));
-  return two ? TWO_VOICE_RESTS : ONE_VOICE_RESTS;
+  let any = false, two = false;
+  for (const bar of chart.bars) for (const v of bar.voices) {
+    if (!placeVoice(v).some((p) => p.rest)) continue;
+    any = true;
+    if (bar.voices.length > 1) two = true;
+  }
+  return !any ? null : two ? TWO_VOICE_RESTS : ONE_VOICE_RESTS;
 }

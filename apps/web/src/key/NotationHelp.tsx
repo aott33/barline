@@ -88,7 +88,7 @@ function KeyRow({ row }: { row: LegendRow }) {
   const term = meaningOf(row.label);
   return (
     <li className="key-row">
-      <span className="key-row__art"><LegendSvg legend={row.legend} label={`${row.label}, ${row.muted}`} /></span>
+      <span className="key-row__art"><LegendSvg legend={row.legend} label={row.muted ? `${row.label}, ${row.muted}` : row.label} /></span>
       <span className="key-row__body">
         <span className="key-row__label">{wordLabel(row.label)}</span>
         <span className="key-row__muted">{row.muted}</span>
