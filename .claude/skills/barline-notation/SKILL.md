@@ -11,6 +11,8 @@ The full document is `docs/barline-chart-model.md`. This is the working summary.
 
 china -1.5, crash -1 (ledger line), crash2 -1, splash -1, cowbell -1, tambourine -1, aux1 -1, hihat -0.5, ride 0, tom1 0.5, tom2 1, snare 1.5, clap 1.5, tom3 2, floor 2.5, floor2 3, kick 3.5, kick2 3.5, aux2 4, hhfoot 4.5. Cymbals and hhfoot x heads, drums normal heads, ride bell diamond, cross-stick x head at the snare position, cowbell, aux1 and aux2 triangle, tambourine diamond, clap slash. Percussion clef, no key signature. The table is `KEY` in `packages/engrave/src/rhythm.ts`; `kit` overrides move or relabel a drum.
 
+- Two heads on one stem under a space apart (crash over hi-hat, snare over low tom) are set as a second: the head nearer the stem's tip crosses the stem, zigzag for a cluster, stem and marks unmoved, one ledger line per row across the chord. The engraver derives it; nothing is stored.
+
 ## Voices
 
 - Single-voice teaching style: one voice, stems up, every hit in a beat on one stem, rests only when nothing is played. Used for beginner material. Reference: `docs/renders/teacher-beats.png`.

@@ -83,6 +83,17 @@ The 16-slot grid from the prototype converts trivially: run the gap-to-next rule
 
 Staff positions are in staff spaces from the top line (integers on lines, halves in spaces, negatives above). The table is `KEY` in `packages/engrave/src/rhythm.ts`. `kit` overrides can relabel a drum, move it, or change its head, which covers unusual setups without new ids.
 
+Two heads on one stem under a space apart, a crash over a hi-hat or a snare
+over a low tom, are set the way a second in a chord is set: heads are taken
+from the stem's base outward, the first sits on the normal side of the stem,
+and each head after it crosses the stem when it is under a space from the
+previous head and that head is on the normal side. The stem, beams, flags,
+marks, counts and labels stay on the chord; the displaced head takes its own
+dots, parentheses and tie end with it, and one ledger line per row spans the
+chord. The gap after the onset (before it, for a down stem) grows by the shift
+so the next head stays clear. Nothing is stored for this; the engraver derives
+it from the key positions, kit overrides included.
+
 ## Articulations
 
 Rendered marks, all per note:

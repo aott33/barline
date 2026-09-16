@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import type { Chart } from "@barline/chart-schema";
-import { engrave, bounds, gapMin, type BarBox } from "../src/engrave";
+import { chordOffsets, engrave, bounds, gapMin, type BarBox } from "../src/engrave";
 import { SP, type Shape, type Shapes } from "../src/glyphs";
 import { toSvg } from "../src/svg";
 import { buildTimeline, expandRepeats } from "../src/playback";
@@ -838,5 +838,48 @@ describe("notation: dynamics hug their bar", () => {
     // 14px under the stem's ink (bounds pads a line by half its width)
     expect(mf.y).toBeCloseTo(stemEnd + 0.65 + 14, 6);
     expect(mf.y).toBeGreaterThan(b.staffTop + 4 * SP + 16);
+  });
+});
+
+describe("seconds in a chord (M3-134)", () => {
+  const hats = (n: number, dur: "1/8" | "1/16", first: string[] = ["hihat"]) => ({ stem: "up" as const, events: Array.from({ length: n }, (_, i) => ({ dur, notes: (i === 0 ? first : ["hihat"]).map((drum) => ({ drum })) })) });
+  const xHeadsAt = (e: ReturnType<typeof engrave>, y: number) =>
+    e.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1.7 && s.y1 === y - 3.8).map((s) => s.x1 + 3.8);
+
+  it("sets the second of two heads under a space apart across the stem, by the publisher's zigzag", () => {
+    expect(chordOffsets([-1, -0.5], "up")).toEqual([9.2, 0]);
+    expect(chordOffsets([-0.5, -1], "up")).toEqual([0, 9.2]);
+    expect(chordOffsets([-1, -0.5, 1.5], "up")).toEqual([9.2, 0, 0]);
+    expect(chordOffsets([-1.5, -1, -0.5], "up")).toEqual([0, 9.2, 0]);
+    expect(chordOffsets([-1, -1], "up")).toEqual([0, 9.2]);
+    expect(chordOffsets([3.5, 3.5, 4.5], "down")).toEqual([0, -9.2, 0]);
+    // A full space apart is not a second: nothing moves.
+    expect(chordOffsets([-0.5, 0.5], "up")).toEqual([0, 0]);
+    expect(chordOffsets([3.5, 4.5], "down")).toEqual([0, 0]);
+    expect(chordOffsets([1.5], "up")).toEqual([0]);
+  });
+
+  it("draws a crash over a hi-hat as two heads, one stem, one shared ledger line, with the count under the chord", () => {
+    const e = engrave(bars({ voices: [hats(8, "1/8", ["hihat", "crash"])] }), { width: 700, counts: true });
+    const b = e.boxes[0]!, top = b.staffTop, x = b.xAt(F(0));
+    expect(xHeadsAt(e, top - 0.5 * SP)[0]).toBeCloseTo(x, 6);
+    expect(xHeadsAt(e, top - SP)).toEqual([x + 9.2]);
+    const stems = e.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1.3 && Math.abs(s.x1 - (x + 4.6)) < 1e-6);
+    expect(stems.length).toBe(1);
+    const ledgers = e.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1 && s.y1 === top - SP && s.y2 === top - SP);
+    expect(ledgers.map((l) => [l.x1, l.x2])).toEqual([[x - 8, x + 17.2]]);
+    const one = e.shapes.find((s): s is Extract<Shape, { t: "text" }> => s.t === "text" && s.k === "count" && s.s === "1")!;
+    expect(one.x).toBeCloseTo(x, 6);
+    expect(e.drums).toEqual(["hihat", "crash"]);
+  });
+
+  it("keeps the displaced head clear of the next onset at the sixteenth floor, and moves nothing in a chart without a second", () => {
+    const tight = engrave(bars({ voices: [hats(16, "1/16", ["hihat", "crash"])] }), { width: 390 });
+    const b = tight.boxes[0]!, x0 = b.xAt(F(0)), x1 = b.xAt(F(1, 16));
+    expect(x1 - 3.8).toBeGreaterThanOrEqual(x0 + 9.2 + 3.8 + 2);
+    expectHonestGaps(bars({ voices: [hats(16, "1/16", ["hihat", "crash"])] }), tight);
+    // Without the crash the same bar needs less room by exactly the shift, and nothing else changes.
+    const plain = engrave(bars({ voices: [hats(16, "1/16")] }), { width: 390 });
+    expect(plain.boxes[0]!.xAt(F(1, 16)) - plain.boxes[0]!.xAt(F(0))).toBeLessThan(x1 - x0);
   });
 });
