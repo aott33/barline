@@ -204,8 +204,8 @@ function planBar(chart: Chart, bar: Bar, c: BarCtx, i: number, minBarWidth: numb
     // A head set across the stem reaches past the chord on that side by the shift; the gap keeps it clear.
     const offsets = chordOffsets(p.notes.map((n) => drumDef(chart, n.drum).staffPosition), v.stem);
     const right = Math.max(0, ...offsets), left = Math.max(0, ...offsets.map((d) => -d));
-    o.before = Math.max(o.before, ghost + GRACE_W * grace, left);
-    o.after = Math.max(o.after, ghost + (p.dots ? DOT_W : 0), right);
+    o.before = Math.max(o.before, left + ghost + GRACE_W * grace);
+    o.after = Math.max(o.after, right + ghost + (p.dots ? DOT_W : 0));
   }
   const onsets = [...byPos.values()].sort((a, b) => a.pos.cmp(b.pos));
   if (!onsets.length || !onsets[0]!.pos.eq(Frac.zero)) onsets.unshift({ pos: Frac.zero, before: 0, after: 0 });
@@ -424,15 +424,15 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
         v.last.p.notes.forEach((n, i) => {
           const j = next ? next.p.notes.findIndex((m) => m.drum === n.drum) : -1;
           const y = v.last!.ys[i]!;
-          if (next && j >= 0) tieArc(S, v.last!.x + 6, y, next.x - 6, next.ys[j]!, dir);
-          else tieArc(S, v.last!.x + 6, y, edgeX, y, dir);
+          if (next && j >= 0) tieArc(S, v.last!.xs[i]! + 6, y, next.xs[j]! - 6, next.ys[j]!, dir);
+          else tieArc(S, v.last!.xs[i]! + 6, y, edgeX, y, dir);
         });
       }
       // a tie that arrived over a system break: a half arc from the left edge into the first note
       if (k === 0 && a > 0 && v.first) {
         const from = tiedOut(chart.bars[a - 1]!, stem);
         const startX = e.bx + (e.showTs ? 30 : -10);
-        v.first.p.notes.forEach((n, i) => { if (from.has(n.drum)) tieArc(S, Math.max(startX, v.first!.x - 20), v.first!.ys[i]!, v.first!.x - 6, v.first!.ys[i]!, dir); });
+        v.first.p.notes.forEach((n, i) => { if (from.has(n.drum)) tieArc(S, Math.max(startX, v.first!.xs[i]! - 20), v.first!.ys[i]!, v.first!.xs[i]! - 6, v.first!.ys[i]!, dir); });
       }
     }
   }
@@ -668,13 +668,16 @@ function engraveVoice(
     for (const g of geo) {
       const stemEnd = end ?? g.end;
       const hollow = g.p.written.gte(F(1, 2));
-      const ledgers = ledgerSpans(chart, g);
-      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.x, g.xs[i]!, g.ys[i]!, hollow, ledgers));
+      // The chord's reach: with a head set across the stem, dots, parentheses, the choke and the grace notes sit
+      // outside the whole second rather than on the far head.
+      const span = { lo: Math.min(...g.xs), hi: Math.max(...g.xs) };
+      drawLedgers(S, chart, g);
+      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.xs[i]!, g.ys[i]!, hollow, span));
       const hasStem = !g.p.stemless && g.p.written.lt(F(1, 1));
       if (hasStem) line(S, g.stemX, g.base, g.stemX, stemEnd, 1.3);
       if (g.p.dots) g.p.notes.forEach((n, i) => {
         const onLine = Number.isInteger(drumDef(chart, n.drum).staffPosition);
-        for (let d = 0; d < g.p.dots; d++) dot(S, g.xs[i]! + 9.5 + d * 4, g.ys[i]! - (onLine ? SP / 2 : 0), 1.8);
+        for (let d = 0; d < g.p.dots; d++) dot(S, span.hi + 9.5 + d * 4, g.ys[i]! - (onLine ? SP / 2 : 0), 1.8);
       });
       if (hasStem && beamable.length === 1 && beamLevel(g.p.written) >= 1 && beamable[0] === g) flag(S, g.stemX, stemEnd, dir, beamLevel(g.p.written));
       if (hasStem && g.p.tremolo) {
@@ -693,7 +696,7 @@ function engraveVoice(
       const anchorY = hasStem ? stemEnd : g.extreme;
       marks.forEach((m, k) => text(S, g.x, dir === "up" ? anchorY - 5 - k * 11 : anchorY + 13 + k * 11, m, 12, { anchor: "middle", weight: 700 }));
       // choke: an apostrophe above-right of the choked head, beside the stem
-      g.p.notes.forEach((n, i) => { if (n.art?.includes("choke")) text(S, g.xs[i]! + 10, g.ys[i]! - 3, "’", 13, { anchor: "middle", weight: 700 }); });
+      g.p.notes.forEach((n, i) => { if (n.art?.includes("choke")) text(S, span.hi + 10, g.ys[i]! - 3, "’", 13, { anchor: "middle", weight: 700 }); });
       g.p.notes.forEach((n) => { if (n.sticking) stick.push({ x: g.x, s: n.sticking }); });
       if (g.p.tuplet) tupletEntry(tupletGeos, g.p).geos.push(g);
       allGeo.push(g);
@@ -775,33 +778,24 @@ function ledgerRows(pos: number): number[] {
   return rows;
 }
 
-/** The ledger lines of one chord: each row once, spanning every head that sits on it, so a crash set across the stem shares one line with the hi-hat's row. */
-interface LedgerSpans { span: Map<number, { min: number; max: number }>; drawn: Set<number> }
-
-function ledgerSpans(chart: Chart, g: NoteGeo): LedgerSpans {
+/** The ledger lines of one chord, each row once, spanning from under the stem to every head on it, so a crash set across the stem shares one line with the row. */
+function drawLedgers(S: Shapes, chart: Chart, g: NoteGeo): void {
   const span = new Map<number, { min: number; max: number }>();
   g.p.notes.forEach((n, i) => {
     for (const row of ledgerRows(drumDef(chart, n.drum).staffPosition)) {
-      // The span starts at the chord's x, under the stem, so a line for a displaced head reaches across it.
-      const x = g.xs[i]!;
       const had = span.get(row) ?? { min: g.x, max: g.x };
-      span.set(row, { min: Math.min(had.min, x), max: Math.max(had.max, x) });
+      span.set(row, { min: Math.min(had.min, g.xs[i]!), max: Math.max(had.max, g.xs[i]!) });
     }
   });
-  return { span, drawn: new Set() };
+  const top = g.ys[0]! - drumDef(chart, g.p.notes[0]!.drum).staffPosition * SP;
+  for (const [row, { min, max }] of span) line(S, min - 8, top + row * SP, max + 8, top + row * SP, 1);
 }
 
-/** One head: `x` is the chord's x, where grace notes sit; `headX` is the head's own, across the stem for a second. */
-function drawNote(S: Shapes, chart: Chart, n: Note, x: number, headX: number, y: number, hollow: boolean, ledgers: LedgerSpans) {
+/** One head at its own x; `span` is the chord's reach, where the grace notes and the parentheses of a ghost go. */
+function drawNote(S: Shapes, chart: Chart, n: Note, headX: number, y: number, hollow: boolean, span: { lo: number; hi: number }) {
   const { def, kind } = headKind(chart, n);
   const art = n.art ?? [];
-  const top = y - def.staffPosition * SP;
-  for (const row of ledgerRows(def.staffPosition)) {
-    if (ledgers.drawn.has(row)) continue;
-    ledgers.drawn.add(row);
-    const { min, max } = ledgers.span.get(row)!;
-    line(S, min - 8, top + row * SP, max + 8, top + row * SP, 1);
-  }
+  const x = span.lo;
   // grace notes for flam / drag / ruff
   const grace = graceCount(n);
   for (let k = grace; k >= 1; k--) {
@@ -815,7 +809,7 @@ function drawNote(S: Shapes, chart: Chart, n: Note, x: number, headX: number, y:
   if (art.includes("rim")) S.push({ t: "path", d: circlePath(headX, y, 6.8), fill: false, w: 1.1 });
   if (art.includes("rimshot")) line(S, headX - 6.5, y + 6, headX + 6.5, y - 6, 1.6);
   if (art.includes("ghost")) {
-    text(S, headX - 6.6, y + 3.5, "(", 11, { anchor: "middle" });
-    text(S, headX + 6.6, y + 3.5, ")", 11, { anchor: "middle" });
+    text(S, span.lo - 6.6, y + 3.5, "(", 11, { anchor: "middle" });
+    text(S, span.hi + 6.6, y + 3.5, ")", 11, { anchor: "middle" });
   }
 }

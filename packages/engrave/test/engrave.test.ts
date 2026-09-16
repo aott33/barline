@@ -878,8 +878,38 @@ describe("seconds in a chord (M3-134)", () => {
     const b = tight.boxes[0]!, x0 = b.xAt(F(0)), x1 = b.xAt(F(1, 16));
     expect(x1 - 3.8).toBeGreaterThanOrEqual(x0 + 9.2 + 3.8 + 2);
     expectHonestGaps(bars({ voices: [hats(16, "1/16", ["hihat", "crash"])] }), tight);
-    // Without the crash the same bar needs less room by exactly the shift, and nothing else changes.
-    const plain = engrave(bars({ voices: [hats(16, "1/16")] }), { width: 390 });
-    expect(plain.boxes[0]!.xAt(F(1, 16)) - plain.boxes[0]!.xAt(F(0))).toBeLessThan(x1 - x0);
+    // Without the crash the same bar needs less room by exactly the shift: at a width the bar cannot fill, the page
+    // grows to the need, so the two widths differ by the shift and nothing else.
+    const grown = engrave(bars({ voices: [hats(16, "1/16", ["hihat", "crash"])] }), { width: 200 });
+    const plain = engrave(bars({ voices: [hats(16, "1/16")] }), { width: 200 });
+    expect(grown.width - plain.width).toBeCloseTo(9.2, 6);
+  });
+
+  it("sets a down-stem second to the left, keeps a kit override's spacing, and carries a tie out of the bar from the displaced head", () => {
+    // Kick with the second kick on the same line, feet on their own stems: the second kick crosses to the left.
+    const feet: Chart["bars"][number] = { voices: [
+      { stem: "up", events: [{ dur: "1/1", notes: [{ drum: "snare" }] }] },
+      { stem: "down", events: [{ dur: "1/4", notes: [{ drum: "kick" }, { drum: "kick2" }] }, { dur: "1/4", rest: true }, { dur: "1/2", rest: true }] },
+    ] };
+    const down = engrave(bars(feet), { width: 700 });
+    const b = down.boxes[0]!, top = b.staffTop, x = b.xAt(F(0));
+    const heads = down.shapes.filter((s): s is Extract<Shape, { t: "ellipse" }> => s.t === "ellipse" && Math.abs(s.cy - (top + 3.5 * SP)) < 1e-6).map((s) => s.cx).sort((a, c) => a - c);
+    expect(heads).toEqual([x - 9.2, x]);
+    expect(down.shapes.some((s) => s.t === "line" && s.w === 1.3 && Math.abs(s.x1 - (x - 4.6)) < 1e-6)).toBe(true);
+    // A kit that moves the second crash a full space up: no shift, and two ledger rows of the plain width.
+    const kit: Chart = { ...bars({ voices: [hats(8, "1/8", ["crash2", "crash"])] }), kit: { crash2: { staffPosition: -2 } } };
+    const moved = engrave(kit, { width: 700 });
+    const mb = moved.boxes[0]!, mx = mb.xAt(F(0)), mtop = mb.staffTop;
+    const rows = moved.shapes.filter((s): s is Extract<Shape, { t: "line" }> => s.t === "line" && s.w === 1 && s.y1 === s.y2 && s.y1 < mtop && s.x1 < mx).map((l) => [l.y1, l.x1, l.x2]);
+    expect(rows).toEqual([[mtop - SP, mx - 8, mx + 8], [mtop - 2 * SP, mx - 8, mx + 8]]);
+    // A crash tied over the barline: the arc leaves the displaced head and lands on the next bar's displaced head.
+    const chord = (tie: boolean) => ({ dur: "1/2" as const, notes: [{ drum: "hihat" }, { drum: "crash" }], ...(tie ? { tie: true } : {}) });
+    const plainHalf = { dur: "1/2" as const, notes: [{ drum: "hihat" }] };
+    const tied = engrave(bars({ voices: [{ stem: "up", events: [plainHalf, chord(true)] }] }, { voices: [{ stem: "up", events: [chord(false), plainHalf] }] }), { width: 700 });
+    const [b0, b1] = tied.boxes as [BarBox, BarBox];
+    const arcs = tied.shapes.filter((s): s is Extract<Shape, { t: "path" }> => s.t === "path" && !s.fill && s.d.startsWith("M")).map((s) => s.d);
+    const crashArc = arcs.find((d) => d.startsWith(`M${b0.xAt(F(1, 2)) + 9.2 + 6},`));
+    expect(crashArc).toBeDefined();
+    expect(crashArc!.includes(`${b1.xAt(F(0)) + 9.2 - 6},`)).toBe(true);
   });
 });
