@@ -60,7 +60,7 @@ export const BUCKETS: Bucket[] = [
   {
     id: "shipped",
     heading: "Shipped",
-    release: "1.1 Practice that counts",
+    release: "1.2 Your own charts",
     done: null,
     items: [
       "See what you have practiced and when, on one screen, without opening each chart.",
@@ -100,7 +100,7 @@ export const BUCKETS: Bucket[] = [
     id: "building",
     heading: "Building now",
     release: "Fixes and small improvements",
-    done: "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
+    done: "1.2 is done: a chart you wrote is as good as one from the catalogue, and you can write a shuffle.",
     items: [
       "Fixes and small improvements as drummers report them.",
     ],
@@ -129,8 +129,8 @@ export const BUCKETS: Bucket[] = [
  * it is to set both. A build date would move on every deploy and say nothing;
  * this moves when, and only when, the page says something new.
  */
-export const LAST_UPDATED = "2026-09-15";
-export const COPY_FINGERPRINT = "7b905456";
+export const LAST_UPDATED = "2026-09-16";
+export const COPY_FINGERPRINT = "542b7e01";
 
 /** Every word this page renders, in one place, so the fingerprint covers all of it. */
 export function pageCopy(): string[] {
