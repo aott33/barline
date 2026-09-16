@@ -410,6 +410,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-09-16 1.2.1 cut on the owner's word, then development paused: the Key's rests (M3-132), the dot, tie and tuplet rows (M3-133), the button row under a chart of your own with Delete in red at the row's size, and the crash over a hi-hat set across the stem (M3-134). The releases table names it on the 1.2 row.
 - 2026-09-16 A crash over a hi-hat on one stem (M3-134), on the expert's ruling: the engraver sets two heads under a space apart as a second, the nearer-the-tip head across the stem in a zigzag, one ledger line across the chord, the gap widened by the shift. The stem, marks and labels stay. No golden render moved.
 - 2026-09-16 Delete on a chart of your own is the filled red button again, at the row's size: the owner found red text alone too quiet. The row's shape from earlier in the day stays.
 - 2026-09-16 A dot, a tie and a tuplet in the Key (M3-133), from the same rulings as the rests: a row under Marks for each, only when the chart has it, the dot with the note that fills its beat, the tie as an eighth held into a quarter, the tuplet as the chart's own first clean one under its number, two glossary terms in the coach's words, and the excerpt path taking a meter and a width per item.

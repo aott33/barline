@@ -22,6 +22,11 @@ How it works:
 
 ## Unreleased
 
+## 1.2.1, 16 September 2026
+
+The Key explains rests, dots, ties and tuplets. The buttons under your own
+chart sit in two rows. A crash over a hi-hat prints as two notes.
+
 ### Added
 
 - Notation help now lists the rests in the chart, straight after the drums:
@@ -38,6 +43,13 @@ How it works:
   and Delete sit three across under it, Delete the same size as its
   neighbours. On some phones the old row put Delete alone on a second line,
   stretched across the page.
+
+### Fixed
+
+- A crash and a hi-hat struck together on one stem printed as one shape.
+  The crash now sits just across the stem, the way a printed chart sets two
+  notes a step apart, with its ledger line reaching across, and the same
+  holds for any two drums a half space apart, a snare with a low tom too.
 
 ## 1.2.0, 16 September 2026
 
@@ -92,11 +104,6 @@ choose, keep a copy, and write a shuffle.
   what the arrow always did. Only the picture said start over.
 
 ### Fixed
-
-- A crash and a hi-hat struck together on one stem printed as one shape.
-  The crash now sits just across the stem, the way a printed chart sets two
-  notes a step apart, with its ledger line reaching across, and the same
-  holds for any two drums a half space apart, a snare with a low tom too.
 
 - A chart of your own read only its tempo in My charts once it had been saved
   in 1.1.20. The row now reads the bars, the meter, the tempo, when it saved
