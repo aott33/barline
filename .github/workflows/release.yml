@@ -8,13 +8,15 @@ name: release
 # changelog. Nothing to do by hand, and no tag without its notes: a version
 # with no changelog heading fails here rather than shipping a bare tag, and a
 # version already tagged does nothing, so a later touch to package.json is safe.
-# It can also be run by hand from the Actions tab, for the case where the
-# release commit merged with its heading wrong and the fix touches only the
-# changelog: `scripts/release_heading.py` in CI stops that before the merge now.
+# It runs on the changelog and on this file too, so a fix to either after a
+# failed release run is enough to tag: the version is usually tagged already,
+# and then the run stops in a few seconds. It can also be run by hand from the
+# Actions tab. `scripts/release_heading.py` in CI stops a short heading before
+# the merge now.
 on:
   push:
     branches: [main]
-    paths: [apps/web/package.json]
+    paths: [apps/web/package.json, CHANGELOG.md, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
   contents: write
