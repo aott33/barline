@@ -235,7 +235,18 @@ describe("ChartScreen copying", () => {
     render(<ChartScreen chart={readMyChartRecord(localStorage, ID)!.chart} mine />);
     const row = document.querySelector<HTMLElement>(".title-block__own")!;
     expect(within(row).getAllByRole("button").map((b) => b.textContent).concat(within(row).getAllByRole("link").map((a) => a.textContent))).toEqual(["Duplicate", "Send", "Delete", "Edit"]);
-    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    // Edit across the top and the three under it, on a grid rather than a wrapping row: a wrapping row of four put
+    // Delete alone on a second line stretched across the page on the owner's phone. In the row Delete is quiet, the
+    // danger colour on the word only, because it asks first; the button that answers the question is the filled one.
+    expect(row.classList.contains("title-block__own--mine")).toBe(true);
+    expect(within(row).getByRole("link", { name: "Edit" }).classList.contains("title-block__edit")).toBe(true);
+    const del = within(row).getByRole("button", { name: "Delete" });
+    expect(del.classList.contains("btn--quiet-danger")).toBe(true);
+    expect(del.classList.contains("btn--danger")).toBe(false);
+    fireEvent.click(del);
+    const confirm = document.querySelector<HTMLElement>(".chart-actions__confirm")!;
+    expect(within(confirm).getByRole("button", { name: "Delete" }).classList.contains("btn--danger")).toBe(true);
+    expect(confirm.querySelector(".title-block__own--mine")).toBeNull();
     // The question takes the row's place: nothing covers the screen, and a mis-tap costs one tap.
     expect(screen.getByText(/^Delete New chart, \d{1,2} [A-Z][a-z]{2}\?/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();

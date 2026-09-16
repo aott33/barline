@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- On a chart of your own, Edit has the top row to itself and Duplicate, Send
+  and Delete sit three across under it. Delete is a plain button with red
+  text now, and asks before it acts as before. On some phones the old row put
+  Delete alone on a second line, stretched across the page.
+
 ## 1.2.0, 16 September 2026
 
 Your own charts: duplicate them, say what they are, find them in Help me

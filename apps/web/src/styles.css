@@ -149,7 +149,10 @@ input { font: inherit; color: inherit; }
 .btn--primary:active:not(:disabled) { background: var(--accent-press); }
 .btn--quiet { background: transparent; color: var(--text-muted); }
 .btn--quiet:hover { background: var(--toggle-off); color: var(--text); }
-/* Destructive action, used once, for deleting the account. */
+/* Delete in a row of ordinary buttons: the danger colour on the word only, since it asks before it acts. */
+.btn--quiet-danger { background: transparent; color: var(--danger); }
+.btn--quiet-danger:hover { background: var(--toggle-off); }
+/* Destructive action that acts at once: the answer to a delete question, and deleting the account. */
 .btn--danger { background: var(--danger); color: #FFFFFF; font-weight: 600; }
 .btn--danger:hover { background: var(--danger-hover); }
 .btn--danger:active:not(:disabled) { background: var(--danger-press); }
@@ -1829,6 +1832,14 @@ button.practice__cell { cursor: pointer; }
 .title-block__own > .btn:only-child { flex: 0 0 auto; }
 @media (min-width: 768px) {
   .title-block__own > .btn { flex: 0 0 auto; }
+}
+/* On a chart of your own the row is a grid: Edit across the top, Duplicate, Send and Delete three across under it.
+   A wrapping row of four put Delete alone on its own line, stretched across the page, on a phone that fits three. */
+.title-block__own--mine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.title-block__own--mine > .btn { min-width: 0; }
+.title-block__own--mine > .title-block__edit { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .title-block__own--mine { grid-template-columns: repeat(3, auto); justify-content: start; justify-items: start; }
 }
 /* One bounded column, so the row can never set the page's width. The question takes the row's place while it is asked. */
 .chart-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: stretch; padding: 8px 0 0; }
