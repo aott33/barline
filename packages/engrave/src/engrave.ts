@@ -57,7 +57,7 @@ const TOP_MARGIN = 6, SYS_GAP = 16;
 const BARLINE_W = 1.4;
 const DYN_GLYPH: Record<string, string> = { ppp: "ppp", pp: "pp", p: "p", mp: "mp", mf: "mf", f: "f", ff: "ff", fff: "fff" };
 
-interface NoteGeo { p: Placed; x: number; ys: number[]; stemX: number; extreme: number; base: number; end: number }
+interface NoteGeo { p: Placed; x: number; /** each head's own x: the chord's, or across the stem for a second */ xs: number[]; ys: number[]; stemX: number; extreme: number; base: number; end: number }
 type BarCtx = ReturnType<typeof barContexts>[number];
 
 export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
@@ -65,7 +65,7 @@ export function engrave(chart: Chart, opts: EngraveOptions): Engraved {
   const hasDown = chart.bars.some((b) => b.voices.some((v) => v.stem === "down"));
   const usedDrums = new Set<string>();
   chart.bars.forEach((b) => b.voices.forEach((v) => placeVoice(v).forEach((p) => p.notes.forEach((n) => usedDrums.add(n.drum)))));
-  const plans = chart.bars.map((b, i) => planBar(b, ctx[i]!, i, opts.minBarWidth ?? 0));
+  const plans = chart.bars.map((b, i) => planBar(chart, b, ctx[i]!, i, opts.minBarWidth ?? 0));
   // A one-bar system is the narrowest layout there is, so the widest bar's
   // content need is the floor. The label column is drawn whenever it was asked
   // for; below the floor the page grows so the host scrolls sideways. Glyphs
@@ -124,6 +124,34 @@ export function gapMin(dur: Frac): number {
 
 /** Extra room around a head beyond its gap: a ghost's parentheses, a flam's grace notes, dots. */
 const GHOST_SIDE = 3, GRACE_W = 10, DOT_W = 4;
+
+/** A displaced head's centre, mirrored across the stem: twice the stem's 4.6 offset from the chord's x. */
+const HEAD_SHIFT = 9.2;
+
+/**
+ * Sideways shift of each head in a chord, in event order (M3-134). Two heads
+ * under a space apart on one stem, a crash over a hi-hat or a snare over a
+ * low tom, would print as one shape, so the second is set across the stem the
+ * way a second in a chord is set: heads are taken from the stem's base
+ * outward (an up stem lowest first, a down stem highest first, equal heights
+ * in event order), the first sits on the normal side, and each head after it
+ * crosses the stem when it is under a space from the previous head and that
+ * head is on the normal side, else it returns. The stem, beams, flags and
+ * marks stay on the chord's x. Zero for every head of a chord with no such
+ * pair, so nothing else moves.
+ */
+export function chordOffsets(positions: number[], dir: "up" | "down"): number[] {
+  const order = positions.map((pos, i) => ({ pos, i })).sort((a, b) => (dir === "up" ? b.pos - a.pos : a.pos - b.pos) || a.i - b.i);
+  const out = positions.map(() => 0);
+  let prev: number | null = null, prevNormal = true;
+  for (const { pos, i } of order) {
+    const cross: boolean = prev !== null && Math.abs(pos - prev) < 1 && prevNormal;
+    out[i] = cross ? (dir === "up" ? HEAD_SHIFT : -HEAD_SHIFT) : 0;
+    prevNormal = !cross;
+    prev = pos;
+  }
+  return out;
+}
 /** Width of the one-bar repeat sign with air on both sides. */
 const SIMILE_W = 26;
 /** No real bar draws narrower than this, however little it holds. */
@@ -158,7 +186,7 @@ function barPads(bar: Bar, showTs: boolean) {
  * adds 10 per grace before its head, a dot adds 4 after. Extras on the first
  * and last onset go into the pads. A simile bar holds only the sign.
  */
-function planBar(bar: Bar, c: BarCtx, i: number, minBarWidth: number): BarPlan {
+function planBar(chart: Chart, bar: Bar, c: BarCtx, i: number, minBarWidth: number): BarPlan {
   const showTs = c.tsChanged && (i === 0 || !!bar.timeSignature);
   let { padL, padR } = barPads(bar, showTs);
   const len = barLength(c.ts);
@@ -173,8 +201,11 @@ function planBar(bar: Bar, c: BarCtx, i: number, minBarWidth: number): BarPlan {
     if (!o) { o = { pos: p.pos, before: 0, after: 0 }; byPos.set(key, o); }
     const ghost = p.notes.some((n) => n.art?.includes("ghost")) ? GHOST_SIDE : 0;
     const grace = p.notes.reduce((g, n) => Math.max(g, graceCount(n)), 0);
-    o.before = Math.max(o.before, ghost + GRACE_W * grace);
-    o.after = Math.max(o.after, ghost + (p.dots ? DOT_W : 0));
+    // A head set across the stem reaches past the chord on that side by the shift; the gap keeps it clear.
+    const offsets = chordOffsets(p.notes.map((n) => drumDef(chart, n.drum).staffPosition), v.stem);
+    const right = Math.max(0, ...offsets), left = Math.max(0, ...offsets.map((d) => -d));
+    o.before = Math.max(o.before, left + ghost + GRACE_W * grace);
+    o.after = Math.max(o.after, right + ghost + (p.dots ? DOT_W : 0));
   }
   const onsets = [...byPos.values()].sort((a, b) => a.pos.cmp(b.pos));
   if (!onsets.length || !onsets[0]!.pos.eq(Frac.zero)) onsets.unshift({ pos: Frac.zero, before: 0, after: 0 });
@@ -393,15 +424,15 @@ function engraveSystem(chart: Chart, ctx: BarCtx[], plans: BarPlan[], a: number,
         v.last.p.notes.forEach((n, i) => {
           const j = next ? next.p.notes.findIndex((m) => m.drum === n.drum) : -1;
           const y = v.last!.ys[i]!;
-          if (next && j >= 0) tieArc(S, v.last!.x + 6, y, next.x - 6, next.ys[j]!, dir);
-          else tieArc(S, v.last!.x + 6, y, edgeX, y, dir);
+          if (next && j >= 0) tieArc(S, v.last!.xs[i]! + 6, y, next.xs[j]! - 6, next.ys[j]!, dir);
+          else tieArc(S, v.last!.xs[i]! + 6, y, edgeX, y, dir);
         });
       }
       // a tie that arrived over a system break: a half arc from the left edge into the first note
       if (k === 0 && a > 0 && v.first) {
         const from = tiedOut(chart.bars[a - 1]!, stem);
         const startX = e.bx + (e.showTs ? 30 : -10);
-        v.first.p.notes.forEach((n, i) => { if (from.has(n.drum)) tieArc(S, Math.max(startX, v.first!.x - 20), v.first!.ys[i]!, v.first!.x - 6, v.first!.ys[i]!, dir); });
+        v.first.p.notes.forEach((n, i) => { if (from.has(n.drum)) tieArc(S, Math.max(startX, v.first!.xs[i]! - 20), v.first!.ys[i]!, v.first!.xs[i]! - 6, v.first!.ys[i]!, dir); });
       }
     }
   }
@@ -621,12 +652,14 @@ function engraveVoice(
     }
     const notes = items.filter((p) => !p.rest);
     const geo: NoteGeo[] = notes.map((p) => {
-      const ys = p.notes.map((n) => top + drumDef(chart, n.drum).staffPosition * SP);
+      const positions = p.notes.map((n) => drumDef(chart, n.drum).staffPosition);
+      const ys = positions.map((pos) => top + pos * SP);
       const x = xAt(p.pos);
+      const xs = chordOffsets(positions, dir).map((d) => x + d);
       const stemX = x + (dir === "up" ? 4.6 : -4.6);
       const extreme = dir === "up" ? Math.min(...ys) : Math.max(...ys);
       const base = dir === "up" ? Math.max(...ys) : Math.min(...ys);
-      return { p, x, ys, stemX, extreme, base, end: extreme + sign * STEM };
+      return { p, x, xs, ys, stemX, extreme, base, end: extreme + sign * STEM };
     });
     const beamable = geo.filter((g) => beamLevel(g.p.written) >= 1 && !g.p.stemless);
     let end: number | null = null;
@@ -635,12 +668,16 @@ function engraveVoice(
     for (const g of geo) {
       const stemEnd = end ?? g.end;
       const hollow = g.p.written.gte(F(1, 2));
-      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.x, g.ys[i]!, hollow));
+      // The chord's reach: with a head set across the stem, dots, parentheses, the choke and the grace notes sit
+      // outside the whole second rather than on the far head.
+      const span = { lo: Math.min(...g.xs), hi: Math.max(...g.xs) };
+      drawLedgers(S, chart, g);
+      g.p.notes.forEach((n, i) => drawNote(S, chart, n, g.xs[i]!, g.ys[i]!, hollow, span));
       const hasStem = !g.p.stemless && g.p.written.lt(F(1, 1));
       if (hasStem) line(S, g.stemX, g.base, g.stemX, stemEnd, 1.3);
       if (g.p.dots) g.p.notes.forEach((n, i) => {
         const onLine = Number.isInteger(drumDef(chart, n.drum).staffPosition);
-        for (let d = 0; d < g.p.dots; d++) dot(S, g.x + 9.5 + d * 4, g.ys[i]! - (onLine ? SP / 2 : 0), 1.8);
+        for (let d = 0; d < g.p.dots; d++) dot(S, span.hi + 9.5 + d * 4, g.ys[i]! - (onLine ? SP / 2 : 0), 1.8);
       });
       if (hasStem && beamable.length === 1 && beamLevel(g.p.written) >= 1 && beamable[0] === g) flag(S, g.stemX, stemEnd, dir, beamLevel(g.p.written));
       if (hasStem && g.p.tremolo) {
@@ -659,7 +696,7 @@ function engraveVoice(
       const anchorY = hasStem ? stemEnd : g.extreme;
       marks.forEach((m, k) => text(S, g.x, dir === "up" ? anchorY - 5 - k * 11 : anchorY + 13 + k * 11, m, 12, { anchor: "middle", weight: 700 }));
       // choke: an apostrophe above-right of the choked head, beside the stem
-      g.p.notes.forEach((n, i) => { if (n.art?.includes("choke")) text(S, g.x + 10, g.ys[i]! - 3, "’", 13, { anchor: "middle", weight: 700 }); });
+      g.p.notes.forEach((n, i) => { if (n.art?.includes("choke")) text(S, span.hi + 10, g.ys[i]! - 3, "’", 13, { anchor: "middle", weight: 700 }); });
       g.p.notes.forEach((n) => { if (n.sticking) stick.push({ x: g.x, s: n.sticking }); });
       if (g.p.tuplet) tupletEntry(tupletGeos, g.p).geos.push(g);
       allGeo.push(g);
@@ -719,7 +756,7 @@ function engraveVoice(
     if (!next) return;
     g.p.notes.forEach((n, k) => {
       const j = next.p.notes.findIndex((m) => m.drum === n.drum);
-      if (j >= 0) tieArc(S, g.x + 6, g.ys[k]!, next.x - 6, next.ys[j]!, dir);
+      if (j >= 0) tieArc(S, g.xs[k]! + 6, g.ys[k]!, next.xs[j]! - 6, next.ys[j]!, dir);
     });
   });
   return { first: allGeo[0] ?? null, last: allGeo[allGeo.length - 1] ?? null };
@@ -733,11 +770,32 @@ function tupletEntry(map: Map<number, TupletGeo>, p: Placed): TupletGeo {
   return map.get(t.id)!;
 }
 
-function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow: boolean) {
+/** The ledger rows a head at `pos` needs: -1 down to its own row above the staff, 5 up to it below. */
+function ledgerRows(pos: number): number[] {
+  const rows: number[] = [];
+  if (pos <= -1) for (let l = -1; l >= pos; l--) rows.push(l);
+  if (pos >= 5) for (let l = 5; l <= pos; l++) rows.push(l);
+  return rows;
+}
+
+/** The ledger lines of one chord, each row once, spanning from under the stem to every head on it, so a crash set across the stem shares one line with the row. */
+function drawLedgers(S: Shapes, chart: Chart, g: NoteGeo): void {
+  const span = new Map<number, { min: number; max: number }>();
+  g.p.notes.forEach((n, i) => {
+    for (const row of ledgerRows(drumDef(chart, n.drum).staffPosition)) {
+      const had = span.get(row) ?? { min: g.x, max: g.x };
+      span.set(row, { min: Math.min(had.min, g.xs[i]!), max: Math.max(had.max, g.xs[i]!) });
+    }
+  });
+  const top = g.ys[0]! - drumDef(chart, g.p.notes[0]!.drum).staffPosition * SP;
+  for (const [row, { min, max }] of span) line(S, min - 8, top + row * SP, max + 8, top + row * SP, 1);
+}
+
+/** One head at its own x; `span` is the chord's reach, where the grace notes and the parentheses of a ghost go. */
+function drawNote(S: Shapes, chart: Chart, n: Note, headX: number, y: number, hollow: boolean, span: { lo: number; hi: number }) {
   const { def, kind } = headKind(chart, n);
   const art = n.art ?? [];
-  if (def.staffPosition <= -1) for (let l = -1; l >= def.staffPosition; l--) line(S, x - 8, y + (l - def.staffPosition) * SP, x + 8, y + (l - def.staffPosition) * SP, 1);
-  if (def.staffPosition >= 5) for (let l = 5; l <= def.staffPosition; l++) line(S, x - 8, y - (def.staffPosition - l) * SP, x + 8, y - (def.staffPosition - l) * SP, 1);
+  const x = span.lo;
   // grace notes for flam / drag / ruff
   const grace = graceCount(n);
   for (let k = grace; k >= 1; k--) {
@@ -747,11 +805,11 @@ function drawNote(S: Shapes, chart: Chart, n: Note, x: number, y: number, hollow
     if (grace === 1) line(S, gx - 1, y - 8, gx + 6, y - 12, 1);
   }
   if (grace > 1) rect(S, x - 12 - (grace - 1) * 6 + 2.2, y - 14, (grace - 1) * 6 + 1.2, 2);
-  notehead(S, kind, x, y, hollow);
-  if (art.includes("rim")) S.push({ t: "path", d: circlePath(x, y, 6.8), fill: false, w: 1.1 });
-  if (art.includes("rimshot")) line(S, x - 6.5, y + 6, x + 6.5, y - 6, 1.6);
+  notehead(S, kind, headX, y, hollow);
+  if (art.includes("rim")) S.push({ t: "path", d: circlePath(headX, y, 6.8), fill: false, w: 1.1 });
+  if (art.includes("rimshot")) line(S, headX - 6.5, y + 6, headX + 6.5, y - 6, 1.6);
   if (art.includes("ghost")) {
-    text(S, x - 6.6, y + 3.5, "(", 11, { anchor: "middle" });
-    text(S, x + 6.6, y + 3.5, ")", 11, { anchor: "middle" });
+    text(S, span.lo - 6.6, y + 3.5, "(", 11, { anchor: "middle" });
+    text(S, span.hi + 6.6, y + 3.5, ")", 11, { anchor: "middle" });
   }
 }

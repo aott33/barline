@@ -109,3 +109,9 @@
 - Key rows (M3-132, M3-133): `excerpt` takes `ts` and `width` per item and each item's bar carries its own meter; the lead-in is a lone rest of bar length, which prints as a whole rest and is cropped. Never show a rest through `excerpt`. Tuplet numbers, brackets, tie arcs, sticking letters and ghost parentheses carry no ShapeKind, so the marks crop (`s.k === undefined`) keeps them all.
 - Probe harness for legend rows: the scratchpad vitest config with root apps/web, write each `LegendRow` as SVG with `<g transform="translate(dx 0)">` around `shapeToSvg` output (without the translate the row is blank), then the playwright svg2png script.
 - HEAD moved mid-review a third time (the reviewed tree was committed while tests ran); confirm the commit hash and md5 the reviewed file against the commit's blob before reporting.
+
+## Seconds on one stem review (M3-134, 2026-09-16)
+- `NoteGeo` now carries `xs` (per-head x) beside `x` (chord x). Any per-head mark keyed on `g.x` or on `VoiceEnds.first/last.x` is a bug once a head is displaced: the cross-bar tie path (engrave.ts ~422-435) was missed while the in-bar tie was fixed. Grep `\.x\b` on NoteGeo users whenever head geometry changes.
+- Marks placed "beside the stem" on the normal head (choke at +10, dots at +9.5, ghost parens at +/-6.6) land on the displaced head of a second; publishers put the chord's dots in one column after the rightmost head. Down-stem grace notes at chord x - 12 sit on a head displaced left.
+- Probe harness for the engraver: scratchpad vitest config with `root: packages/engrave` and an absolute `include`; rasterise with `/opt/pw-browsers/chromium-1194/chrome-linux/chrome --headless=new --no-sandbox --screenshot=... file://<html wrapping the svg at 2x>`; crop with a negative-margin div. No playwright package is installed.
+- HEAD moved mid-review a fourth time (the tree committed while the suite ran); `git diff HEAD~1 --stat` matched the reviewed diff.

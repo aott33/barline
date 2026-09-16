@@ -93,6 +93,11 @@ choose, keep a copy, and write a shuffle.
 
 ### Fixed
 
+- A crash and a hi-hat struck together on one stem printed as one shape.
+  The crash now sits just across the stem, the way a printed chart sets two
+  notes a step apart, with its ledger line reaching across, and the same
+  holds for any two drums a half space apart, a snare with a low tom too.
+
 - A chart of your own read only its tempo in My charts once it had been saved
   in 1.1.20. The row now reads the bars, the meter, the tempo, when it saved
   and where it lives again.
