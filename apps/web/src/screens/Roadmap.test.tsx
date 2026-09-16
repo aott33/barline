@@ -86,7 +86,7 @@ describe("Roadmap buckets", () => {
     // is a promise, and on one already shipped it is padding.
     expect(document.querySelectorAll(".roadmap__done").length).toBe(1);
     expect(BUCKETS.find((b) => b.id === "building")!.done).toBe(
-      "1.1 is done: you can see your whole week of practice on one screen, and log the practice you did with Play never pressed.",
+      "1.2 is done: a chart you wrote is as good as one from the catalogue, and you can write a shuffle.",
     );
   });
 
@@ -110,8 +110,8 @@ describe("Roadmap buckets", () => {
     // Early access was never numbered and is not being retrofitted with one: the shipped bucket
     // carries the latest release's name, and the lines from before it sit under it with the same tick.
     const shipped = bucket("shipped").textContent ?? "";
-    expect(shipped).toContain("1.1 Practice that counts");
-    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.1"]);
+    expect(shipped).toContain("1.2 Your own charts");
+    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.2"]);
     expect(shipped).not.toMatch(/Early access/);
   });
 

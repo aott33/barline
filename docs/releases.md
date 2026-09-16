@@ -28,13 +28,14 @@ waits for the release that is about not losing your work.
 The owner's V0 to V1 framing is right about one thing and I am keeping it: what is
 live now is not 1.0, and should not be called it.
 
-The versions, in full: three named releases and one horizon list.
+The versions, in full: four named releases and one horizon list.
 
 | Name | What it is | State |
 |---|---|---|
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
-| **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.17 |
+| **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.20 |
+| **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0 |
 | ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
@@ -141,17 +142,29 @@ transport wrapping round, not the drummer playing.
 - M3-38 A check that the deployed database is at the migration the code expects
 - M3-46 Bring the drum-coach's memory file up to date
 
+### 1.2 Your own charts (shipped 16 September 2026)
+
+Named by the owner on 16 September 2026 when the batch after 1.1.20 outgrew a
+fix number. Everything in it is about the charts a drummer writes.
+
+- M3-126 Duplicate a chart (shipped 15 September)
+- M3-128 What you sent, and when (shipped 15 September, corrected the same day so a closed share sheet does nothing)
+- M3-22 One offer to download everything, once there is something worth keeping (shipped 15 September)
+- M3-9 Tag your own charts, by asking almost nothing, in four slices: the limbs on save (1.1.20), your charts in Help me choose, what a chart is and what music, the subdivision on save (shipped 15 September)
+- M3-114 The app never says the timer belongs to one chart (shipped 15 September)
+- M3-129 The timer's reset arrow says start over while it ends the session (shipped 15 September)
+- M3-59 Triplets in the editor (shipped 16 September, moved up from Later on the owner's call)
+
 ### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
 Cut on the owner's decision. M3-7 and M3-121 are in the Cut list below. M3-52 and
 M3-53 move to Later, on a thin paid box rather than on anything about the editor. M3-9
-and M3-22 are already public under Building now. The next release is not named;
-section 4 gives the strongest candidate and the owner has not settled it.
+and M3-22 shipped in 1.2. The number 2.0 is still kept for the next step change.
 
 ### Later
 
 - M3-x Organic reach after the testing period (Under the hood). One marker line, never sliced. Path routes, redirects and pre-rendered pages are a router rewrite for readers who do not exist yet.
-- M3-59 Triplets in the editor (Write a beat). Split out of M3-17 on measurement: 8 charts carry a tuplet and exactly one, the shuffle, is blocked by nothing else, so it is worth less than its place in the old item suggested. Still wanted, because the shuffle and the 12/8 blues are month-two material. Moved off the public page's 1.0 list on 7 September, since leaving it there promised a release it is no longer in.
+- M3-131 Per-beat triplets and the sextuplet grid (Write a beat). Filed 16 September 2026 when M3-59 shipped triplets as a whole-bar grid: a straight bar with one triplet beat, and a 1/24 grid, are a different shape of grid.
 
 ### Cut
 
@@ -280,6 +293,29 @@ ruled on 9 September 2026: only a played pass knows a tempo, a tap is a claim an
 timer is a clock, so a tapped day reads "logged by hand", a timed day "12 min on the
 timer", and a tap on a day with passes is absorbed because the passes prove it. Built
 that day. M2-32 must not start before M3-40 is answered.
+
+### 1.2 Your own charts (shipped 16 September 2026)
+
+In one line, a chart you wrote is as good as one from the catalogue: you can
+duplicate it and change one thing, say what it is and what music it belongs
+to, find it in Help me choose beside the catalogue's answers, see when you
+last sent it, keep a copy of everything after your first week, and write a
+shuffle on a triplet grid.
+
+Named by the owner on 16 September 2026, once the batch after 1.1.20 was
+plainly more than fixes. The limbs and the counting grid are worked out from
+the notes on save and never asked; the two things the notes cannot say, what
+the chart is and what music, are two rows of chips on the chart screen; and
+Help me choose reads all four, with your charts as their own section under the
+catalogue's list, exempt from the level question only. Triplets came up from
+Later on the owner's call, as a whole-bar grid in simple meters, and the
+notation expert's rule for the counting grid retagged six catalogue charts on
+the way. Two copy fixes rode along: the practice timer says whose minutes it
+counts, and its reset arrow became a Stop button.
+
+1.2 does not include per-beat triplets or a sextuplet grid (M3-131), sets of
+charts (M3-127), or a corrected link updating a kept copy (M3-75). They wait on
+the owner.
 
 ### Later
 
