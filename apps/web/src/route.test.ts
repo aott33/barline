@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ACCOUNT_HREF, CREDITS_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, parseRoute, practiceHref, printHref, sharedHref, sharedPrintHref } from "./route";
+import { ACCOUNT_HREF, CREDITS_HREF, FINDER_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, WORDS_HREF, chartHref, editHref, listHref, parseRoute, practiceHref, printHref, sharedHref, sharedPrintHref } from "./route";
 import { FINDER_QUESTIONS } from "./finder";
 
 describe("parseRoute", () => {
@@ -22,6 +22,19 @@ describe("parseRoute", () => {
     expect(parseRoute(MY_CHARTS_HREF)).toEqual({ screen: "library", focus: "mine" });
     expect(parseRoute("/my-charts/")).toEqual({ screen: "library", focus: "mine" });
     expect(parseRoute("/my-chart")).toEqual({ screen: "library" });
+  });
+
+  it("parses a list of charts at /list/<id> (M3-135), and nothing else under /list", () => {
+    expect(listHref("first-month")).toBe("/list/first-month");
+    expect(parseRoute("/list/first-month")).toEqual({ screen: "list", id: "first-month" });
+    expect(parseRoute("/list/first-month/")).toEqual({ screen: "list", id: "first-month" });
+    expect(parseRoute("#/list/first-month")).toEqual({ screen: "list", id: "first-month" });
+    expect(parseRoute(listHref("a b"))).toEqual({ screen: "list", id: "a b" });
+    expect(parseRoute("/list/")).toEqual({ screen: "library" });
+    expect(parseRoute("/list")).toEqual({ screen: "library" });
+    expect(parseRoute("/list/a/b")).toEqual({ screen: "library" });
+    expect(parseRoute("/list/%E0%A4%A")).toEqual({ screen: "library" });
+    expect(parseRoute("/lists")).toEqual({ screen: "library" });
   });
 
   it("parses chart routes, with or without a trailing slash", () => {

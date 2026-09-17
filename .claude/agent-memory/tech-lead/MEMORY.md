@@ -115,3 +115,8 @@
 - Marks placed "beside the stem" on the normal head (choke at +10, dots at +9.5, ghost parens at +/-6.6) land on the displaced head of a second; publishers put the chord's dots in one column after the rightmost head. Down-stem grace notes at chord x - 12 sit on a head displaced left.
 - Probe harness for the engraver: scratchpad vitest config with `root: packages/engrave` and an absolute `include`; rasterise with `/opt/pw-browsers/chromium-1194/chrome-linux/chrome --headless=new --no-sandbox --screenshot=... file://<html wrapping the svg at 2x>`; crop with a negative-margin div. No playwright package is installed.
 - HEAD moved mid-review a fourth time (the tree committed while the suite ran); `git diff HEAD~1 --stat` matched the reviewed diff.
+
+## Lists review (M3-135, 2026-09-17)
+- Device-only pointers (`lists`, `finder`, `sent`) fall back to synced records (`lastChartId`, practice), so "on this device" in a brief needs checking against the fallback; `listHere` and `shownLists` both read the account's last chart.
+- The write-always-notify shape had a third instance (`noteListOpened`); it now returns early when the chart is unchanged. Any new device-record writer called from a screen's mount effect needs that guard, since a chart to practice and back remounts the screen.
+- `ChartScreen` gates the list door and the place on `listOf(chart.id)`, not on the month; a second bundled list needs only a `LISTS` entry.

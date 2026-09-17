@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
 import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts, type LevelOrder, filterCharts, findChart, kindLabel, kindsOf, sortByRecentPractice, type LastPractice } from "../charts";
-import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref, navigate } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref, listHref, navigate } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
 import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
@@ -16,6 +16,7 @@ import { KeepCopyCard } from "./KeepCopyCard";
 import { hasStoredSession } from "../sync/supabaseBackend";
 import { chartHome } from "./chartHome";
 import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
+import { listLength, shownLists, type ChartList } from "../lists";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
 export function continueFrom(charts: Chart[], storage = safeStorage()): { chart: Chart; summary: string } | null {
@@ -45,6 +46,18 @@ function useContinueFrom(charts: Chart[]) {
     });
   }, [charts]);
   return resume;
+}
+
+/** The lists with a door here (M3-135): the ones a chart of has been opened, newest first, re-read as charts open and practice lands. */
+function useShownLists(): ChartList[] {
+  const [lists, setLists] = useState(() => shownLists(safeStorage()));
+  useEffect(() => {
+    setLists(shownLists(safeStorage()));
+    return subscribeSettings((change) => {
+      if (change.kind === "list" || change.kind === "lastChart" || change.kind === "practice") setLists(shownLists(safeStorage()));
+    });
+  }, []);
+  return lists;
 }
 
 /** When each chart was last practiced, re-read on every practice change from this device or the account. */
@@ -94,6 +107,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
+  const lists = useShownLists();
   const mine = useMyCharts();
   const mineCharts = useMemo(() => mine.map((r) => r.chart), [mine]);
   // When each of the drummer's own charts last saved, for the row's meta line. A catalogue
@@ -199,6 +213,29 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           </span>
           <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </a>
+      )}
+      {/* The lists you hold (M3-135): one row of doors under where you were, above the shelf. The coach's
+          ruling of 17 September: a list is the sheet on the stand, so it sits with the charts, one tap from
+          the front door, and never on the Practice screen. A row says the name and the length and nothing of
+          where you are in it, which the Continue card and the chart head already say. Absent on a first run,
+          where Start here is the door, and until a chart in a list has been opened. */}
+      {!firstRun && lists.length > 0 && (
+        <section className="lists">
+          <h2 id="lists-head" className="lists__head">Your lists</h2>
+          <ul className="list lists__rows" aria-labelledby="lists-head">
+            {lists.map((l) => (
+              <li key={l.id} className="list__item">
+                <a className="list__link" href={listHref(l.id)}>
+                  <span className="list__body">
+                    <span className="list__title">{l.name}</span>
+                    <span className="list__meta lists__length">{listLength(l)}</span>
+                  </span>
+                </a>
+                <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {/* The one offer to keep a copy (M3-22) takes the first-run card's slot once there is practice here; signed out only.
           The account state starts signed out and settles after a lookup, so a stored session counts as signed in on the

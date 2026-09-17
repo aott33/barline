@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { OUTBOX_KEY } from "./engine";
-import { DEVICE_KEY, FAVOURITES_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, listChartRecords, listPracticeDays, loadGlobalSettings, loadSettings, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
+import { DEVICE_KEY, FAVOURITES_KEY, LAST_CHART_KEY, PRACTICE_KEY, PREFS_KEY, STORAGE_KEY, applyRemoteChartSettings, defaultSettings, deviceId, isFavourite, listChartRecords, listPracticeDays, loadGlobalSettings, loadSettings, noteListOpened, readDeviceAccount, readFavouriteRecord, readLastChartRecord, readPracticeDay, readPracticeDays, recordPass, saveGlobalSettings, saveSettings, setFavourite, subscribeSettings, DEFAULT_GLOBAL, localDay, type PracticeDayRecord, type SettingsChange, type StorageLike } from "../settings";
 import { importDataFile } from "./dataFile";
 import type { BarMeter } from "../chart/loop";
 import { deleteMyChart, listMyCharts, newChartDocument, readMyChartRecord, saveMyChart } from "../myCharts";
@@ -246,6 +246,8 @@ describe("local writes", () => {
     await h.time.advance(1_000);
     saveSettings(h.storage, "c1", { ...defaults, bpm: 104 }, h.time.clock);
     saveGlobalSettings(h.storage, { ...DEFAULT_GLOBAL, guideLevel: 40 }, h.time.clock);
+    // Where this device is in a list stays on the device (M3-135): nothing is queued for it.
+    noteListOpened(h.storage, "first-month", "c1", h.time.clock);
     expect(h.controller.outbox().map((e) => [e.type, e.userId])).toEqual([["chart", user.id], ["preferences", user.id]]);
     expect(JSON.parse(h.storage.data[OUTBOX_KEY]!).entries).toHaveLength(2);
     expect(h.data.calls).toEqual([]);

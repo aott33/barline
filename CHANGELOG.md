@@ -22,6 +22,16 @@ How it works:
 
 ## Unreleased
 
+### Added
+
+- Your first month is a list you can see whole. Under Continue in the library,
+  once you have opened a chart in the month, a row named Your first month
+  opens the twelve in order: a number, the chart, one line on what is new in
+  it, the word "here" on the chart you opened last, the tempo you left a
+  practiced chart at, and the ride beat under After the month. The "4 of 12"
+  line at the top of a chart opens the same page, and Help me choose offers
+  it beside Start here. Going back to chart 7 from chart 8 is one tap.
+
 ## 1.2.1, 16 September 2026
 
 The Key explains rests, dots, ties and tuplets. The buttons under your own

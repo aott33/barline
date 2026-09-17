@@ -499,6 +499,10 @@ input { font: inherit; color: inherit; }
 /* Just starting, nothing narrower: the first chart of Your first month, above the list, in the first-run block's shape. */
 .finder__start { display: grid; gap: 10px; justify-items: start; margin: 4px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
 .finder__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+/* Start here, and beside it the quiet door to the whole month (M3-135). */
+.finder__start-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.finder__all { color: var(--text-muted); font-size: 14px; font-weight: 500; text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; }
+.finder__all:hover { color: var(--text); text-decoration: underline; }
 .finder__count { font-size: 18px; font-weight: 600; scroll-margin-top: var(--scroll-margin); }
 .finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
 .finder__own { margin-top: 8px; }
@@ -677,6 +681,36 @@ input { font: inherit; color: inherit; }
 .continue:active { background: var(--toggle-hover); }
 .continue__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
 .continue__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+/* The lists you hold (M3-135): a small muted heading and rows shaped like the library's, under the Continue card. */
+.lists { margin-bottom: 20px; }
+.lists__head { margin: 0 4px 4px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.lists__rows { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.lists__rows .list__item:last-child { border-bottom: 0; }
+
+/* A list of charts as a page (M3-135): the practice card's frame, numbered rows, "here" on the chart you are on. */
+.chart-list { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.chart-list__card { display: grid; gap: 12px; padding: 20px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+.chart-list__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.chart-list__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.chart-list__intro { font-size: 15px; line-height: 1.45; color: var(--text-muted); padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+.chart-list__rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.chart-list__row { border-bottom: 1px solid var(--hairline); }
+.chart-list__row:last-child { border-bottom: 0; }
+.chart-list__link { display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 10px 4px; margin: 0 -4px; border-radius: 10px; color: var(--text); text-decoration: none; transition: background-color 120ms ease; }
+.chart-list__link:hover { background: var(--toggle-off); }
+.chart-list__link:active { background: var(--toggle-hover); }
+.chart-list__link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chart-list__num { flex: 0 0 24px; text-align: right; font-size: 15px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chart-list__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.chart-list__name { font-size: 16px; font-weight: 500; line-height: 1.3; }
+.chart-list__line { font-size: 14px; line-height: 1.4; color: var(--text); }
+.chart-list__trace { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chart-list__here { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; color: var(--accent); }
+.chart-list__row.is-here .chart-list__link { background: var(--accent-tint); }
+.chart-list__row.is-here .chart-list__num { color: var(--accent); }
+.chart-list__after-head { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.chart-list__rows--after .chart-list__link { padding-left: 38px; }
+
 /* .continue__title is two lines then an ellipsis, with .list__title above: one title, one rule. */
 .continue__summary { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 
@@ -954,7 +988,8 @@ button.practice__cell { cursor: pointer; }
 .editor__bpm .numfield__input { font-weight: 500; }
 
 /* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
-.title-block__month { margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.title-block__month { display: inline-block; margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; text-decoration: none; }
+.title-block__month:hover { text-decoration: underline; }
 
 /* What comes next in the month, as the last part of the teacher's card: a small label, one sentence, a plain button. */
 .chart-notes__next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); }

@@ -10,6 +10,7 @@ import { TIMER_KEY, readTimer } from "../timer";
 import { ChartScreen } from "./ChartScreen";
 import { PASSES_LINE, TIMER_AWAY_LINE, TIMER_HERE_LINE } from "./PracticeControls";
 import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
+import { listPlaces } from "../settings";
 
 /**
  * The chart screen renders without audio: the AudioContext is created on
@@ -540,7 +541,11 @@ describe("Your first month on the chart screen", () => {
 
   it("says where the chart sits above the title, and what comes next under the notes, on a chart in the month", () => {
     render(<ChartScreen chart={byId(FIRST_MONTH[3]!)} />);
-    expect(document.querySelector(".title-block__month")!.textContent).toBe("Your first month, 4 of 12");
+    const month = document.querySelector<HTMLAnchorElement>("a.title-block__month")!;
+    expect(month.textContent).toBe("Your first month, 4 of 12");
+    // The line is the door to the list page (M3-135), and opening the chart is where you are in the month.
+    expect(month.getAttribute("href")).toBe("/list/first-month");
+    expect(listPlaces(localStorage)["first-month"]!.chartId).toBe(FIRST_MONTH[3]);
     // The next step is the last part of the teacher's card: a label, the sentence, a plain button.
     const notes = document.querySelector<HTMLElement>(".chart-notes")!;
     const next = notes.querySelector<HTMLElement>(".chart-notes__next")!;
@@ -565,6 +570,8 @@ describe("Your first month on the chart screen", () => {
     render(<ChartScreen chart={byId(AFTER_FIRST_MONTH_ID)} />);
     expect(document.querySelector(".title-block__month")).toBeNull();
     expect(document.querySelector(".chart-notes__next")).toBeNull();
+    // A chart outside the month moves no place in it.
+    expect(listPlaces(localStorage)).toEqual({});
   });
 });
 

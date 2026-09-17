@@ -277,6 +277,8 @@ export function createAccountController(deps: ControllerDeps): AccountController
         const r = readMyChartRecord(storage, change.id);
         return r && { type: "chartDoc", userId, record: r };
       }
+      // Where this device is in a list stays on the device, like the rest of its record.
+      case "list": return null;
     }
   }
 

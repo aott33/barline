@@ -75,7 +75,7 @@ export function sortByRecentPractice(charts: Chart[], latest: ReadonlyMap<string
   });
 }
 
-export const findChart = (charts: Chart[], id: string): Chart | undefined => charts.find((c) => c.id === id);
+export const findChart = (charts: readonly Chart[], id: string): Chart | undefined => charts.find((c) => c.id === id);
 
 const KIND_LABEL: Record<string, string> = {
   groove: "Grooves", fill: "Fills", exercise: "Exercises", etude: "Etudes", song: "Songs", rudiment: "Rudiments",

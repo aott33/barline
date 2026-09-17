@@ -4,10 +4,11 @@ import { barContexts, drumDef } from "barline-engrave";
 import { usedDrums } from "../key/legend";
 import { CHARTS, chartDefaults, chartMeta, isBeginner } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
+import { listOf } from "../lists";
 import { copyMyChart, deleteMyChart, duplicateMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, listHref, navigate, practiceHref, printHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -15,7 +16,7 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { drumLevelKey, useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, noteListOpened, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, PrinterIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -47,6 +48,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   const notes = chart.notes?.trim();
   // Where this chart sits in Your first month, on the twelve charts that are in it (firstMonth.ts).
   const monthLine = firstMonthLine(chart.id);
+  // The bundled list this chart is in, if any (M3-135): its page is the door above the title, and opening the chart is the place in it.
+  const list = listOf(chart.id);
   const nextCard = useMemo(() => firstMonthCard(chart, CHARTS), [chart]);
   const barCount = chart.bars.length;
   const ctx = useMemo(() => barContexts(chart), [chart]);
@@ -151,6 +154,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   useEffect(() => { saveGlobalSettings(storage, prefs); }, [storage, prefs]);
   // Remember this chart so the library can offer to continue it.
   useEffect(() => { setPrefs((q) => (q.lastChartId === chart.id ? q : { ...q, lastChartId: chart.id })); }, [chart.id]);
+  // Opening a chart in a list is where you are in it (M3-135): the list page marks this chart "here" until the next one opens.
+  useEffect(() => { if (list) noteListOpened(storage, list.id, chart.id); }, [storage, chart.id, list]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
   // The drums this chart strikes, low to high as the key lists them, the hi-hat foot folded into the hi-hat (M3-119).
@@ -311,7 +316,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} sticky={false} />
       <header className="chart-head">
         <div className="title-block">
-          {monthLine && <p className="title-block__month">{monthLine}</p>}
+          {/* The line is the door to the list page (M3-135), so a drummer on chart 8 wanting chart 7 is one tap from it. */}
+          {monthLine && list && <a className="title-block__month" href={listHref(list.id)}>{monthLine}</a>}
           <h1 className="title-block__title">{chart.title}</h1>
           {/* One line saying what the chart is, under the title where a subtitle belongs. Measured at 390
               wide it moves the first system down 23 to 61px, usually 42: 36 of the 39 library charts still

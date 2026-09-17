@@ -376,6 +376,10 @@ describe("Finder results", () => {
     const start = document.querySelector<HTMLElement>(".finder__start")!;
     expect(start.textContent).toContain("Your first month");
     expect(within(start).getByRole("link", { name: "Start here" }).getAttribute("href")).toBe(`/chart/${FIRST_MONTH_START}`);
+    // Beside it, quietly, the whole month as a list (M3-135).
+    const all = within(start).getByRole("link", { name: "See all twelve" });
+    expect(all.getAttribute("href")).toBe("/list/first-month");
+    expect(all.className).toBe("finder__all");
     // The list is still there under it.
     expect(titles().length).toBe(rankCharts(CHARTS, { level: ["Just starting"] }).charts.length);
     // A narrower question gets the list alone.
