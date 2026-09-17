@@ -12,7 +12,7 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
   useAccount: () => [fake.state, {}] as const,
 }));
 
-import { PRACTICE_ALL_EMPTY, PracticeAllScreen, groupByDay } from "./PracticeAllScreen";
+import { PRACTICE_ALL_EMPTY, PRACTICE_WINDOW_EMPTY, PracticeAllScreen, dayRows } from "./PracticeAllScreen";
 import { WEEKS_CAPTION, WEEKS_LOGGED_LINE } from "./eightWeeks";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
@@ -72,10 +72,32 @@ describe("practice across every chart", () => {
     expect(screen.getByText("Past week: 2 days practiced, 6 min, 14 passes.")).toBeTruthy();
   });
 
-  it("groups by day newest first and by latest activity within a day", () => {
+  it("takes one day's charts, most recent activity first", () => {
     const s = (chartId: string, day: string, lastAt: number) => ({ chartId, day, passes: 1, seconds: 30, bpmLow: 80, bpmHigh: 80, bpmLast: 80, logged: false, lastAt });
-    const groups = groupByDay([s("a", "2026-09-01", 1), s("b", "2026-09-03", 2), s("c", "2026-09-01", 9)]);
-    expect(groups.map((g) => [g.day, g.rows.map((r) => r.chartId)])).toEqual([["2026-09-03", ["b"]], ["2026-09-01", ["c", "a"]]]);
+    const all = [s("a", "2026-09-01", 1), s("b", "2026-09-03", 2), s("c", "2026-09-01", 9)];
+    expect(dayRows(all, "2026-09-01").map((r) => r.chartId)).toEqual(["c", "a"]);
+    expect(dayRows(all, "2026-09-03").map((r) => r.chartId)).toEqual(["b"]);
+    expect(dayRows(all, "2026-09-02")).toEqual([]);
+  });
+
+  it("draws no squares when the record is all older than the window, and says so with the tempo to come back at", () => {
+    // Fifty-seven days back: a drummer who stopped. The tiles would all be blank and the label would count the days at zero.
+    applyRemotePracticeDay(localStorage, row(a.id, "2026-07-14", { bpmLast: 96 }));
+    render(<PracticeAllScreen charts={CHARTS} today={TODAY} />);
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(document.querySelector(".practice__grid")).toBeNull();
+    expect(document.querySelector(".practice__legend")).toBeNull();
+    expect(screen.queryByText(WEEKS_CAPTION)).toBeNull();
+    expect(screen.getByText(PRACTICE_WINDOW_EMPTY)).toBeTruthy();
+    expect(screen.getByText(`Last time you finished ${a.title} at 96 bpm. Start a little under that.`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the library" }).getAttribute("href")).toBe("/");
+    // Never the never-practiced words, which would deny a record this drummer has.
+    expect(screen.queryByText(PRACTICE_ALL_EMPTY)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\b0 days\b|\bstreak\b|\bmissed\b|%/i);
+    // A day inside the window brings the squares straight back.
+    act(() => { logPracticeDay(localStorage, a.id, new Date(2026, 8, 9, 12).getTime()); });
+    expect(screen.getByRole("group")).toBeTruthy();
+    expect(screen.queryByText(PRACTICE_WINDOW_EMPTY)).toBeNull();
   });
 
   it("leaves the week line out when the week has nothing, rather than saying zero", () => {

@@ -45,15 +45,9 @@ import { WEEKS_CAPTION, WEEKS_HEADING, WEEKS_LOGGED_LINE, dayCells, daysWithAnyt
  * draws them.
  */
 
-export interface PracticeDayGroup { day: string; rows: PracticeDaySummary[] }
-
-/** Every chart's days, grouped by day newest first, and within a day the most recent activity first. */
-export function groupByDay(rows: readonly PracticeDaySummary[]): PracticeDayGroup[] {
-  const byDay = new Map<string, PracticeDaySummary[]>();
-  for (const r of rows) (byDay.get(r.day) ?? byDay.set(r.day, []).get(r.day)!).push(r);
-  return [...byDay.entries()]
-    .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
-    .map(([day, list]) => ({ day, rows: [...list].sort((x, y) => y.lastAt - x.lastAt) }));
+/** One day's charts, the most recent activity first, for the card a square opens. */
+export function dayRows(rows: readonly PracticeDaySummary[], day: string): PracticeDaySummary[] {
+  return rows.filter((r) => r.day === day).sort((x, y) => y.lastAt - x.lastAt);
 }
 
 /** Every practice day on this device, every chart, re-read whenever the store changes from this device or the account. */
@@ -73,11 +67,25 @@ export function titleOf(charts: Chart[], storage: StorageLike | null, chartId: s
 }
 
 export const PRACTICE_ALL_EMPTY = "Nothing recorded yet. A day shows here as a square once a pass plays through to the end, the timer runs, or you tap I practiced today on a chart, behind the handle above Play.";
+/**
+ * The other empty state, and a different fact: there is a record, it is simply
+ * all older than the window. The coach ruled the two must read differently.
+ * Telling a drummer with two years of days how a pass gets counted would read
+ * as if the record had been wiped, which is the one wrong belief this screen
+ * can create and the belief that stops somebody sitting down again. So this
+ * line says the window is genuinely empty, which is not a failing, and where
+ * the record is: on each chart, unbounded, behind History.
+ */
+export const PRACTICE_WINDOW_EMPTY = "These eight weeks have nothing on them. Each chart still keeps every day it was played, under History on the chart.";
 
 export function PracticeAllScreen({ charts, today = localDay(Date.now()), storage = safeStorage() }: { charts: Chart[]; today?: string; storage?: StorageLike | null }) {
   const rows = useAllPracticeDays(storage);
-  const groups = groupByDay(rows);
   const title = (chartId: string) => titleOf(charts, storage, chartId);
+  const cells = dayCells(rows, today);
+  // Nothing inside the window draws no grid, whether the record is empty or older than eight weeks: fifty-six
+  // blank tiles are the denominator drawn by area, which the coach's M3-50 ruling banned, and the label under
+  // them would count the days at zero.
+  const inWindow = daysWithAnything(cells) > 0;
   // The week line when the week has anything; otherwise, after a gap, the tempo you left at. Never both: a gap means the week is empty.
   const head = weekLine(rows, today) ?? returningLine(rows, today, title);
   useEffect(() => { document.title = "Practice · Bar Line"; }, []);
@@ -87,16 +95,21 @@ export function PracticeAllScreen({ charts, today = localDay(Date.now()), storag
       <section className="practice__card" aria-labelledby="practice-title">
         <p className="practice__kicker">Practice</p>
         <h1 id="practice-title" className="practice__title">{WEEKS_HEADING}</h1>
-        {groups.length ? (
-          <>
-            {head && <p className="practice__total">{head}</p>}
-            <EightWeeks rows={rows} groups={groups} today={today} titleOf={title} />
-          </>
-        ) : (
+        {rows.length === 0 ? (
           <div className="practice__empty">
             <p>{PRACTICE_ALL_EMPTY}</p>
             <p><a className="btn" href={LIBRARY_HREF}>Go to the library</a></p>
           </div>
+        ) : (
+          <>
+            {head && <p className="practice__total">{head}</p>}
+            {inWindow ? <EightWeeks rows={rows} cells={cells} today={today} titleOf={title} /> : (
+              <div className="practice__empty">
+                <p>{PRACTICE_WINDOW_EMPTY}</p>
+                <p><a className="btn" href={LIBRARY_HREF}>Go to the library</a></p>
+              </div>
+            )}
+          </>
         )}
       </section>
     </main>
@@ -140,11 +153,10 @@ const cellLabel = (c: DayCell, today: string): string =>
  * second tap, another square or Escape puts it away; it needs no Close of its
  * own), the caption that orients it and the coach's summary sentence.
  */
-function EightWeeks({ rows, groups, today, titleOf: title }: { rows: readonly PracticeDaySummary[]; groups: readonly PracticeDayGroup[]; today: string; titleOf: (chartId: string) => string }) {
+function EightWeeks({ rows, cells, today, titleOf: title }: { rows: readonly PracticeDaySummary[]; cells: readonly DayCell[]; today: string; titleOf: (chartId: string) => string }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const cells = dayCells(rows, today);
   const summary = weeksSummary(cells, rows, today, title);
-  const pickedRows = picked ? groups.find((g) => g.day === picked)?.rows ?? [] : [];
+  const pickedRows = picked ? dayRows(rows, picked) : [];
   return (
     <div className="practice__weeks">
       {/* Orient first, tap second: the caption sits above the grid, where a drummer reads it before reaching for a square. */}

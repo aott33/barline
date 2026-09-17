@@ -173,7 +173,7 @@ export function lastPractice(rows: readonly PracticeDaySummary[], today: string)
 
 // ---- The words, as the coach wrote them ----------------------------------
 
-/** Over the squares, only while they show. */
+/** The screen's own heading: the window, which is the one thing the picture cannot say about itself. Drawn once, as the h1, and never again over the grid. */
 export const WEEKS_HEADING = "Last eight weeks";
 /**
  * The caption, which sits above the grid now that the grid is the screen: you
@@ -187,7 +187,13 @@ export const WEEKS_LOGGED_LINE = "A day you logged by hand is outlined, not fill
 /** Days between today and the last day with anything on it before the returning line shows: a week off is an ordinary week, at two the hands have dropped a notch. */
 export const RETURNING_AFTER_DAYS = 14;
 
-/** What a screen reader hears for the grid, which is one image to it. Each day with anything on it is a button inside that says its own day and minutes, and opens that day. */
+/**
+ * What a screen reader hears for the grid, which is one image to it. Each day
+ * with anything on it is a button inside that says its own day and minutes,
+ * and opens that day. Only ever built for a window with something in it: the
+ * screen draws no grid otherwise, so the zero this would count never reaches
+ * anybody.
+ */
 export const weeksAriaLabel = (days: number): string =>
   `Squares for the last eight weeks, one per day, ${daysLabel(days)} practiced. Each day with practice on it is a button that opens that day.`;
 

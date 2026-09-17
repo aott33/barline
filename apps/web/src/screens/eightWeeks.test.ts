@@ -154,6 +154,9 @@ describe("the sentence under the squares", () => {
     expect(weeksAriaLabel(22)).toBe("Squares for the last eight weeks, one per day, 22 days practiced. Each day with practice on it is a button that opens that day.");
     expect(WEEKS_CAPTION).toBe("One square a day, today at the bottom right. Tap a square to see what you played.");
     expect(WEEKS_LOGGED_LINE).toBe("A day you logged by hand is outlined, not filled.");
+    // The label counts days, so a window with nothing in it would count zero. It never reaches anybody: the screen
+    // draws no grid in that state, and says where the record is instead (PracticeAllScreen.test.tsx).
+    expect(weeksAriaLabel(0)).toContain("0 days");
   });
 });
 

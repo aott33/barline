@@ -38,7 +38,9 @@ How it works:
   open the screen, with no button to show them, and the day by day list of
   every chart is gone: tapping a square still opens that day and what you
   played, and each line still goes to that chart's own history, where every
-  day it was ever played is listed.
+  day it was ever played is listed. Come back after longer than eight weeks
+  and the screen says those weeks have nothing on them and points at each
+  chart's own history, rather than drawing you a grid of blanks.
 
 ## 1.2.1, 16 September 2026
 
