@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Chart } from "@barline/chart-schema";
 import { barContexts } from "barline-engrave";
-import { chartMeta } from "../charts";
+import { chartMeta, findChart } from "../charts";
 import { LIBRARY_HREF, chartHref } from "../route";
 import { ChevronRightIcon } from "../icons";
 import { defaultSettings, latestPracticeByChart, loadSettings, safeStorage, subscribeSettings, type StorageLike } from "../settings";
 import { AppBar } from "../nav/AppBar";
-import { chartIn, findList, listHere, type ChartList } from "../lists";
+import { findList, listHere, type ChartList } from "../lists";
 
 /**
  * One list of charts as a page (M3-135): the name, the coach's sentence under
@@ -23,7 +23,8 @@ import { chartIn, findList, listHere, type ChartList } from "../lists";
 export const LIST_GONE = "A list no longer here";
 export const LIST_GONE_LINE = "The link named a list this device does not have.";
 
-export function ListScreen({ id, charts, storage = safeStorage() }: { id: string; charts: readonly Chart[]; storage?: StorageLike | null }) {
+export function ListScreen({ id, charts, storage: given }: { id: string; charts: readonly Chart[]; storage?: StorageLike | null }) {
+  const storage = useMemo(() => (given === undefined ? safeStorage() : given), [given]);
   const list = findList(id);
   useEffect(() => { document.title = `${list?.name ?? LIST_GONE} · Bar Line`; }, [list]);
   if (!list) {
@@ -63,7 +64,7 @@ function traces(storage: StorageLike | null, list: ChartList, charts: readonly C
   const latest = latestPracticeByChart(storage);
   const out = new Map<string, number>();
   for (const id of list.ids) {
-    const chart = chartIn(charts, id);
+    const chart = findChart(charts, id);
     if (!chart || !latest.has(id)) continue;
     out.set(id, loadSettings(storage, id, defaultSettings(chartMeta(chart).bpm, false), barContexts(chart)).bpm);
   }
@@ -84,7 +85,7 @@ function useTraces(storage: StorageLike | null, list: ChartList, charts: readonl
 function ListPage({ list, charts, storage }: { list: ChartList; charts: readonly Chart[]; storage: StorageLike | null }) {
   const here = useHere(storage, list);
   const trace = useTraces(storage, list, charts);
-  const after = list.after && chartIn(charts, list.after.id);
+  const after = list.after && findChart(charts, list.after.id);
   return (
     <main className="screen chart-list">
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} />
@@ -94,7 +95,7 @@ function ListPage({ list, charts, storage }: { list: ChartList; charts: readonly
         {list.intro && <p className="chart-list__intro">{list.intro}</p>}
         <ol className="chart-list__rows" aria-label={`${list.name}, in order`}>
           {list.ids.map((chartId, i) => (
-            <Row key={chartId} chartId={chartId} number={i + 1} chart={chartIn(charts, chartId)} line={list.lines?.[chartId]} here={chartId === here} bpm={trace.get(chartId)} />
+            <Row key={chartId} chartId={chartId} number={i + 1} chart={findChart(charts, chartId)} line={list.lines?.[chartId]} here={chartId === here} bpm={trace.get(chartId)} />
           ))}
         </ol>
         {list.after && after && (
@@ -120,7 +121,7 @@ function ListPage({ list, charts, storage }: { list: ChartList; charts: readonly
 function Row({ chartId, number, chart, line, here, bpm }: { chartId: string; number?: number; chart: Chart | undefined; line: string | undefined; here: boolean; bpm: number | undefined }) {
   return (
     <li className={here ? "chart-list__row is-here" : "chart-list__row"}>
-      <a className="chart-list__link" href={chartHref(chartId)} aria-current={here ? "true" : undefined}>
+      <a className="chart-list__link" href={chartHref(chartId)} aria-current={here ? "step" : undefined}>
         {number !== undefined && <span className="chart-list__num" aria-hidden="true">{number}</span>}
         <span className="chart-list__body">
           <span className="chart-list__name">{chart?.title ?? "A chart no longer here"}</span>

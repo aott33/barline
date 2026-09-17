@@ -519,12 +519,14 @@ export function listPlaces(storage: StorageLike | null | undefined): Readonly<Re
  * Records that a chart in a list was opened on this device, so the list's
  * page marks it "here" and the library's list rows order by it. Device-only,
  * like the rest of the record; a place is a pointer, not practice. Never
- * throws, and says nothing when the place did not move.
+ * throws. The same chart opened again (chart to practice and back) moves
+ * nothing and says nothing; the stamp is the last time the place changed.
  */
 export function noteListOpened(storage: StorageLike | null | undefined, listId: string, chartId: string, now: Clock = Date.now): void {
   if (!storage) return;
   try {
     const device = readDevice(storage);
+    if (device.lists?.[listId]?.chartId === chartId) return;
     const lists = { ...(device.lists ?? {}), [listId]: { chartId, at: now() } };
     writeJson(storage, DEVICE_KEY, { ...device, lists } satisfies DeviceRecord);
     notifySettings({ kind: "list", listId, source: "local" });

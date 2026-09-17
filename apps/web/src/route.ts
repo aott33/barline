@@ -142,8 +142,7 @@ export function parseRoute(hash: string): Route {
   const list = LIST.exec(path);
   if (list) {
     try {
-      const id = decodeURIComponent(list[1]!);
-      return id ? { screen: "list", id } : { screen: "library" };
+      return { screen: "list", id: decodeURIComponent(list[1]!) };
     } catch {
       return { screen: "library" };
     }

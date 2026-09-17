@@ -47,6 +47,9 @@ describe("where you are in a sequence", () => {
     noteListOpened(s, FIRST_MONTH_LIST_ID, FIRST_MONTH[6]!, () => 5);
     expect(listHere(s, FIRST_MONTH_LIST)).toBe(FIRST_MONTH[6]);
     expect(listPlaces(s)).toEqual({ [FIRST_MONTH_LIST_ID]: { chartId: FIRST_MONTH[6], at: 5 } });
+    // The same chart opened again moves nothing: the stamp is when the place changed.
+    noteListOpened(s, FIRST_MONTH_LIST_ID, FIRST_MONTH[6]!, () => 9);
+    expect(listPlaces(s)[FIRST_MONTH_LIST_ID]!.at).toBe(5);
     // Going back is a place too: the list never says you are past something.
     noteListOpened(s, FIRST_MONTH_LIST_ID, FIRST_MONTH[5]!, () => 6);
     expect(listHere(s, FIRST_MONTH_LIST)).toBe(FIRST_MONTH[5]);

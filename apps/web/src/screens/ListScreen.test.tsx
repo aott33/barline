@@ -48,7 +48,7 @@ describe("ListScreen on Your first month", () => {
     expect(here()).toHaveLength(1);
     expect(here()[0]).toBe(rows()[0]);
     expect(here()[0]!.querySelector(".chart-list__here")!.textContent).toBe("here");
-    expect(within(here()[0]!).getByRole("link").getAttribute("aria-current")).toBe("true");
+    expect(within(here()[0]!).getByRole("link").getAttribute("aria-current")).toBe("step");
     act(() => { noteListOpened(localStorage, FIRST_MONTH_LIST_ID, FIRST_MONTH[7]!); });
     expect(here()[0]).toBe(rows()[7]);
     // Going back to chart 7 is a place too; the page never says you are past something.

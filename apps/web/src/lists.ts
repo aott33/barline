@@ -1,4 +1,3 @@
-import type { Chart } from "@barline/chart-schema";
 import { AFTER_FIRST_MONTH_ID, FIRST_MONTH, FIRST_MONTH_NAME } from "./firstMonth";
 import { latestPracticeByChart, listPlaces, loadGlobalSettings, type StorageLike } from "./settings";
 
@@ -74,9 +73,10 @@ export function listOf(chartId: string): ChartList | undefined {
 
 /**
  * Where you are in a sequence: the chart of it opened last on this device,
- * else the chart opened last anywhere if it is in the list (a device from
- * before lists were kept), else chart 1. Never derived from practice, so it
- * never says you are past something. A routine has no place; null.
+ * else the chart the account opened last if it is in the list (a device from
+ * before lists were kept, or a fresh sign-in, until this device opens one),
+ * else chart 1. Never derived from practice, so it never says you are past
+ * something. A routine has no place; null.
  */
 export function listHere(storage: StorageLike | null | undefined, list: ChartList): string | null {
   if (list.kind !== "sequence" || list.ids.length === 0) return null;
@@ -90,9 +90,9 @@ export function listHere(storage: StorageLike | null | undefined, list: ChartLis
 /**
  * The lists the library shows doors to, newest opened first: a bundled list
  * counts once a chart in it has been opened here (its place is recorded on
- * the chart screen), or, for a device from before lists were kept, once a
- * chart in it was opened last or practiced. A drummer who never starts the
- * month never sees a row for it.
+ * the chart screen), or once a chart in it was opened last or practiced on
+ * the account, which covers a device from before lists were kept and a fresh
+ * sign-in. A drummer who never starts the month never sees a row for it.
  */
 export function shownLists(storage: StorageLike | null | undefined): ChartList[] {
   const places = listPlaces(storage);
@@ -105,6 +105,3 @@ export function shownLists(storage: StorageLike | null | undefined): ChartList[]
 
 /** "12 charts", or "1 chart". */
 export const listLength = (list: ChartList): string => `${list.ids.length} chart${list.ids.length === 1 ? "" : "s"}`;
-
-/** A chart by id from the charts on hand. */
-export const chartIn = (charts: readonly Chart[], id: string): Chart | undefined => charts.find((c) => c.id === id);

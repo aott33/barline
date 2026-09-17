@@ -266,5 +266,8 @@ describe("the crash screen and what a report says about a screen", () => {
     expect(describeRoute({ screen: "library", focus: "mine" })).toEqual(["my charts", ""]);
     expect(describeRoute({ screen: "shared", payload: "abc" })).toEqual(["shared", ""]);
     expect(describeRoute({ screen: "roadmap" })).toEqual(["roadmap", ""]);
+    // A list is named by its name, never read as a chart id (M3-135).
+    expect(describeRoute({ screen: "list", id: "first-month" })).toEqual(["list", "Your first month"]);
+    expect(describeRoute({ screen: "list", id: "month-two" })).toEqual(["list", "a list no longer here"]);
   });
 });
