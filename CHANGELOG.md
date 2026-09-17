@@ -32,6 +32,14 @@ How it works:
   line at the top of a chart opens the same page, and Help me choose offers
   it beside Start here. Going back to chart 7 from chart 8 is one tap.
 
+### Changed
+
+- Practice is the squares now. The last eight weeks are drawn as soon as you
+  open the screen, with no button to show them, and the day by day list of
+  every chart is gone: tapping a square still opens that day and what you
+  played, and each line still goes to that chart's own history, where every
+  day it was ever played is listed.
+
 ## 1.2.1, 16 September 2026
 
 The Key explains rests, dots, ties and tuplets. The buttons under your own

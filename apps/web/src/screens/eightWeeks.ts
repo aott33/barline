@@ -175,21 +175,21 @@ export function lastPractice(rows: readonly PracticeDaySummary[], today: string)
 
 /** Over the squares, only while they show. */
 export const WEEKS_HEADING = "Last eight weeks";
-/** The one control, an aria-pressed button under the list where the squares appear. */
-export const WEEKS_SHOW = "Show the last eight weeks as squares";
-export const WEEKS_HIDE = "Hide the squares";
 /**
- * The caption under the grid. The scale itself is the legend's job now, so
- * the caption says only what the legend cannot: where today is, what an
- * outline means, and that a square opens its day.
+ * The caption, which sits above the grid now that the grid is the screen: you
+ * orient before you tap, not after. Where today is, and that a square opens
+ * its day. The scale is the legend's job, and the one thing the legend cannot
+ * draw follows it in `WEEKS_LOGGED_LINE`.
  */
-export const WEEKS_CAPTION = "Today is the bottom right square. An outline is a day logged by hand. Tap a square to see the day.";
+export const WEEKS_CAPTION = "One square a day, today at the bottom right. Tap a square to see what you played.";
+/** Under the legend: the shape the scale cannot show. Every tile carries a hairline ring since the contribution graph change, so "an outline" alone no longer reads true. */
+export const WEEKS_LOGGED_LINE = "A day you logged by hand is outlined, not filled.";
 /** Days between today and the last day with anything on it before the returning line shows: a week off is an ordinary week, at two the hands have dropped a notch. */
 export const RETURNING_AFTER_DAYS = 14;
 
-/** What a screen reader hears for the grid, which is one image to it; the list above is the accessible record. */
+/** What a screen reader hears for the grid, which is one image to it. Each day with anything on it is a button inside that says its own day and minutes, and opens that day. */
 export const weeksAriaLabel = (days: number): string =>
-  `Squares for the last eight weeks, one per day, ${daysLabel(days)} practiced, and every day is written out in the list above.`;
+  `Squares for the last eight weeks, one per day, ${daysLabel(days)} practiced. Each day with practice on it is a button that opens that day.`;
 
 /**
  * Which chart the summary names: the most days with passes in the window,
