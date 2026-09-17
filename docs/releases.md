@@ -35,7 +35,7 @@ The versions, in full: four named releases and one horizon list.
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.20 |
-| **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0 |
+| **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0, then 1.2.1 the same day with the Key's rests, dots, ties and tuplets |
 | ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
