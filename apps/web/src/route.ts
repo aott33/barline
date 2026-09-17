@@ -44,6 +44,13 @@ import { useEffect, useState } from "react";
  * beginner meets them. A page about drumming rather than a screen of the app,
  * so it sits beside `/about` and is reached from the menu.
  *
+ * `/list/<id>` is a list of charts (M3-135): Your first month at
+ * `/list/first-month`, and every list after it at the same kind of address,
+ * drawn by one screen. A list lives in the library (the row of doors under
+ * the Continue card) and its page's parent is the library, so Back reads
+ * Library. Not `/first-month`: the first list takes the family's route so the
+ * second needs no new one. `/lists`, an index, is reserved and not built.
+ *
  * `/my-charts` is the library again, opened on Mine: one screen, not two,
  * because a drummer's own charts and the catalogue are the same list of things
  * to practice and a phone has room for one library. The route says where to look
@@ -74,7 +81,8 @@ export type Route =
   | { screen: "credits" }
   | { screen: "edit"; id: string }
   | { screen: "finder" }
-  | { screen: "account" };
+  | { screen: "account" }
+  | { screen: "list"; id: string };
 
 export const LIBRARY_HREF = "/";
 export const MY_CHARTS_HREF = "/my-charts";
@@ -99,8 +107,11 @@ export const practiceHref = (id: string) => `${chartHref(id)}/practice`;
 export const editHref = (id: string) => `${chartHref(id)}/edit`;
 /** The chart as one page to print. */
 export const printHref = (id: string) => `${chartHref(id)}/print`;
+/** A list of charts: a bundled one by its word, or one of your own by its id. */
+export const listHref = (id: string) => `/list/${encodeURIComponent(id)}`;
 
 const CHART = /^\/chart\/([^/?#]+)(\/practice|\/edit|\/print)?\/?$/;
+const LIST = /^\/list\/([^/?#]+)\/?$/;
 const ACCOUNT = /^\/account\/?$/;
 const ABOUT = /^\/about\/?$/;
 const ROADMAP = /^\/roadmap\/?$/;
@@ -128,6 +139,15 @@ export function parseRoute(hash: string): Route {
   const shared = SHARED.exec(path);
   if (shared) return shared[2] ? { screen: "shared", payload: shared[1]!, print: true } : { screen: "shared", payload: shared[1]! };
   if (FIND.test(path)) return { screen: "finder" };
+  const list = LIST.exec(path);
+  if (list) {
+    try {
+      const id = decodeURIComponent(list[1]!);
+      return id ? { screen: "list", id } : { screen: "library" };
+    } catch {
+      return { screen: "library" };
+    }
+  }
   const m = CHART.exec(path);
   if (!m) return { screen: "library" };
   try {

@@ -17,6 +17,8 @@ import { PrintScreen, printBack } from "./screens/PrintScreen";
 import { EditorScreen } from "./editor/EditorScreen";
 import { PracticeScreen } from "./screens/PracticeScreen";
 import { PracticeAllScreen } from "./screens/PracticeAllScreen";
+import { ListScreen } from "./screens/ListScreen";
+import { findList } from "./lists";
 import { WordsScreen } from "./screens/WordsScreen";
 import { CreditsScreen } from "./screens/CreditsScreen";
 import { Account } from "./screens/Account";
@@ -74,6 +76,7 @@ function Routed() {
   if (route.screen === "chart" || route.screen === "practice" || route.screen === "edit" || route.screen === "print") return <ChartRoute key={route.id} screen={route.screen} id={route.id} />;
   if (route.screen === "account") return <Account charts={CHARTS} />;
   if (route.screen === "practice_all") return <PracticeAllScreen charts={CHARTS} />;
+  if (route.screen === "list") return <ListScreen key={route.id} id={route.id} charts={CHARTS} />;
   if (route.screen === "words") return <WordsScreen />;
   if (route.screen === "credits") return <CreditsScreen />;
   if (route.screen === "finder") return <Finder charts={CHARTS} />;
@@ -88,6 +91,7 @@ function Routed() {
 
 /** A route in words for a report: the screen, and the chart by title when it is a catalogue one. A chart of your own is named as that, never by its contents. */
 export function describeRoute(route: Route): [string, string] {
+  if (route.screen === "list") return ["list", findList(route.id)?.name ?? "a list no longer here"];
   if ("id" in route) {
     const found = findChart(CHARTS, route.id);
     return [route.screen, found ? found.title : "one of your own charts"];

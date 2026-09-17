@@ -12,8 +12,9 @@ import {
   withOwnCount,
   type FinderQuestion,
 } from "../finder";
-import { FINDER_HREF, LIBRARY_HREF, chartHref, navigate } from "../route";
+import { FINDER_HREF, LIBRARY_HREF, chartHref, listHref, navigate } from "../route";
 import { FIRST_MONTH_NAME, FIRST_MONTH_START } from "../firstMonth";
+import { FIRST_MONTH_LIST_ID } from "../lists";
 import {
   clearFinderAnswers,
   readFinderAnswers,
@@ -320,7 +321,10 @@ export function Finder({ charts }: { charts: Chart[] }) {
           {startHere && (
             <div className="finder__start">
               <p>{FIRST_MONTH_NAME}: twelve charts in the order a teacher hands them over, one leading to the next.</p>
-              <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
+              <div className="finder__start-actions">
+                <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
+                <a className="finder__all" href={listHref(FIRST_MONTH_LIST_ID)}>See all twelve</a>
+              </div>
             </div>
           )}
           <ul className="list" aria-label="Charts">

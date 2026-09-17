@@ -96,7 +96,9 @@ export type SettingsChange =
   /** One of the drummer's own charts was written, deleted or applied from the account. `id` is the chart's id. */
   | { kind: "chart_doc"; id: string; source: SettingsSource }
   /** Names the exact row that changed, so a pass recorded at 23:59:59 and handled at 00:00:00 still finds its day. */
-  | { kind: "practice"; chartId: string; day: string; deviceId: string; source: SettingsSource };
+  | { kind: "practice"; chartId: string; day: string; deviceId: string; source: SettingsSource }
+  /** Where this device is in one list moved (M3-135). Device-only, so the source is always local. */
+  | { kind: "list"; listId: string; source: SettingsSource };
 
 const listeners = new Set<(change: SettingsChange) => void>();
 
@@ -244,6 +246,9 @@ export interface FavouriteRecord {
   updatedAt: number;
 }
 
+/** Where a device is in one list: the chart of it opened last, and when. */
+export interface ListPlace { chartId: string; at: number }
+
 /** Device-only preferences. Never leave the device (the id travels only inside this device's practice rows). */
 export interface DeviceRecord {
   /** A stable random id for this device, made on the first pass recorded here. Absent until then. */
@@ -260,6 +265,8 @@ export interface DeviceRecord {
   downloadOfferDone?: boolean;
   /** The practice finder's answers and pad toggle. Absent until either is set here. */
   finder?: FinderRecord;
+  /** Per list id, the chart of it opened last on this device and when (M3-135): "here" on a sequence's page, and the order of the library's list rows. Absent until a chart in a list is opened. */
+  lists?: Record<string, ListPlace>;
   /** Drum level, 0 to 100. Absent means full, so a device that never touched the slider stores the record it always did. */
   drumLevel?: number;
   /** The timing nudges in milliseconds, absent at zero for the same reason. */
@@ -493,7 +500,37 @@ function readDevice(storage: StorageLike | null | undefined): DeviceRecord {
   if (entry.eightWeeks === true) device.eightWeeks = true;
   const finder = readFinder(entry.finder);
   if (finder) device.finder = finder;
+  if (isRecord(entry.lists)) {
+    const lists: Record<string, ListPlace> = {};
+    for (const [listId, raw] of Object.entries(entry.lists)) {
+      if (isRecord(raw) && typeof raw.chartId === "string" && raw.chartId && isNum(raw.at)) lists[listId] = { chartId: raw.chartId, at: raw.at };
+    }
+    if (Object.keys(lists).length) device.lists = lists;
+  }
   return device;
+}
+
+/** Where this device is in each list it has opened a chart of, by list id. Empty when none. */
+export function listPlaces(storage: StorageLike | null | undefined): Readonly<Record<string, ListPlace>> {
+  return readDevice(storage).lists ?? {};
+}
+
+/**
+ * Records that a chart in a list was opened on this device, so the list's
+ * page marks it "here" and the library's list rows order by it. Device-only,
+ * like the rest of the record; a place is a pointer, not practice. Never
+ * throws, and says nothing when the place did not move.
+ */
+export function noteListOpened(storage: StorageLike | null | undefined, listId: string, chartId: string, now: Clock = Date.now): void {
+  if (!storage) return;
+  try {
+    const device = readDevice(storage);
+    const lists = { ...(device.lists ?? {}), [listId]: { chartId, at: now() } };
+    writeJson(storage, DEVICE_KEY, { ...device, lists } satisfies DeviceRecord);
+    notifySettings({ kind: "list", listId, source: "local" });
+  } catch {
+    /* full or disabled storage: the page marks chart 1 */
+  }
 }
 
 /** The stored finder answers, or null when the field is absent or malformed. Anything that is not a list of labels is dropped. */

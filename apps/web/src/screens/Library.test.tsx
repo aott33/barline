@@ -12,6 +12,9 @@ vi.mock("../sync/useAccount", async (importOriginal) => ({
 }));
 
 import { Library } from "./Library";
+import { AFTER_FIRST_MONTH_ID, FIRST_MONTH } from "../firstMonth";
+import { FIRST_MONTH_LIST_ID } from "../lists";
+import { noteListOpened } from "../settings";
 import { AUTH_STORAGE_KEY } from "../sync/supabaseBackend";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
@@ -103,7 +106,8 @@ describe("Library app bar", () => {
 describe("Library favourites", () => {
   const chart = CHARTS[0]!;
   const other = CHARTS[1]!;
-  const list = () => screen.getByRole("list");
+  // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
+  const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
   const filter = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
 
@@ -232,7 +236,8 @@ describe("the flip at the head of a by-level list", () => {
 });
 
 describe("Library order and the Practicing chip", () => {
-  const list = () => screen.getByRole("list");
+  // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
+  const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
   const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const T0 = Date.UTC(2026, 8, 1, 12);
@@ -335,6 +340,37 @@ describe("Library search field", () => {
     expect(box().value).toBe("");
     expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
     expect(document.activeElement).toBe(box());
+  });
+});
+
+describe("Library lists block (M3-135)", () => {
+  const month = CHARTS.find((c) => c.id === FIRST_MONTH[0])!;
+
+  it("is absent on a first run and until a chart in the month has opened here, then one row of doors under Continue", () => {
+    render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("list", { name: "Your lists" })).toBeNull();
+    // Opened a chart outside the month: the Continue card, but no row for a list nothing of has been opened.
+    act(() => { saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: AFTER_FIRST_MONTH_ID }); });
+    expect(screen.getByRole("link", { name: /^Continue / })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Your lists" })).toBeNull();
+    // A chart in the month opened on the chart screen records the place, and the row appears.
+    act(() => { noteListOpened(localStorage, FIRST_MONTH_LIST_ID, month.id); });
+    const rows = screen.getByRole("list", { name: "Your lists" });
+    const door = within(rows).getByRole("link", { name: /Your first month/ });
+    expect(door.getAttribute("href")).toBe("/list/first-month");
+    expect(door.textContent).toBe("Your first month12 charts");
+    // Nothing of where you are: the Continue card and the chart head say that.
+    expect(rows.textContent).not.toContain(" of 12");
+    // Under the Continue card, above the filters.
+    const block = rows.closest(".lists")!;
+    expect(block.previousElementSibling!.className).toBe("continue");
+    expect(document.querySelector(".library__filters")!.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it("counts a chart in the month opened last or practiced before places were kept, and never a first run", () => {
+    saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: month.id });
+    render(<Library charts={CHARTS} />);
+    expect(within(screen.getByRole("list", { name: "Your lists" })).getByRole("link", { name: /Your first month/ })).toBeTruthy();
   });
 });
 

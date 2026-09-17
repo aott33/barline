@@ -4,10 +4,11 @@ import { barContexts, drumDef } from "barline-engrave";
 import { usedDrums } from "../key/legend";
 import { CHARTS, chartDefaults, chartMeta, isBeginner } from "../charts";
 import { firstMonthCard, firstMonthLine } from "../firstMonth";
+import { FIRST_MONTH_LIST_ID } from "../lists";
 import { copyMyChart, deleteMyChart, duplicateMyChart } from "../myCharts";
 import { gridFromChart } from "../editor/grid";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE } from "./MyCharts";
-import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, navigate, practiceHref, printHref, sharedHref } from "../route";
+import { LIBRARY_HREF, MY_CHARTS_HREF, editHref, listHref, navigate, practiceHref, printHref, sharedHref } from "../route";
 import { encodeShare } from "../share";
 import { ChartView, type FrameSink } from "../chart/ChartView";
 import { loopFromTap, loopLabel, normalizeLoop, setLoopEnd } from "../chart/loop";
@@ -15,7 +16,7 @@ import { PracticeDock, nextCountMode } from "../dock/PracticeDock";
 import { TAP_MAX_GAP, tapTempo } from "../dock/tapTempo";
 import { NotationHelp } from "../key/NotationHelp";
 import { drumLevelKey, useTransport, useWakeLock, type LoopRange } from "../playback";
-import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
+import { clampBpm, clampDrumLevel, clampLevel, clampNudge, clampTurnEarly, isFavourite, loadGlobalSettings, loadSettings, logPracticeDay, noteListOpened, safeStorage, saveGlobalSettings, saveSettings, subscribeSettings, type ChartSettings, type GlobalSettings } from "../settings";
 import { CalendarCheckIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, HelpIcon, PrinterIcon, SkipStartIcon, SlidersIcon } from "../icons";
 import { AppBar } from "../nav/AppBar";
 import { FavouriteButton } from "./FavouriteButton";
@@ -151,6 +152,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
   useEffect(() => { saveGlobalSettings(storage, prefs); }, [storage, prefs]);
   // Remember this chart so the library can offer to continue it.
   useEffect(() => { setPrefs((q) => (q.lastChartId === chart.id ? q : { ...q, lastChartId: chart.id })); }, [chart.id]);
+  // Opening a chart in Your first month is where you are in it (M3-135): the list page marks this chart "here" until the next one opens.
+  useEffect(() => { if (monthLine) noteListOpened(storage, FIRST_MONTH_LIST_ID, chart.id); }, [storage, chart.id, monthLine]);
 
   const update = useCallback((patch: Partial<ChartSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
   // The drums this chart strikes, low to high as the key lists them, the hi-hat foot folded into the hi-hat (M3-119).
@@ -311,7 +314,8 @@ export function ChartScreen({ chart, mine = false }: { chart: Chart; mine?: bool
       <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} sticky={false} />
       <header className="chart-head">
         <div className="title-block">
-          {monthLine && <p className="title-block__month">{monthLine}</p>}
+          {/* The line is the door to the list page (M3-135), so a drummer on chart 8 wanting chart 7 is one tap from it. */}
+          {monthLine && <a className="title-block__month" href={listHref(FIRST_MONTH_LIST_ID)}>{monthLine}</a>}
           <h1 className="title-block__title">{chart.title}</h1>
           {/* One line saying what the chart is, under the title where a subtitle belongs. Measured at 390
               wide it moves the first system down 23 to 61px, usually 42: 36 of the 39 library charts still
