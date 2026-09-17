@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+## 1.2.2, 17 September 2026
+
+Practice opens on the squares, with the long list of days gone. The twelve
+charts of your first month are one page, in order, with the one you are on
+marked.
+
 ### Added
 
 - Your first month is a list you can see whole. Under Continue in the library,
@@ -31,6 +37,16 @@ How it works:
   practiced chart at, and the ride beat under After the month. The "4 of 12"
   line at the top of a chart opens the same page, and Help me choose offers
   it beside Start here. Going back to chart 7 from chart 8 is one tap.
+
+### Changed
+
+- Practice is the squares now. The last eight weeks are drawn as soon as you
+  open the screen, with no button to show them, and the day by day list of
+  every chart is gone: tapping a square still opens that day and what you
+  played, and each line still goes to that chart's own history, where every
+  day it was ever played is listed. Come back after longer than eight weeks
+  and the screen says those weeks have nothing on them and points at each
+  chart's own history, rather than drawing you a grid of blanks.
 
 ## 1.2.1, 16 September 2026
 

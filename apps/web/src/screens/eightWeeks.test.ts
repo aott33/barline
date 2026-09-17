@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PracticeDaySummary } from "../settings";
-import { BAND_STARTS, RETURNING_AFTER_DAYS, WEEKS_CAPTION, WEEKS_HEADING, WEEKS_HIDE, WEEKS_SHOW, WINDOW_DAYS, bandOf, dayCells, daysWithAnything, lastPractice, returningLine, tempoMoves, weekdayLabels, weekdayRows, weeksAriaLabel, weeksSummary, windowDays } from "./eightWeeks";
+import { BAND_STARTS, RETURNING_AFTER_DAYS, WEEKS_CAPTION, WEEKS_HEADING, WEEKS_LOGGED_LINE, WINDOW_DAYS, bandOf, dayCells, daysWithAnything, lastPractice, returningLine, tempoMoves, weekdayLabels, weekdayRows, weeksAriaLabel, weeksSummary, windowDays } from "./eightWeeks";
 
 const TODAY = "2026-09-09"; // a Wednesday
 const row = (chartId: string, day: string, over: Partial<PracticeDaySummary> = {}): PracticeDaySummary =>
@@ -143,14 +143,20 @@ describe("the sentence under the squares", () => {
 
   it("never uses a denominator, a zero, or the coach's banned words, anywhere in the copy", () => {
     const all = [
-      WEEKS_HEADING, WEEKS_SHOW, WEEKS_HIDE, WEEKS_CAPTION, weeksAriaLabel(22),
+      WEEKS_HEADING, WEEKS_CAPTION, WEEKS_LOGGED_LINE, weeksAriaLabel(22),
       summary([row("a", "2026-08-01", { bpmLast: 72 }), row("a", "2026-09-09", { bpmLast: 88 })])!,
       summary([tapped("a", "2026-09-09")])!,
       returningLine([row("a", "2026-08-01", { bpmLast: 96 })], TODAY, title)!,
       returningLine([tapped("a", "2026-08-01")], TODAY, title)!,
     ].join(" ");
     expect(all).not.toMatch(/\bof 56\b|%|\b0 days\b|\bmissed\b|\bstreak\b|\bbroken\b|\bgoal\b|\u2014/i);
-    expect(weeksAriaLabel(22)).toBe("Squares for the last eight weeks, one per day, 22 days practiced, and every day is written out in the list above.");
+    // The grid is the screen now, so its label says how the record is reached rather than pointing at a list that is gone.
+    expect(weeksAriaLabel(22)).toBe("Squares for the last eight weeks, one per day, 22 days practiced. Each day with practice on it is a button that opens that day.");
+    expect(WEEKS_CAPTION).toBe("One square a day, today at the bottom right. Tap a square to see what you played.");
+    expect(WEEKS_LOGGED_LINE).toBe("A day you logged by hand is outlined, not filled.");
+    // The label counts days, so a window with nothing in it would count zero. It never reaches anybody: the screen
+    // draws no grid in that state, and says where the record is instead (PracticeAllScreen.test.tsx).
+    expect(weeksAriaLabel(0)).toContain("0 days");
   });
 });
 

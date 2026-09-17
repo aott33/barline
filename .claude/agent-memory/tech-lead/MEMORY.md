@@ -120,3 +120,8 @@
 - Device-only pointers (`lists`, `finder`, `sent`) fall back to synced records (`lastChartId`, practice), so "on this device" in a brief needs checking against the fallback; `listHere` and `shownLists` both read the account's last chart.
 - The write-always-notify shape had a third instance (`noteListOpened`); it now returns early when the chart is unchanged. Any new device-record writer called from a screen's mount effect needs that guard, since a chart to practice and back remounts the screen.
 - `ChartScreen` gates the list door and the place on `listOf(chart.id)`, not on the month; a second bundled list needs only a `LISTS` entry.
+
+## Practice screen without its list (M3-136, 2026-09-17)
+- Recurring shape: a screen guards its picture on "is there any data ever" (`groups.length`) when the picture only draws a window. With every row older than 56 days the grid still renders, all 56 tiles empty, and `weeksAriaLabel(0)` says "0 days practiced", a string the coach's M3-50 ruling bans and the copy test bans but never exercises at 0. Gate window views on `daysWithAnything(cells) > 0`, and test every copy helper at its zero argument, not only at a happy number.
+- The device record (`DEVICE_KEY`) is never synced and never in the data file (only `device.id` travels, inside practice rows), and `readDevice` rebuilds field by field, so dropping a device-only field needs no migration: a stored value is ignored and disappears on the next device write. Confirmed for `eightWeeks`; the same argument covers the next one.
+- Practice screen copy lives in `apps/web/src/screens/eightWeeks.ts` (words and numbers) and is asserted in `eightWeeks.test.ts` against the coach's banned list; `PracticeAllScreen.tsx` holds only the shape. Keep copy out of the component.

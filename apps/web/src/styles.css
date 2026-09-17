@@ -799,9 +799,8 @@ input { font: inherit; color: inherit; }
 .practice__day { padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
 .practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
-/* Every chart on one screen: a heading per day, the chart lines under it, each a link to that chart's own history. */
+/* Every chart on one screen: the day's chart lines, each a link to that chart's own history. */
 .practice__all-link { margin: 16px 0 0; }
-.practice__group { display: grid; gap: 4px; margin-top: 14px; }
 .practice__day-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
 /* Each chart's line is a row that goes somewhere: title over the record, the chevron the menu and the library use, 44px tall. */
 .practice__chart { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--text); text-decoration: none; }
@@ -810,13 +809,11 @@ input { font: inherit; color: inherit; }
 .practice__chart-title { font-weight: 500; }
 .practice__chart-record { color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .practice__empty .muted { font-size: 14px; }
-/* The last eight weeks as squares, under the plain list and never in its place. The coach's scale: one hue in
-   four lightness steps, full heat at thirty minutes, an empty day the page background with a hairline, and a day
-   logged by hand an outline with no fill, drawn in the accent so it never reads colder than the lowest band. The
-   grid spans the card and a square with anything on it is a button that opens its day, on the owner's call. */
-.practice__weeks { display: grid; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--hairline); }
-.practice__weeks-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-.practice__weeks-toggle { justify-self: start; }
+/* The last eight weeks as squares, which is the practice screen now that the day by day list is gone. The coach's
+   scale: one hue in four lightness steps, full heat at thirty minutes, an empty day the page background with a
+   hairline, and a day logged by hand an outline with no fill, drawn in the accent so it never reads colder than the
+   lowest band. The grid spans the card and a square with anything on it is a button that opens its day. */
+.practice__weeks { display: grid; gap: 10px; }
 /* Capped so a desktop does not get 58px squares: the card is 560 wide, and a picture of a record wants to stay a picture.
    The first column is the weekday, three letters, on the coach's ruling. */
 .practice__grid { display: grid; grid-template-columns: auto repeat(8, minmax(0, 1fr)); gap: 4px; align-items: center; max-width: 400px; }

@@ -35,7 +35,7 @@ The versions, in full: four named releases and one horizon list.
 | **Early access** | Everything live at barline.io today: read a chart, loop a bar, slow it down, find something to practice, keep your own charts, sign in and have it follow you | Shipped |
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.20 |
-| **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0, then 1.2.1 the same day with the Key's rests, dots, ties and tuplets |
+| **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0, then 1.2.1 the same day with the Key's rests, dots, ties and tuplets, and 1.2.2 on 17 September with the first month as a list and Practice as the squares |
 | ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
@@ -154,6 +154,8 @@ fix number. Everything in it is about the charts a drummer writes.
 - M3-114 The app never says the timer belongs to one chart (shipped 15 September)
 - M3-129 The timer's reset arrow says start over while it ends the session (shipped 15 September)
 - M3-59 Triplets in the editor (shipped 16 September, moved up from Later on the owner's call)
+- M3-135 Your first month as a list, and where every list lives (shipped 17 September as 1.2.2)
+- M3-136 The practice screen is the squares, not a list of days (shipped 17 September as 1.2.2, on the owner's report)
 
 ### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
