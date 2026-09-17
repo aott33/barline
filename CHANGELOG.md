@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+## 1.2.2, 17 September 2026
+
+Practice opens on the squares, with the long list of days gone. The twelve
+charts of your first month are one page, in order, with the one you are on
+marked.
+
 ### Added
 
 - Your first month is a list you can see whole. Under Continue in the library,
