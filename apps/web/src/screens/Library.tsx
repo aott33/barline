@@ -17,7 +17,7 @@ import { hasStoredSession } from "../sync/supabaseBackend";
 import { chartHome } from "./chartHome";
 import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
 import { listLength, shownLists, type ChartList } from "../lists";
-import { NO_FILTER, filterIn, filtersSet, isFiltered, matchesFilter, type LibraryFilter } from "../libraryFilter";
+import { NO_FILTER, filterIn, filtersSet, matchesFilter, narrowed, placeLabel, type LibraryFilter } from "../libraryFilter";
 import { LibraryFilterSheet, filterButtonLabel } from "./LibraryFilterSheet";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -101,8 +101,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const [query, setQuery] = useState("");
   // Where a chart lives, one of four, and what it is, any number of things: two states now, where
   // one string used to hold both and could therefore hold only one of them at a time.
-  const [place, setPlace] = useState(() => (focus === "mine" ? MINE_FILTER : "all"));
-  const [filter, setFilter] = useState<LibraryFilter>(NO_FILTER);
+  const [filter, setFilter] = useState<LibraryFilter>(() => (focus === "mine" ? { ...NO_FILTER, place: MINE_FILTER } : NO_FILTER));
+  // Where a chart lives is the filter's first row now, not a row of chips of its own (M3-143).
+  const place = filter.place;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const filterBtn = useRef<HTMLButtonElement>(null);
@@ -110,7 +111,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   useEffect(() => { document.title = "Library · Bar Line"; }, []);
   // The library stays mounted across a route change, so arriving on /my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
-  useEffect(() => { if (focus === "mine") setPlace(MINE_FILTER); }, [focus]);
+  useEffect(() => { if (focus === "mine") setFilter((f) => ({ ...f, place: MINE_FILTER })); }, [focus]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
   const lists = useShownLists();
@@ -143,16 +144,16 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
    */
   const listFor = useCallback((f: LibraryFilter) => {
     const cut = (source: Chart[], kind: string) =>
-      filterCharts(source, query, kind, favourites).filter((c) => matchesFilter(c, filterIn(f, place)));
-    if (showingPracticed) {
+      filterCharts(source, query, kind, favourites).filter((c) => matchesFilter(c, filterIn(f)));
+    if (f.place === PRACTICED_FILTER) {
       const practiced = openable.filter((c) => latest.has(c.id));
       return sortByRecentPractice(cut(practiced, "all"), latest);
     }
     // Mine arrives newest change first, from the store; the catalogue arrives by level, from CHARTS.
-    const source = showingMine ? mineCharts : place === FAVOURITES_FILTER ? openable : charts;
-    const kept = cut(source, place === FAVOURITES_FILTER ? FAVOURITES_FILTER : "all");
-    return showingMine ? kept : sortCharts(kept, levelOrder);
-  }, [charts, mineCharts, openable, showingMine, showingPracticed, query, place, favourites, latest, levelOrder]);
+    const source = f.place === MINE_FILTER ? mineCharts : f.place === FAVOURITES_FILTER ? openable : charts;
+    const kept = cut(source, f.place === FAVOURITES_FILTER ? FAVOURITES_FILTER : "all");
+    return f.place === MINE_FILTER ? kept : sortCharts(kept, levelOrder);
+  }, [charts, mineCharts, openable, query, favourites, latest, levelOrder]);
   const shown = useMemo(() => listFor(filter), [listFor, filter]);
   /**
    * What the place holds before the search field and the filter cut it, which is where the sheet's
@@ -162,13 +163,12 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
    * nothing saying why. Before the query too, so opening the row never shows a list that has
    * already emptied itself.
    */
-  const placeSource = useMemo(() => {
-    if (showingPracticed) return openable.filter((c) => latest.has(c.id));
-    if (showingMine) return mineCharts;
-    if (place === FAVOURITES_FILTER) return openable.filter((c) => favourites.has(c.id));
+  const placeSource = useCallback((where: string) => {
+    if (where === PRACTICED_FILTER) return openable.filter((c) => latest.has(c.id));
+    if (where === MINE_FILTER) return mineCharts;
+    if (where === FAVOURITES_FILTER) return openable.filter((c) => favourites.has(c.id));
     return charts;
-  }, [showingPracticed, showingMine, place, openable, latest, mineCharts, favourites, charts]);
-  const kinds = useMemo(() => kindsOf(placeSource), [placeSource]);
+  }, [openable, latest, mineCharts, favourites, charts]);
   // The Continue card follows the last chart opened, whether it came from the catalogue or from Mine.
   const resume = useContinueFrom(openable);
   const noFavourites = place === FAVOURITES_FILTER && favourites.size === 0;
@@ -181,8 +181,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // What this list is called and how it is ordered, for the announcement and for the list's own name.
   const listName = placeLabel(place);
   // A filter that cannot apply where you are standing is not on, whatever the sheet is holding.
-  const filtersHere = filtersSet(filterIn(filter, place));
-  const filtered = filtersHere > 0;
+  const filtersHere = filtersSet(filterIn(filter));
+  // The head names the place itself, so it says "filtered" only about the rows under it.
+  const filtered = narrowed(filterIn(filter));
   const order = showingPracticed ? "most recent first" : showingMine ? "newest change first" : levelOrder === "hardest" ? "hardest first" : "easiest first";
   // First run: nothing opened and nothing practiced on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
@@ -196,20 +197,17 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
    * every other chip is a cut of the library, so the path saying so is true
    * whichever one is pressed.
    */
-  const pickPlace = (next: string) => {
-    setPlace(next);
-    if (focus === "mine" && next !== MINE_FILTER) {
-      navigate(LIBRARY_HREF, { replace: true });
-    }
+  const leaveMine = (next: LibraryFilter) => {
+    if (focus === "mine" && next.place !== MINE_FILTER) navigate(LIBRARY_HREF, { replace: true });
   };
   // The empty state's way out: back to the whole catalogue, with the search and the filters dropped,
   // since any of the three can be the reason nothing is on screen.
-  const showAll = () => { setQuery(""); setFilter(NO_FILTER); pickPlace("all"); };
-  const clearFilters = () => setFilter(NO_FILTER);
+  const showAll = () => { setQuery(""); setFilter(NO_FILTER); leaveMine(NO_FILTER); };
+  const clearFilters = () => { setFilter(NO_FILTER); leaveMine(NO_FILTER); };
   // Applying closes; so does cancelling, and cancelling changes nothing. Focus goes back to the
   // button that opened it either way, which is where the thumb already is.
   const closeSheet = () => { setSheetOpen(false); filterBtn.current?.focus(); };
-  const applyFilter = (next: LibraryFilter) => { setFilter(next); closeSheet(); };
+  const applyFilter = (next: LibraryFilter) => { setFilter(next); leaveMine(next); closeSheet(); };
   // Clear leaves the query and nothing else: the chip a drummer chose survives it, and so does the
   // scroll. showAll above is the empty state's button and drops the chip as well, which would throw
   // someone out of Fills or out of Mine. Focus goes back to the field in the same handler, while the
@@ -305,14 +303,13 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <button type="button" className="btn library__icon" aria-label="New chart" onClick={newChart}><PlusIcon /></button>
           {/* The badge is load-bearing: an icon with filters on behind it and nothing saying so reads as lost charts. */}
           <button type="button" className={filtered ? "btn library__icon is-on" : "btn library__icon"} ref={filterBtn}
-            aria-label={filterButtonLabel(filterIn(filter, place))} aria-haspopup="dialog" aria-expanded={sheetOpen}
+            aria-label={filterButtonLabel(filterIn(filter))} aria-haspopup="dialog" aria-expanded={sheetOpen}
             onClick={() => setSheetOpen(true)}>
             <FilterIcon />
             {filtered && <span className="library__badge" aria-hidden="true">{filtersHere}</span>}
           </button>
         </div>
         {note && <p className="library__note" role="alert">{note}</p>}
-        <PlaceChips place={place} onPick={pickPlace} />
       </div>
       <ListAnnouncement text={listLine(listName, query, shown.length, order, filtered)} />
       {/* The list's own header: which list this is and how long it is on the left, the same words the
@@ -374,23 +371,13 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
       {/* Mounted only while it is open, the way the menu is: the draft is then seeded where state is
           seeded, and a reopening cannot paint one frame of the draft that was just cancelled. */}
       {sheetOpen && (
-        <LibraryFilterSheet filter={filter} place={place} kinds={kinds}
+        <LibraryFilterSheet filter={filter}
+          kindsFor={(draft) => kindsOf(placeSource(draft.place))}
           countFor={(draft) => listFor(draft).length} onApply={applyFilter} onCancel={closeSheet} />
       )}
     </main>
   );
 }
-
-/** The four places a chart can be, in the words on the chips. */
-export const PLACES: { value: string; label: string }[] = [
-  { value: "all", label: "Catalogue" },
-  { value: MINE_FILTER, label: "Mine" },
-  { value: FAVOURITES_FILTER, label: "Favourites" },
-  { value: PRACTICED_FILTER, label: "Practicing" },
-];
-
-/** What a place is called. */
-export const placeLabel = (place: string): string => PLACES.find((p) => p.value === place)?.label ?? "Catalogue";
 
 /**
  * The one line an empty list says, which names whichever of the three things
@@ -445,22 +432,6 @@ function ListAnnouncement({ text }: { text: string }) {
   return <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{said}</p>;
 }
 
-/**
- * Where a chart lives: the catalogue, the charts you wrote, the ones you
- * starred and the ones you are working on. Four, single select, and they stay
- * on the screen rather than going into the sheet with the filters: a place is
- * not a property, and Favourites at one tap is not negotiable mid-practice.
- * Four fit 390 wide without the sideways scroll the eight chips needed.
- */
-function PlaceChips({ place, onPick }: { place: string; onPick(next: string): void }) {
-  return (
-    <div className="segmented segmented--fill" role="group" aria-label="Which charts">
-      {PLACES.map((p) => (
-        <button key={p.value} type="button" className="segmented__item" aria-pressed={place === p.value} onClick={() => onPick(p.value)}>{p.label}</button>
-      ))}
-    </div>
-  );
-}
 
 /** The way into the practice finder: the first run card and the empty states. The menu carries its own row. */
 function FindLink() {

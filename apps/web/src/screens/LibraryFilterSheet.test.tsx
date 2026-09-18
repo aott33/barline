@@ -29,7 +29,7 @@ const row = (label: string) => sheet().getByRole("button", { name: new RegExp(`^
 const show = () => sheet().getByRole("button", { name: /^(Show |No charts match)/ });
 /** How long the list behind the sheet is. The sheet holds a list of its own, so this one is found by class. */
 const shown = () => document.querySelectorAll("ul.list:not(.lists__rows) > li").length;
-const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { levels, kinds: [], music: [] })).length;
+const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { place: "all", levels, kinds: [], music: [] })).length;
 
 /**
  * The library's filter sheet (M3-140). The tests that matter here are the ones
@@ -143,7 +143,7 @@ describe("the draft", () => {
     expect(sheet().getByRole("checkbox", { name: /^Level 1,/ }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("never offers to show nothing", () => {
+  it("says nothing matches rather than counting zero, and still lets the change through", () => {
     render(<Library charts={CHARTS} />);
     open();
     fireEvent.click(row("Level"));
@@ -151,6 +151,25 @@ describe("the draft", () => {
     fireEvent.click(row("What it is"));
     fireEvent.click(sheet().getByRole("button", { name: "Rudiments" }));
     // A level 5 rudiment is not in the catalogue, and the button says so instead of counting zero.
+    expect(show().textContent).toBe("No charts match");
+    // It goes through all the same: the list's own empty state names what emptied it and offers the
+    // way out, where a dead button leaves a drummer in the sheet working out which row to undo.
+    expect(show().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(show());
+    const empty = document.querySelector<HTMLElement>(".empty")!;
+    expect(empty.textContent).toContain("No charts match these filters.");
+    expect(within(empty).getByRole("button", { name: "Clear filters" })).toBeTruthy();
+  });
+
+  it("is dead only when pressing it would do nothing at all", () => {
+    render(<Library charts={CHARTS} />);
+    // Nothing typed and nothing chosen: the button would close the sheet on the list already showing.
+    open();
+    expect(show().hasAttribute("disabled")).toBe(false);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    // A search that matches nothing, with nothing in the sheet to change: there is no press that helps.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
+    open();
     expect(show().textContent).toBe("No charts match");
     expect(show().hasAttribute("disabled")).toBe(true);
   });
@@ -177,7 +196,7 @@ describe("the Music row", () => {
     fireEvent.click(row("Music"));
     fireEvent.click(sheet().getByRole("button", { name: "Jazz and blues" }));
     expect(row("Music").textContent).toContain("Jazz and blues");
-    const jazz = CHARTS.filter((c) => matchesFilter(c, { levels: [], kinds: [], music: ["Jazz and blues"] })).length;
+    const jazz = CHARTS.filter((c) => matchesFilter(c, { place: "all", levels: [], kinds: [], music: ["Jazz and blues"] })).length;
     expect(jazz).toBeGreaterThan(0);
     expect(show().textContent).toBe(`Show ${jazz} charts`);
     fireEvent.click(show());
@@ -209,8 +228,10 @@ describe("the kinds the sheet offers", () => {
     saveMyChart(localStorage, { id, title: "Doubles warm-up", chart: newChartDocument(id, "Doubles warm-up") }, () => 1_000);
     tagMyChart(localStorage, id, { kind: "exercise" }, () => 2_000);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    // Mine and the kind in one pass: the row follows the draft, not the shelf being left.
     open();
+    fireEvent.click(row("Which charts"));
+    fireEvent.click(sheet().getByRole("radio", { name: /^Mine,/ }));
     fireEvent.click(row("What it is"));
     // No catalogue chart is an exercise, so from the catalogue's kinds this chip would not exist and
     // the chart would drop out of every other kind with nothing on the row to bring it back.
@@ -232,20 +253,25 @@ describe("standing somewhere the Level row cannot apply", () => {
     fireEvent.click(show());
     expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
 
-    // Over in Mine the row is inert, the badge drops and the list is every chart of your own.
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
-    expect(button().getAttribute("aria-label")).toBe("Filter charts");
-    expect(document.querySelector(".library__badge")).toBeNull();
-    expect(document.querySelector(".library__count")!.textContent).not.toContain("filtered");
+    // Over in Mine the level stops counting, the head stops saying filtered, and the list is yours.
+    open();
+    fireEvent.click(row("Which charts"));
+    fireEvent.click(sheet().getByRole("radio", { name: /^Mine,/ }));
+    fireEvent.click(show());
+    // One row set, and it is the place: the level is held but contributes nothing here.
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
+    expect(document.querySelector(".library__count")!.textContent).toBe("Mine \u00b7 1 chart");
     expect(shown()).toBe(1);
     open();
     expect(sheet().queryByRole("button", { name: /^Level/ })).toBeNull();
-    // Clear all has nothing to clear here, whatever the catalogue is still holding.
-    expect(sheet().getByRole("button", { name: "Clear all" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("dialog").textContent).toContain("Not on your charts");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     // And back: the catalogue finds the level where it was left.
-    fireEvent.click(screen.getByRole("button", { name: "Catalogue" }));
+    open();
+    fireEvent.click(row("Which charts"));
+    fireEvent.click(sheet().getByRole("radio", { name: /^Catalogue,/ }));
+    fireEvent.click(show());
     expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
     expect(shown()).toBe(howMany([1]));
   });

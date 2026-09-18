@@ -23,16 +23,32 @@ beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);
 
 /**
- * What tapping a kind chip used to do, which now takes the sheet (M3-140): open
- * it, open the row, tick the kind, and press the button that says the count.
+ * Where a chart lives is the sheet's first row now (M3-143), not a chip above the
+ * list: open the sheet, open the row, choose, and press the button that counts.
  */
-const filterByKind = (label: string) => {
+const openSheet = () => {
   fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
-  const sheet = within(screen.getByRole("dialog"));
+  return within(screen.getByRole("dialog"));
+};
+const sheetRow = (label: string) =>
+  within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(`^${label}`) });
+const applySheet = () =>
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^(Show |No charts match)/ }));
+const pickPlace = (label: string) => {
+  const sheet = openSheet();
+  fireEvent.click(sheetRow("Which charts"));
+  fireEvent.click(sheet.getByRole("radio", { name: new RegExp(`^${label},`) }));
+  applySheet();
+};
+/** The head above the list, which is what says where a drummer is standing now. */
+const standingIn = () => document.querySelector<HTMLElement>(".library__count")?.textContent ?? "";
+/** What tapping a kind chip used to do, which now takes the sheet (M3-140). */
+const filterByKind = (label: string) => {
+  const sheet = openSheet();
   // A row's name is its label and the value on it, so "What it is Any" until something is ticked.
-  fireEvent.click(sheet.getByRole("button", { name: /^What it is/ }));
+  fireEvent.click(sheetRow("What it is"));
   fireEvent.click(sheet.getByRole("button", { name: label }));
-  fireEvent.click(sheet.getByRole("button", { name: /^Show / }));
+  applySheet();
 };
 
 describe("Library document", () => {
@@ -122,17 +138,16 @@ describe("Library favourites", () => {
   // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
   const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
-  const filter = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
 
   it("offers a Favourites filter with an empty state that leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(filter("Favourites"));
-    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
+    pickPlace("Favourites");
+    expect(standingIn()).toContain("Favourites");
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.getByText("No favourites yet. Tap the heart on a chart to keep it here.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all charts" }));
-    expect(filter("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -147,7 +162,7 @@ describe("Library favourites", () => {
     expect(within(row).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
     expect(location.pathname).toBe("/");
     // Only the favourited chart shows under the filter; the card there can remove it, and the empty state returns.
-    fireEvent.click(filter("Favourites"));
+    pickPlace("Favourites");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     // The list carries the chip's name, so a screen reader landing in it is told which list it is.
     expect(list().getAttribute("aria-label")).toBe("Favourites");
@@ -160,7 +175,7 @@ describe("Library favourites", () => {
   it("reads stored favourites on first paint and follows a remote change while open", () => {
     setFavourite(localStorage, other.id, true);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(filter("Favourites"));
+    pickPlace("Favourites");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     expect(titles()[0]!.startsWith(other.title)).toBe(true);
     act(() => { applyRemoteFavourite(localStorage, { chartId: chart.id, favourite: true, updatedAt: Date.now() }); });
@@ -181,7 +196,6 @@ describe("Library favourites", () => {
 });
 
 describe("the list header", () => {
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const head = () => document.querySelector<HTMLElement>(".library__head");
   const count = () => head()?.querySelector(".library__count")?.textContent ?? "";
   const said = () => document.querySelector<HTMLElement>("p.visually-hidden[role='status']")!.textContent ?? "";
@@ -219,11 +233,11 @@ describe("the list header", () => {
   it("still says where you are standing on each of the empty lists, which is what it is there for", () => {
     render(<Library charts={CHARTS} />);
     // Nothing written, nothing hearted, nothing practiced: three empty lists, each naming itself.
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     expect(count()).toBe("Mine · No charts");
-    fireEvent.click(chip("Favourites"));
+    pickPlace("Favourites");
     expect(count()).toBe("Favourites · No charts");
-    fireEvent.click(chip("Practicing"));
+    pickPlace("Practicing");
     expect(count()).toBe("Practicing · No charts");
     expect(document.querySelector(".empty")).toBeTruthy();
   });
@@ -231,7 +245,7 @@ describe("the list header", () => {
   it("carries the name and the count without a flip on Mine and Practicing", () => {
     recordPass(localStorage, CHARTS[1]!.id, { seconds: 6, bpm: 80, at: Date.UTC(2026, 8, 1, 12) }, () => Date.UTC(2026, 8, 1, 12));
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
+    pickPlace("Practicing");
     expect(count()).toBe("Practicing · 1 chart");
     expect(head()!.querySelector(".library__order-btn")).toBeNull();
   });
@@ -247,9 +261,9 @@ describe("the flip at the head of a by-level list", () => {
     fireEvent.click(flip());
     expect(flip().textContent).toBe("Hardest first");
     expect(rows()[0]).toContain("Four-bar phrase with hi-hat foot ostinato");
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    pickPlace("Mine");
     expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Practicing" }));
+    pickPlace("Practicing");
     expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
   });
 
@@ -266,7 +280,6 @@ describe("Library order and the Practicing chip", () => {
   // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
   const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const T0 = Date.UTC(2026, 8, 1, 12);
   const DAY = 24 * 3_600_000;
 
@@ -276,8 +289,10 @@ describe("Library order and the Practicing chip", () => {
     render(<Library charts={CHARTS} />);
     expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
     expect(titles().slice(0, 3)).toEqual([a.title, b.title, c.title]);
-    // Practicing is a chip, not an order: the catalogue list is unmoved by a pass.
-    expect(within(screen.getByRole("group", { name: "Which charts" })).getAllByRole("button").map((el) => el.textContent).slice(0, 4))
+    // Practicing is a place, not an order: the catalogue list is unmoved by a pass.
+    const sheet = openSheet();
+    fireEvent.click(sheetRow("Which charts"));
+    expect(sheet.getAllByRole("radio").map((el) => el.querySelector(".filters__check-name")!.textContent))
       .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
   });
 
@@ -286,8 +301,8 @@ describe("Library order and the Practicing chip", () => {
     recordPass(localStorage, b.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     recordPass(localStorage, c.id, { seconds: 6, bpm: 80, at: T0 + DAY }, () => T0);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
-    expect(chip("Practicing").getAttribute("aria-pressed")).toBe("true");
+    pickPlace("Practicing");
+    expect(standingIn()).toContain("Practicing");
     // Only what has been practiced, and only that: c yesterday, then b the day before.
     expect(titles()).toEqual([c.title, b.title]);
     expect(list().getAttribute("aria-label")).toBe("Practicing");
@@ -304,12 +319,12 @@ describe("Library order and the Practicing chip", () => {
 
   it("says what Practicing is for when nothing has been practiced, and leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
+    pickPlace("Practicing");
     const empty = document.querySelector<HTMLElement>(".empty")!;
     expect(empty.textContent).toContain("Nothing practiced yet. Play a chart with the metronome and it turns up here.");
     expect(within(empty).getByRole("link", { name: "Help me choose" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -323,11 +338,11 @@ describe("Library order and the Practicing chip", () => {
       expect(said().getAttribute("aria-atomic")).toBe("true");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
-      fireEvent.click(chip("Practicing"));
+      pickPlace("Practicing");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
       // Back to the catalogue, then a filter and a search on top of it: all three facts in one line.
-      fireEvent.click(chip("Catalogue"));
+      pickPlace("Catalogue");
       filterByKind("Grooves");
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
@@ -418,7 +433,9 @@ describe("Library ways into the practice finder", () => {
     expect(row.className).toBe("library__find");
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
-    expect(row.nextElementSibling).toBe(screen.getByRole("group", { name: "Which charts" }));
+    // One row and only one: where a chart lives went into the sheet, so nothing follows it here.
+    expect(row.nextElementSibling).toBeNull();
+    expect(screen.queryByRole("group", { name: "Which charts" })).toBeNull();
   });
 
   it("offers it in both empty states, beside Show all charts", () => {
@@ -429,7 +446,7 @@ describe("Library ways into the practice finder", () => {
     expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
     fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Favourites" }));
+    pickPlace("Favourites");
     const noFavourites = document.querySelector<HTMLElement>(".empty")!;
     expect(noFavourites.textContent).toContain("No favourites yet");
     expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");

@@ -666,6 +666,15 @@ input { font: inherit; color: inherit; }
 .filters__check-name { font-size: 15px; color: var(--text); }
 /* Never truncated: a line saying what you can play, cut mid phrase, is worse than no line at all. */
 .filters__check-line { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
+/* Where a chart lives: one at a time, so the mark is a dot rather than a box, and a shelf with
+   nothing on it is turned off and says so rather than being found empty after the tap. */
+.filters__check.is-one:disabled { opacity: 0.45; }
+.filters__check.is-one:disabled:hover { background: none; }
+.filters__dot { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--text-faint); position: relative; }
+.filters__check.is-one.is-on .filters__dot { border-color: var(--accent); }
+.filters__check.is-one.is-on .filters__dot::after {
+  content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--accent);
+}
 .filters__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
 .filters__chip { min-height: 38px; padding: 0 14px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); font-size: 14px; border: 1px solid transparent; }
 .filters__chip:hover { background: var(--toggle-hover); color: var(--text); }

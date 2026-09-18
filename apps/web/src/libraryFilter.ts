@@ -1,6 +1,6 @@
 import type { Chart } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
-import { MINE_FILTER, kindLabel } from "./charts";
+import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, kindLabel } from "./charts";
 import { FINDER_QUESTIONS, GENRE_QUESTION } from "./finder";
 
 /**
@@ -19,11 +19,16 @@ import { FINDER_QUESTIONS, GENRE_QUESTION } from "./finder";
  * slider and the teaching is to play it slower; not Subdivision, a catalogue
  * word the search field already reaches.
  *
- * Where a chart lives (the catalogue, your own, favourites, practicing) is not
- * here. That is a place, it stays on the screen as its own row of chips, and a
- * filter narrows whichever place you are standing in.
+ * Where a chart lives (the catalogue, your own, favourites, practicing) is the
+ * first row. It was a row of chips above the list until the owner asked why
+ * there were two controls narrowing one list: the chips were older than the
+ * sheet, and kept out of it only because Favourites was worth one tap. Two
+ * surfaces doing one job is worse than three taps, so the places came in. One
+ * row, one set of choices, one place a list is narrowed.
  */
 export interface LibraryFilter {
+  /** Where a chart lives: "all", or one of the three cuts. One at a time, unlike the rest. */
+  place: string;
   /** Difficulty 1 to 5. Empty means any. */
   levels: number[];
   /** `tags.kind`, in the words the list on hand actually carries. Empty means any. */
@@ -32,10 +37,21 @@ export interface LibraryFilter {
   music: string[];
 }
 
-export const NO_FILTER: LibraryFilter = { levels: [], kinds: [], music: [] };
+export const NO_FILTER: LibraryFilter = { place: "all", levels: [], kinds: [], music: [] };
+
+/** The four places a chart can be, with the line each one reads in the sheet's first row. */
+export const PLACES: { value: string; label: string; line: string }[] = [
+  { value: "all", label: "Catalogue", line: "Every chart we have written" },
+  { value: MINE_FILTER, label: "Mine", line: "The ones you wrote or were sent" },
+  { value: FAVOURITES_FILTER, label: "Favourites", line: "The ones you hearted" },
+  { value: PRACTICED_FILTER, label: "Practicing", line: "The ones you have played to a metronome" },
+];
+
+/** What a place is called, for the shut row and for the head above the list. */
+export const placeLabel = (place: string): string => PLACES.find((p) => p.value === place)?.label ?? "Catalogue";
 
 /** One row of the sheet. `id` is the key in the filter, `label` the words on the row. */
-export type FilterRow = "levels" | "kinds" | "music";
+export type FilterRow = "place" | "levels" | "kinds" | "music";
 
 export interface Level {
   level: number;
@@ -72,8 +88,19 @@ export function matchesFilter(chart: Chart, filter: LibraryFilter): boolean {
   return true;
 }
 
-/** Whether anything at all is chosen. */
-export const isFiltered = (f: LibraryFilter): boolean => f.levels.length + f.kinds.length + f.music.length > 0;
+/** Whether anything at all is chosen, the place included. */
+export const isFiltered = (f: LibraryFilter): boolean =>
+  f.place !== "all" || narrowed(f);
+
+/**
+ * Whether the three rows under the place have anything in them. The head above
+ * the list says the place by name already, so "Practicing, filtered" over a
+ * list narrowed by nothing but standing in Practicing would be saying it twice
+ * and saying it wrong. The badge counts the place, because a funnel icon has no
+ * other way to say the list is cut; this line does not.
+ */
+export const narrowed = (f: LibraryFilter): boolean =>
+  f.levels.length + f.kinds.length + f.music.length > 0;
 
 /**
  * How many rows have a choice in them, for the badge on the filter button. Rows
@@ -82,7 +109,7 @@ export const isFiltered = (f: LibraryFilter): boolean => f.levels.length + f.kin
  * much of this list is not the catalogue".
  */
 export const filtersSet = (f: LibraryFilter): number =>
-  [f.levels, f.kinds, f.music].filter((a) => a.length > 0).length;
+  (f.place === "all" ? 0 : 1) + [f.levels, f.kinds, f.music].filter((a) => a.length > 0).length;
 
 /** The value on a shut row, in the sheet: "Any", "Level 2", "Levels 1 and 2", "Levels 1, 3 and 4". */
 export function levelValue(levels: readonly number[]): string {
@@ -107,7 +134,7 @@ export const kindOptions = (kinds: readonly string[]): { value: string; label: s
 
 /** Whether two filters hold the same choices, for telling a draft that would change something from one that would not. */
 export const sameFilter = (a: LibraryFilter, b: LibraryFilter): boolean =>
-  (["levels", "kinds", "music"] as const).every((row) => {
+  a.place === b.place && (["levels", "kinds", "music"] as const).every((row) => {
     const [x, y] = [a[row], b[row]];
     return x.length === y.length && x.every((v) => (y as readonly unknown[]).includes(v));
   });
@@ -129,6 +156,6 @@ export const LEVELS_NOT_HERE = "Not on your charts";
 /** The row is inert while the place chosen cannot answer it. */
 export const rowApplies = (row: FilterRow, place: string): boolean => !(row === "levels" && place === MINE_FILTER);
 
-/** The filter as it applies in a place: a row that cannot apply there contributes nothing. */
-export const filterIn = (filter: LibraryFilter, place: string): LibraryFilter =>
-  rowApplies("levels", place) ? filter : { ...filter, levels: [] };
+/** The filter as it applies: a row the chosen place cannot answer contributes nothing. */
+export const filterIn = (filter: LibraryFilter): LibraryFilter =>
+  rowApplies("levels", filter.place) ? filter : { ...filter, levels: [] };

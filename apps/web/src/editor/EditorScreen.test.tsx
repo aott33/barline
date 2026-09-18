@@ -77,7 +77,12 @@ describe("the six-tap path", () => {
     expect(cell("Kick", "beat 1").getAttribute("aria-pressed")).toBe("true");
     cleanup();
     render(<Library charts={CHARTS} />);
-    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Mine" }));
+    // Where a chart lives is the filter sheet's first row now (M3-143).
+    fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+    const sheet = within(screen.getByRole("dialog"));
+    fireEvent.click(sheet.getByRole("button", { name: /^Which charts/ }));
+    fireEvent.click(sheet.getByRole("radio", { name: /^Mine,/ }));
+    fireEvent.click(sheet.getByRole("button", { name: /^Show / }));
     const rows = within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem");
     expect(rows[0]!.querySelector(".list__title")!.textContent).toMatch(/^New chart, \d{1,2} [A-Z][a-z]{2}$/);
     expect(rows[0]!.querySelector<HTMLAnchorElement>(".list__link")!.getAttribute("href")).toBe(`/chart/${ID}`);

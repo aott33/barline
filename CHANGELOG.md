@@ -24,14 +24,16 @@ How it works:
 
 ### Changed
 
-- The library has a filter sheet. The top of the page is now a search field, a
-  plus for a new chart, and a filter button that slides a sheet up from the
-  bottom: pick a level, what the chart is, what music it is for, and the button
-  at the foot tells you how many charts you are about to see before you tap it.
-  Filters stack now, so level 1 and 2 grooves is one list rather than a choice
-  between two. Catalogue, Mine, Favourites and Practicing stay one tap away on
-  their own row, and Help me choose is the first thing inside the sheet instead
-  of a row in the menu.
+- The library has a filter sheet, and it is the only thing that narrows the
+  list. The top of the page is a search field, a plus for a new chart and a
+  filter button; the button slides a sheet up from the bottom holding four
+  rows: which charts (the catalogue, yours, favourites, the ones you are
+  practicing), level, what the chart is, and what music it is for. They all
+  apply together, so level 1 and 2 funk grooves of your own is one list rather
+  than a choice between four. The button at the foot tells you how many charts
+  you are about to see before you tap it, and the line above the list says
+  which shelf you are standing on. Help me choose is the first thing inside the
+  sheet instead of a row in the menu.
 - Every level says what you can play at it, in the sheet and on the Drum words
   page. Level 4 and 5 used to read Advancing and Advanced, which told a drummer
   nothing standing beside each other.

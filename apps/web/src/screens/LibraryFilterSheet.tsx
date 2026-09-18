@@ -4,7 +4,7 @@ import { panelKeyDown } from "../nav/trapFocus";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon } from "../icons";
 import {
   LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filterIn, filtersSet, isFiltered, kindOptions,
-  labelsValue, levelValue, rowApplies, sameFilter, toggle, type FilterRow, type LibraryFilter,
+  labelsValue, levelValue, PLACES, placeLabel, rowApplies, sameFilter, toggle, type FilterRow, type LibraryFilter,
 } from "../libraryFilter";
 
 export const SHEET_TITLE = "Filter";
@@ -41,13 +41,11 @@ export const showLabel = (count: number): string =>
  * first is a place to get lost in on a phone at a kit. The foot never moves:
  * the rows scroll under it.
  */
-export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, onCancel }: {
+export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCancel }: {
   /** The filter as the list is showing it now; the draft starts here, since a mount is an opening. */
   filter: LibraryFilter;
-  /** Where the drummer is standing, which decides whether every row can apply. */
-  place: string;
-  /** The kinds the charts on hand actually carry, so the row never offers an empty word. */
-  kinds: string[];
+  /** The kinds the charts on the draft's shelf actually carry, so the row never offers an empty word. */
+  kindsFor(draft: LibraryFilter): string[];
   /** How many charts a draft would show, counted by the screen that owns the list. */
   countFor(draft: LibraryFilter): number;
   onApply(next: LibraryFilter): void;
@@ -58,16 +56,20 @@ export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, on
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   const count = countFor(draft);
+  // Follows the draft, not the applied filter: choosing Mine and then opening What it is has to
+  // offer the kinds your own charts carry, or the row describes a shelf you are about to leave.
+  const kinds = kindsFor(draft);
   /**
-   * The button never offers to show nothing, with one exception it has to make.
-   * It is dead when no charts match and either the filters are what emptied the
-   * list, so the answer is to change them, or nothing has changed to apply. It
-   * is live when the draft would drop the filters and a search is what is
-   * emptying the list: that is Clear all, the one press that helps there, and
-   * without this both foot buttons went dead at once and shut a drummer in the
-   * sheet with no way out but the cancel that put the filters back.
+   * Dead only when pressing it would do nothing at all: no charts to show and
+   * nothing changed to apply. Any change goes through, even one that lands on
+   * an empty list, because the list's own empty state says which of the search,
+   * the place and the rows emptied it and offers the way out, where a dead
+   * button leaves a drummer in the sheet guessing. That was twice a trap here:
+   * Clear all going dead beside Show, and an empty Favourites being
+   * unreachable, with the one written line that says what Favourites is for
+   * behind it.
    */
-  const stuck = count === 0 && (isFiltered(filterIn(draft, place)) || sameFilter(draft, filter));
+  const stuck = count === 0 && sameFilter(draft, filter);
   const pick = (next: Partial<LibraryFilter>) => setDraft((d) => ({ ...d, ...next }));
   const openRow = (id: FilterRow) => setRow((r) => (r === id ? null : id));
   return (
@@ -97,7 +99,38 @@ export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, on
             </a>
           </div>
           <div className="filters__card">
-            <Row id="levels" label="Level" value={levelValue(draft.levels)} open={row === "levels"} applies={rowApplies("levels", place)} onOpen={openRow}>
+            {/* Where a chart lives, first, because it picks the list the rows below then narrow.
+                One at a time, so it is drawn as a choice rather than as boxes to tick. */}
+            <Row id="place" label="Which charts" value={placeLabel(draft.place)} set={draft.place !== "all"} open={row === "place"} applies onOpen={openRow}>
+              <ul className="filters__checks">
+                {PLACES.map((pl) => {
+                  const chosen = draft.place === pl.value;
+                  // How many are on the shelf, said here rather than found after the tap. Never
+                  // disabled on a count of nothing: an empty Favourites is exactly where the line
+                  // saying what Favourites is for lives, and turning it off hides that line.
+                  const n = countFor({ ...draft, place: pl.value });
+                  return (
+                    <li key={pl.value}>
+                      <button
+                        type="button"
+                        className={chosen ? "filters__check is-one is-on" : "filters__check is-one"}
+                        role="radio"
+                        aria-checked={chosen}
+                        aria-label={`${pl.label}, ${n === 0 ? "nothing here yet" : n === 1 ? "1 chart" : `${n} charts`}`}
+                        onClick={() => pick({ place: pl.value })}
+                      >
+                        <span className="filters__dot" aria-hidden="true" />
+                        <span className="filters__check-body">
+                          <span className="filters__check-name">{pl.label}</span>
+                          <span className="filters__check-line">{n === 0 ? "Nothing here yet" : pl.line}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Row>
+            <Row id="levels" label="Level" value={levelValue(draft.levels)} set={draft.levels.length > 0} open={row === "levels"} applies={rowApplies("levels", draft.place)} onOpen={openRow}>
               <ul className="filters__checks">
                 {LEVELS.map((l) => (
                   <li key={l.level}>
@@ -120,14 +153,14 @@ export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, on
                 ))}
               </ul>
             </Row>
-            <Row id="kinds" label="What it is" value={labelsValue(kindOptions(kinds).filter((k) => draft.kinds.includes(k.value)).map((k) => k.label))} open={row === "kinds"} applies onOpen={openRow}>
+            <Row id="kinds" label="What it is" value={labelsValue(kindOptions(kinds).filter((k) => draft.kinds.includes(k.value)).map((k) => k.label))} set={draft.kinds.length > 0} open={row === "kinds"} applies onOpen={openRow}>
               <Chips
                 options={kindOptions(kinds)}
                 chosen={draft.kinds}
                 onPick={(v) => pick({ kinds: toggle(draft.kinds, v) })}
               />
             </Row>
-            <Row id="music" label="Music" value={labelsValue(draft.music)} open={row === "music"} applies onOpen={openRow}>
+            <Row id="music" label="Music" value={labelsValue(draft.music)} set={draft.music.length > 0} open={row === "music"} applies onOpen={openRow}>
               <Chips
                 options={MUSIC_GROUPS.map((g) => ({ value: g.label, label: g.label }))}
                 chosen={draft.music}
@@ -138,7 +171,7 @@ export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, on
         </div>
         <div className="filters__foot">
           {/* Live on what is actually applying here: on Mine a level ticked for the catalogue is not this list's filter. */}
-          <button type="button" className="btn filters__clear" disabled={!isFiltered(filterIn(draft, place))} onClick={() => setDraft(NO_FILTER)}>{CLEAR_LABEL}</button>
+          <button type="button" className="btn filters__clear" disabled={!isFiltered(filterIn(draft))} onClick={() => setDraft(NO_FILTER)}>{CLEAR_LABEL}</button>
           {/* The count is the preview: nothing behind has moved yet, and it never offers to show nothing. */}
           <button type="button" className="btn btn--primary filters__show" disabled={stuck} onClick={() => onApply(draft)}>{showLabel(count)}</button>
         </div>
@@ -148,8 +181,8 @@ export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, on
 }
 
 /** A row: the label, what is chosen on it, and its values underneath while it is open. */
-function Row({ id, label, value, open, applies, onOpen, children }: {
-  id: FilterRow; label: string; value: string; open: boolean; applies: boolean;
+function Row({ id, label, value, set, open, applies, onOpen, children }: {
+  id: FilterRow; label: string; value: string; set: boolean; open: boolean; applies: boolean;
   onOpen(id: FilterRow): void; children: React.ReactNode;
 }) {
   if (!applies) {
@@ -165,7 +198,8 @@ function Row({ id, label, value, open, applies, onOpen, children }: {
     <>
       <button type="button" className="filters__row" aria-expanded={open} onClick={() => onOpen(id)}>
         <span className="filters__row-label">{label}</span>
-        <span className={value === "Any" ? "filters__row-value" : "filters__row-value is-set"}>{value}</span>
+        {/* Marked only when it is a choice: Catalogue is where the row starts, the way Any is. */}
+        <span className={set ? "filters__row-value is-set" : "filters__row-value"}>{value}</span>
         <span className="filters__row-chevron" aria-hidden="true">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
       </button>
       {open && children}
