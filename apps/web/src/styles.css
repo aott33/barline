@@ -59,8 +59,6 @@
   --dock-h: 100px;
   /* The editor's own control row: Undo, Redo, Play and Save. */
   --editor-dock-h: 64px;
-  /* The practice finder's bar at the bottom of the viewport, without the safe area. */
-  --finder-bar-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   /* The app bar's row height, without the top safe area. */
@@ -367,7 +365,7 @@ input { font: inherit; color: inherit; }
 .library { padding-top: 16px; padding-bottom: 48px; }
 .library .appbar { margin-bottom: 12px; }
 .not-found__back { margin-top: 16px; }
-/* The first run card: no chart opened and nothing practiced here yet, so the finder is offered before the filters. */
+/* The first run card: no chart opened and nothing practiced here yet, so the questions are offered before the filters. */
 .library__first-run {
   display: grid;
   gap: 10px;
@@ -414,87 +412,8 @@ input { font: inherit; color: inherit; }
 .library__clear:active { background: var(--toggle-hover); }
 .empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
-/* ---- Practice finder ------------------------------------------------------
-   One screen: three questions in an accordion above the results, one question
-   open at a time, and the list always under them. An answered question is one
-   row, so at 390 wide an open question, two rows and the count all fit without
-   scrolling, and the scrolling that is left is scrolling into the results. The
-   bar at the bottom of the viewport carries the live count and the one tap
-   between the list and the form.
-
-   Choosing an answer must not move anything, so the open block keeps the same
-   height whatever is chosen: the footer row is always there at one target
-   high, and Clear appearing inside it changes nothing below. A folded row is
-   a raised surface with no border and a question heading is 20px, so the
-   answers you have given, the choices in front of you and the name of the
-   screen are three different things to look at rather than one stack of
-   cards. */
-
-.finder {
-  padding-top: 16px;
-  /* The bar floats over the end of the list, so the last row is never under it. */
-  padding-bottom: calc(var(--finder-bar-h) + 16px + var(--safe-b));
-  display: grid;
-  /* One column that can never grow past the page. A plain auto column takes its minimum from the widest
-     thing in it, and an answered row's one-line value ("Rock and pop, metal and punk") is wider than a
-     phone, which pushed the whole screen, app bar included, past the right edge. */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-content: start;
-}
-.finder .appbar { margin-bottom: 4px; }
-.finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
-/* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
-.finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.finder__questions { scroll-margin-top: var(--scroll-margin); }
-/* The three questions are one picker card (M3-144): a row each, the one you are answering opened in
-   place with the question under its row and the answers under that. It was a stack of loose cards
-   before, every question the same weight as every other, which is what made them hard to tell apart.
-   The presentation is the filter sheet's, class for class, so one gesture has one look. */
-.finder__questions .picker__ask { scroll-margin-top: var(--scroll-margin); }
-/* The row names here are one word and the answers are a sentence ("Making it sound less stiff"),
-   the other way round from the sheet, so the answer gets the width and the name only what it needs. */
-.finder__questions .picker__row-label { flex: 0 0 auto; }
-.finder__questions .picker__row-value { flex: 1 1 auto; min-width: 0; max-width: none; text-align: right; }
-/* The footer of an open question: Clear on the left once there is something to clear, and on the
-   right the one button that folds this question and opens the next. Always rendered and always one
-   target high, so choosing an answer never moves the list underneath. */
-.finder__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: var(--target); padding: 0 16px 12px; background: var(--surface); }
-.finder__clear { justify-self: start; }
-.finder__next { grid-column: 2; }
-.finder__pad { flex-direction: row; justify-self: start; padding: 0 14px; font-size: 13px; }
-/* Just starting, nothing narrower: the first chart of Your first month, above the list, in the first-run block's shape. */
-.finder__start { display: grid; gap: 10px; justify-items: start; margin: 4px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
-.finder__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
-/* Start here, and beside it the quiet door to the whole month (M3-135). */
-.finder__start-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.finder__all { color: var(--text-muted); font-size: 14px; font-weight: 500; text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; }
-.finder__all:hover { color: var(--text); text-decoration: underline; }
-.finder__count { font-size: 18px; font-weight: 600; scroll-margin-top: var(--scroll-margin); }
-.finder__line { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.finder__own { margin-top: 8px; }
-.finder__own .finder__line { margin: 4px 0 8px; }
-.finder__more { margin-top: 12px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-.finder__actions { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
-/* The one shortcut between the list and the form, always under the thumb. */
-.finder__bar {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--finder-bar-h);
-  padding: 8px 16px calc(8px + var(--safe-b));
-  background: var(--surface);
-  border-top: 1px solid var(--hairline);
-}
-.finder__bar-count { font-size: 15px; font-weight: 600; }
 /* Landscape on a phone: 56px of a 390px tall viewport is too much rent, and the count is a heading too. */
 @media (max-height: 480px) {
-  .finder__bar { display: none; }
-  .finder { padding-bottom: 48px; }
 }
 
 /* ---- Landing page --------------------------------------------------------
@@ -680,6 +599,12 @@ input { font: inherit; color: inherit; }
   .filters__foot { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
   .filters__foot .btn { min-height: 42px; }
 }
+/* Your first month, above a beginner's list, in the first-run block's shape (M3-146). */
+.library__start { display: grid; gap: 10px; justify-items: start; margin: 0 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+.library__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.library__start-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.library__all { color: var(--text-muted); font-size: 14px; font-weight: 500; text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; }
+.library__all:hover { color: var(--text); text-decoration: underline; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the
    whole row with ::after so the chevron and the gaps open the chart too; the heart is raised above it. */
@@ -1361,7 +1286,6 @@ button.practice__cell { cursor: pointer; }
   .roadmap__bucket--shipped { grid-row: 1 / 3; }
   .account, .practice { padding-top: 32px; }
 
-  .finder { padding-top: 48px; max-width: 620px; }
   /* With a mouse there is no way to scroll a row whose scrollbar is hidden, so from here up the chips
      wrap onto a second row instead, and the find row keeps the width above them. */
   .library__filters .segmented { display: flex; flex-wrap: wrap; overflow: visible; }

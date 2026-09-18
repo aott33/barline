@@ -53,11 +53,11 @@ const rows = () => within(list()).getAllByRole("listitem");
 const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
 const newChart = () => within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" });
-/** Tick a kind in the sheet and apply it, which is what a kind chip used to do. */
-const filterByKind = (label: string) => {
+/** Tick an answer in the sheet's What to work on row and apply it, which is what a chip used to do. */
+const filterByWorkOn = (label: string) => {
   const sheet = openSheet();
-  fireEvent.click(sheetRow("What it is"));
-  fireEvent.click(sheet.getByRole("button", { name: label }));
+  fireEvent.click(sheetRow("What to work on"));
+  fireEvent.click(sheet.getByRole("checkbox", { name: new RegExp(`^${label}`) }));
   applySheet();
 };
 
@@ -132,7 +132,7 @@ describe("the Mine filter", () => {
     pickPlace("Mine");
     expect(titles()).toEqual(["Lesson beat", "Second beat"]);
     // Mine and Grooves at once: your own charts, cut to the ones you called a groove.
-    filterByKind("Grooves");
+    filterByWorkOn("Keeping a steady beat");
     expect(standingIn()).toContain("Mine");
     expect(titles()).toEqual(["Lesson beat"]);
   });
@@ -145,13 +145,13 @@ describe("the Mine filter", () => {
     expect(sheet.queryByRole("button", { name: /^Level/ })).toBeNull();
     expect(screen.getByRole("dialog").textContent).toContain("Not on your charts");
     // The rows that do apply are still there to open.
-    expect(sheet.getByRole("button", { name: /^What it is/ })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: /^What to work on/ })).toBeTruthy();
     expect(sheet.getByRole("button", { name: /^Music/ })).toBeTruthy();
   });
 
   it("reaches Rudiments the same way, since the sheet offers whatever the list on hand carries", () => {
     render(<Library charts={CHARTS} />);
-    filterByKind("Rudiments");
+    filterByWorkOn("Faster hands");
     expect(titles().length).toBeGreaterThan(0);
     for (const t of titles()) {
       const chart = CHARTS.find((c) => c.title === t);
@@ -205,7 +205,7 @@ describe("the Mine filter", () => {
     // The card reads a chart of your own the way the row does, bars and meter, not the tempo alone.
     expect(card.querySelector(".list__meta")!.textContent).toMatch(/1 bar.*4\/4.*saved /);
     // The shortcut past the list is not part of the list: the filter leaves it alone.
-    filterByKind("Grooves");
+    filterByWorkOn("Keeping a steady beat");
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${ID}`);
   });
 });
@@ -220,7 +220,7 @@ describe("New chart", () => {
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
     // Search is first and takes the width: it is the every-visit action, and New chart the rare one.
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
-    filterByKind("Grooves");
+    filterByWorkOn("Keeping a steady beat");
     expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
   });
 

@@ -6,7 +6,6 @@ import { readMyChart } from "./myCharts";
 import { LIBRARY_HREF, REPORT_HREF, useRoute, type Route, navigate } from "./route";
 import { safeStorage, subscribeSettings, touchDevice } from "./settings";
 import { Library } from "./screens/Library";
-import { Finder } from "./screens/Finder";
 import { Landing } from "./screens/Landing";
 import { Roadmap } from "./screens/Roadmap";
 import { ReportScreen } from "./screens/ReportScreen";
@@ -79,7 +78,6 @@ function Routed() {
   if (route.screen === "list") return <ListScreen key={route.id} id={route.id} charts={CHARTS} />;
   if (route.screen === "words") return <WordsScreen />;
   if (route.screen === "credits") return <CreditsScreen />;
-  if (route.screen === "finder") return <Finder charts={CHARTS} />;
   if (route.screen === "about") return <Landing back onOpen={open} />;
   if (route.screen === "roadmap") return <Roadmap />;
   if (route.screen === "report") return <ReportScreen />;

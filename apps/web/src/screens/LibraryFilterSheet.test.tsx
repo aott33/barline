@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
-import { CHARTS, MINE_FILTER, kindLabel, kindsOf } from "../charts";
-import { LEVELS, matchesFilter } from "../libraryFilter";
+import { CHARTS } from "../charts";
+import { LEVELS, NO_FILTER, matchesFilter } from "../libraryFilter";
 import { newChartDocument, saveMyChart, tagMyChart } from "../myCharts";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
@@ -28,7 +28,7 @@ const row = (label: string) => sheet().getByRole("button", { name: new RegExp(`^
 const show = () => sheet().getByRole("button", { name: /^(Show |No charts match)/ });
 /** How long the list behind the sheet is. The sheet holds a list of its own, so this one is found by class. */
 const shown = () => document.querySelectorAll("ul.list:not(.lists__rows) > li").length;
-const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { place: "all", levels, kinds: [], focus: [], music: [] })).length;
+const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { ...NO_FILTER, levels })).length;
 
 /**
  * The library's filter sheet (M3-140). The tests that matter here are the ones
@@ -186,8 +186,8 @@ describe("the draft", () => {
     open();
     fireEvent.click(row("Level"));
     fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 5,/ }));
-    fireEvent.click(row("What it is"));
-    fireEvent.click(sheet().getByRole("button", { name: "Rudiments" }));
+    fireEvent.click(row("What to work on"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Faster hands/ }));
     // A level 5 rudiment is not in the catalogue, and the button says so instead of counting zero.
     expect(show().textContent).toBe("No charts match");
     // It goes through all the same: the list's own empty state names what emptied it and offers the
@@ -234,7 +234,7 @@ describe("the Music row", () => {
     fireEvent.click(row("Music"));
     fireEvent.click(sheet().getByRole("button", { name: "Jazz and blues" }));
     expect(row("Music").textContent).toContain("Jazz and blues");
-    const jazz = CHARTS.filter((c) => matchesFilter(c, { place: "all", levels: [], kinds: [], focus: [], music: ["Jazz and blues"] })).length;
+    const jazz = CHARTS.filter((c) => matchesFilter(c, { ...NO_FILTER, music: ["Jazz and blues"] })).length;
     expect(jazz).toBeGreaterThan(0);
     expect(show().textContent).toBe(`Show ${jazz} charts`);
     fireEvent.click(show());
@@ -252,13 +252,40 @@ describe("the Music row", () => {
   });
 });
 
-describe("the kinds the sheet offers", () => {
-  it("are the ones the list on hand carries, rather than four words written into the sheet", () => {
+describe("what the What to work on row offers", () => {
+  it("is the six in a student's words, plus whatever the shelf holds that none of them names", () => {
     render(<Library charts={CHARTS} />);
     open();
-    fireEvent.click(row("What it is"));
-    const chips = sheet().getAllByRole("button", { pressed: false }).map((b) => b.textContent);
-    expect(chips).toEqual(kindsOf(CHARTS).map(kindLabel));
+    fireEvent.click(row("What to work on"));
+    const names = sheet().getAllByRole("checkbox").map((b) => b.querySelector(".picker__option-name")!.textContent);
+    // The catalogue holds an etude and no exercise, so it earns the one extra answer and not the other.
+    expect(names.slice(0, 6)).toEqual([
+      "Keeping a steady beat", "My feet", "Fills and breaks",
+      "Making it sound less stiff", "Faster hands", "Reading music",
+    ]);
+    expect(names).toContain("Longer written studies");
+    expect(names).not.toContain("Drills and exercises");
+  });
+
+  it("reaches every chart on the shelf, so none goes missing behind the row", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("What to work on"));
+    const boxes = sheet().getAllByRole("checkbox");
+    let most = 0;
+    for (const box of boxes) {
+      fireEvent.click(box);
+      most = Math.max(most, Number(show().textContent!.match(/\d+/)?.[0] ?? 0));
+      fireEvent.click(box);
+    }
+    // Every answer at once would be the whole catalogue; each alone is a cut of it, and together
+    // they cover it, which `workOnOptions` is unit tested for. Here: none of them is empty.
+    expect(most).toBeGreaterThan(0);
+    for (const box of boxes) {
+      fireEvent.click(box);
+      expect(show().textContent, box.textContent ?? "").not.toBe("No charts match");
+      fireEvent.click(box);
+    }
   });
 
   it("reach a kind only your own charts carry, which the catalogue's kinds could not", () => {
@@ -270,10 +297,10 @@ describe("the kinds the sheet offers", () => {
     open();
     fireEvent.click(row("Which charts"));
     fireEvent.click(sheet().getByRole("radio", { name: /^Mine,/ }));
-    fireEvent.click(row("What it is"));
+    fireEvent.click(row("What to work on"));
     // No catalogue chart is an exercise, so from the catalogue's kinds this chip would not exist and
     // the chart would drop out of every other kind with nothing on the row to bring it back.
-    fireEvent.click(sheet().getByRole("button", { name: "Exercises" }));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Drills and exercises/ }));
     expect(show().textContent).toBe("Show 1 chart");
     fireEvent.click(show());
     expect(shown()).toBe(1);
@@ -342,8 +369,8 @@ describe("a shut row and the button that opened the sheet", () => {
     open();
     fireEvent.click(row("Level"));
     fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
-    fireEvent.click(row("What it is"));
-    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(row("What to work on"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Keeping a steady beat/ }));
     fireEvent.click(show());
     expect(document.querySelector(".library__badge")!.textContent).toBe("2");
     expect(button().getAttribute("aria-label")).toBe("Filter charts, 2 set");
@@ -355,8 +382,8 @@ describe("a filtered list that empties", () => {
   it("lets Clear all through when a search is what emptied the list, rather than shutting both buttons", () => {
     render(<Library charts={CHARTS} />);
     open();
-    fireEvent.click(row("What it is"));
-    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(row("What to work on"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Keeping a steady beat/ }));
     fireEvent.click(show());
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
     open();
@@ -378,8 +405,8 @@ describe("a filtered list that empties", () => {
   it("says the filters are part of the reason and offers to drop them without leaving the place you stand in", () => {
     render(<Library charts={CHARTS} />);
     open();
-    fireEvent.click(row("What it is"));
-    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(row("What to work on"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Keeping a steady beat/ }));
     fireEvent.click(show());
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
     const empty = document.querySelector<HTMLElement>(".empty")!;
@@ -388,5 +415,53 @@ describe("a filtered list that empties", () => {
     expect(button().getAttribute("aria-label")).toBe("Filter charts");
     // The query is the drummer's own and survives: only the filters were offered.
     expect(screen.getByRole("searchbox", { name: "Search charts" })).toHaveProperty("value", "nothing like this");
+  });
+});
+
+describe("playing on a pad, and the month a beginner starts in (M3-146)", () => {
+  it("is the last row, one choice, and it says so in the head above the list", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    const rows = sheet().getAllByRole("button", { expanded: false }).map((b) => b.querySelector(".picker__row-label")?.textContent);
+    expect(rows.filter(Boolean)).toEqual(["Which charts", "Level", "What to work on", "Music", "Playing on"]);
+    fireEvent.click(row("Playing on"));
+    fireEvent.click(sheet().getByRole("radio", { name: /^A pad,/ }));
+    const onPad = Number(show().textContent!.match(/\d+/)![0]);
+    expect(onPad).toBeLessThan(CHARTS.length);
+    fireEvent.click(show());
+    // Said in words, not only by the badge: the cost of the wrong one is a chart you cannot play.
+    expect(document.querySelector(".library__count")!.textContent).toBe(`Catalogue, pad only · ${onPad} charts`);
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
+  });
+
+  it("stays set on the device, the one filter that does, since a drummer at a pad is there all session", () => {
+    const { unmount } = render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Playing on"));
+    fireEvent.click(sheet().getByRole("radio", { name: /^A pad,/ }));
+    fireEvent.click(show());
+    unmount();
+    render(<Library charts={CHARTS} />);
+    expect(document.querySelector(".library__count")!.textContent).toContain("pad only");
+  });
+
+  it("puts the month above a beginner's list, and only while that is what was asked for", () => {
+    render(<Library charts={CHARTS} />);
+    const month = () => document.querySelector<HTMLElement>(".library__start");
+    expect(month()).toBeNull();
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+    fireEvent.click(show());
+    // Levels 1 and 2 alone is the first answer of the first question, however it was arrived at.
+    expect(within(month()!).getByRole("link", { name: "Start here" })).toBeTruthy();
+    expect(within(month()!).getByRole("link", { name: "See all twelve" })).toBeTruthy();
+    // One more answer and it is a different question, so the card goes.
+    open();
+    fireEvent.click(row("Music"));
+    fireEvent.click(sheet().getByRole("button", { name: "Rock and pop" }));
+    fireEvent.click(show());
+    expect(month()).toBeNull();
   });
 });

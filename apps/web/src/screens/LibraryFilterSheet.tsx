@@ -4,9 +4,9 @@ import { FINDER_QUESTIONS } from "../finder";
 import { BackIcon } from "../icons";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon } from "../icons";
 import {
-  FOCUS_OPTIONS, LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, answerChosen, answerToggle, filterIn,
-  filtersSet, isFiltered, kindOptions, labelsValue, levelValue, PLACES, placeLabel, rowApplies, sameFilter,
-  toggle, type FilterRow, type LibraryFilter,
+  LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, answerChosen, answerToggle, filterIn, filtersSet,
+  isFiltered, labelsValue, levelValue, PLACES, PLAYING_ON, placeLabel, rowApplies, sameFilter, toggle,
+  workOnOptions, type FilterRow, type LibraryFilter,
 } from "../libraryFilter";
 
 export const SHEET_TITLE = "Filter";
@@ -44,9 +44,11 @@ export const showLabel = (count: number): string =>
  * first is a place to get lost in on a phone at a kit. The foot never moves:
  * the rows scroll under it.
  */
-export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCancel }: {
+export function LibraryFilterSheet({ filter, askFirst, kindsFor, countFor, onApply, onCancel }: {
   /** The filter as the list is showing it now; the draft starts here, since a mount is an opening. */
   filter: LibraryFilter;
+  /** Open on the questions rather than the rows, which is what `/find` and the empty states ask for. */
+  askFirst?: boolean;
   /** The kinds the charts on the draft's shelf actually carry, so the row never offers an empty word. */
   kindsFor(draft: LibraryFilter): string[];
   /** How many charts a draft would show, counted by the screen that owns the list. */
@@ -55,19 +57,19 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
   onCancel(): void;
 }) {
   const [draft, setDraft] = useState<LibraryFilter>(filter);
-  const [row, setRow] = useState<FilterRow | null>(null);
+  const [row, setRow] = useState<FilterRow | null>(askFirst ? (FINDER_QUESTIONS[0]?.id as FilterRow ?? null) : null);
   /**
    * Two views, one sheet (M3-145). The rows, or the same choices asked as three
    * questions in a student's words. Answering writes the rows, so coming back
    * shows a drummer what they just asked for, which is the part that teaches.
    */
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(askFirst === true);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   const count = countFor(draft);
-  // Follows the draft, not the applied filter: choosing Mine and then opening What it is has to
-  // offer the kinds your own charts carry, or the row describes a shelf you are about to leave.
-  const kinds = kindsFor(draft);
+  // Follows the draft, not the applied filter: choosing Mine and then opening the row has to offer
+  // what your own charts carry, or it describes a shelf you are about to leave.
+  const workOn = workOnOptions(kindsFor(draft));
   /**
    * Dead only when pressing it would do nothing at all: no charts to show and
    * nothing changed to apply. Any change goes through, even one that lands on
@@ -208,18 +210,13 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
                 ))}
               </div>
             </Row>
-            <Row id="kinds" label="What it is" value={labelsValue(kindOptions(kinds).filter((k) => draft.kinds.includes(k.value)).map((k) => k.label))} set={draft.kinds.length > 0} open={row === "kinds"} applies onOpen={openRow}>
-              <Chips
-                options={kindOptions(kinds)}
-                chosen={draft.kinds}
-                onPick={(v) => pick({ kinds: toggle(draft.kinds, v) })}
-              />
-            </Row>
-            {/* The finder's own question, as a row, because answering it in the questions view writes
-                here and a drummer coming back has to find what they asked for. */}
+            {/* One row where there were two (M3-146): What it is asked a cataloguer's question, this
+                asks a student's, and they reached the same charts. The finder's own question wins,
+                because answering it in the questions view writes here and a drummer coming back has
+                to find what they asked for in words they recognise. */}
             <Row id="focus" label="What to work on" value={labelsValue(draft.focus)} set={draft.focus.length > 0} open={row === "focus"} applies onOpen={openRow}>
               <div className="picker__options">
-                {FOCUS_OPTIONS.map((o) => (
+                {workOn.map((o) => (
                   <button key={o.label} type="button"
                     className={draft.focus.includes(o.label) ? "picker__option is-on" : "picker__option"}
                     role="checkbox" aria-checked={draft.focus.includes(o.label)}
@@ -240,6 +237,25 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
                 chosen={draft.music}
                 onPick={(v) => pick({ music: toggle(draft.music, v) })}
               />
+            </Row>
+            {/* Last, and one at a time. The highest consequence of any row here: the wrong music is
+                a good evening, the wrong kit is a chart you cannot play a note of. */}
+            <Row id="pad" label="Playing on" value={draft.pad ? "A pad" : "A kit"} set={draft.pad} open={row === "pad"} applies onOpen={openRow}>
+              <div className="picker__options">
+                {PLAYING_ON.map((o) => (
+                  <button key={o.label} type="button"
+                    className={draft.pad === o.pad ? "picker__option is-one is-on" : "picker__option is-one"}
+                    role="radio" aria-checked={draft.pad === o.pad}
+                    aria-label={`${o.label}, ${o.line.toLowerCase()}`}
+                    onClick={() => pick({ pad: o.pad })}>
+                    <span className="picker__dot" aria-hidden="true" />
+                    <span className="picker__option-body">
+                      <span className="picker__option-name">{o.label}</span>
+                      <span className="picker__option-line">{o.line}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </Row>
           </div>
           </>

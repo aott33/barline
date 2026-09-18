@@ -5,7 +5,7 @@ import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref, listHref, navigate } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
-import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, subscribeSettings } from "../settings";
+import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, readFinderPad, safeStorage, saveFinderPad, subscribeSettings } from "../settings";
 import { ChevronRightIcon, FilterIcon, PlusIcon, SortIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
@@ -15,9 +15,9 @@ import { useSent } from "../sent";
 import { KeepCopyCard } from "./KeepCopyCard";
 import { hasStoredSession } from "../sync/supabaseBackend";
 import { chartHome } from "./chartHome";
-import { FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
-import { listLength, shownLists, type ChartList } from "../lists";
-import { NO_FILTER, filterIn, filtersSet, matchesFilter, narrowed, placeLabel, type LibraryFilter } from "../libraryFilter";
+import { FIRST_MONTH_NAME, FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
+import { FIRST_MONTH_LIST_ID, listLength, shownLists, type ChartList } from "../lists";
+import { NO_FILTER, filterIn, filtersSet, justStarting, matchesFilter, narrowed, placeLabel, type LibraryFilter } from "../libraryFilter";
 import { LibraryFilterSheet, filterButtonLabel } from "./LibraryFilterSheet";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -97,14 +97,21 @@ function useLatestPractice(): Map<string, LastPractice> {
 /** The one line for charts on this device that could not be read: nothing is lost, the entries stay and the account copy survives. */
 const unreadableLine = (n: number) => `${n} ${n === 1 ? "chart" : "charts"} on this device could not be read and ${n === 1 ? "is" : "are"} not shown. Nothing was deleted; a copy in your account is unaffected.`;
 
-export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) {
+export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" | "find" }) {
   const [query, setQuery] = useState("");
   // Where a chart lives, one of four, and what it is, any number of things: two states now, where
   // one string used to hold both and could therefore hold only one of them at a time.
-  const [filter, setFilter] = useState<LibraryFilter>(() => (focus === "mine" ? { ...NO_FILTER, place: MINE_FILTER } : NO_FILTER));
+  // The pad is the one row read back from the device: a drummer sat at a pad is sat there all session.
+  const [filter, setFilter] = useState<LibraryFilter>(() => ({
+    ...NO_FILTER,
+    place: focus === "mine" ? MINE_FILTER : "all",
+    pad: readFinderPad(safeStorage()),
+  }));
   // Where a chart lives is the filter's first row now, not a row of chips of its own (M3-143).
   const place = filter.place;
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // `/find` is the library with the questions open (M3-146), which is where Help me choose lives now.
+  const [sheetOpen, setSheetOpen] = useState(focus === "find");
+  const [askFirst, setAskFirst] = useState(focus === "find");
   const [note, setNote] = useState<string | null>(null);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -112,6 +119,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // The library stays mounted across a route change, so arriving on /my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
   useEffect(() => { if (focus === "mine") setFilter((f) => ({ ...f, place: MINE_FILTER })); }, [focus]);
+  // The same for the questions: the library stays mounted across a hash change, so arriving on
+  // `/find` from the library itself never re-runs the initial state above.
+  useEffect(() => { if (focus === "find") { setAskFirst(true); setSheetOpen(true); } }, [focus]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
   const lists = useShownLists();
@@ -156,12 +166,12 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   }, [charts, mineCharts, openable, query, favourites, latest, levelOrder]);
   const shown = useMemo(() => listFor(filter), [listFor, filter]);
   /**
-   * What the place holds before the search field and the filter cut it, which is where the sheet's
-   * kinds come from. The catalogue's kinds alone were wrong: a chart of your own can be tagged an
-   * exercise, which no catalogue chart is, so that chip would not exist and the chart would sit in
-   * Mine unreachable by the one row that could reach it, dropping out of any other kind chosen with
-   * nothing saying why. Before the query too, so opening the row never shows a list that has
-   * already emptied itself.
+   * What the place holds before the search field and the filter cut it, which is where the sheet
+   * reads the kinds on hand. The catalogue's kinds alone were wrong: a chart of your own can be
+   * tagged an exercise, which no catalogue chart is, so that answer would not exist and the chart
+   * would sit in Mine unreachable by the one row that could reach it, dropping out of every other
+   * answer with nothing saying why. Before the query too, so opening the row never shows a list
+   * that has already emptied itself.
    */
   const placeSource = useCallback((where: string) => {
     if (where === PRACTICED_FILTER) return openable.filter((c) => latest.has(c.id));
@@ -182,8 +192,11 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const listName = placeLabel(place);
   // A filter that cannot apply where you are standing is not on, whatever the sheet is holding.
   const filtersHere = filtersSet(filterIn(filter));
-  // The head names the place itself, so it says "filtered" only about the rows under it.
+  // The head names the place itself, so it says "filtered" only about the rows under it. The pad is
+  // said in words beside it, on the coach's ruling: it is the one filter a drummer did not set this
+  // visit and the one whose cost is a chart they cannot play a note of.
   const filtered = narrowed(filterIn(filter));
+  const said = [filtered ? "filtered" : "", filter.pad ? "pad only" : ""].filter(Boolean).join(", ");
   const order = showingPracticed ? "most recent first" : showingMine ? "newest change first" : levelOrder === "hardest" ? "hardest first" : "easiest first";
   // First run: nothing opened and nothing practiced on this device yet, so the finder is offered before the filters.
   const firstRun = !resume && latest.size === 0;
@@ -206,8 +219,15 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   const clearFilters = () => { setFilter(NO_FILTER); leaveMine(NO_FILTER); };
   // Applying closes; so does cancelling, and cancelling changes nothing. Focus goes back to the
   // button that opened it either way, which is where the thumb already is.
-  const closeSheet = () => { setSheetOpen(false); filterBtn.current?.focus(); };
-  const applyFilter = (next: LibraryFilter) => { setFilter(next); leaveMine(next); closeSheet(); };
+  const closeSheet = () => { setSheetOpen(false); setAskFirst(false); filterBtn.current?.focus(); };
+  /** The three questions, from the first run card and from the empty states, which is what `/find` was. */
+  const askMe = () => { setAskFirst(true); setSheetOpen(true); };
+  const applyFilter = (next: LibraryFilter) => {
+    setFilter(next);
+    if (next.pad !== filter.pad) saveFinderPad(safeStorage(), next.pad);
+    leaveMine(next);
+    closeSheet();
+  };
   // Clear leaves the query and nothing else: the chip a drummer chose survives it, and so does the
   // scroll. showAll above is the empty state's button and drops the chip as well, which would throw
   // someone out of Fills or out of Mine. Focus goes back to the field in the same handler, while the
@@ -280,7 +300,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <p>New here? Start your first month with the first beat, or answer three questions and get a list to start on.</p>
           <div className="library__first-actions">
             <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
-            <FindLink />
+            <FindLink onAsk={askMe} />
           </div>
         </div>
       )}
@@ -311,13 +331,13 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         </div>
         {note && <p className="library__note" role="alert">{note}</p>}
       </div>
-      <ListAnnouncement text={listLine(listName, query, shown.length, order, filtered)} />
+      <ListAnnouncement text={listLine(listName, query, shown.length, order, said)} />
       {/* The list's own header: which list this is and how long it is on the left, the same words the
           announcement says, and the order flip on the right, so the flip has a row to sit in and the
           space beside it carries a fact. It renders on an empty list too, now that the chips no longer
           name the place: otherwise nothing on the screen says where the drummer is standing. */}
       <div className="library__head">
-        <p className="library__count"><b>{listName}{filtered ? ", filtered" : ""}</b><span className="list__sep" aria-hidden="true"> · </span>{countLine(shown.length, query)}</p>
+        <p className="library__count"><b>{listName}{said ? `, ${said}` : ""}</b><span className="list__sep" aria-hidden="true"> · </span>{countLine(shown.length, query)}</p>
         {byLevel && shown.length > 1 && (
           <button type="button" className="library__order-btn" aria-label={`${levelOrder === "hardest" ? "Hardest" : "Easiest"} first. Change to ${levelOrder === "hardest" ? "easiest" : "hardest"} first`}
             onClick={() => setLevelOrder((o) => (o === "hardest" ? "easiest" : "hardest"))}>
@@ -327,6 +347,18 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
         )}
       </div>
       {showingMine && shown.length > 0 && unreadable > 0 && <p className="library__unreadable" role="status">{unreadableLine(unreadable)}</p>}
+      {/* The Your first month card, which used to live on the finder's results (M3-146). It follows
+          the filter rather than the first run, because the first run card goes the moment a chart is
+          opened and a drummer who answered Just starting is still just starting in week two. */}
+      {shown.length > 0 && justStarting(filter) && (
+        <section className="library__start">
+          <p>{FIRST_MONTH_NAME}: twelve charts in the order a teacher hands them over, one leading to the next.</p>
+          <div className="library__start-actions">
+            <a className="btn btn--primary" href={chartHref(FIRST_MONTH_START)}>Start here</a>
+            <a className="library__all" href={listHref(FIRST_MONTH_LIST_ID)}>See all twelve</a>
+          </div>
+        </section>
+      )}
       {shown.length ? (
         // Named as the chip is, so a screen reader landing in the list is told which list it is.
         <ul className="list" aria-label={place === "all" && !filtered ? "Charts" : listName}>
@@ -346,7 +378,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <p>Nothing practiced yet. Play a chart with the metronome and it turns up here.</p>
           <div className="empty__actions">
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>
-            <FindLink />
+            <FindLink onAsk={askMe} />
           </div>
         </div>
       ) : noFavourites ? (
@@ -354,7 +386,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           <p>No favourites yet. Tap the heart on a chart to keep it here.</p>
           <div className="empty__actions">
             <button type="button" className="btn" onClick={showAll}>Show all charts</button>
-            <FindLink />
+            <FindLink onAsk={askMe} />
           </div>
         </div>
       ) : (
@@ -364,14 +396,14 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
             {filtered
               ? <button type="button" className="btn" onClick={clearFilters}>Clear filters</button>
               : <button type="button" className="btn" onClick={showAll}>Show all charts</button>}
-            <FindLink />
+            <FindLink onAsk={askMe} />
           </div>
         </div>
       )}
       {/* Mounted only while it is open, the way the menu is: the draft is then seeded where state is
           seeded, and a reopening cannot paint one frame of the draft that was just cancelled. */}
       {sheetOpen && (
-        <LibraryFilterSheet filter={filter}
+        <LibraryFilterSheet filter={filter} askFirst={askFirst}
           kindsFor={(draft) => kindsOf(placeSource(draft.place))}
           countFor={(draft) => listFor(draft).length} onApply={applyFilter} onCancel={closeSheet} />
       )}
@@ -396,9 +428,9 @@ export function noMatchLine(query: string, filtered: boolean): string {
  * of them, and the order they are in. The order is a fact about the list rather
  * than a control, so this is where it is said.
  */
-function listLine(name: string, query: string, count: number, order: string, filtered = false): string {
+function listLine(name: string, query: string, count: number, order: string, said = ""): string {
   const q = query.trim();
-  const named = filtered ? `${name}, filtered` : name;
+  const named = said ? `${name}, ${said}` : name;
   const subject = q ? `${named} matching ${q}` : named;
   if (count === 0) return `${subject}. No charts.`;
   return `${subject}. ${countWords(count)}, ${order}.`;
@@ -433,7 +465,7 @@ function ListAnnouncement({ text }: { text: string }) {
 }
 
 
-/** The way into the practice finder: the first run card and the empty states. The menu carries its own row. */
-function FindLink() {
-  return <a className="btn" href={FINDER_HREF}>Help me choose</a>;
+/** The way into the three questions: the first run card and the empty states, which open the sheet on them. */
+function FindLink({ onAsk }: { onAsk(): void }) {
+  return <button type="button" className="btn" onClick={onAsk}>Help me choose</button>;
 }

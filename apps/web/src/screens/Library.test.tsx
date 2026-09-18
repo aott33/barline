@@ -42,12 +42,12 @@ const pickPlace = (label: string) => {
 };
 /** The head above the list, which is what says where a drummer is standing now. */
 const standingIn = () => document.querySelector<HTMLElement>(".library__count")?.textContent ?? "";
-/** What tapping a kind chip used to do, which now takes the sheet (M3-140). */
-const filterByKind = (label: string) => {
+/** What tapping a kind chip used to do, which now takes the sheet's one What to work on row. */
+const filterByWorkOn = (label: string) => {
   const sheet = openSheet();
-  // A row's name is its label and the value on it, so "What it is Any" until something is ticked.
-  fireEvent.click(sheetRow("What it is"));
-  fireEvent.click(sheet.getByRole("button", { name: label }));
+  // A row's name is its label and the value on it, so "What to work on Any" until something is on.
+  fireEvent.click(sheetRow("What to work on"));
+  fireEvent.click(sheet.getByRole("checkbox", { name: new RegExp(`^${label}`) }));
   applySheet();
 };
 
@@ -208,7 +208,7 @@ describe("the list header", () => {
       expect(count()).toBe(`Catalogue · ${CHARTS.length} charts`);
       expect(said()).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
       expect(within(head()!).getByRole("button", { name: /first\. Change to/ })).toBeTruthy();
-      filterByKind("Grooves");
+      filterByWorkOn("Keeping a steady beat");
       act(() => { vi.advanceTimersByTime(400); });
       const grooves = CHARTS.filter((c) => c.tags?.kind === "groove").length;
       // The place is still the catalogue; the kind is a filter over it, and the head says so.
@@ -322,7 +322,7 @@ describe("Library order and the Practicing chip", () => {
     pickPlace("Practicing");
     const empty = document.querySelector<HTMLElement>(".empty")!;
     expect(empty.textContent).toContain("Nothing practiced yet. Play a chart with the metronome and it turns up here.");
-    expect(within(empty).getByRole("link", { name: "Help me choose" })).toBeTruthy();
+    expect(within(empty).getByRole("button", { name: "Help me choose" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
     expect(standingIn()).toContain("Catalogue");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
@@ -343,7 +343,7 @@ describe("Library order and the Practicing chip", () => {
       expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
       // Back to the catalogue, then a filter and a search on top of it: all three facts in one line.
       pickPlace("Catalogue");
-      filterByKind("Grooves");
+      filterByWorkOn("Keeping a steady beat");
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toMatch(/^Catalogue, filtered matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
@@ -359,7 +359,7 @@ describe("Library search field", () => {
 
   it("offers no Clear until something is typed, then clears the query and keeps the chip", () => {
     render(<Library charts={CHARTS} />);
-    filterByKind("Fills");
+    filterByWorkOn("Fills and breaks");
     // Nothing typed, nothing to clear: the placeholder keeps the whole field.
     expect(clear()).toBeNull();
     fireEvent.change(box(), { target: { value: "swing" } });
@@ -377,7 +377,7 @@ describe("Library search field", () => {
 
   it("clears the search on Escape", () => {
     render(<Library charts={CHARTS} />);
-    filterByKind("Fills");
+    filterByWorkOn("Fills and breaks");
     fireEvent.change(box(), { target: { value: "swing" } });
     fireEvent.keyDown(box(), { key: "Escape" });
     expect(box().value).toBe("");
@@ -418,8 +418,8 @@ describe("Library lists block (M3-135)", () => {
   });
 });
 
-describe("Library ways into the practice finder", () => {
-  const find = () => screen.getAllByRole("link", { name: "Help me choose" });
+describe("Library ways into the three questions", () => {
+  const find = () => screen.getAllByRole("button", { name: "Help me choose" });
   const T0 = Date.UTC(2026, 8, 1, 12);
 
   it("keeps the filter block to search and New chart on one row, then the chips; the finder is not in it", () => {
@@ -428,7 +428,7 @@ describe("Library ways into the practice finder", () => {
     const block = document.querySelector<HTMLElement>(".library__filters")!;
     // The layout workshop of 8 September: a row shared with New chart left New chart alone on a first
     // run, so the finder keeps the card, the empty states and the menu, and search takes that row.
-    expect(within(block).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(block).queryByRole("button", { name: "Help me choose" })).toBeNull();
     const row = block.firstElementChild as HTMLElement;
     expect(row.className).toBe("library__find");
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
@@ -438,18 +438,22 @@ describe("Library ways into the practice finder", () => {
     expect(screen.queryByRole("group", { name: "Which charts" })).toBeNull();
   });
 
-  it("offers it in both empty states, beside Show all charts", () => {
+  it("offers them in both empty states, beside Show all charts, and opens them where you stand", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing matches this" } });
     const noMatch = document.querySelector<HTMLElement>(".empty")!;
     expect(within(noMatch).getByRole("button", { name: "Show all charts" })).toBeTruthy();
-    expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
-    fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
+    // No navigation left in it: the questions open in the sheet over the list (M3-146).
+    fireEvent.click(within(noMatch).getByRole("button", { name: "Help me choose" }));
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("What can you already play?");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(within(document.querySelector<HTMLElement>(".empty")!).getByRole("button", { name: "Show all charts" }));
 
     pickPlace("Favourites");
     const noFavourites = document.querySelector<HTMLElement>(".empty")!;
     expect(noFavourites.textContent).toContain("No favourites yet");
-    expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
+    expect(within(noFavourites).getByRole("button", { name: "Help me choose" })).toBeTruthy();
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {
@@ -458,15 +462,15 @@ describe("Library ways into the practice finder", () => {
     expect(card()).toBeTruthy();
     // The card is the one way in while it shows; the filter block never offers the finder.
     expect(find().length).toBe(1);
-    expect(within(document.querySelector<HTMLElement>(".library__find")!).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".library__find")!).queryByRole("button", { name: "Help me choose" })).toBeNull();
     expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
     unmount();
 
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
     const withChart = render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
-    // With a chart opened and a list on screen, the finder waits in the menu and the empty states.
-    expect(screen.queryByRole("link", { name: "Help me choose" })).toBeNull();
+    // With a chart opened and a list on screen, the questions wait inside the filter sheet.
+    expect(screen.queryByRole("button", { name: "Help me choose" })).toBeNull();
     withChart.unmount();
 
     localStorage.clear();

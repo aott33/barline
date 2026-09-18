@@ -555,3 +555,53 @@ has one look and neither screen can drift from the other:
 The accordion's scroll and focus discipline is untouched: the question heading
 is still the focus target and still what the page measures itself against, now
 under `.picker__ask`.
+
+
+## The screen closes (M3-146, 18 September 2026)
+
+`/find` is not a screen any more. The owner's reading, and it was the right one:
+the wizard abstracts away the filter questions to make them easier, so it
+belongs in the same dock and it should be setting the filters. M3-145 put the
+questions in the sheet; this closes the screen behind them.
+
+`apps/web/src/screens/Finder.tsx` and its tests are gone, and with them the
+ranking engine they were the only caller of: `rankCharts`, `ownResults`,
+`findCharts`, `resultsLine`, `ownCountLine`, `withOwnCount`, `answerGloss`,
+`matchesOwn`, `chosenAnswers` and `startingOnly`. `finder.ts` keeps what the
+library leans on: the questions from the taxonomy, `matchesAnswer`, `chartDrums`,
+`PAD_ANSWER` and `GENRE_GROUPS`, which the chart screen's own tags use.
+
+The path still works. `/find` and every one of the wizard's old routes land on
+the library with the questions open, because they were linked from outside the
+app and from drummers' own bookmarks.
+
+### Where the four things on it went
+
+On the drum-coach's ruling of 18 September:
+
+- **The reason line.** Its ladder half died with the ladder. Its teaching half,
+  the gloss that said what an answer looks for, is the hint under each answer,
+  which is where it is read before the tap rather than after.
+- **Other styles.** Died cleanly. It existed only because genre ranked rather
+  than filtered, and nothing ranks now.
+- **Start here.** Survives as a rule about the applied filter rather than about
+  the first run: the first level answer alone, with nothing else set, puts the
+  Your first month card at the top of the list. The library's first-run card
+  could not carry it, because that card goes the moment a chart is opened and a
+  drummer who is just starting is still just starting in week two.
+- **Pad only, no kit.** Survives as the last row, `Playing on`, one choice of
+  two. It is the one filter written to the device, on the ruling that the wrong
+  music is a good evening and the wrong kit is a chart you cannot play a note
+  of, and the price of that stickiness is that the head above the list says
+  `pad only` in words rather than leaving it to the badge. It is also the one
+  row read from the notation rather than from a tag.
+
+### One row where there were two
+
+`What it is` held a cataloguer's words for the kinds; `What to work on` holds a
+student's words for the same charts. They are one row now, taking the six
+answers, with tick boxes since it can only widen a list. A kind on the shelf
+that none of the six names is offered beside them: the etude as `Longer written
+studies`, the exercise as `Drills and exercises`. `workOnOptions` is tested to
+reach every chart in the catalogue, which is what stops one going missing behind
+the row.

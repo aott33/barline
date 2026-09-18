@@ -39,6 +39,19 @@ How it works:
   nothing standing beside each other.
 - The filter sheet keeps the keyboard inside it while it is open, the way the
   menu does, so Tab no longer walks off onto the charts behind it.
+- The filter sheet asks what you want to work on, in a drummer's words: keeping
+  a steady beat, my feet, fills and breaks, making it sound less stiff, faster
+  hands, reading music. It replaces the row that asked what a chart is, which
+  was the same question in a cataloguer's words and reached the same charts. If
+  the shelf you are on holds something none of those six names, it is offered
+  beside them, so a drill you wrote yourself is still one tap away.
+- The sheet knows whether you are at a kit or a pad. Pick a pad and you get only
+  what two hands can play on a snare, read from the notes themselves rather than
+  from a label, and it stays set until you change it, because a drummer sat at a
+  pad on the train is sat there for the whole session.
+- Answer that you are just starting and the twelve charts of your first month sit
+  at the top of the list, in the order a teacher hands them over. That card used
+  to live on a screen that no longer exists.
 - Help me choose opens inside the filter sheet instead of taking you to another
   page, and answering it sets the filters. Say you are just starting and the
   Level row reads Levels 1 and 2 when you go back to it, which is the app

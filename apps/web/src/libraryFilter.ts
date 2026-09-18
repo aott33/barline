@@ -1,7 +1,7 @@
 import type { Chart } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
-import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, kindLabel } from "./charts";
-import { FINDER_QUESTIONS, FOCUS_QUESTION, GENRE_QUESTION, LEVEL_QUESTION, finderAnswer, matchesAnswer, type FinderAnswer } from "./finder";
+import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER } from "./charts";
+import { FINDER_QUESTIONS, FOCUS_QUESTION, GENRE_QUESTION, LEVEL_QUESTION, PAD_ANSWER, finderAnswer, matchesAnswer, type FinderAnswer } from "./finder";
 
 /**
  * What the library's filter sheet holds, and what it does to a list (M3-140).
@@ -31,15 +31,24 @@ export interface LibraryFilter {
   place: string;
   /** Difficulty 1 to 5. Empty means any. */
   levels: number[];
-  /** `tags.kind`, in the words the list on hand actually carries. Empty means any. */
-  kinds: string[];
-  /** What a drummer wants to work on, by the finder's own answer labels. Empty means any. */
+  /**
+   * What a drummer wants to work on, by the finder's own answer labels, plus a
+   * label for any kind on the shelf that none of those six names. Empty means any.
+   */
   focus: string[];
   /** Genre groups by their label, "Rock and pop". Empty means any. */
   music: string[];
+  /**
+   * What is under the drummer's sticks: a kit, or a practice pad. The one row
+   * read from the notation rather than from a tag, and the one filter written
+   * to the device, on the drum-coach's ruling: wrong music is a good evening,
+   * wrong kit is a chart you cannot play at all, and a drummer sat at a pad on
+   * the train is sat there for the whole session.
+   */
+  pad: boolean;
 }
 
-export const NO_FILTER: LibraryFilter = { place: "all", levels: [], kinds: [], focus: [], music: [] };
+export const NO_FILTER: LibraryFilter = { place: "all", levels: [], focus: [], music: [], pad: false };
 
 /** The four places a chart can be, with the line each one reads in the sheet's first row. */
 export const PLACES: { value: string; label: string; line: string }[] = [
@@ -53,7 +62,7 @@ export const PLACES: { value: string; label: string; line: string }[] = [
 export const placeLabel = (place: string): string => PLACES.find((p) => p.value === place)?.label ?? "Catalogue";
 
 /** One row of the sheet. `id` is the key in the filter, `label` the words on the row. */
-export type FilterRow = "place" | "levels" | "kinds" | "focus" | "music";
+export type FilterRow = "place" | "levels" | "focus" | "music" | "pad";
 
 export interface Level {
   level: number;
@@ -87,17 +96,51 @@ export const MUSIC_GROUPS: { label: string; genre: readonly string[] }[] = (
  */
 export const FOCUS_OPTIONS: FinderAnswer[] = FINDER_QUESTIONS.find((q) => q.id === FOCUS_QUESTION)?.options ?? [];
 
-/** The answer behind a focus label, or nothing when the taxonomy no longer carries it. */
-export const focusAnswer = (label: string): FinderAnswer | undefined => FOCUS_OPTIONS.find((o) => o.label === label);
+/**
+ * A kind of chart none of the six answers names, in the same register as them:
+ * what a drummer would do with it rather than what a cataloguer calls it. Only
+ * offered when the shelf on hand actually holds one, so the catalogue never
+ * shows Drills and exercises and your own charts never show the etude.
+ */
+const UNNAMED_KINDS: Record<string, FinderAnswer> = {
+  etude: { label: "Longer written studies", kind: ["etude"], hint: "a piece to read all the way through" },
+  exercise: { label: "Drills and exercises", kind: ["exercise"], hint: "something you wrote to drill" },
+  song: { label: "Whole songs", kind: ["song"], hint: "a chart from the first bar to the last" },
+};
+
+/** Every kind the six answers reach, so the ones they miss can be offered beside them. */
+const NAMED_KINDS = new Set(FOCUS_OPTIONS.flatMap((o) => o.kind ?? []));
+
+/**
+ * The row's answers for a shelf: the six always, then one for each kind on that
+ * shelf none of them names. The drum-coach's condition, and the M3-140 review's
+ * lesson repeated: a chart you tagged an exercise was unreachable by the one row
+ * that could reach it, and dropped out of every other answer with nothing saying why.
+ */
+export function workOnOptions(kinds: readonly string[]): FinderAnswer[] {
+  const extra = kinds.filter((k) => !NAMED_KINDS.has(k) && UNNAMED_KINDS[k]).map((k) => UNNAMED_KINDS[k]!);
+  return [...FOCUS_OPTIONS, ...extra];
+}
+
+/** The answer behind a label, whichever of the two lists it came from. */
+export const workOnAnswer = (label: string): FinderAnswer | undefined =>
+  FOCUS_OPTIONS.find((o) => o.label === label) ?? Object.values(UNNAMED_KINDS).find((o) => o.label === label);
+
+/** The two answers of the Playing on row, in the words the row reads. */
+export const PLAYING_ON = [
+  { pad: false, label: "A kit", line: "Everything, the way it is written" },
+  { pad: true, label: "A pad", line: "Hands only, nothing but the snare" },
+];
 
 /** Whether a chart answers every row that has anything chosen in it. */
 export function matchesFilter(chart: Chart, filter: LibraryFilter): boolean {
   const t = chart.tags ?? {};
+  // Read from the notation, not from a tag: what the chart asks the hands and feet to do.
+  if (filter.pad && !matchesAnswer(chart, PAD_ANSWER)) return false;
   if (filter.levels.length && (t.difficulty === undefined || !filter.levels.includes(t.difficulty))) return false;
-  if (filter.kinds.length && (!t.kind || !filter.kinds.includes(t.kind))) return false;
   // Any one of the chosen answers, the way every other row reads: several ticked widens, never narrows.
   if (filter.focus.length && !filter.focus.some((label) => {
-    const answer = focusAnswer(label);
+    const answer = workOnAnswer(label);
     return answer ? matchesAnswer(chart, answer) : false;
   })) return false;
   if (filter.music.length) {
@@ -120,17 +163,31 @@ export function matchesFilter(chart: Chart, filter: LibraryFilter): boolean {
 
 /** Whether anything at all is chosen, the place included. */
 export const isFiltered = (f: LibraryFilter): boolean =>
-  f.place !== "all" || narrowed(f);
+  f.place !== "all" || f.pad || narrowed(f);
+
+/**
+ * Whether the filter is a beginner asking for the beginning, and nothing else:
+ * the first level answer on its own. The drum-coach's rule for the Your first
+ * month card, which used to live on the finder's results and cannot live on
+ * the library's first run card, since that card goes the moment a chart is
+ * opened and a drummer who is just starting is still just starting in week two.
+ */
+export const justStarting = (f: LibraryFilter): boolean => {
+  const first = finderAnswer(LEVEL_QUESTION, LEVEL_ANSWERS[0]?.label ?? "")?.difficulty ?? [];
+  return f.place === "all" && !f.pad && f.focus.length === 0 && f.music.length === 0
+    && first.length > 0 && first.length === f.levels.length && first.every((n) => f.levels.includes(n));
+};
 
 /**
  * Whether the three rows under the place have anything in them. The head above
  * the list says the place by name already, so "Practicing, filtered" over a
  * list narrowed by nothing but standing in Practicing would be saying it twice
  * and saying it wrong. The badge counts the place, because a funnel icon has no
- * other way to say the list is cut; this line does not.
+ * other way to say the list is cut; this line does not, and nor does the pad,
+ * which the head says beside it in its own words.
  */
 export const narrowed = (f: LibraryFilter): boolean =>
-  f.levels.length + f.kinds.length + f.focus.length + f.music.length > 0;
+  f.levels.length + f.focus.length + f.music.length > 0;
 
 /**
  * How many rows have a choice in them, for the badge on the filter button. Rows
@@ -139,7 +196,7 @@ export const narrowed = (f: LibraryFilter): boolean =>
  * much of this list is not the catalogue".
  */
 export const filtersSet = (f: LibraryFilter): number =>
-  (f.place === "all" ? 0 : 1) + [f.levels, f.kinds, f.focus, f.music].filter((a) => a.length > 0).length;
+  (f.place === "all" ? 0 : 1) + (f.pad ? 1 : 0) + [f.levels, f.focus, f.music].filter((a) => a.length > 0).length;
 
 /** The value on a shut row, in the sheet: "Any", "Level 2", "Levels 1 and 2", "Levels 1, 3 and 4". */
 export function levelValue(levels: readonly number[]): string {
@@ -158,13 +215,9 @@ export function listWords(parts: readonly string[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** The kinds a list of charts actually holds, with the words the chips used to carry. */
-export const kindOptions = (kinds: readonly string[]): { value: string; label: string }[] =>
-  kinds.map((k) => ({ value: k, label: kindLabel(k) }));
-
 /** Whether two filters hold the same choices, for telling a draft that would change something from one that would not. */
 export const sameFilter = (a: LibraryFilter, b: LibraryFilter): boolean =>
-  a.place === b.place && (["levels", "kinds", "focus", "music"] as const).every((row) => {
+  a.place === b.place && a.pad === b.pad && (["levels", "focus", "music"] as const).every((row) => {
     const [x, y] = [a[row], b[row]];
     return x.length === y.length && x.every((v) => (y as readonly unknown[]).includes(v));
   });

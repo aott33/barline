@@ -68,7 +68,7 @@ import { useEffect, useState } from "react";
  * from code.
  */
 export type Route =
-  | { screen: "library"; focus?: "mine" }
+  | { screen: "library"; focus?: "mine" | "find" }
   | { screen: "shared"; payload: string; print?: true }
   | { screen: "about" }
   | { screen: "roadmap" }
@@ -80,7 +80,6 @@ export type Route =
   | { screen: "words" }
   | { screen: "credits" }
   | { screen: "edit"; id: string }
-  | { screen: "finder" }
   | { screen: "account" }
   | { screen: "list"; id: string };
 
@@ -138,7 +137,10 @@ export function parseRoute(hash: string): Route {
   if (CREDITS.test(path)) return { screen: "credits" };
   const shared = SHARED.exec(path);
   if (shared) return shared[2] ? { screen: "shared", payload: shared[1]!, print: true } : { screen: "shared", payload: shared[1]! };
-  if (FIND.test(path)) return { screen: "finder" };
+  // `/find` stopped being a screen on 18 September 2026 (M3-146): Help me choose is a view inside
+  // the library's filter sheet now. The path still works, and lands on the library with the
+  // questions open, because it was linked from outside the app and from a drummer's own bookmarks.
+  if (FIND.test(path)) return { screen: "library", focus: "find" };
   const list = LIST.exec(path);
   if (list) {
     try {

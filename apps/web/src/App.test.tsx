@@ -215,34 +215,22 @@ describe("App routing for the charts a drummer writes", () => {
   });
 });
 
-describe("App routing to the practice finder", () => {
-  const ID = "11111111-0000-0000-0000-000000000009";
-
-  it("opens the finder at #/find, with the questions and the results on one screen", async () => {
+describe("App routing to the three questions", () => {
+  it("opens the library with the questions open at #/find, which is where they live now", () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
     history.replaceState(null, "", "/find");
     const { unmount } = render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "What can you already play?" })).toBeTruthy();
-    expect(library()).toBeNull();
+    // The library, not a screen of its own: the charts are behind the sheet the whole time.
+    expect(library()).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("What can you already play?");
     unmount();
 
-    // The wizard's routes are aliases: a bookmark lands on the finder and the hash is replaced.
+    // The wizard's old routes are aliases, and a bookmark lands on the questions rather than a dead end.
     saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    location.hash = "/find/focus";
+    history.replaceState(null, "", "/find/focus");
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    await waitFor(() => expect(location.pathname).toBe("/find"));
-  });
-
-  it("keeps a chart of your own out of the catalogue's list and puts it under Your charts", () => {
-    saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
-    history.replaceState(null, "", "/find");
-    render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Charts" })).queryByText("My own beat")).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem").length).toBe(CHARTS.length);
-    expect(within(screen.getByRole("region", { name: "Your charts" })).getByText("My own beat")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
   });
 });
 
