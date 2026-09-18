@@ -125,3 +125,23 @@ export const CreditsIcon = () => (
 export const PrinterIcon = () => (
   <svg {...base}><path d="M6 9V3h12v6" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="7" /></svg>
 );
+
+/** A funnel: the library's filters. Not the sliders, which are the practice settings on a chart. */
+export const FilterIcon = () => (
+  <svg {...base}><path d="M3.5 5.5h17l-6.6 7.7v5.4l-3.8 2v-7.4z" /></svg>
+);
+
+/** A chevron down: the row of the filter sheet that is open. */
+export const ChevronDownIcon = () => (
+  <svg {...base} width={16} height={16}><path d="M5 9l7 7 7-7" /></svg>
+);
+
+/** A cross: close the sheet without applying it. */
+export const CloseIcon = () => (
+  <svg {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
+
+/** A chevron left: back from the questions to the filter rows, inside the sheet. */
+export const BackIcon = () => (
+  <svg {...base}><path d="M15 5l-7 7 7 7" /></svg>
+);

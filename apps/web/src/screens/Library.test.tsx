@@ -22,6 +22,35 @@ const base: AccountState = { status: "signed_out", user: null, email: "", codeSe
 beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);
 
+/**
+ * Where a chart lives is the sheet's first row now (M3-143), not a chip above the
+ * list: open the sheet, open the row, choose, and press the button that counts.
+ */
+const openSheet = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+  return within(screen.getByRole("dialog"));
+};
+const sheetRow = (label: string) =>
+  within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(`^${label}`) });
+const applySheet = () =>
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^(Show |No charts match)/ }));
+const pickPlace = (label: string) => {
+  const sheet = openSheet();
+  fireEvent.click(sheetRow("Which charts"));
+  fireEvent.click(sheet.getByRole("radio", { name: new RegExp(`^${label},`) }));
+  applySheet();
+};
+/** The head above the list, which is what says where a drummer is standing now. */
+const standingIn = () => document.querySelector<HTMLElement>(".library__count")?.textContent ?? "";
+/** What tapping a kind chip used to do, which now takes the sheet's one What to work on row. */
+const filterByWorkOn = (label: string) => {
+  const sheet = openSheet();
+  // A row's name is its label and the value on it, so "What to work on Any" until something is on.
+  fireEvent.click(sheetRow("What to work on"));
+  fireEvent.click(sheet.getByRole("checkbox", { name: new RegExp(`^${label}`) }));
+  applySheet();
+};
+
 describe("Library document", () => {
   it("titles the page Library · Bar Line, like the other screens", () => {
     render(<Library charts={CHARTS} />);
@@ -109,17 +138,16 @@ describe("Library favourites", () => {
   // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
   const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("♩")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
-  const filter = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
 
   it("offers a Favourites filter with an empty state that leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(filter("Favourites"));
-    expect(filter("Favourites").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
+    pickPlace("Favourites");
+    expect(standingIn()).toContain("Favourites");
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.getByText("No favourites yet. Tap the heart on a chart to keep it here.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all charts" }));
-    expect(filter("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -134,7 +162,7 @@ describe("Library favourites", () => {
     expect(within(row).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
     expect(location.pathname).toBe("/");
     // Only the favourited chart shows under the filter; the card there can remove it, and the empty state returns.
-    fireEvent.click(filter("Favourites"));
+    pickPlace("Favourites");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     // The list carries the chip's name, so a screen reader landing in it is told which list it is.
     expect(list().getAttribute("aria-label")).toBe("Favourites");
@@ -147,7 +175,7 @@ describe("Library favourites", () => {
   it("reads stored favourites on first paint and follows a remote change while open", () => {
     setFavourite(localStorage, other.id, true);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(filter("Favourites"));
+    pickPlace("Favourites");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     expect(titles()[0]!.startsWith(other.title)).toBe(true);
     act(() => { applyRemoteFavourite(localStorage, { chartId: chart.id, favourite: true, updatedAt: Date.now() }); });
@@ -168,7 +196,6 @@ describe("Library favourites", () => {
 });
 
 describe("the list header", () => {
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const head = () => document.querySelector<HTMLElement>(".library__head");
   const count = () => head()?.querySelector(".library__count")?.textContent ?? "";
   const said = () => document.querySelector<HTMLElement>("p.visually-hidden[role='status']")!.textContent ?? "";
@@ -181,11 +208,12 @@ describe("the list header", () => {
       expect(count()).toBe(`Catalogue · ${CHARTS.length} charts`);
       expect(said()).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
       expect(within(head()!).getByRole("button", { name: /first\. Change to/ })).toBeTruthy();
-      fireEvent.click(chip("Grooves"));
+      filterByWorkOn("Keeping a steady beat");
       act(() => { vi.advanceTimersByTime(400); });
       const grooves = CHARTS.filter((c) => c.tags?.kind === "groove").length;
-      expect(count()).toBe(`Grooves · ${grooves} charts`);
-      expect(said()).toBe(`Grooves. ${grooves} charts, easiest first.`);
+      // The place is still the catalogue; the kind is a filter over it, and the head says so.
+      expect(count()).toBe(`Catalogue, filtered · ${grooves} charts`);
+      expect(said()).toBe(`Catalogue, filtered. ${grooves} charts, easiest first.`);
     } finally {
       vi.useRealTimers();
     }
@@ -197,14 +225,27 @@ describe("the list header", () => {
     fireEvent.change(box, { target: { value: "money" } });
     expect(count()).toMatch(/^Catalogue · \d+ charts? match(es)?$/);
     fireEvent.change(box, { target: { value: "nothing matches this" } });
-    expect(head()).toBeNull();
+    // The head stays: with the kind chips gone it is the only thing saying which list this is.
+    expect(count()).toBe("Catalogue · No charts");
+    expect(document.querySelector(".empty")).toBeTruthy();
+  });
+
+  it("still says where you are standing on each of the empty lists, which is what it is there for", () => {
+    render(<Library charts={CHARTS} />);
+    // Nothing written, nothing hearted, nothing practiced: three empty lists, each naming itself.
+    pickPlace("Mine");
+    expect(count()).toBe("Mine · No charts");
+    pickPlace("Favourites");
+    expect(count()).toBe("Favourites · No charts");
+    pickPlace("Practicing");
+    expect(count()).toBe("Practicing · No charts");
     expect(document.querySelector(".empty")).toBeTruthy();
   });
 
   it("carries the name and the count without a flip on Mine and Practicing", () => {
     recordPass(localStorage, CHARTS[1]!.id, { seconds: 6, bpm: 80, at: Date.UTC(2026, 8, 1, 12) }, () => Date.UTC(2026, 8, 1, 12));
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
+    pickPlace("Practicing");
     expect(count()).toBe("Practicing · 1 chart");
     expect(head()!.querySelector(".library__order-btn")).toBeNull();
   });
@@ -220,9 +261,9 @@ describe("the flip at the head of a by-level list", () => {
     fireEvent.click(flip());
     expect(flip().textContent).toBe("Hardest first");
     expect(rows()[0]).toContain("Four-bar phrase with hi-hat foot ostinato");
-    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    pickPlace("Mine");
     expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Practicing" }));
+    pickPlace("Practicing");
     expect(screen.queryByRole("button", { name: /first\. Change to/ })).toBeNull();
   });
 
@@ -239,7 +280,6 @@ describe("Library order and the Practicing chip", () => {
   // The chart list, not the row of doors to your lists above it (M3-135), which is a list too.
   const list = () => screen.getByRole("list", { name: (n) => n !== "Your lists" });
   const titles = () => within(list()).getAllByRole("link").map((a) => a.textContent!.split("\u2669")[0]!.trim().replace(/(Straight|Swing|Shuffle|Half time|Double time|Latin|Linear).*$/, "").trim());
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const T0 = Date.UTC(2026, 8, 1, 12);
   const DAY = 24 * 3_600_000;
 
@@ -249,8 +289,10 @@ describe("Library order and the Practicing chip", () => {
     render(<Library charts={CHARTS} />);
     expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
     expect(titles().slice(0, 3)).toEqual([a.title, b.title, c.title]);
-    // Practicing is a chip, not an order: the catalogue list is unmoved by a pass.
-    expect(within(screen.getByRole("group", { name: "Which charts" })).getAllByRole("button").map((el) => el.textContent).slice(0, 4))
+    // Practicing is a place, not an order: the catalogue list is unmoved by a pass.
+    const sheet = openSheet();
+    fireEvent.click(sheetRow("Which charts"));
+    expect(sheet.getAllByRole("radio").map((el) => el.querySelector(".picker__option-name")!.textContent))
       .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
   });
 
@@ -259,8 +301,8 @@ describe("Library order and the Practicing chip", () => {
     recordPass(localStorage, b.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     recordPass(localStorage, c.id, { seconds: 6, bpm: 80, at: T0 + DAY }, () => T0);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
-    expect(chip("Practicing").getAttribute("aria-pressed")).toBe("true");
+    pickPlace("Practicing");
+    expect(standingIn()).toContain("Practicing");
     // Only what has been practiced, and only that: c yesterday, then b the day before.
     expect(titles()).toEqual([c.title, b.title]);
     expect(list().getAttribute("aria-label")).toBe("Practicing");
@@ -277,12 +319,12 @@ describe("Library order and the Practicing chip", () => {
 
   it("says what Practicing is for when nothing has been practiced, and leads back to all charts", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Practicing"));
+    pickPlace("Practicing");
     const empty = document.querySelector<HTMLElement>(".empty")!;
     expect(empty.textContent).toContain("Nothing practiced yet. Play a chart with the metronome and it turns up here.");
-    expect(within(empty).getByRole("link", { name: "Help me choose" })).toBeTruthy();
+    expect(within(empty).getByRole("button", { name: "Help me choose" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
@@ -296,13 +338,15 @@ describe("Library order and the Practicing chip", () => {
       expect(said().getAttribute("aria-atomic")).toBe("true");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
-      fireEvent.click(chip("Practicing"));
+      pickPlace("Practicing");
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
-      fireEvent.click(chip("Grooves"));
+      // Back to the catalogue, then a filter and a search on top of it: all three facts in one line.
+      pickPlace("Catalogue");
+      filterByWorkOn("Keeping a steady beat");
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toMatch(/^Grooves matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
+      expect(said().textContent).toMatch(/^Catalogue, filtered matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
     } finally {
       vi.useRealTimers();
     }
@@ -311,20 +355,19 @@ describe("Library order and the Practicing chip", () => {
 
 describe("Library search field", () => {
   const box = () => screen.getByRole("searchbox", { name: "Search charts" }) as HTMLInputElement;
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const clear = () => screen.queryByRole("button", { name: "Clear search" });
 
   it("offers no Clear until something is typed, then clears the query and keeps the chip", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Fills"));
+    filterByWorkOn("Fills and breaks");
     // Nothing typed, nothing to clear: the placeholder keeps the whole field.
     expect(clear()).toBeNull();
     fireEvent.change(box(), { target: { value: "swing" } });
     expect(box().value).toBe("swing");
     fireEvent.click(clear()!);
     expect(box().value).toBe("");
-    // The chip a drummer chose survives the press; only the query goes.
-    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    // The filter a drummer set survives the press; only the query goes.
+    expect(screen.getByRole("button", { name: "Filter charts, 1 set" })).toBeTruthy();
     expect(document.activeElement).toBe(box());
     expect(clear()).toBeNull();
     // A query of only spaces filters nothing and still needs one press out of it.
@@ -334,11 +377,12 @@ describe("Library search field", () => {
 
   it("clears the search on Escape", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Fills"));
+    filterByWorkOn("Fills and breaks");
     fireEvent.change(box(), { target: { value: "swing" } });
     fireEvent.keyDown(box(), { key: "Escape" });
     expect(box().value).toBe("");
-    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    // Escape is the search field's, not the sheet's: the filter set behind it stays set.
+    expect(screen.getByRole("button", { name: "Filter charts, 1 set" })).toBeTruthy();
     expect(document.activeElement).toBe(box());
   });
 });
@@ -374,8 +418,8 @@ describe("Library lists block (M3-135)", () => {
   });
 });
 
-describe("Library ways into the practice finder", () => {
-  const find = () => screen.getAllByRole("link", { name: "Help me choose" });
+describe("Library ways into the three questions", () => {
+  const find = () => screen.getAllByRole("button", { name: "Help me choose" });
   const T0 = Date.UTC(2026, 8, 1, 12);
 
   it("keeps the filter block to search and New chart on one row, then the chips; the finder is not in it", () => {
@@ -384,26 +428,32 @@ describe("Library ways into the practice finder", () => {
     const block = document.querySelector<HTMLElement>(".library__filters")!;
     // The layout workshop of 8 September: a row shared with New chart left New chart alone on a first
     // run, so the finder keeps the card, the empty states and the menu, and search takes that row.
-    expect(within(block).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(block).queryByRole("button", { name: "Help me choose" })).toBeNull();
     const row = block.firstElementChild as HTMLElement;
     expect(row.className).toBe("library__find");
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
-    expect(row.nextElementSibling).toBe(screen.getByRole("group", { name: "Which charts" }));
+    // One row and only one: where a chart lives went into the sheet, so nothing follows it here.
+    expect(row.nextElementSibling).toBeNull();
+    expect(screen.queryByRole("group", { name: "Which charts" })).toBeNull();
   });
 
-  it("offers it in both empty states, beside Show all charts", () => {
+  it("offers them in both empty states, beside Show all charts, and opens them where you stand", () => {
     render(<Library charts={CHARTS} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing matches this" } });
     const noMatch = document.querySelector<HTMLElement>(".empty")!;
     expect(within(noMatch).getByRole("button", { name: "Show all charts" })).toBeTruthy();
-    expect(within(noMatch).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
-    fireEvent.click(within(noMatch).getByRole("button", { name: "Show all charts" }));
+    // No navigation left in it: the questions open in the sheet over the list (M3-146).
+    fireEvent.click(within(noMatch).getByRole("button", { name: "Help me choose" }));
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("What can you already play?");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    fireEvent.click(within(document.querySelector<HTMLElement>(".empty")!).getByRole("button", { name: "Show all charts" }));
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name: "Favourites" }));
+    pickPlace("Favourites");
     const noFavourites = document.querySelector<HTMLElement>(".empty")!;
     expect(noFavourites.textContent).toContain("No favourites yet");
-    expect(within(noFavourites).getByRole("link", { name: "Help me choose" }).getAttribute("href")).toBe("/find");
+    expect(within(noFavourites).getByRole("button", { name: "Help me choose" })).toBeTruthy();
   });
 
   it("carries the first run card until a chart has been opened or a day practiced here", () => {
@@ -412,15 +462,15 @@ describe("Library ways into the practice finder", () => {
     expect(card()).toBeTruthy();
     // The card is the one way in while it shows; the filter block never offers the finder.
     expect(find().length).toBe(1);
-    expect(within(document.querySelector<HTMLElement>(".library__find")!).queryByRole("link", { name: "Help me choose" })).toBeNull();
+    expect(within(document.querySelector<HTMLElement>(".library__find")!).queryByRole("button", { name: "Help me choose" })).toBeNull();
     expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
     unmount();
 
     saveGlobalSettings(localStorage, { ...DEFAULT_GLOBAL, lastChartId: CHARTS[0]!.id });
     const withChart = render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();
-    // With a chart opened and a list on screen, the finder waits in the menu and the empty states.
-    expect(screen.queryByRole("link", { name: "Help me choose" })).toBeNull();
+    // With a chart opened and a list on screen, the questions wait inside the filter sheet.
+    expect(screen.queryByRole("button", { name: "Help me choose" })).toBeNull();
     withChart.unmount();
 
     localStorage.clear();

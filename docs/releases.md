@@ -28,7 +28,7 @@ waits for the release that is about not losing your work.
 The owner's V0 to V1 framing is right about one thing and I am keeping it: what is
 live now is not 1.0, and should not be called it.
 
-The versions, in full: four named releases and one horizon list.
+The versions, in full: five named releases and one horizon list.
 
 | Name | What it is | State |
 |---|---|---|
@@ -36,12 +36,14 @@ The versions, in full: four named releases and one horizon list.
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.20 |
 | **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0, then 1.2.1 the same day with the Key's rests, dots, ties and tuplets, and 1.2.2 on 17 September with the first month as a list and Practice as the squares |
+| **1.3 Find something to play** | Finding a chart is one sheet that asks in a drummer's words, and Help me choose is inside it | Shipped 18 September 2026 as 1.3.0 |
 | ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
-Four buckets is as few as this work honestly needs. Two would force the practice
-work into 1.0 and make 1.0 never ship; five would mean naming a release for
-plumbing.
+Four buckets was as few as this work honestly needed at the time. Two would have
+forced the practice work into 1.0 and made 1.0 never ship; five would have meant
+naming a release for plumbing. 1.3 was named on 18 September 2026 when the batch
+after 1.2.2 outgrew a fix number, which is the same test 1.2 was named on.
 
 Update, 8 September 2026: 1.0 shipped, on the owner's call. Every item on its
 list is done or was moved off it on measurement, and its done condition is true in
@@ -156,6 +158,20 @@ fix number. Everything in it is about the charts a drummer writes.
 - M3-59 Triplets in the editor (shipped 16 September, moved up from Later on the owner's call)
 - M3-135 Your first month as a list, and where every list lives (shipped 17 September as 1.2.2)
 - M3-136 The practice screen is the squares, not a list of days (shipped 17 September as 1.2.2, on the owner's report)
+
+### 1.3 Find something to play (shipped 18 September 2026)
+
+Named by the owner on 18 September 2026 when the batch after 1.2.2 outgrew a fix
+number: a drummer's first move in the app works differently, and a screen went.
+Everything in it is about finding a chart to play.
+
+- M3-138 The site has no icon in a search result, and the wrong name (shipped 18 September)
+- M3-139 The library's top row, and where a chart lives (shipped 18 September)
+- M3-140 The filter sheet, with Help me choose inside it (shipped 18 September)
+- M3-143 Where a chart lives goes into the sheet (shipped 18 September, on the owner's question about two controls narrowing one list)
+- M3-144 Help me choose gets the sheet's card (shipped 18 September, on the owner's report that the questions were hard to tell apart)
+- M3-145 Help me choose becomes a view in the sheet, writing the filters (shipped 18 September, on the owner's reading that the wizard is the filters in a student's words)
+- M3-146 What it is and What to work on merge, and the finder screen closes (shipped 18 September, on the drum-coach's ruling)
 
 ### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 

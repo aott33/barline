@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
-import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart, tagMyChart } from "../myCharts";
 import { markSent } from "../sent";
 import { isFavourite } from "../settings";
 
@@ -27,37 +27,66 @@ const ID = "11111111-0000-0000-0000-000000000001";
 const OTHER = "22222222-0000-0000-0000-000000000002";
 const write = (id: string, title: string, at: number) => saveMyChart(localStorage, { id, title, chart: newChartDocument(id, title) }, () => at);
 
-const chips = () => within(screen.getByRole("group", { name: "Which charts" }));
-const chip = (name: string) => chips().getByRole("button", { name });
+/**
+ * Where a chart lives is the sheet's first row now (M3-143), not a chip above the
+ * list: open the sheet, open the row, choose, and press the button that counts.
+ */
+const openSheet = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+  return within(screen.getByRole("dialog"));
+};
+const sheetRow = (label: string) =>
+  within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(`^${label}`) });
+const applySheet = () =>
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^(Show |No charts match)/ }));
+const pickPlace = (label: string) => {
+  const sheet = openSheet();
+  fireEvent.click(sheetRow("Which charts"));
+  fireEvent.click(sheet.getByRole("radio", { name: new RegExp(`^${label},`) }));
+  applySheet();
+};
+/** The head above the list, which is what says where a drummer is standing now. */
+const standingIn = () => document.querySelector<HTMLElement>(".library__count")?.textContent ?? "";
 /** One list on the screen, and it carries the pressed chip's name, so it is found by role alone. */
 const list = () => screen.getByRole("list");
 const rows = () => within(list()).getAllByRole("listitem");
 const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
 const newChart = () => within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" });
+/** Tick an answer in the sheet's What to work on row and apply it, which is what a chip used to do. */
+const filterByWorkOn = (label: string) => {
+  const sheet = openSheet();
+  fireEvent.click(sheetRow("What to work on"));
+  fireEvent.click(sheet.getByRole("checkbox", { name: new RegExp(`^${label}`) }));
+  applySheet();
+};
 
 beforeEach(() => { fake.state = base; localStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the Mine filter", () => {
-  it("sits second in the filter row, before Favourites and the kinds, whether or not there is anything in it", () => {
+  it("sits second in the sheet's first row, which is where where-a-chart-lives went (M3-143)", () => {
     render(<Library charts={CHARTS} />);
-    const labels = chips().getAllByRole("button").map((b) => b.textContent);
-    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
-    expect(labels.length).toBeGreaterThan(4); // then the catalogue's own kinds
-    // A chip that came and went would make the row jump and hide the feature from the people who have not found it.
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
+    // No row of chips above the list at all: one control narrows the list, and this is it.
+    expect(screen.queryByRole("group", { name: "Which charts" })).toBeNull();
+    const sheet = openSheet();
+    fireEvent.click(sheetRow("Which charts"));
+    expect(sheet.getAllByRole("radio").map((b) => b.querySelector(".picker__option-name")!.textContent))
+      .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
+    // Always offered, empty or not: the line inside an empty Mine is how a drummer learns what it is for.
+    expect(sheet.getByRole("radio", { name: "Mine, nothing here yet" }).hasAttribute("disabled")).toBe(false);
+    expect(sheet.getByRole("radio", { name: `Catalogue, ${CHARTS.length} charts` })).toBeTruthy();
   });
 
   it("says what Mine is for when there is nothing in it, and offers both ways on", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     expect(screen.queryByRole("list")).toBeNull();
     const empty = document.querySelector<HTMLElement>(".empty")!;
     expect(empty.textContent).toContain("Nothing here yet. Write your own beat, or keep a chart your teacher sent, and it lives in the library with the rest.");
     expect(within(empty).getByRole("button", { name: "New chart" })).toBeTruthy();
     fireEvent.click(within(empty).getByRole("button", { name: "Show all charts" }));
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     expect(rows()).toHaveLength(CHARTS.length);
   });
 
@@ -69,7 +98,7 @@ describe("the Mine filter", () => {
     expect(titles()).toHaveLength(CHARTS.length);
     expect(titles()).not.toContain("Lesson beat");
 
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     expect(titles()).toEqual(["Second beat", "Lesson beat"]);
     expect(list().getAttribute("aria-label")).toBe("Mine");
     const row = rows()[0]!;
@@ -88,23 +117,46 @@ describe("the Mine filter", () => {
     write(ID, "Lesson beat", 1_000);
     write(OTHER, "Something else", 2_000);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "lesson" } });
     expect(titles()).toEqual(["Lesson beat"]);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
     expect(document.querySelector(".empty")!.textContent).toContain('No charts match "nothing like this"');
   });
 
-  it("stays mutually exclusive with the kinds, since a chart of your own carries no tags", () => {
+  it("narrows with a kind rather than being replaced by one, which the single chip row could never do", () => {
+    write(ID, "Lesson beat", 1_000);
+    write(OTHER, "Second beat", 2_000);
+    tagMyChart(localStorage, ID, { kind: "groove" }, () => 3_000);
+    render(<Library charts={CHARTS} />);
+    pickPlace("Mine");
+    expect(titles()).toEqual(["Lesson beat", "Second beat"]);
+    // Mine and Grooves at once: your own charts, cut to the ones you called a groove.
+    filterByWorkOn("Keeping a steady beat");
+    expect(standingIn()).toContain("Mine");
+    expect(titles()).toEqual(["Lesson beat"]);
+  });
+
+  it("says the Level row cannot apply here rather than going quiet, since your charts carry no level", () => {
     write(ID, "Lesson beat", 1_000);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
-    expect(titles()).toEqual(["Lesson beat"]);
-    fireEvent.click(chip("Grooves"));
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
-    expect(chip("Grooves").getAttribute("aria-pressed")).toBe("true");
-    expect(titles()).not.toContain("Lesson beat");
+    pickPlace("Mine");
+    const sheet = openSheet();
+    expect(sheet.queryByRole("button", { name: /^Level/ })).toBeNull();
+    expect(screen.getByRole("dialog").textContent).toContain("Not on your charts");
+    // The rows that do apply are still there to open.
+    expect(sheet.getByRole("button", { name: /^What to work on/ })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: /^Music/ })).toBeTruthy();
+  });
+
+  it("reaches Rudiments the same way, since the sheet offers whatever the list on hand carries", () => {
+    render(<Library charts={CHARTS} />);
+    filterByWorkOn("Faster hands");
     expect(titles().length).toBeGreaterThan(0);
+    for (const t of titles()) {
+      const chart = CHARTS.find((c) => c.title === t);
+      expect(chart?.tags?.kind, t ?? "").toBe("rudiment");
+    }
   });
 
   it("takes the store's own order, newest change first, with no control to say so", () => {
@@ -113,7 +165,7 @@ describe("the Mine filter", () => {
     render(<Library charts={CHARTS} />);
     // There is one row of controls in the block, and nothing to relabel under Mine.
     expect(screen.queryByRole("group", { name: "Sort" })).toBeNull();
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     expect(titles()).toEqual(["Second beat", "Lesson beat"]);
     // Editing the older chart makes it the newest change, and the list follows while the screen is open.
     act(() => { write(ID, "Lesson beat, edited", 3_000); });
@@ -123,18 +175,18 @@ describe("the Mine filter", () => {
   it("hearts one of your own charts like a catalogue card", () => {
     write(ID, "Lesson beat", 1_000);
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     fireEvent.click(within(list()).getByRole("button", { name: "Favourite" }));
     expect(isFavourite(localStorage, ID)).toBe(true);
     expect(within(list()).getByRole("button", { name: "Remove favourite" }).getAttribute("aria-pressed")).toBe("true");
     // Favourites is a cut across both sources, so it holds the chart too.
-    fireEvent.click(chip("Favourites"));
+    pickPlace("Favourites");
     expect(titles()).toEqual(["Lesson beat"]);
   });
 
   it("follows the account: a chart applied from a pull appears, and one deleted there leaves", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     const record = { id: ID, title: "From the laptop", chart: newChartDocument(ID, "From the laptop"), rightsSource: "original" as const, updatedAt: 5_000, deletedAt: null };
     act(() => { applyRemoteChart(localStorage, record); });
     expect(titles()).toEqual(["From the laptop"]);
@@ -153,7 +205,7 @@ describe("the Mine filter", () => {
     // The card reads a chart of your own the way the row does, bars and meter, not the tempo alone.
     expect(card.querySelector(".list__meta")!.textContent).toMatch(/1 bar.*4\/4.*saved /);
     // The shortcut past the list is not part of the list: the filter leaves it alone.
-    fireEvent.click(chip("Grooves"));
+    filterByWorkOn("Keeping a steady beat");
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${ID}`);
   });
 });
@@ -168,7 +220,7 @@ describe("New chart", () => {
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
     // Search is first and takes the width: it is the every-visit action, and New chart the rare one.
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
-    fireEvent.click(chip("Grooves"));
+    filterByWorkOn("Keeping a steady beat");
     expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
   });
 
@@ -185,7 +237,7 @@ describe("New chart", () => {
 
   it("does the same from the Mine empty state", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Mine"));
+    pickPlace("Mine");
     fireEvent.click(within(document.querySelector<HTMLElement>(".empty")!).getByRole("button", { name: "New chart" }));
     expect(listMyCharts(localStorage)).toHaveLength(1);
     expect(location.pathname).toBe(`/chart/${listMyCharts(localStorage)[0]!.id}/edit`);
@@ -204,36 +256,25 @@ describe("New chart", () => {
 });
 
 describe("the filter row on arrival at #/my-charts", () => {
-  /** jsdom has no scrolling of its own, so the call is stood in for and the element it was called on is kept. */
-  const scrolled: Element[] = [];
-  beforeEach(() => {
-    scrolled.length = 0;
-    Object.defineProperty(Element.prototype, "scrollIntoView", {
-      configurable: true,
-      writable: true,
-      value: function (this: Element) { scrolled.push(this); },
-    });
-  });
-
-  it("starts on Mine and scrolls that chip into view, since the row is twice the width of a phone", () => {
+  it("starts on Mine, said by the head above the list now that there is no row of chips", () => {
     write(ID, "Lesson beat", 1_000);
     render(<Library charts={CHARTS} focus="mine" />);
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toBe("Mine \u00b7 1 chart");
     expect(titles()).toEqual(["Lesson beat"]);
-    // Without this the row reads All beside a list of the drummer's own charts, which is the state to avoid.
-    expect(scrolled).toContain(chip("Mine"));
+    // And the sheet opens on it, so the one control and the head agree.
+    const sheet = openSheet();
+    fireEvent.click(sheetRow("Which charts"));
+    expect(sheet.getByRole("radio", { name: /^Mine,/ }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("moves the filter when the route says Mine while the screen is already open, and keeps the pressed chip in view", () => {
+  it("moves the filter when the route says Mine while the screen is already open", () => {
     write(ID, "Lesson beat", 1_000);
     const { rerender } = render(<Library charts={CHARTS} />);
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     // The library stays mounted across the hash change, so the initial state is never read again.
     rerender(<Library charts={CHARTS} focus="mine" />);
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
-    expect(scrolled).toContain(chip("Mine"));
-    fireEvent.click(chip("Rudiments"));
-    expect(scrolled).toContain(chip("Rudiments"));
+    expect(standingIn()).toContain("Mine");
+    expect(titles()).toEqual(["Lesson beat"]);
   });
 });
 

@@ -22,6 +22,65 @@ How it works:
 
 ## Unreleased
 
+## 1.3.0, 18 September 2026
+
+Finding a chart is one thing now. A filter button at the top of the library
+slides up a sheet that asks, in a drummer's words, which charts, what level,
+what you want to work on, what music, and whether you are at a kit or a pad.
+They all apply together. Help me choose is inside that sheet rather than a page
+of its own, and answering it sets the rows, so you can see what you just asked
+for.
+
+### Changed
+
+- The library has a filter sheet, and it is the only thing that narrows the
+  list. The top of the page is a search field, a plus for a new chart and a
+  filter button; the button slides a sheet up from the bottom holding four
+  rows: which charts (the catalogue, yours, favourites, the ones you are
+  practicing), level, what the chart is, and what music it is for. They all
+  apply together, so level 1 and 2 funk grooves of your own is one list rather
+  than a choice between four. The button at the foot tells you how many charts
+  you are about to see before you tap it, and the line above the list says
+  which shelf you are standing on. Help me choose is the first thing inside the
+  sheet instead of a row in the menu.
+- Every level says what you can play at it, in the sheet and on the Drum words
+  page. Level 4 and 5 used to read Advancing and Advanced, which told a drummer
+  nothing standing beside each other.
+- The filter sheet keeps the keyboard inside it while it is open, the way the
+  menu does, so Tab no longer walks off onto the charts behind it.
+- The filter sheet asks what you want to work on, in a drummer's words: keeping
+  a steady beat, my feet, fills and breaks, making it sound less stiff, faster
+  hands, reading music. It replaces the row that asked what a chart is, which
+  was the same question in a cataloguer's words and reached the same charts. If
+  the shelf you are on holds something none of those six names, it is offered
+  beside them, so a drill you wrote yourself is still one tap away.
+- The sheet knows whether you are at a kit or a pad. Pick a pad and you get only
+  what two hands can play on a snare, read from the notes themselves rather than
+  from a label, and it stays set until you change it, because a drummer sat at a
+  pad on the train is sat there for the whole session.
+- Answer that you are just starting and the twelve charts of your first month sit
+  at the top of the list, in the order a teacher hands them over. That card used
+  to live on a screen that no longer exists.
+- Help me choose opens inside the filter sheet instead of taking you to another
+  page, and answering it sets the filters. Say you are just starting and the
+  Level row reads Levels 1 and 2 when you go back to it, which is the app
+  showing you what you just asked for. Every answer says how many charts it
+  would leave you with, and an answer that would leave you none says what is in
+  the way instead of a nought, so you know which of your answers to loosen. The
+  questions used to quietly drop your last answer rather than show you an empty
+  list, and there is no need for that now the rows are under your thumb.
+- A chart with no style written on it, which is every rudiment in the library,
+  turns up under any music you ask for. Asking for faster hands in anything but
+  rock used to return nothing at all. A paradiddle is not rock and is not jazz;
+  it is played in both.
+- Help me choose is easier to read. The three questions are one card with a row
+  each, the one you are answering opens in place under its own row, and the
+  answers carry a dot where one answer is taken and a tick box where several
+  are. It was three loose cards of the same weight before, which made the
+  questions hard to tell from one another and the one you were on hard to find.
+  It is the same card the library's filter sheet uses, so the two screens ask
+  for a choice the same way.
+
 ### Fixed
 
 - The app's icon shows beside the site in a search result, and the name above

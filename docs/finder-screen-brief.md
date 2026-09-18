@@ -79,17 +79,23 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
 
 ## Entry
 
-Three ways in, all to `#/find`, all labelled `Help me choose`: a button in the
-library filter block above the search field, sharing that row with `New chart`;
-a row in the menu (`apps/web/src/nav/Menu.tsx`) under Library; and the same
-button in the library's catalogue empty states, beside `Show all charts`. First
-run is the library with no Continue card and no practice day: a card above the
-filters reading `New here? Answer three questions and get a short list to
-practice.` with the same button, and while that card is up the filter block does
-not offer the button as well, since the two would sit 60px apart saying the same
-thing. `New chart` has the row to itself until the card goes. The landing page is
-not touched; its copy is snapshot tested and the finder is for someone already in
-the library.
+Three ways in, all to `#/find`, all labelled `Help me choose`: the door at the
+top of the library's filter sheet, above the three rows, with the line `Three
+questions, and a list to start on.` under it; the first run card; and the same
+button in the library's empty states, beside `Show all charts` or `Clear
+filters`. First run is the library with no Continue card and no practice day: a
+card above the filters offering `Start here` and `Help me choose` together. The
+landing page is not touched; its copy is snapshot tested and the finder is for
+someone already in the library.
+
+The menu row and the button in the filter block both went on 18 September 2026
+(M3-139). The top row of the library is search, `New chart` and the filter
+button now, and the questions are reached from inside the sheet: a drummer who
+cannot answer `Level` is the one who wants them, and that is where they are
+standing when they find out. The questions are not a fourth row in the sheet,
+on the drum-coach's ruling: they rank where a filter excludes, they drop your
+last answer rather than showing you nothing, and they end in a reason rather
+than a count, so a `Show 12 charts` button could never be true of them.
 
 ## Exit
 
@@ -517,3 +523,85 @@ or 2, so `Making it sound less stiff` returns nothing for the beginner most
 likely to pick it; no fills at level 1; and one hands only chart, so the pad
 toggle has almost no library. Eleven charts fill those, for the catalogue author
 and a coach review, as their own slice.
+
+
+## The questions as a picker card (M3-144, 18 September 2026)
+
+The owner, after the filter sheet shipped: the wizard is hard to read and hard
+to tell the questions apart, so give it the sheet's style.
+
+They were three loose cards of equal weight, each question the same size as
+every other, with the open one marked by nothing but an italic display heading.
+Nothing said which one you were answering, and nothing tied the three together
+as one set of three.
+
+They are one card now, in the same classes the filter sheet uses, so one gesture
+has one look and neither screen can drift from the other:
+
+- `.picker` is the card, `.picker__row` a row, `.picker__ask` the question in a
+  student's words under the row that names it in one word, `.picker__options`
+  the answers, `.picker__option` an answer with its mark, its name and its hint.
+  The sheet's own chrome, the scrim and the panel and the head and the foot,
+  stays `filters`. Everything a drummer taps to choose something is `picker`.
+- The open row keeps its place in the card, heavier and on the card's own
+  background, with the question and the answers under it. Shut, it reads its one
+  word and the answer in the accent colour.
+- A dot where one answer is taken, a tick box where several are, which is the
+  Music question and nothing else. The shape says it before a tap has to prove
+  it.
+- The row names are one word and the answers are a sentence, the other way round
+  from the sheet, so on this screen the answer takes the width.
+
+The accordion's scroll and focus discipline is untouched: the question heading
+is still the focus target and still what the page measures itself against, now
+under `.picker__ask`.
+
+
+## The screen closes (M3-146, 18 September 2026)
+
+`/find` is not a screen any more. The owner's reading, and it was the right one:
+the wizard abstracts away the filter questions to make them easier, so it
+belongs in the same dock and it should be setting the filters. M3-145 put the
+questions in the sheet; this closes the screen behind them.
+
+`apps/web/src/screens/Finder.tsx` and its tests are gone, and with them the
+ranking engine they were the only caller of: `rankCharts`, `ownResults`,
+`findCharts`, `resultsLine`, `ownCountLine`, `withOwnCount`, `answerGloss`,
+`matchesOwn`, `chosenAnswers` and `startingOnly`. `finder.ts` keeps what the
+library leans on: the questions from the taxonomy, `matchesAnswer`, `chartDrums`,
+`PAD_ANSWER` and `GENRE_GROUPS`, which the chart screen's own tags use.
+
+The path still works. `/find` and every one of the wizard's old routes land on
+the library with the questions open, because they were linked from outside the
+app and from drummers' own bookmarks.
+
+### Where the four things on it went
+
+On the drum-coach's ruling of 18 September:
+
+- **The reason line.** Its ladder half died with the ladder. Its teaching half,
+  the gloss that said what an answer looks for, is the hint under each answer,
+  which is where it is read before the tap rather than after.
+- **Other styles.** Died cleanly. It existed only because genre ranked rather
+  than filtered, and nothing ranks now.
+- **Start here.** Survives as a rule about the applied filter rather than about
+  the first run: the first level answer alone, with nothing else set, puts the
+  Your first month card at the top of the list. The library's first-run card
+  could not carry it, because that card goes the moment a chart is opened and a
+  drummer who is just starting is still just starting in week two.
+- **Pad only, no kit.** Survives as the last row, `Playing on`, one choice of
+  two. It is the one filter written to the device, on the ruling that the wrong
+  music is a good evening and the wrong kit is a chart you cannot play a note
+  of, and the price of that stickiness is that the head above the list says
+  `pad only` in words rather than leaving it to the badge. It is also the one
+  row read from the notation rather than from a tag.
+
+### One row where there were two
+
+`What it is` held a cataloguer's words for the kinds; `What to work on` holds a
+student's words for the same charts. They are one row now, taking the six
+answers, with tick boxes since it can only widen a list. A kind on the shelf
+that none of the six names is offered beside them: the etude as `Longer written
+studies`, the exercise as `Drills and exercises`. `workOnOptions` is tested to
+reach every chart in the catalogue, which is what stops one going missing behind
+the row.

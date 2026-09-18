@@ -115,20 +115,21 @@ describe("parseRoute", () => {
     expect(parseRoute("/road")).toEqual({ screen: "library" });
   });
 
-  it("parses the practice finder: one screen at #/find", () => {
+  it("lands #/find on the library with the questions open, now that they live in its filter sheet", () => {
     expect(FINDER_HREF).toBe("/find");
-    expect(parseRoute(FINDER_HREF)).toEqual({ screen: "finder" });
-    expect(parseRoute("/find/")).toEqual({ screen: "finder" });
+    expect(parseRoute(FINDER_HREF)).toEqual({ screen: "library", focus: "find" });
+    expect(parseRoute("/find/")).toEqual({ screen: "library", focus: "find" });
   });
 
   it("keeps the wizard's four routes working, for anyone who bookmarked one", () => {
-    // The questions and the results were a route each once. They all land on the finder now, which
-    // opens with whatever this device has answered; the screen replaces the hash with #/find.
-    for (const q of FINDER_QUESTIONS) expect(parseRoute(`/find/${q.id}`)).toEqual({ screen: "finder" });
-    expect(parseRoute("/find/results")).toEqual({ screen: "finder" });
-    expect(parseRoute("/find/results/")).toEqual({ screen: "finder" });
-    expect(parseRoute("/find/gear")).toEqual({ screen: "finder" });
-    expect(parseRoute("/find/RESULTS")).toEqual({ screen: "finder" });
+    // The questions and the results were a route each once, then one screen, and now a view in the
+    // library's filter sheet. Every one of them still opens the questions rather than a dead end.
+    const asking = { screen: "library", focus: "find" };
+    for (const q of FINDER_QUESTIONS) expect(parseRoute(`/find/${q.id}`)).toEqual(asking);
+    expect(parseRoute("/find/results")).toEqual(asking);
+    expect(parseRoute("/find/results/")).toEqual(asking);
+    expect(parseRoute("/find/gear")).toEqual(asking);
+    expect(parseRoute("/find/RESULTS")).toEqual(asking);
   });
 
   it("leaves the other routes alone", () => {

@@ -114,6 +114,16 @@ describe("App routing on first visit", () => {
   });
 });
 
+/** Where a chart lives is the filter sheet's first row now (M3-143), not a chip above the list. */
+const standingIn = () => document.querySelector<HTMLElement>(".library__count")?.textContent ?? "";
+const pickPlace = (label: string) => {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+  const sheet = within(screen.getByRole("dialog"));
+  fireEvent.click(sheet.getByRole("button", { name: /^Which charts/ }));
+  fireEvent.click(sheet.getByRole("radio", { name: new RegExp(`^${label},`) }));
+  fireEvent.click(sheet.getByRole("button", { name: /^(Show |No charts match)/ }));
+};
+
 describe("App routing for the charts a drummer writes", () => {
   const ID = "11111111-0000-0000-0000-000000000001";
   const write = (title: string) => saveMyChart(localStorage, { id: ID, title, chart: newChartDocument(ID, title) }, () => 1_000);
@@ -151,14 +161,12 @@ describe("App routing for the charts a drummer writes", () => {
     expect(screen.getByText("That chart is not in the library.")).toBeTruthy();
   });
 
-  it("/my-charts is the library with Mine pressed, and the menu says so", async () => {
+  it("/my-charts is the library standing in Mine, and the menu says so", async () => {
     write("Lesson beat");
     location.hash = "/my-charts";
     render(<App />);
     expect(library()).toBeTruthy();
-    const chips = within(screen.getByRole("group", { name: "Which charts" }));
-    expect(chips.getByRole("button", { name: "Mine" }).getAttribute("aria-pressed")).toBe("true");
-    expect(chips.getByRole("button", { name: "Catalogue" }).getAttribute("aria-pressed")).toBe("false");
+    expect(standingIn()).toBe("Mine \u00b7 1 chart");
     const list = within(screen.getByRole("list", { name: "Mine" }));
     expect(list.getAllByRole("listitem")).toHaveLength(1);
     expect(list.getByText("Lesson beat")).toBeTruthy();
@@ -172,72 +180,57 @@ describe("App routing for the charts a drummer writes", () => {
   it("moves the filter to Mine when My charts is followed from the library, which stays mounted across the hash change", () => {
     write("Lesson beat");
     render(<App />);
-    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Catalogue");
     // The menu row is a link, so the screen behind it is never remounted: only a hashchange arrives.
     act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Mine");
     expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
-    // Tapping another chip changes the list and stands the hash down, because #/my-charts names a
+    // Moving off Mine changes the list and stands the hash down, because #/my-charts names a
     // list that is no longer on screen.
-    fireEvent.click(chip("Catalogue"));
+    pickPlace("Catalogue");
     expect(location.pathname).toBe("/");
     expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem")).toHaveLength(CHARTS.length);
   });
 
-  it("My charts still works after a trip through another chip, because the hash stood down", () => {
+  it("My charts still works after a trip through another place, because the hash stood down", () => {
     write("Lesson beat");
     render(<App />);
-    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
     act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(chip("Catalogue"));
-    expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Mine");
+    pickPlace("Catalogue");
+    expect(standingIn()).toContain("Catalogue");
     // The second tap of the menu row. It used to do nothing at all: the hash still read
     // #/my-charts, so following the link fired no hashchange and the filter never moved.
     act(() => { location.hash = "/my-charts"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(standingIn()).toContain("Mine");
     expect(within(screen.getByRole("list", { name: "Mine" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("a chip that is not Mine leaves the hash alone when it was never #/my-charts", () => {
+  it("a place that is not Mine leaves the hash alone when it was never #/my-charts", () => {
     write("Lesson beat");
     history.replaceState(null, "", "/");
     render(<App />);
-    const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
-    fireEvent.click(chip("Favourites"));
+    pickPlace("Favourites");
     expect(location.pathname).toBe("/");
   });
 });
 
-describe("App routing to the practice finder", () => {
-  const ID = "11111111-0000-0000-0000-000000000009";
-
-  it("opens the finder at #/find, with the questions and the results on one screen", async () => {
+describe("App routing to the three questions", () => {
+  it("opens the library with the questions open at #/find, which is where they live now", () => {
     saveGlobalSettings(localStorage, DEFAULT_GLOBAL);
     history.replaceState(null, "", "/find");
     const { unmount } = render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "What can you already play?" })).toBeTruthy();
-    expect(library()).toBeNull();
+    // The library, not a screen of its own: the charts are behind the sheet the whole time.
+    expect(library()).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("What can you already play?");
     unmount();
 
-    // The wizard's routes are aliases: a bookmark lands on the finder and the hash is replaced.
+    // The wizard's old routes are aliases, and a bookmark lands on the questions rather than a dead end.
     saveFinderAnswers(localStorage, { level: ["A basic beat"] });
-    location.hash = "/find/focus";
+    history.replaceState(null, "", "/find/focus");
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    await waitFor(() => expect(location.pathname).toBe("/find"));
-  });
-
-  it("keeps a chart of your own out of the catalogue's list and puts it under Your charts", () => {
-    saveMyChart(localStorage, { id: ID, title: "My own beat", chart: newChartDocument(ID, "My own beat") }, () => 1_000);
-    history.replaceState(null, "", "/find");
-    render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Help me choose" })).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "Charts" })).queryByText("My own beat")).toBeNull();
-    expect(within(screen.getByRole("list", { name: "Charts" })).getAllByRole("listitem").length).toBe(CHARTS.length);
-    expect(within(screen.getByRole("region", { name: "Your charts" })).getByText("My own beat")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
   });
 });
 
