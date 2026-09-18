@@ -22,6 +22,13 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- The app's icon shows beside the site in a search result, and the name above
+  the link reads Bar Line. Every icon the page offered was one a search engine
+  could not fetch or was too small for it to use, so it drew its own globe, and
+  the name was being guessed from the web address instead of read.
+
 ## 1.2.2, 17 September 2026
 
 Practice opens on the squares, with the long list of days gone. The twelve

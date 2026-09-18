@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { HERO_NAME, Landing, STRUCTURED_DATA } from "./Landing";
+import { HERO_NAME, Landing, SITE_DATA, STRUCTURED_DATA } from "./Landing";
 
 beforeEach(() => { localStorage.clear(); });
 afterEach(cleanup);
@@ -103,18 +103,27 @@ describe("Landing document", () => {
     expect(document.title).toBe("Bar Line");
   });
 
-  it("carries one WebApplication record as JSON-LD and no executable script", () => {
+  it("carries the site and the app records as JSON-LD, and no executable script", () => {
     const { container } = render(<Landing onOpen={() => {}} />);
     const scripts = Array.from(container.querySelectorAll("script"));
     expect(scripts.length).toBe(1);
     expect(scripts[0]!.getAttribute("type")).toBe("application/ld+json");
     expect(scripts[0]!.textContent).not.toContain("<");
     const data = JSON.parse(scripts[0]!.textContent ?? "");
-    expect(data).toEqual(STRUCTURED_DATA);
-    expect(data["@type"]).toBe("WebApplication");
-    expect(data.url).toBe("https://barline.io/");
-    expect(data.offers).toBeUndefined();
-    expect(data.description).toBe("Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
+    expect(data).toEqual([SITE_DATA, STRUCTURED_DATA]);
+    // The site record is what a search result reads the name above the link from, so it says the
+    // name in full and never the one word address, and every record carries its own context.
+    const site = data[0];
+    expect(site["@type"]).toBe("WebSite");
+    expect(site.name).toBe("Bar Line");
+    expect(site.url).toBe("https://barline.io/");
+    expect(site.alternateName).toBeUndefined();
+    const app = data[1];
+    expect(app["@type"]).toBe("WebApplication");
+    expect(app.url).toBe("https://barline.io/");
+    expect(app.offers).toBeUndefined();
+    expect(app.description).toBe("Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them.");
+    for (const record of data) expect(record["@context"]).toBe("https://schema.org");
   });
 });
 
