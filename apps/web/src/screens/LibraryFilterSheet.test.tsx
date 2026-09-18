@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
-import { CHARTS } from "../charts";
+import { CHARTS, MINE_FILTER, kindLabel, kindsOf } from "../charts";
 import { FINDER_HREF } from "../route";
 import { LEVELS, matchesFilter } from "../libraryFilter";
+import { newChartDocument, saveMyChart, tagMyChart } from "../myCharts";
 
 const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
 vi.mock("../sync/useAccount", async (importOriginal) => ({
@@ -64,6 +65,36 @@ describe("opening and closing the sheet", () => {
     fireEvent.click(document.querySelector<HTMLElement>(".filters__scrim")!);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(button());
+  });
+
+  it("puts focus in the sheet on opening and keeps Tab inside it", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    const panel = screen.getByRole("dialog");
+    expect(document.activeElement).toBe(panel);
+    // aria-modal tells a screen reader the page behind is not there; it does nothing at all to Tab.
+    const items = Array.from(panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'));
+    const last = items[items.length - 1]!;
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.keyDown(items[0]!, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it("opens one row at a time, and shuts the open one when it is tapped again", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    expect(row("Level").getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(row("Level"));
+    expect(row("Level").getAttribute("aria-expanded")).toBe("true");
+    // Opening Music shuts Level: a second panel over the first is a place to get lost in at a kit.
+    fireEvent.click(row("Music"));
+    expect(row("Level").getAttribute("aria-expanded")).toBe("false");
+    expect(row("Music").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(row("Music"));
+    expect(row("Music").getAttribute("aria-expanded")).toBe("false");
+    expect(sheet().queryByRole("checkbox")).toBeNull();
   });
 
   it("leads with the door to the three questions, which is a link out rather than a fourth row", () => {
@@ -139,6 +170,87 @@ describe("the draft", () => {
   });
 });
 
+describe("the Music row", () => {
+  it("cuts the list by the group's genres, which is one chip standing for a pair of them", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Music"));
+    fireEvent.click(sheet().getByRole("button", { name: "Jazz and blues" }));
+    expect(row("Music").textContent).toContain("Jazz and blues");
+    const jazz = CHARTS.filter((c) => matchesFilter(c, { levels: [], kinds: [], music: ["Jazz and blues"] })).length;
+    expect(jazz).toBeGreaterThan(0);
+    expect(show().textContent).toBe(`Show ${jazz} charts`);
+    fireEvent.click(show());
+    expect(shown()).toBe(jazz);
+    expect(document.querySelector(".library__count")!.textContent).toContain("Catalogue, filtered");
+  });
+
+  it("offers the finder's own groups and never its Anything answer, which is what Any already means", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Music"));
+    const labels = sheet().getAllByRole("button", { pressed: false }).map((b) => b.textContent);
+    expect(labels).toContain("Rock and pop");
+    expect(labels).not.toContain("Anything");
+  });
+});
+
+describe("the kinds the sheet offers", () => {
+  it("are the ones the list on hand carries, rather than four words written into the sheet", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("What it is"));
+    const chips = sheet().getAllByRole("button", { pressed: false }).map((b) => b.textContent);
+    expect(chips).toEqual(kindsOf(CHARTS).map(kindLabel));
+  });
+
+  it("reach a kind only your own charts carry, which the catalogue's kinds could not", () => {
+    const id = "33333333-0000-0000-0000-000000000003";
+    saveMyChart(localStorage, { id, title: "Doubles warm-up", chart: newChartDocument(id, "Doubles warm-up") }, () => 1_000);
+    tagMyChart(localStorage, id, { kind: "exercise" }, () => 2_000);
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    open();
+    fireEvent.click(row("What it is"));
+    // No catalogue chart is an exercise, so from the catalogue's kinds this chip would not exist and
+    // the chart would drop out of every other kind with nothing on the row to bring it back.
+    fireEvent.click(sheet().getByRole("button", { name: "Exercises" }));
+    expect(show().textContent).toBe("Show 1 chart");
+    fireEvent.click(show());
+    expect(shown()).toBe(1);
+  });
+});
+
+describe("standing somewhere the Level row cannot apply", () => {
+  it("keeps the choice for the catalogue instead of clearing it behind your back", () => {
+    const id = "44444444-0000-0000-0000-000000000004";
+    saveMyChart(localStorage, { id, title: "Lesson beat", chart: newChartDocument(id, "Lesson beat") }, () => 1_000);
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    fireEvent.click(show());
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
+
+    // Over in Mine the row is inert, the badge drops and the list is every chart of your own.
+    fireEvent.click(screen.getByRole("button", { name: "Mine" }));
+    expect(button().getAttribute("aria-label")).toBe("Filter charts");
+    expect(document.querySelector(".library__badge")).toBeNull();
+    expect(document.querySelector(".library__count")!.textContent).not.toContain("filtered");
+    expect(shown()).toBe(1);
+    open();
+    expect(sheet().queryByRole("button", { name: /^Level/ })).toBeNull();
+    // Clear all has nothing to clear here, whatever the catalogue is still holding.
+    expect(sheet().getByRole("button", { name: "Clear all" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    // And back: the catalogue finds the level where it was left.
+    fireEvent.click(screen.getByRole("button", { name: "Catalogue" }));
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
+    expect(shown()).toBe(howMany([1]));
+  });
+});
+
 describe("a shut row and the button that opened the sheet", () => {
   it("says what is chosen on the row the way a person says a list", () => {
     render(<Library charts={CHARTS} />);
@@ -176,6 +288,29 @@ describe("a shut row and the button that opened the sheet", () => {
 });
 
 describe("a filtered list that empties", () => {
+  it("lets Clear all through when a search is what emptied the list, rather than shutting both buttons", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("What it is"));
+    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(show());
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
+    open();
+    const clear = sheet().getByRole("button", { name: "Clear all" });
+    fireEvent.click(clear);
+    // The query still empties it, so the count is honest and the button says so. It is not dead:
+    // dropping the filters is a real change and the one press that helps here.
+    expect(show().textContent).toBe("No charts match");
+    expect(show().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(show());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button().getAttribute("aria-label")).toBe("Filter charts");
+    // With nothing left to change, the button goes quiet again rather than promising an empty list.
+    open();
+    expect(show().hasAttribute("disabled")).toBe(true);
+  });
+
+
   it("says the filters are part of the reason and offers to drop them without leaving the place you stand in", () => {
     render(<Library charts={CHARTS} />);
     open();

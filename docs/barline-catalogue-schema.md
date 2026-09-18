@@ -88,13 +88,19 @@ slow under 80, medium 80 to 119, fast 120 and up
 
 ### difficulty rubric (one, 1 to 5)
 
-| level | what it demands | typical content |
-|---|---|---|
-| 1 | Steady eighths on the cymbal, kick and snare on beats and ands, single-voice notation, one bar repeated | the teacher's beats 1 to 6, money beat and kick variations |
-| 2 | Sixteenth-note kicks, open hi-hat on the and, simple one-beat fills, first two-voice charts | Rock grooves with a kick on the e or a, snare-tom fills |
-| 3 | Ghost notes, sixteenth hi-hats, syncopated kick, eighth-note triplet fills, dynamics | Funk and soul grooves, shuffle, half-time feels |
-| 4 | Linear patterns, displacement, doubles at speed, odd meters, sextuplet fills, hi-hat foot patterns | 7/8 grooves, linear funk, double-kick basics |
-| 5 | Advanced independence, metric modulation, extended fills, fast rudimental content around the kit | Fusion, progressive, gospel chops |
+`packages/chart-schema/taxonomy.json` is the source for the name of each level
+and for the two lines the app shows a drummer: `summary` on the Drum words page
+and `line` in the library's filter sheet. This table is the rating side of the
+same five levels, for whoever is writing a chart, and it says the same things in
+more detail. Change one and change the other in the same pull request.
+
+| level | name | what it demands | typical content |
+|---|---|---|---|
+| 1 | Starting out | Steady eighths on the hi-hat or ride, kick and snare on the beats and the ands, everything on one stem, one bar repeated | the teacher's beats 1 to 6, money beat and kick variations |
+| 2 | Getting comfortable | Kicks on the e or the a of a beat, open hi-hat on the and, short one-beat fills, the first charts with the feet on their own stems | Rock grooves with a kick off the beat, snare-tom fills |
+| 3 | Grooving | Ghost notes, sixteenth hi-hats, a kick between the beats, shuffle and half-time feels, eighth-note triplet fills, loud and soft | Funk and soul grooves, shuffle, half-time feels |
+| 4 | Breaking it up | Linear beats, the snare moved off 2 and 4, doubles at speed, odd meters, sextuplet fills, hi-hat foot patterns | 7/8 grooves, linear funk, double-kick basics |
+| 5 | All four limbs | Each limb holding its own part, the pulse changing part way through, long fills, fast rudiments around the kit | Fusion, progressive, gospel chops |
 
 A chart is rated at the level of its hardest bar. Authors record the reason for the rating in `notes` so reviewers can disagree with a fact rather than a number.
 

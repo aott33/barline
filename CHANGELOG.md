@@ -35,6 +35,8 @@ How it works:
 - Every level says what you can play at it, in the sheet and on the Drum words
   page. Level 4 and 5 used to read Advancing and Advanced, which told a drummer
   nothing standing beside each other.
+- The filter sheet keeps the keyboard inside it while it is open, the way the
+  menu does, so Tab no longer walks off onto the charts behind it.
 
 ### Fixed
 

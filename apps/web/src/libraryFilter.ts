@@ -1,6 +1,6 @@
 import type { Chart } from "@barline/chart-schema";
 import taxonomy from "@barline/chart-schema/taxonomy";
-import { kindLabel } from "./charts";
+import { MINE_FILTER, kindLabel } from "./charts";
 import { FINDER_QUESTIONS, GENRE_QUESTION } from "./finder";
 
 /**
@@ -26,7 +26,7 @@ import { FINDER_QUESTIONS, GENRE_QUESTION } from "./finder";
 export interface LibraryFilter {
   /** Difficulty 1 to 5. Empty means any. */
   levels: number[];
-  /** `tags.kind`: groove, fill, rudiment, etude. Empty means any. */
+  /** `tags.kind`, in the words the list on hand actually carries. Empty means any. */
   kinds: string[];
   /** Genre groups by their label, "Rock and pop". Empty means any. */
   music: string[];
@@ -105,6 +105,13 @@ export function listWords(parts: readonly string[]): string {
 export const kindOptions = (kinds: readonly string[]): { value: string; label: string }[] =>
   kinds.map((k) => ({ value: k, label: kindLabel(k) }));
 
+/** Whether two filters hold the same choices, for telling a draft that would change something from one that would not. */
+export const sameFilter = (a: LibraryFilter, b: LibraryFilter): boolean =>
+  (["levels", "kinds", "music"] as const).every((row) => {
+    const [x, y] = [a[row], b[row]];
+    return x.length === y.length && x.every((v) => (y as readonly unknown[]).includes(v));
+  });
+
 /** A value added or taken away, the way a checkbox works. */
 export function toggle<T>(values: readonly T[], value: T): T[] {
   return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
@@ -120,7 +127,7 @@ export function toggle<T>(values: readonly T[], value: T): T[] {
 export const LEVELS_NOT_HERE = "Not on your charts";
 
 /** The row is inert while the place chosen cannot answer it. */
-export const rowApplies = (row: FilterRow, place: string): boolean => !(row === "levels" && place === "mine");
+export const rowApplies = (row: FilterRow, place: string): boolean => !(row === "levels" && place === MINE_FILTER);
 
 /** The filter as it applies in a place: a row that cannot apply there contributes nothing. */
 export const filterIn = (filter: LibraryFilter, place: string): LibraryFilter =>

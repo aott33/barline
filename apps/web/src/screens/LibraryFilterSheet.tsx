@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { FINDER_HREF } from "../route";
+import { panelKeyDown } from "../nav/trapFocus";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon } from "../icons";
 import {
-  LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filtersSet, isFiltered, kindOptions, labelsValue,
-  levelValue, rowApplies, toggle, type FilterRow, type LibraryFilter,
+  LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filterIn, filtersSet, isFiltered, kindOptions,
+  labelsValue, levelValue, rowApplies, sameFilter, toggle, type FilterRow, type LibraryFilter,
 } from "../libraryFilter";
 
 export const SHEET_TITLE = "Filter";
@@ -31,14 +32,17 @@ export const showLabel = (count: number): string =>
  * button is pressed, so the count on it is a preview. That makes the close a
  * cancel, which puts back what was there on opening. The one behaviour here
  * that can be got subtly wrong, and the reason the sheet holds its own copy.
+ * The screen mounts this only while it is open, the way the menu is mounted,
+ * so the draft is seeded where state is seeded rather than in an effect that
+ * runs after the first paint: seeded in an effect, every reopening drew one
+ * frame of the draft the drummer had just cancelled.
  *
  * One row opens at a time, in place, because a second sheet pushed over the
  * first is a place to get lost in on a phone at a kit. The foot never moves:
  * the rows scroll under it.
  */
-export function LibraryFilterSheet({ open, filter, place, kinds, countFor, onApply, onCancel }: {
-  open: boolean;
-  /** The filter as the list is showing it now; the draft starts here every time the sheet opens. */
+export function LibraryFilterSheet({ filter, place, kinds, countFor, onApply, onCancel }: {
+  /** The filter as the list is showing it now; the draft starts here, since a mount is an opening. */
   filter: LibraryFilter;
   /** Where the drummer is standing, which decides whether every row can apply. */
   place: string;
@@ -52,21 +56,24 @@ export function LibraryFilterSheet({ open, filter, place, kinds, countFor, onApp
   const [draft, setDraft] = useState<LibraryFilter>(filter);
   const [row, setRow] = useState<FilterRow | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  // Every opening starts from what the list is showing, so a cancelled sheet leaves nothing behind.
-  useEffect(() => {
-    if (!open) return;
-    setDraft(filter);
-    setRow(null);
-    panel.current?.focus();
-  }, [open]);
-  if (!open) return null;
+  useEffect(() => { panel.current?.focus(); }, []);
   const count = countFor(draft);
+  /**
+   * The button never offers to show nothing, with one exception it has to make.
+   * It is dead when no charts match and either the filters are what emptied the
+   * list, so the answer is to change them, or nothing has changed to apply. It
+   * is live when the draft would drop the filters and a search is what is
+   * emptying the list: that is Clear all, the one press that helps there, and
+   * without this both foot buttons went dead at once and shut a drummer in the
+   * sheet with no way out but the cancel that put the filters back.
+   */
+  const stuck = count === 0 && (isFiltered(filterIn(draft, place)) || sameFilter(draft, filter));
   const pick = (next: Partial<LibraryFilter>) => setDraft((d) => ({ ...d, ...next }));
   const openRow = (id: FilterRow) => setRow((r) => (r === id ? null : id));
   return (
     <>
       {/* A tap outside is a cancel, the same as the close: both put back what was there. */}
-      <div className="filters__scrim" onClick={onCancel} />
+      <div className="filters__scrim" onClick={onCancel} aria-hidden="true" />
       <div
         className="filters"
         role="dialog"
@@ -74,7 +81,7 @@ export function LibraryFilterSheet({ open, filter, place, kinds, countFor, onApp
         aria-labelledby="filters-title"
         ref={panel}
         tabIndex={-1}
-        onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}
+        onKeyDown={panelKeyDown(panel, onCancel)}
       >
         <div className="filters__grab" aria-hidden="true" />
         <div className="filters__head">
@@ -130,9 +137,10 @@ export function LibraryFilterSheet({ open, filter, place, kinds, countFor, onApp
           </div>
         </div>
         <div className="filters__foot">
-          <button type="button" className="btn filters__clear" disabled={!isFiltered(draft)} onClick={() => setDraft(NO_FILTER)}>{CLEAR_LABEL}</button>
+          {/* Live on what is actually applying here: on Mine a level ticked for the catalogue is not this list's filter. */}
+          <button type="button" className="btn filters__clear" disabled={!isFiltered(filterIn(draft, place))} onClick={() => setDraft(NO_FILTER)}>{CLEAR_LABEL}</button>
           {/* The count is the preview: nothing behind has moved yet, and it never offers to show nothing. */}
-          <button type="button" className="btn btn--primary filters__show" disabled={count === 0} onClick={() => onApply(draft)}>{showLabel(count)}</button>
+          <button type="button" className="btn btn--primary filters__show" disabled={stuck} onClick={() => onApply(draft)}>{showLabel(count)}</button>
         </div>
       </div>
     </>

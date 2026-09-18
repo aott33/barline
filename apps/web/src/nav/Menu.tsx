@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ABOUT_HREF, ACCOUNT_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF, ROUTE_EVENT } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
 import { updateLabel, useUpdateOffer } from "../update";
+import { panelKeyDown } from "./trapFocus";
 import { CalendarIcon, ChevronRightIcon, FlagIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon, CreditsIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
@@ -20,7 +21,6 @@ export type MenuHere = "library" | "myCharts" | "practice" | "words" | "about" |
 /** The iOS wording, for a phone with no install event of its own. */
 
 
-const FOCUSABLE = 'a[href], button:not([disabled])';
 
 /**
  * The slide-in menu: the account card, the places to go, and the line about
@@ -55,23 +55,8 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
     };
   }, [onClose]);
 
-  /**
-   * Escape closes and Tab cycles inside. Every key stops here: the chart
-   * screen listens on the window for Space, C, T and the brackets, and none
-   * of those belong to a menu that is open over it.
-   */
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
-    if (e.key !== "Tab") return;
-    const items = Array.from(panel.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    if (items.length === 0) return;
-    const edge = e.shiftKey ? items[0]! : items[items.length - 1]!;
-    if (document.activeElement === edge) {
-      e.preventDefault();
-      (e.shiftKey ? items[items.length - 1]! : items[0]!).focus();
-    }
-  };
+  // Escape closes and Tab cycles inside, the same handler the filter sheet uses.
+  const onKeyDown = panelKeyDown(panel, onClose);
 
   return (
     <>

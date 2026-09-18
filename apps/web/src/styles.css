@@ -632,7 +632,10 @@ input { font: inherit; color: inherit; }
   display: flex; flex-direction: column; max-height: 72vh;
   background: var(--surface); border-top: 1px solid var(--hairline); border-radius: 20px 20px 0 0;
   box-shadow: var(--shadow);
+  /* It slides, which is what the sheet's shape promises. Reduced motion turns it off with the rest. */
+  animation: filters-up 200ms ease;
 }
+@keyframes filters-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .filters:focus { outline: none; }
 .filters__grab { width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--text-faint); opacity: 0.5; }
 .filters__head { display: flex; align-items: center; justify-content: space-between; min-height: var(--target); padding: 0 16px; }

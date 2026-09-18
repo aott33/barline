@@ -111,7 +111,6 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
   // The library stays mounted across a route change, so arriving on /my-charts from the library
   // itself never re-runs the initial state above. Without this, that menu row does nothing at all.
   useEffect(() => { if (focus === "mine") setPlace(MINE_FILTER); }, [focus]);
-  const kinds = useMemo(() => kindsOf(charts), [charts]);
   const favourites = useFavourites();
   const latest = useLatestPractice();
   const lists = useShownLists();
@@ -155,6 +154,21 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
     return showingMine ? kept : sortCharts(kept, levelOrder);
   }, [charts, mineCharts, openable, showingMine, showingPracticed, query, place, favourites, latest, levelOrder]);
   const shown = useMemo(() => listFor(filter), [listFor, filter]);
+  /**
+   * What the place holds before the search field and the filter cut it, which is where the sheet's
+   * kinds come from. The catalogue's kinds alone were wrong: a chart of your own can be tagged an
+   * exercise, which no catalogue chart is, so that chip would not exist and the chart would sit in
+   * Mine unreachable by the one row that could reach it, dropping out of any other kind chosen with
+   * nothing saying why. Before the query too, so opening the row never shows a list that has
+   * already emptied itself.
+   */
+  const placeSource = useMemo(() => {
+    if (showingPracticed) return openable.filter((c) => latest.has(c.id));
+    if (showingMine) return mineCharts;
+    if (place === FAVOURITES_FILTER) return openable.filter((c) => favourites.has(c.id));
+    return charts;
+  }, [showingPracticed, showingMine, place, openable, latest, mineCharts, favourites, charts]);
+  const kinds = useMemo(() => kindsOf(placeSource), [placeSource]);
   // The Continue card follows the last chart opened, whether it came from the catalogue or from Mine.
   const resume = useContinueFrom(openable);
   const noFavourites = place === FAVOURITES_FILTER && favourites.size === 0;
@@ -357,8 +371,12 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" }) 
           </div>
         </div>
       )}
-      <LibraryFilterSheet open={sheetOpen} filter={filter} place={place} kinds={kinds}
-        countFor={(draft) => listFor(draft).length} onApply={applyFilter} onCancel={closeSheet} />
+      {/* Mounted only while it is open, the way the menu is: the draft is then seeded where state is
+          seeded, and a reopening cannot paint one frame of the draft that was just cancelled. */}
+      {sheetOpen && (
+        <LibraryFilterSheet filter={filter} place={place} kinds={kinds}
+          countFor={(draft) => listFor(draft).length} onApply={applyFilter} onCancel={closeSheet} />
+      )}
     </main>
   );
 }
@@ -442,10 +460,6 @@ function PlaceChips({ place, onPick }: { place: string; onPick(next: string): vo
       ))}
     </div>
   );
-}
-
-function Chip({ value, label, kind, onPick }: { value: string; label: string; kind: string; onPick(next: string): void }) {
-  return <button type="button" className="segmented__item" aria-pressed={kind === value} onClick={() => onPick(value)}>{label}</button>;
 }
 
 /** The way into the practice finder: the first run card and the empty states. The menu carries its own row. */

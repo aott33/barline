@@ -216,6 +216,18 @@ describe("the list header", () => {
     expect(document.querySelector(".empty")).toBeTruthy();
   });
 
+  it("still says where you are standing on each of the empty lists, which is what it is there for", () => {
+    render(<Library charts={CHARTS} />);
+    // Nothing written, nothing hearted, nothing practiced: three empty lists, each naming itself.
+    fireEvent.click(chip("Mine"));
+    expect(count()).toBe("Mine · No charts");
+    fireEvent.click(chip("Favourites"));
+    expect(count()).toBe("Favourites · No charts");
+    fireEvent.click(chip("Practicing"));
+    expect(count()).toBe("Practicing · No charts");
+    expect(document.querySelector(".empty")).toBeTruthy();
+  });
+
   it("carries the name and the count without a flip on Mine and Practicing", () => {
     recordPass(localStorage, CHARTS[1]!.id, { seconds: 6, bpm: 80, at: Date.UTC(2026, 8, 1, 12) }, () => Date.UTC(2026, 8, 1, 12));
     render(<Library charts={CHARTS} />);

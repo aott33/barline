@@ -132,6 +132,16 @@ describe("the Mine filter", () => {
     expect(sheet.getByRole("button", { name: /^Music/ })).toBeTruthy();
   });
 
+  it("reaches Rudiments the same way, since the sheet offers whatever the list on hand carries", () => {
+    render(<Library charts={CHARTS} />);
+    filterByKind("Rudiments");
+    expect(titles().length).toBeGreaterThan(0);
+    for (const t of titles()) {
+      const chart = CHARTS.find((c) => c.title === t);
+      expect(chart?.tags?.kind, t ?? "").toBe("rudiment");
+    }
+  });
+
   it("takes the store's own order, newest change first, with no control to say so", () => {
     write(ID, "Lesson beat", 1_000);
     write(OTHER, "Second beat", 2_000);

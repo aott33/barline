@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Chart } from "@barline/chart-schema";
-import { CHARTS } from "./charts";
+import { CHARTS, MINE_FILTER } from "./charts";
 import {
   LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filterIn, filtersSet, isFiltered, kindOptions,
-  labelsValue, levelValue, listWords, matchesFilter, rowApplies, toggle,
+  labelsValue, levelValue, listWords, matchesFilter, rowApplies, sameFilter, toggle,
 } from "./libraryFilter";
 
 const chart = (tags: Chart["tags"]): Chart => ({ id: "x", title: "x", bars: [], tags } as unknown as Chart);
@@ -102,19 +102,29 @@ describe("the five levels", () => {
 
 describe("a row that cannot apply where you are standing", () => {
   it("is the level row on your own charts, which carry no level", () => {
+    // The constant, not the string: rename the place and this test has to be read again with it.
     expect(rowApplies("levels", "all")).toBe(true);
-    expect(rowApplies("levels", "mine")).toBe(false);
-    expect(rowApplies("kinds", "mine")).toBe(true);
-    expect(rowApplies("music", "mine")).toBe(true);
+    expect(rowApplies("levels", MINE_FILTER)).toBe(false);
+    expect(rowApplies("kinds", MINE_FILTER)).toBe(true);
+    expect(rowApplies("music", MINE_FILTER)).toBe(true);
     expect(LEVELS_NOT_HERE).toBe("Not on your charts");
   });
 
   it("keeps the choice but contributes nothing, so nothing is lost and no list goes silently empty", () => {
     const set = { levels: [1, 2], kinds: ["groove"], music: [] };
     // Standing in Mine the levels are held, not cleared: going back to the catalogue finds them where they were.
-    expect(filterIn(set, "mine")).toEqual({ levels: [], kinds: ["groove"], music: [] });
+    expect(filterIn(set, MINE_FILTER)).toEqual({ levels: [], kinds: ["groove"], music: [] });
     expect(filterIn(set, "all")).toEqual(set);
     expect(set.levels).toEqual([1, 2]);
+  });
+});
+
+describe("two filters the same", () => {
+  it("reads the choices rather than the arrays, so a draft that changed nothing is known", () => {
+    expect(sameFilter(NO_FILTER, { levels: [], kinds: [], music: [] })).toBe(true);
+    expect(sameFilter({ levels: [1, 2], kinds: [], music: [] }, { levels: [2, 1], kinds: [], music: [] })).toBe(true);
+    expect(sameFilter({ levels: [1], kinds: [], music: [] }, { levels: [1, 2], kinds: [], music: [] })).toBe(false);
+    expect(sameFilter({ levels: [], kinds: ["fill"], music: [] }, { levels: [], kinds: ["groove"], music: [] })).toBe(false);
   });
 });
 
