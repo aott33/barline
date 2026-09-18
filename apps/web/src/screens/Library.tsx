@@ -5,7 +5,7 @@ import { FAVOURITES_FILTER, MINE_FILTER, PRACTICED_FILTER, chartMeta, sortCharts
 import { FINDER_HREF, LIBRARY_HREF, chartHref, editHref, listHref, navigate } from "../route";
 import { loopLabel } from "../chart/loop";
 import { MY_CHARTS_CAP, countMyCharts, countUnreadableCharts, createMyChart } from "../myCharts";
-import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, readFinderPad, safeStorage, saveFinderPad, subscribeSettings } from "../settings";
+import { defaultSettings, latestPracticeByChart, loadGlobalSettings, loadSettings, safeStorage, saveFinderPad, subscribeSettings } from "../settings";
 import { ChevronRightIcon, FilterIcon, PlusIcon, SortIcon } from "../icons";
 import { ChartMetaLine, ChartRow, useFavourites } from "./ChartRow";
 import { MY_CHARTS_FULL, MY_CHARTS_NO_STORAGE, useMyCharts } from "./MyCharts";
@@ -18,6 +18,7 @@ import { chartHome } from "./chartHome";
 import { FIRST_MONTH_NAME, FIRST_MONTH_START, firstMonthLine } from "../firstMonth";
 import { FIRST_MONTH_LIST_ID, listLength, shownLists, type ChartList } from "../lists";
 import { NO_FILTER, filterIn, filtersSet, justStarting, matchesFilter, narrowed, placeLabel, type LibraryFilter } from "../libraryFilter";
+import { openingView, sessionStore, writeView } from "./libraryView";
 import { LibraryFilterSheet, filterButtonLabel } from "./LibraryFilterSheet";
 
 /** The chart opened last, with its saved loop and tempo, or null when there is none or it has left the library. */
@@ -98,15 +99,18 @@ function useLatestPractice(): Map<string, LastPractice> {
 const unreadableLine = (n: number) => `${n} ${n === 1 ? "chart" : "charts"} on this device could not be read and ${n === 1 ? "is" : "are"} not shown. Nothing was deleted; a copy in your account is unaffected.`;
 
 export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" | "find" }) {
-  const [query, setQuery] = useState("");
+  /**
+   * The screen opens on what this tab was last showing (M3-150). The library
+   * unmounts the moment a chart opens, so without this a drummer who set three
+   * rows, opened the wrong chart and pressed back had to set them again.
+   */
+  const opening = useRef(openingView(sessionStore(), safeStorage())).current;
+  const [query, setQuery] = useState(opening.query);
   // Where a chart lives, one of four, and what it is, any number of things: two states now, where
   // one string used to hold both and could therefore hold only one of them at a time.
-  // The pad is the one row read back from the device: a drummer sat at a pad is sat there all session.
-  const [filter, setFilter] = useState<LibraryFilter>(() => ({
-    ...NO_FILTER,
-    place: focus === "mine" ? MINE_FILTER : "all",
-    pad: readFinderPad(safeStorage()),
-  }));
+  // The route wins over what the tab was showing: /my-charts means Mine, whatever was set before.
+  const [filter, setFilter] = useState<LibraryFilter>(() =>
+    focus === "mine" ? { ...opening.filter, place: MINE_FILTER } : opening.filter);
   // Where a chart lives is the filter's first row now, not a row of chips of its own (M3-143).
   const place = filter.place;
   // `/find` is the library with the questions open (M3-146), which is where Help me choose lives now.
@@ -144,7 +148,7 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" | "
    * a person makes about order is which end of a by-level list to start from: a button at the head
    * of that list that reads the order it is in and forgets on reload. The product owner's rule.
    */
-  const [levelOrder, setLevelOrder] = useState<LevelOrder>("easiest");
+  const [levelOrder, setLevelOrder] = useState<LevelOrder>(opening.order);
   const byLevel = !showingPracticed && !showingMine;
   /**
    * The list for a filter: the place picks the source, the search field cuts it, the filter's rows
@@ -165,6 +169,9 @@ export function Library({ charts, focus }: { charts: Chart[]; focus?: "mine" | "
     return f.place === MINE_FILTER ? kept : sortCharts(kept, levelOrder);
   }, [charts, mineCharts, openable, query, favourites, latest, levelOrder]);
   const shown = useMemo(() => listFor(filter), [listFor, filter]);
+  // Written on every change rather than on the way out: there is no way out to hook, since a chart
+  // row is a link and the screen is gone by the time anything of ours could run.
+  useEffect(() => { writeView(sessionStore(), { filter, query, order: levelOrder }); }, [filter, query, levelOrder]);
   /**
    * What the place holds before the search field and the filter cut it, which is where the sheet
    * reads the kinds on hand. The catalogue's kinds alone were wrong: a chart of your own can be

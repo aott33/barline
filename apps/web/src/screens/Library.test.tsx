@@ -19,7 +19,7 @@ import { AUTH_STORAGE_KEY } from "../sync/supabaseBackend";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
-beforeEach(() => { fake.state = base; localStorage.clear(); });
+beforeEach(() => { fake.state = base; localStorage.clear(); sessionStorage.clear(); });
 afterEach(cleanup);
 
 /**
@@ -473,7 +473,7 @@ describe("Library ways into the three questions", () => {
     expect(screen.queryByRole("button", { name: "Help me choose" })).toBeNull();
     withChart.unmount();
 
-    localStorage.clear();
+    localStorage.clear(); sessionStorage.clear();
     recordPass(localStorage, CHARTS[0]!.id, { seconds: 6, bpm: 80, at: T0 }, () => T0);
     render(<Library charts={CHARTS} />);
     expect(card()).toBeNull();

@@ -22,6 +22,14 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- The library remembers what it was showing when you open a chart and come
+  back. Set a filter, tap a chart, find it is not the one you wanted, press
+  back: the filter, the search and the order are where you left them. The
+  search field and the order flip were lost the same way. It is this tab only,
+  so the next time you open the app the catalogue is the catalogue again.
+
 ## 1.3.0, 18 September 2026
 
 Finding a chart is one thing now. A filter button at the top of the library

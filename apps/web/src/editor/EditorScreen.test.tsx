@@ -29,7 +29,7 @@ const hold = (target: HTMLElement, ms = LONG_PRESS_MS) => {
 };
 const disabled = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
 
-beforeEach(() => { localStorage.clear(); history.replaceState(null, "", "/"); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the six-tap path", () => {
@@ -486,7 +486,7 @@ describe("asking for a name, once", () => {
 
   it("never asks a chart that already has a name", () => {
     cleanup();
-    localStorage.clear();
+    localStorage.clear(); sessionStorage.clear();
     const named = newChartDocument(ID, "Lesson beat");
     render(<EditorScreen chart={named} mine />);
     fireEvent.click(cell("Kick", "beat 1"));
