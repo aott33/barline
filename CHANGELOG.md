@@ -22,6 +22,10 @@ How it works:
 
 ## Unreleased
 
+## 1.3.1, 18 September 2026
+
+The library keeps your filter when you open a chart and come back.
+
 ### Fixed
 
 - The library remembers what it was showing when you open a chart and come

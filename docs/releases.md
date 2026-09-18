@@ -36,7 +36,7 @@ The versions, in full: five named releases and one horizon list.
 | **1.0 Hand it over** | The lesson loop closes: a teacher writes a chart and a student receives it | Shipped 8 September 2026 |
 | **1.1 Practice that counts** | The app measures the practice that actually happens | Shipped 9 September 2026, 1.1.0 to 1.1.6, then 1.1.x fixes and small improvements to 1.1.20 |
 | **1.2 Your own charts** | The charts a drummer writes are as good as the catalogue's: duplicated, described, found, kept, and written in triplets | Shipped 16 September 2026 as 1.2.0, then 1.2.1 the same day with the Key's rests, dots, ties and tuplets, and 1.2.2 on 17 September with the first month as a list and Practice as the squares |
-| **1.3 Find something to play** | Finding a chart is one sheet that asks in a drummer's words, and Help me choose is inside it | Shipped 18 September 2026 as 1.3.0 |
+| **1.3 Find something to play** | Finding a chart is one sheet that asks in a drummer's words, and Help me choose is inside it | Shipped 18 September 2026 as 1.3.0, then 1.3.1 the same day keeping the filter across a trip into a chart |
 | ~~**2.0 Paper to phone**~~ | ~~A photo of a paper sheet becomes a chart, and writing is what you pay for~~ | Cut 12 September 2026, never started. Photo import is out of the product, and the number is kept for the next step change |
 | **Later** | Named, not promised, no order yet | Later |
 
@@ -172,6 +172,7 @@ Everything in it is about finding a chart to play.
 - M3-144 Help me choose gets the sheet's card (shipped 18 September, on the owner's report that the questions were hard to tell apart)
 - M3-145 Help me choose becomes a view in the sheet, writing the filters (shipped 18 September, on the owner's reading that the wizard is the filters in a student's words)
 - M3-146 What it is and What to work on merge, and the finder screen closes (shipped 18 September, on the drum-coach's ruling)
+- M3-150 The library forgets the filter the moment you open a chart (shipped 18 September as 1.3.1, on the owner's report within the hour of 1.3.0)
 
 ### 2.0 Paper to phone (named 11 September 2026, UN-NAMED 12 September 2026)
 
