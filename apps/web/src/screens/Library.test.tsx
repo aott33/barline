@@ -22,6 +22,19 @@ const base: AccountState = { status: "signed_out", user: null, email: "", codeSe
 beforeEach(() => { fake.state = base; localStorage.clear(); });
 afterEach(cleanup);
 
+/**
+ * What tapping a kind chip used to do, which now takes the sheet (M3-140): open
+ * it, open the row, tick the kind, and press the button that says the count.
+ */
+const filterByKind = (label: string) => {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+  const sheet = within(screen.getByRole("dialog"));
+  // A row's name is its label and the value on it, so "What it is Any" until something is ticked.
+  fireEvent.click(sheet.getByRole("button", { name: /^What it is/ }));
+  fireEvent.click(sheet.getByRole("button", { name: label }));
+  fireEvent.click(sheet.getByRole("button", { name: /^Show / }));
+};
+
 describe("Library document", () => {
   it("titles the page Library · Bar Line, like the other screens", () => {
     render(<Library charts={CHARTS} />);
@@ -181,11 +194,12 @@ describe("the list header", () => {
       expect(count()).toBe(`Catalogue · ${CHARTS.length} charts`);
       expect(said()).toBe(`Catalogue. ${CHARTS.length} charts, easiest first.`);
       expect(within(head()!).getByRole("button", { name: /first\. Change to/ })).toBeTruthy();
-      fireEvent.click(chip("Grooves"));
+      filterByKind("Grooves");
       act(() => { vi.advanceTimersByTime(400); });
       const grooves = CHARTS.filter((c) => c.tags?.kind === "groove").length;
-      expect(count()).toBe(`Grooves · ${grooves} charts`);
-      expect(said()).toBe(`Grooves. ${grooves} charts, easiest first.`);
+      // The place is still the catalogue; the kind is a filter over it, and the head says so.
+      expect(count()).toBe(`Catalogue, filtered · ${grooves} charts`);
+      expect(said()).toBe(`Catalogue, filtered. ${grooves} charts, easiest first.`);
     } finally {
       vi.useRealTimers();
     }
@@ -197,7 +211,8 @@ describe("the list header", () => {
     fireEvent.change(box, { target: { value: "money" } });
     expect(count()).toMatch(/^Catalogue · \d+ charts? match(es)?$/);
     fireEvent.change(box, { target: { value: "nothing matches this" } });
-    expect(head()).toBeNull();
+    // The head stays: with the kind chips gone it is the only thing saying which list this is.
+    expect(count()).toBe("Catalogue · No charts");
     expect(document.querySelector(".empty")).toBeTruthy();
   });
 
@@ -299,10 +314,12 @@ describe("Library order and the Practicing chip", () => {
       fireEvent.click(chip("Practicing"));
       act(() => { vi.advanceTimersByTime(400); });
       expect(said().textContent).toBe("Practicing. 1 chart, most recent first.");
-      fireEvent.click(chip("Grooves"));
+      // Back to the catalogue, then a filter and a search on top of it: all three facts in one line.
+      fireEvent.click(chip("Catalogue"));
+      filterByKind("Grooves");
       fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "swing" } });
       act(() => { vi.advanceTimersByTime(400); });
-      expect(said().textContent).toMatch(/^Grooves matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
+      expect(said().textContent).toMatch(/^Catalogue, filtered matching swing\. (No charts\.|\d+ charts?, easiest first\.)$/);
     } finally {
       vi.useRealTimers();
     }
@@ -311,20 +328,19 @@ describe("Library order and the Practicing chip", () => {
 
 describe("Library search field", () => {
   const box = () => screen.getByRole("searchbox", { name: "Search charts" }) as HTMLInputElement;
-  const chip = (name: string) => within(screen.getByRole("group", { name: "Which charts" })).getByRole("button", { name });
   const clear = () => screen.queryByRole("button", { name: "Clear search" });
 
   it("offers no Clear until something is typed, then clears the query and keeps the chip", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Fills"));
+    filterByKind("Fills");
     // Nothing typed, nothing to clear: the placeholder keeps the whole field.
     expect(clear()).toBeNull();
     fireEvent.change(box(), { target: { value: "swing" } });
     expect(box().value).toBe("swing");
     fireEvent.click(clear()!);
     expect(box().value).toBe("");
-    // The chip a drummer chose survives the press; only the query goes.
-    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    // The filter a drummer set survives the press; only the query goes.
+    expect(screen.getByRole("button", { name: "Filter charts, 1 set" })).toBeTruthy();
     expect(document.activeElement).toBe(box());
     expect(clear()).toBeNull();
     // A query of only spaces filters nothing and still needs one press out of it.
@@ -334,11 +350,12 @@ describe("Library search field", () => {
 
   it("clears the search on Escape", () => {
     render(<Library charts={CHARTS} />);
-    fireEvent.click(chip("Fills"));
+    filterByKind("Fills");
     fireEvent.change(box(), { target: { value: "swing" } });
     fireEvent.keyDown(box(), { key: "Escape" });
     expect(box().value).toBe("");
-    expect(chip("Fills").getAttribute("aria-pressed")).toBe("true");
+    // Escape is the search field's, not the sheet's: the filter set behind it stays set.
+    expect(screen.getByRole("button", { name: "Filter charts, 1 set" })).toBeTruthy();
     expect(document.activeElement).toBe(box());
   });
 });

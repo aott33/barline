@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ABOUT_HREF, ACCOUNT_HREF, FINDER_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF, ROUTE_EVENT } from "../route";
+import { ABOUT_HREF, ACCOUNT_HREF, LIBRARY_HREF, MY_CHARTS_HREF, PRACTICE_HREF, ROADMAP_HREF, REPORT_HREF, WORDS_HREF, CREDITS_HREF, ROUTE_EVENT } from "../route";
 import { type AccountState } from "../sync/useAccount";
 import { useHomeScreenOffer } from "../screens/HomeScreenHint";
 import { installLine } from "../install";
 import { syncLine } from "../screens/syncLine";
 import { updateLabel, useUpdateOffer } from "../update";
-import { CalendarIcon, ChevronRightIcon, FlagIcon, HelpIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon, CreditsIcon } from "../icons";
+import { CalendarIcon, ChevronRightIcon, FlagIcon, HomeIcon, InfoIcon, LibraryIcon, MyChartsIcon, PersonIcon, ReportIcon, UpdateIcon, WordsIcon, CreditsIcon } from "../icons";
 
 /** The screen the menu was opened from, so its row can say it is the page you are on. */
-export type MenuHere = "library" | "finder" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report" | "credits";
+/**
+ * Help me choose left this list on 18 September 2026 (M3-139): it is a way into
+ * the library rather than a place beside it, and it is a row in the library's
+ * filter sheet now. It keeps its screen, and the first-run card and the empty
+ * states keep their button to it, which is the condition the coach put on
+ * taking the row away.
+ */
+export type MenuHere = "library" | "myCharts" | "practice" | "words" | "about" | "roadmap" | "report" | "credits";
 
 /** The iOS wording, for a phone with no install event of its own. */
 
@@ -79,7 +86,6 @@ export function Menu({ account, here, actions, onClose }: { account: AccountStat
           <ul className="menu__list">
             <UpdateRow />
             <Row href={LIBRARY_HREF} icon={<LibraryIcon />} label="Library" current={here === "library"} />
-            <Row href={FINDER_HREF} icon={<HelpIcon />} label="Help me choose" current={here === "finder"} />
             <Row href={WORDS_HREF} icon={<WordsIcon />} label="Drum words" current={here === "words"} />
             <Row href={MY_CHARTS_HREF} icon={<MyChartsIcon />} label="My charts" current={here === "myCharts"} />
             <Row href={PRACTICE_HREF} icon={<CalendarIcon />} label="Practice" current={here === "practice"} />

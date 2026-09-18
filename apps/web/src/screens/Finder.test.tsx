@@ -350,13 +350,15 @@ describe("Finder questions", () => {
     expect(row("Music, Rock and pop, funk and soul +1, Change")).toBeTruthy();
   });
 
-  it("carries a named Back link to the library and says the finder is the page you are on", () => {
+  it("carries a named Back link to the library, and is no longer a row in the menu", () => {
     render(<Finder charts={CHARTS} />);
     const appbar = document.querySelector<HTMLElement>(".appbar")!;
     expect(within(appbar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
     fireEvent.click(within(appbar).getByRole("button", { name: "Menu" }));
     const menu = within(screen.getByRole("dialog"));
-    expect(menu.getByRole("link", { name: "Help me choose" }).getAttribute("aria-current")).toBe("page");
+    // The row left the menu with M3-139: this is a way into the library, not a place beside it, and
+    // it is reached from the library's filter sheet, the first-run card and the empty states now.
+    expect(menu.queryByRole("link", { name: "Help me choose" })).toBeNull();
     expect(menu.getByRole("link", { name: "Library" }).getAttribute("aria-current")).toBeNull();
   });
 

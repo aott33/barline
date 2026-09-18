@@ -108,27 +108,32 @@
     {
       "level": 1,
       "label": "Starting out",
-      "summary": "Steady eighths on the cymbal, kick and snare on beats and ands, single-voice notation"
+      "line": "Your first beats, slow and steady",
+      "summary": "Steady eighths on the hi-hat or ride, kick and snare on the beats and the ands, everything written on one stem"
     },
     {
       "level": 2,
       "label": "Getting comfortable",
-      "summary": "Sixteenth-note kicks, open hi-hat, simple fills, first two-voice charts"
+      "line": "Fills, open hi-hats, kicks off the beat",
+      "summary": "Kicks on the e or the a of a beat, open hi-hat, short fills, and the first charts with the feet written on their own stems"
     },
     {
       "level": 3,
       "label": "Grooving",
-      "summary": "Ghost notes, sixteenth hi-hats, syncopated kick, triplet fills, dynamics"
+      "line": "Funk and shuffles, notes you barely hear",
+      "summary": "Ghost notes, sixteenth hi-hats, a kick between the beats, shuffle and half-time feels, triplet fills, loud and soft"
     },
     {
       "level": 4,
-      "label": "Advancing",
-      "summary": "Linear, displacement, doubles at speed, odd meters, hi-hat foot patterns"
+      "label": "Breaking it up",
+      "line": "Beats broken up, fast hands, odd meters",
+      "summary": "Linear beats, the snare moved off 2 and 4, doubles at speed, odd meters, hi-hat foot patterns"
     },
     {
       "level": 5,
-      "label": "Advanced",
-      "summary": "Independence, metric modulation, extended fills, rudimental content around the kit"
+      "label": "All four limbs",
+      "line": "Every limb its own part, long fills",
+      "summary": "Each limb holding its own part, long fills, rudiments around the kit, and the pulse changing part way through"
     }
   ],
   "terms": {

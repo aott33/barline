@@ -242,7 +242,7 @@ export function Finder({ charts }: { charts: Chart[] }) {
 
   return (
     <main className="screen finder">
-      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} here="finder" />
+      <AppBar back={{ href: LIBRARY_HREF, label: "Library" }} />
       <h1 className="finder__title">Help me choose</h1>
       {intro && (
         <p className="finder__intro">Three questions, tap what fits. Skip any of them.</p>

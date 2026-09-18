@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { AccountState } from "../sync/useAccount";
+import { CHARTS } from "../charts";
+import { FINDER_HREF } from "../route";
+import { LEVELS, matchesFilter } from "../libraryFilter";
+
+const fake = vi.hoisted(() => ({ state: null as unknown as AccountState }));
+vi.mock("../sync/useAccount", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sync/useAccount")>()),
+  useAccount: () => [fake.state, {}] as const,
+}));
+
+import { Library } from "./Library";
+import { DOOR_LABEL, DOOR_LINE } from "./LibraryFilterSheet";
+
+const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
+
+beforeEach(() => { fake.state = base; localStorage.clear(); });
+afterEach(cleanup);
+
+const button = () => screen.getByRole("button", { name: /^Filter charts/ });
+const sheet = () => within(screen.getByRole("dialog"));
+const open = () => { fireEvent.click(button()); return sheet(); };
+/** A row is named by its label and the value on it, so it is matched from the front. */
+const row = (label: string) => sheet().getByRole("button", { name: new RegExp(`^${label}`) });
+const show = () => sheet().getByRole("button", { name: /^(Show |No charts match)/ });
+/** How long the list behind the sheet is. The sheet holds a list of its own, so this one is found by class. */
+const shown = () => document.querySelectorAll("ul.list:not(.lists__rows) > li").length;
+const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { levels, kinds: [], music: [] })).length;
+
+/**
+ * The library's filter sheet (M3-140). The tests that matter here are the ones
+ * about the draft: a sheet that moved the list as boxes were ticked would be a
+ * different feature, and a cancel that left a half-set filter behind is the
+ * bug this shape exists to avoid.
+ */
+describe("opening and closing the sheet", () => {
+  it("opens from the filter button and says what it is", () => {
+    render(<Library charts={CHARTS} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button().getAttribute("aria-expanded")).toBe("false");
+    expect(button().getAttribute("aria-haspopup")).toBe("dialog");
+    const panel = open();
+    expect(panel.getByRole("heading", { name: "Filter" })).toBeTruthy();
+    expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
+    expect(button().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("closes on the X, on Escape and on a tap outside, and gives the thumb back the button it came from", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(sheet().getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button());
+
+    open();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button());
+
+    open();
+    fireEvent.click(document.querySelector<HTMLElement>(".filters__scrim")!);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button());
+  });
+
+  it("leads with the door to the three questions, which is a link out rather than a fourth row", () => {
+    render(<Library charts={CHARTS} />);
+    const door = open().getByRole("link", { name: new RegExp(`^${DOOR_LABEL}`) });
+    expect(door.getAttribute("href")).toBe(FINDER_HREF);
+    expect(door.textContent).toContain(DOOR_LINE);
+  });
+});
+
+describe("the draft", () => {
+  it("moves nothing behind it until the button is pressed, and the button says what pressing it would show", () => {
+    render(<Library charts={CHARTS} />);
+    const all = CHARTS.length;
+    expect(shown()).toBe(all);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    // The list behind is untouched; the button is the preview.
+    expect(shown()).toBe(all);
+    expect(show().textContent).toBe(`Show ${howMany([1])} charts`);
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+    expect(show().textContent).toBe(`Show ${howMany([1, 2])} charts`);
+    fireEvent.click(show());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(shown()).toBe(howMany([1, 2]));
+  });
+
+  it("puts back what was there when the sheet is cancelled rather than applied", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    fireEvent.click(show());
+    expect(shown()).toBe(howMany([1]));
+    // Open again, tick a second level, then close without applying.
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 3,/ }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(shown()).toBe(howMany([1]));
+    // And the next opening starts from what the list is showing, not from the abandoned draft.
+    open();
+    fireEvent.click(row("Level"));
+    expect(sheet().getByRole("checkbox", { name: /^Level 3,/ }).getAttribute("aria-checked")).toBe("false");
+    expect(sheet().getByRole("checkbox", { name: /^Level 1,/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("never offers to show nothing", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 5,/ }));
+    fireEvent.click(row("What it is"));
+    fireEvent.click(sheet().getByRole("button", { name: "Rudiments" }));
+    // A level 5 rudiment is not in the catalogue, and the button says so instead of counting zero.
+    expect(show().textContent).toBe("No charts match");
+    expect(show().hasAttribute("disabled")).toBe(true);
+  });
+
+  it("clears the draft and nothing else", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    const clear = () => sheet().getByRole("button", { name: "Clear all" });
+    expect(clear().hasAttribute("disabled")).toBe(true);
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    expect(clear().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(clear());
+    expect(show().textContent).toBe(`Show ${CHARTS.length} charts`);
+    // Nothing was applied, so the list behind never moved either way.
+    expect(shown()).toBe(CHARTS.length);
+  });
+});
+
+describe("a shut row and the button that opened the sheet", () => {
+  it("says what is chosen on the row the way a person says a list", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    expect(row("Level").textContent).toContain("Any");
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    expect(row("Level").textContent).toContain("Levels 1 and 2");
+  });
+
+  it("gives every level its number and its line, so a screen reader hears more than a digit", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    for (const l of LEVELS) {
+      const box = sheet().getByRole("checkbox", { name: `Level ${l.level}, ${l.line.toLowerCase()}` });
+      expect(box.textContent).toContain(l.line);
+    }
+  });
+
+  it("badges the filter button with how many rows are set, since an icon alone reads as lost charts", () => {
+    render(<Library charts={CHARTS} />);
+    expect(document.querySelector(".library__badge")).toBeNull();
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 1,/ }));
+    fireEvent.click(row("What it is"));
+    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(show());
+    expect(document.querySelector(".library__badge")!.textContent).toBe("2");
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 2 set");
+    expect(document.querySelector(".library__count")!.textContent).toContain("Catalogue, filtered");
+  });
+});
+
+describe("a filtered list that empties", () => {
+  it("says the filters are part of the reason and offers to drop them without leaving the place you stand in", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("What it is"));
+    fireEvent.click(sheet().getByRole("button", { name: "Grooves" }));
+    fireEvent.click(show());
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "nothing like this" } });
+    const empty = document.querySelector<HTMLElement>(".empty")!;
+    expect(empty.textContent).toContain('No charts match "nothing like this" with these filters.');
+    fireEvent.click(within(empty).getByRole("button", { name: "Clear filters" }));
+    expect(button().getAttribute("aria-label")).toBe("Filter charts");
+    // The query is the drummer's own and survives: only the filters were offered.
+    expect(screen.getByRole("searchbox", { name: "Search charts" })).toHaveProperty("value", "nothing like this");
+  });
+});

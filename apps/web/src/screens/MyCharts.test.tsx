@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS } from "../charts";
-import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart } from "../myCharts";
+import { MY_CHARTS_CAP, applyRemoteChart, listMyCharts, newChartDocument, saveMyChart, tagMyChart } from "../myCharts";
 import { markSent } from "../sent";
 import { isFavourite } from "../settings";
 
@@ -35,16 +35,28 @@ const rows = () => within(list()).getAllByRole("listitem");
 const titles = () => rows().map((r) => r.querySelector(".list__title")!.textContent);
 /** New chart in the filter block, which is the one that is there whatever the filter says. */
 const newChart = () => within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" });
+/** The sheet, opened (M3-140). Rows are named by their label and the value on them, so "What it is Any". */
+const openSheet = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^Filter charts/ }));
+  return within(screen.getByRole("dialog"));
+};
+/** Tick a kind in the sheet and apply it, which is what a kind chip used to do. */
+const filterByKind = (label: string) => {
+  const sheet = openSheet();
+  fireEvent.click(sheet.getByRole("button", { name: /^What it is/ }));
+  fireEvent.click(sheet.getByRole("button", { name: label }));
+  fireEvent.click(sheet.getByRole("button", { name: /^Show / }));
+};
 
 beforeEach(() => { fake.state = base; localStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the Mine filter", () => {
-  it("sits second in the filter row, before Favourites and the kinds, whether or not there is anything in it", () => {
+  it("sits second in the row of places, which is the whole row now that the kinds have gone to the sheet", () => {
     render(<Library charts={CHARTS} />);
     const labels = chips().getAllByRole("button").map((b) => b.textContent);
-    expect(labels.slice(0, 4)).toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
-    expect(labels.length).toBeGreaterThan(4); // then the catalogue's own kinds
+    // Four, and only four: a row of eight scrolled sideways on a phone, and the kinds were never places.
+    expect(labels).toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
     // A chip that came and went would make the row jump and hide the feature from the people who have not found it.
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
   });
@@ -95,16 +107,29 @@ describe("the Mine filter", () => {
     expect(document.querySelector(".empty")!.textContent).toContain('No charts match "nothing like this"');
   });
 
-  it("stays mutually exclusive with the kinds, since a chart of your own carries no tags", () => {
+  it("narrows with a kind rather than being replaced by one, which the single chip row could never do", () => {
+    write(ID, "Lesson beat", 1_000);
+    write(OTHER, "Second beat", 2_000);
+    tagMyChart(localStorage, ID, { kind: "groove" }, () => 3_000);
+    render(<Library charts={CHARTS} />);
+    fireEvent.click(chip("Mine"));
+    expect(titles()).toEqual(["Lesson beat", "Second beat"]);
+    // Mine and Grooves at once: your own charts, cut to the ones you called a groove.
+    filterByKind("Grooves");
+    expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
+    expect(titles()).toEqual(["Lesson beat"]);
+  });
+
+  it("says the Level row cannot apply here rather than going quiet, since your charts carry no level", () => {
     write(ID, "Lesson beat", 1_000);
     render(<Library charts={CHARTS} />);
     fireEvent.click(chip("Mine"));
-    expect(titles()).toEqual(["Lesson beat"]);
-    fireEvent.click(chip("Grooves"));
-    expect(chip("Mine").getAttribute("aria-pressed")).toBe("false");
-    expect(chip("Grooves").getAttribute("aria-pressed")).toBe("true");
-    expect(titles()).not.toContain("Lesson beat");
-    expect(titles().length).toBeGreaterThan(0);
+    const sheet = openSheet();
+    expect(sheet.queryByRole("button", { name: /^Level/ })).toBeNull();
+    expect(screen.getByRole("dialog").textContent).toContain("Not on your charts");
+    // The rows that do apply are still there to open.
+    expect(sheet.getByRole("button", { name: /^What it is/ })).toBeTruthy();
+    expect(sheet.getByRole("button", { name: /^Music/ })).toBeTruthy();
   });
 
   it("takes the store's own order, newest change first, with no control to say so", () => {
@@ -153,7 +178,7 @@ describe("the Mine filter", () => {
     // The card reads a chart of your own the way the row does, bars and meter, not the tempo alone.
     expect(card.querySelector(".list__meta")!.textContent).toMatch(/1 bar.*4\/4.*saved /);
     // The shortcut past the list is not part of the list: the filter leaves it alone.
-    fireEvent.click(chip("Grooves"));
+    filterByKind("Grooves");
     expect(screen.getByRole("link", { name: /^Continue / }).getAttribute("href")).toBe(`/chart/${ID}`);
   });
 });
@@ -168,7 +193,7 @@ describe("New chart", () => {
     expect(within(row).getByRole("button", { name: "New chart" })).toBeTruthy();
     // Search is first and takes the width: it is the every-visit action, and New chart the rare one.
     expect(row.firstElementChild).toBe(document.querySelector(".library__search"));
-    fireEvent.click(chip("Grooves"));
+    filterByKind("Grooves");
     expect(within(document.querySelector<HTMLElement>(".library__find")!).getByRole("button", { name: "New chart" })).toBeTruthy();
   });
 
@@ -204,36 +229,24 @@ describe("New chart", () => {
 });
 
 describe("the filter row on arrival at #/my-charts", () => {
-  /** jsdom has no scrolling of its own, so the call is stood in for and the element it was called on is kept. */
-  const scrolled: Element[] = [];
-  beforeEach(() => {
-    scrolled.length = 0;
-    Object.defineProperty(Element.prototype, "scrollIntoView", {
-      configurable: true,
-      writable: true,
-      value: function (this: Element) { scrolled.push(this); },
-    });
-  });
-
-  it("starts on Mine and scrolls that chip into view, since the row is twice the width of a phone", () => {
+  it("starts on Mine, with no scrolling to reach it now that the row is four chips wide", () => {
     write(ID, "Lesson beat", 1_000);
     render(<Library charts={CHARTS} focus="mine" />);
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
     expect(titles()).toEqual(["Lesson beat"]);
-    // Without this the row reads All beside a list of the drummer's own charts, which is the state to avoid.
-    expect(scrolled).toContain(chip("Mine"));
+    // The row held eight chips and had to be scrolled to show the pressed one. Four fit a phone,
+    // so the state that needed scrolling, All beside a list of the drummer's own charts, cannot happen.
+    expect(chips().getAllByRole("button")).toHaveLength(4);
   });
 
-  it("moves the filter when the route says Mine while the screen is already open, and keeps the pressed chip in view", () => {
+  it("moves the filter when the route says Mine while the screen is already open", () => {
     write(ID, "Lesson beat", 1_000);
     const { rerender } = render(<Library charts={CHARTS} />);
     expect(chip("Catalogue").getAttribute("aria-pressed")).toBe("true");
     // The library stays mounted across the hash change, so the initial state is never read again.
     rerender(<Library charts={CHARTS} focus="mine" />);
     expect(chip("Mine").getAttribute("aria-pressed")).toBe("true");
-    expect(scrolled).toContain(chip("Mine"));
-    fireEvent.click(chip("Rudiments"));
-    expect(scrolled).toContain(chip("Rudiments"));
+    expect(titles()).toEqual(["Lesson beat"]);
   });
 });
 

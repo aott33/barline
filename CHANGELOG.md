@@ -22,6 +22,20 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- The library has a filter sheet. The top of the page is now a search field, a
+  plus for a new chart, and a filter button that slides a sheet up from the
+  bottom: pick a level, what the chart is, what music it is for, and the button
+  at the foot tells you how many charts you are about to see before you tap it.
+  Filters stack now, so level 1 and 2 grooves is one list rather than a choice
+  between two. Catalogue, Mine, Favourites and Practicing stay one tap away on
+  their own row, and Help me choose is the first thing inside the sheet instead
+  of a row in the menu.
+- Every level says what you can play at it, in the sheet and on the Drum words
+  page. Level 4 and 5 used to read Advancing and Advanced, which told a drummer
+  nothing standing beside each other.
+
 ### Fixed
 
 - The app's icon shows beside the site in a search result, and the name above

@@ -79,17 +79,23 @@ teacher asks. Where they disagreed, the ruling and the reason are recorded here.
 
 ## Entry
 
-Three ways in, all to `#/find`, all labelled `Help me choose`: a button in the
-library filter block above the search field, sharing that row with `New chart`;
-a row in the menu (`apps/web/src/nav/Menu.tsx`) under Library; and the same
-button in the library's catalogue empty states, beside `Show all charts`. First
-run is the library with no Continue card and no practice day: a card above the
-filters reading `New here? Answer three questions and get a short list to
-practice.` with the same button, and while that card is up the filter block does
-not offer the button as well, since the two would sit 60px apart saying the same
-thing. `New chart` has the row to itself until the card goes. The landing page is
-not touched; its copy is snapshot tested and the finder is for someone already in
-the library.
+Three ways in, all to `#/find`, all labelled `Help me choose`: the door at the
+top of the library's filter sheet, above the three rows, with the line `Three
+questions, and a list to start on.` under it; the first run card; and the same
+button in the library's empty states, beside `Show all charts` or `Clear
+filters`. First run is the library with no Continue card and no practice day: a
+card above the filters offering `Start here` and `Help me choose` together. The
+landing page is not touched; its copy is snapshot tested and the finder is for
+someone already in the library.
+
+The menu row and the button in the filter block both went on 18 September 2026
+(M3-139). The top row of the library is search, `New chart` and the filter
+button now, and the questions are reached from inside the sheet: a drummer who
+cannot answer `Level` is the one who wants them, and that is where they are
+standing when they find out. The questions are not a fourth row in the sheet,
+on the drum-coach's ruling: they rank where a filter excludes, they drop your
+last answer rather than showing you nothing, and they end in a reason rather
+than a count, so a `Show 12 charts` button could never be true of them.
 
 ## Exit
 

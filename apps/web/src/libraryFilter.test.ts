@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import type { Chart } from "@barline/chart-schema";
+import { CHARTS } from "./charts";
+import {
+  LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filterIn, filtersSet, isFiltered, kindOptions,
+  labelsValue, levelValue, listWords, matchesFilter, rowApplies, toggle,
+} from "./libraryFilter";
+
+const chart = (tags: Chart["tags"]): Chart => ({ id: "x", title: "x", bars: [], tags } as unknown as Chart);
+
+describe("the filter's three rows", () => {
+  it("lets anything through when nothing is chosen", () => {
+    expect(isFiltered(NO_FILTER)).toBe(false);
+    expect(filtersSet(NO_FILTER)).toBe(0);
+    for (const c of CHARTS) expect(matchesFilter(c, NO_FILTER)).toBe(true);
+  });
+
+  it("requires every row that has a choice in it, which is what the chips could never do", () => {
+    const groove2 = chart({ difficulty: 2, kind: "groove", genre: ["rock"] });
+    // One row: the chart answers it.
+    expect(matchesFilter(groove2, { ...NO_FILTER, levels: [2] })).toBe(true);
+    expect(matchesFilter(groove2, { ...NO_FILTER, kinds: ["groove"] })).toBe(true);
+    // Two rows at once, which is the whole point of the sheet.
+    expect(matchesFilter(groove2, { levels: [1, 2], kinds: ["groove"], music: ["Rock and pop"] })).toBe(true);
+    expect(matchesFilter(groove2, { levels: [1, 2], kinds: ["fill"], music: [] })).toBe(false);
+    expect(matchesFilter(groove2, { levels: [3], kinds: ["groove"], music: [] })).toBe(false);
+    expect(matchesFilter(groove2, { levels: [], kinds: [], music: ["Jazz and blues"] })).toBe(false);
+  });
+
+  it("counts the rows that are set, not the values in them, for the badge", () => {
+    expect(filtersSet({ levels: [1, 2, 3], kinds: [], music: [] })).toBe(1);
+    expect(filtersSet({ levels: [1], kinds: ["fill"], music: [] })).toBe(2);
+    expect(filtersSet({ levels: [1], kinds: ["fill"], music: ["Funk and soul"] })).toBe(3);
+  });
+
+  it("fails a chart that carries nothing on the row being asked about", () => {
+    const own = chart({ kind: "groove" }); // a chart a drummer wrote: no level, no genre
+    expect(matchesFilter(own, { ...NO_FILTER, kinds: ["groove"] })).toBe(true);
+    expect(matchesFilter(own, { ...NO_FILTER, levels: [1] })).toBe(false);
+    expect(matchesFilter(own, { ...NO_FILTER, music: ["Rock and pop"] })).toBe(false);
+    expect(matchesFilter(chart(undefined), { ...NO_FILTER, kinds: ["groove"] })).toBe(false);
+  });
+
+  it("reads music by the group's genres, so one chip covers the pair", () => {
+    const pop = chart({ genre: ["pop"] });
+    const soul = chart({ genre: ["soul"] });
+    expect(matchesFilter(pop, { ...NO_FILTER, music: ["Rock and pop"] })).toBe(true);
+    expect(matchesFilter(soul, { ...NO_FILTER, music: ["Rock and pop"] })).toBe(false);
+    expect(matchesFilter(soul, { ...NO_FILTER, music: ["Rock and pop", "Funk and soul"] })).toBe(true);
+  });
+
+  it("offers the finder's own music groups, and never its Anything answer, which is what Any means here", () => {
+    expect(MUSIC_GROUPS.map((g) => g.label)).toEqual(["Rock and pop", "Funk and soul", "Jazz and blues", "Metal and punk", "Latin and reggae"]);
+    expect(MUSIC_GROUPS.every((g) => g.genre.length > 0)).toBe(true);
+  });
+});
+
+describe("what a shut row says", () => {
+  it("names the levels the way a person says a list", () => {
+    expect(levelValue([])).toBe("Any");
+    expect(levelValue([2])).toBe("Level 2");
+    expect(levelValue([2, 1])).toBe("Levels 1 and 2");
+    expect(levelValue([4, 1, 3])).toBe("Levels 1, 3 and 4");
+  });
+
+  it("names the labels the same way", () => {
+    expect(labelsValue([])).toBe("Any");
+    expect(labelsValue(["Fills"])).toBe("Fills");
+    expect(labelsValue(["Fills", "Grooves"])).toBe("Fills and Grooves");
+    expect(listWords([])).toBe("");
+  });
+
+  it("carries the words the chips used to, for the kinds a list actually holds", () => {
+    expect(kindOptions(["groove", "fill"])).toEqual([{ value: "groove", label: "Grooves" }, { value: "fill", label: "Fills" }]);
+  });
+});
+
+describe("the five levels", () => {
+  it("each carry a line for the sheet, short enough for a phone, and a stage name that is not drawn there", () => {
+    expect(LEVELS).toHaveLength(5);
+    for (const l of LEVELS) {
+      expect(l.line, `level ${l.level}`).toBeTruthy();
+      // At 390 wide, with a checkbox and a gap, there is no more room than this.
+      expect(l.line.length, l.line).toBeLessThanOrEqual(42);
+      expect(l.label).toBeTruthy();
+      expect(l.summary).toBeTruthy();
+      // The line says what you can play, so it never leans on a notation word a beginner has not met.
+      expect(l.line.toLowerCase(), l.line).not.toMatch(/voice|notation|stem|syncopat|modulation|rudimental/);
+    }
+  });
+
+  it("gives every level a name that is distinct at a glance, with no two sharing a stem", () => {
+    const names = LEVELS.map((l) => l.label);
+    expect(new Set(names).size).toBe(5);
+    // "Advancing" beside "Advanced" told a drummer nothing, which is why they went.
+    expect(names).not.toContain("Advancing");
+    expect(names).not.toContain("Advanced");
+    // Every one lowercases into the Drum words heading, "Level 4, breaking it up".
+    for (const n of names) expect(n[0]).toBe(n[0]!.toUpperCase());
+  });
+});
+
+describe("a row that cannot apply where you are standing", () => {
+  it("is the level row on your own charts, which carry no level", () => {
+    expect(rowApplies("levels", "all")).toBe(true);
+    expect(rowApplies("levels", "mine")).toBe(false);
+    expect(rowApplies("kinds", "mine")).toBe(true);
+    expect(rowApplies("music", "mine")).toBe(true);
+    expect(LEVELS_NOT_HERE).toBe("Not on your charts");
+  });
+
+  it("keeps the choice but contributes nothing, so nothing is lost and no list goes silently empty", () => {
+    const set = { levels: [1, 2], kinds: ["groove"], music: [] };
+    // Standing in Mine the levels are held, not cleared: going back to the catalogue finds them where they were.
+    expect(filterIn(set, "mine")).toEqual({ levels: [], kinds: ["groove"], music: [] });
+    expect(filterIn(set, "all")).toEqual(set);
+    expect(set.levels).toEqual([1, 2]);
+  });
+});
+
+describe("ticking a box", () => {
+  it("adds what is not there and takes away what is", () => {
+    expect(toggle([1, 2], 3)).toEqual([1, 2, 3]);
+    expect(toggle([1, 2], 2)).toEqual([1]);
+    expect(toggle<string>([], "fill")).toEqual(["fill"]);
+  });
+});
