@@ -17,7 +17,21 @@ export const HERO_CAPTION = "Beat 1 from the teacher's lesson sheet.";
 export const HERO_NAME = "Beat 1 from the teacher's lesson sheet, quarter note equals 80";
 
 /**
- * Structured data for the landing page: one WebApplication record for search engines. The tag is
+ * The site's own record, which exists for one job: the name a search result shows above the link.
+ * Google reads that from a WebSite record on the home page, and where there is none it guesses from
+ * the address, which turns barline.io into one word and undoes the rename of 9 September (M3-109).
+ * No alternateName: the old spelling is not a name this app answers to.
+ */
+export const SITE_DATA = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Bar Line",
+  url: "https://barline.io/",
+} as const;
+
+/**
+ * Structured data for the landing page: the site record above and one WebApplication record for
+ * search engines, as a list, since each says a different thing about the same address. The tag is
  * `application/ld+json`, which browsers never execute, so script-src in the CSP does not apply to it.
  */
 export const STRUCTURED_DATA = {
@@ -30,8 +44,8 @@ export const STRUCTURED_DATA = {
   operatingSystem: "Any",
 } as const;
 
-/** The record as JSON safe to sit inside a script tag: no `<` survives, so `</script>` cannot appear. */
-export const structuredDataJson = () => JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c");
+/** Both records as JSON safe to sit inside a script tag: no `<` survives, so `</script>` cannot appear. */
+export const structuredDataJson = () => JSON.stringify([SITE_DATA, STRUCTURED_DATA]).replace(/</g, "\\u003c");
 
 export interface LandingProps {
   /** Reached from the library (`/about`): show the Library back link. */
