@@ -22,6 +22,15 @@ How it works:
 
 ## Unreleased
 
+## 1.3.0, 18 September 2026
+
+Finding a chart is one thing now. A filter button at the top of the library
+slides up a sheet that asks, in a drummer's words, which charts, what level,
+what you want to work on, what music, and whether you are at a kit or a pad.
+They all apply together. Help me choose is inside that sheet rather than a page
+of its own, and answering it sets the rows, so you can see what you just asked
+for.
+
 ### Changed
 
 - The library has a filter sheet, and it is the only thing that narrows the
