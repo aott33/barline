@@ -140,3 +140,8 @@ export const ChevronDownIcon = () => (
 export const CloseIcon = () => (
   <svg {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
+
+/** A chevron left: back from the questions to the filter rows, inside the sheet. */
+export const BackIcon = () => (
+  <svg {...base}><path d="M15 5l-7 7 7 7" /></svg>
+);

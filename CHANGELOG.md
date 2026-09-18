@@ -39,6 +39,18 @@ How it works:
   nothing standing beside each other.
 - The filter sheet keeps the keyboard inside it while it is open, the way the
   menu does, so Tab no longer walks off onto the charts behind it.
+- Help me choose opens inside the filter sheet instead of taking you to another
+  page, and answering it sets the filters. Say you are just starting and the
+  Level row reads Levels 1 and 2 when you go back to it, which is the app
+  showing you what you just asked for. Every answer says how many charts it
+  would leave you with, and an answer that would leave you none says what is in
+  the way instead of a nought, so you know which of your answers to loosen. The
+  questions used to quietly drop your last answer rather than show you an empty
+  list, and there is no need for that now the rows are under your thumb.
+- A chart with no style written on it, which is every rudiment in the library,
+  turns up under any music you ask for. Asking for faster hands in anything but
+  rock used to return nothing at all. A paradiddle is not rock and is not jazz;
+  it is played in both.
 - Help me choose is easier to read. The three questions are one card with a row
   each, the one you are answering opens in place under its own row, and the
   answers carry a dot where one answer is taken and a tick box where several

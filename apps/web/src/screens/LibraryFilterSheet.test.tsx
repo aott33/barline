@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AccountState } from "../sync/useAccount";
 import { CHARTS, MINE_FILTER, kindLabel, kindsOf } from "../charts";
-import { FINDER_HREF } from "../route";
 import { LEVELS, matchesFilter } from "../libraryFilter";
 import { newChartDocument, saveMyChart, tagMyChart } from "../myCharts";
 
@@ -29,7 +28,7 @@ const row = (label: string) => sheet().getByRole("button", { name: new RegExp(`^
 const show = () => sheet().getByRole("button", { name: /^(Show |No charts match)/ });
 /** How long the list behind the sheet is. The sheet holds a list of its own, so this one is found by class. */
 const shown = () => document.querySelectorAll("ul.list:not(.lists__rows) > li").length;
-const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { place: "all", levels, kinds: [], music: [] })).length;
+const howMany = (levels: number[]) => CHARTS.filter((c) => matchesFilter(c, { place: "all", levels, kinds: [], focus: [], music: [] })).length;
 
 /**
  * The library's filter sheet (M3-140). The tests that matter here are the ones
@@ -97,11 +96,50 @@ describe("opening and closing the sheet", () => {
     expect(sheet().queryByRole("checkbox")).toBeNull();
   });
 
-  it("leads with the door to the three questions, which is a link out rather than a fourth row", () => {
+  it("leads with the door to the three questions, which opens them here rather than navigating", () => {
     render(<Library charts={CHARTS} />);
-    const door = open().getByRole("link", { name: new RegExp(`^${DOOR_LABEL}`) });
-    expect(door.getAttribute("href")).toBe(FINDER_HREF);
+    const door = open().getByRole("button", { name: new RegExp(`^${DOOR_LABEL}`) });
     expect(door.textContent).toContain(DOOR_LINE);
+    fireEvent.click(door);
+    // The same sheet, the other view: the rows are gone and the questions are in their place.
+    expect(screen.getByRole("heading", { name: "Help me choose" })).toBeTruthy();
+    expect(sheet().queryByRole("button", { name: /^Which charts/ })).toBeNull();
+    expect(sheet().getByRole("button", { name: /^Level/ })).toBeTruthy();
+    expect(screen.getByRole("dialog").textContent).toContain("What can you already play?");
+    // And back, where a drummer finds the rows their answers wrote.
+    fireEvent.click(sheet().getByRole("button", { name: "Back to the filters" }));
+    expect(screen.getByRole("heading", { name: "Filter" })).toBeTruthy();
+    expect(sheet().getByRole("button", { name: /^Which charts/ })).toBeTruthy();
+  });
+
+  it("writes the filter rows from an answer, which is the whole of what the questions do now", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(sheet().getByRole("button", { name: new RegExp(`^${DOOR_LABEL}`) }));
+    // "A basic beat" is levels 2 and 3, and the row behind it says so in the library's own words.
+    fireEvent.click(sheet().getByRole("radio", { name: /^A basic beat/ }));
+    fireEvent.click(sheet().getByRole("button", { name: "Back to the filters" }));
+    expect(sheet().getByRole("button", { name: /^Level/ }).textContent).toContain("Levels 2 and 3");
+    fireEvent.click(show());
+    expect(document.querySelector(".library__count")!.textContent).toContain("Catalogue, filtered");
+    expect(shown()).toBe(howMany([2, 3]));
+  });
+
+  it("counts every answer against the rest, so an empty one is read rather than walked into", () => {
+    render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(sheet().getByRole("button", { name: new RegExp(`^${DOOR_LABEL}`) }));
+    fireEvent.click(sheet().getByRole("radio", { name: /^Just starting/ }));
+    fireEvent.click(sheet().getByRole("button", { name: /^Work on/ }));
+    fireEvent.click(sheet().getByRole("radio", { name: /^Making it sound less stiff/ }));
+    fireEvent.click(sheet().getByRole("button", { name: /^Music/ }));
+    // Ghost notes at the first level, asked for in jazz, is one of the combinations the ladder used
+    // to rescue by dropping an answer behind a drummer's back. The answer names what is in the way
+    // instead, in the words of the answers that put it there, so the drummer picks which to loosen.
+    const jazz = sheet().getByRole("radio", { name: /^Jazz and blues, nothing / }).getAttribute("aria-label")!;
+    expect(jazz).toContain("at your level");
+    expect(jazz).toContain("with making it sound less stiff");
+    expect(sheet().getByRole("radio", { name: /^Rock and pop, \d+ charts?$/ })).toBeTruthy();
   });
 });
 
@@ -196,7 +234,7 @@ describe("the Music row", () => {
     fireEvent.click(row("Music"));
     fireEvent.click(sheet().getByRole("button", { name: "Jazz and blues" }));
     expect(row("Music").textContent).toContain("Jazz and blues");
-    const jazz = CHARTS.filter((c) => matchesFilter(c, { place: "all", levels: [], kinds: [], music: ["Jazz and blues"] })).length;
+    const jazz = CHARTS.filter((c) => matchesFilter(c, { place: "all", levels: [], kinds: [], focus: [], music: ["Jazz and blues"] })).length;
     expect(jazz).toBeGreaterThan(0);
     expect(show().textContent).toBe(`Show ${jazz} charts`);
     fireEvent.click(show());

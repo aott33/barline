@@ -605,13 +605,17 @@ input { font: inherit; color: inherit; }
 @keyframes filters-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .filters:focus { outline: none; }
 .filters__grab { width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--text-faint); opacity: 0.5; }
-.filters__head { display: flex; align-items: center; justify-content: space-between; min-height: var(--target); padding: 0 16px; }
+/* Centred while the questions are open, because the back arrow takes the left. */
+.filters__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--target); padding: 0 16px; }
+.filters__head:has(.filters__back) { justify-content: center; position: relative; }
+.filters__head:has(.filters__back) .filters__back { position: absolute; left: 12px; }
+.filters__head:has(.filters__back) > .filters__close:last-child { position: absolute; right: 12px; }
 .filters__title { margin: 0; font-size: 17px; font-weight: 600; }
 .filters__close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); }
 .filters__close:hover { background: var(--toggle-hover); color: var(--text); }
 .filters__scroll { overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; }
 /* A door, not a row: Help me choose is a different kind of thing from a filter and is drawn as one. */
-.filters__door { display: grid; gap: 3px; padding: 14px 16px; text-decoration: none; }
+.filters__door { display: grid; gap: 3px; width: 100%; padding: 14px 16px; text-align: left; text-decoration: none; }
 .filters__door-label { font-size: 16px; font-weight: 600; color: var(--accent); }
 .filters__door-line { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
 
@@ -627,7 +631,7 @@ input { font: inherit; color: inherit; }
    are on and the ones you are not are told apart before a word is read. */
 .picker__row.is-open { background: var(--surface); }
 .picker__row.is-open .picker__row-label { font-weight: 600; }
-.picker__row-label { flex: 1 1 auto; font-size: 16px; color: var(--text); }
+.picker__row-label { flex: 1 1 auto; font-size: 16px; color: var(--text); white-space: nowrap; }
 .picker__row-value { font-size: 15px; color: var(--text-muted); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker__row-value.is-set { color: var(--accent); }
 .picker__row-chevron { display: inline-flex; color: var(--text-faint); }
@@ -645,6 +649,9 @@ input { font: inherit; color: inherit; }
 .picker__option-name { font-size: 15px; color: var(--text); }
 /* Never truncated: a line saying what you can play, cut mid phrase, is worse than no line at all. */
 .picker__option-line { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
+/* What this answer would leave you with, against everything else answered, so an empty one is read
+   rather than walked into. Quieter than the hint: it is a fact about the catalogue, not the teaching. */
+.picker__option-count { font-size: 12px; color: var(--text-faint); }
 /* One at a time: the mark is a dot rather than a box, and a shelf with nothing on it says so. */
 .picker__option.is-one:disabled { opacity: 0.45; }
 .picker__option.is-one:disabled:hover { background: none; }

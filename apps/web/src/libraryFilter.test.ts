@@ -21,10 +21,10 @@ describe("the filter's three rows", () => {
     expect(matchesFilter(groove2, { ...NO_FILTER, levels: [2] })).toBe(true);
     expect(matchesFilter(groove2, { ...NO_FILTER, kinds: ["groove"] })).toBe(true);
     // Two rows at once, which is the whole point of the sheet.
-    expect(matchesFilter(groove2, { place: "all", levels: [1, 2], kinds: ["groove"], music: ["Rock and pop"] })).toBe(true);
-    expect(matchesFilter(groove2, { place: "all", levels: [1, 2], kinds: ["fill"], music: [] })).toBe(false);
-    expect(matchesFilter(groove2, { place: "all", levels: [3], kinds: ["groove"], music: [] })).toBe(false);
-    expect(matchesFilter(groove2, { place: "all", levels: [], kinds: [], music: ["Jazz and blues"] })).toBe(false);
+    expect(matchesFilter(groove2, { place: "all", levels: [1, 2], kinds: ["groove"], focus: [], music: ["Rock and pop"] })).toBe(true);
+    expect(matchesFilter(groove2, { place: "all", levels: [1, 2], kinds: ["fill"], focus: [], music: [] })).toBe(false);
+    expect(matchesFilter(groove2, { place: "all", levels: [3], kinds: ["groove"], focus: [], music: [] })).toBe(false);
+    expect(matchesFilter(groove2, { place: "all", levels: [], kinds: [], focus: [], music: ["Jazz and blues"] })).toBe(false);
   });
 
   it("counts the rows that are set, not the values in them, for the badge", () => {
@@ -33,17 +33,31 @@ describe("the filter's three rows", () => {
     expect(filtersSet({ ...NO_FILTER, place: MINE_FILTER })).toBe(1);
     expect(filtersSet({ ...NO_FILTER, place: MINE_FILTER, kinds: ["fill"] })).toBe(2);
     expect(isFiltered({ ...NO_FILTER, place: MINE_FILTER })).toBe(true);
-    expect(filtersSet({ place: "all", levels: [1, 2, 3], kinds: [], music: [] })).toBe(1);
-    expect(filtersSet({ place: "all", levels: [1], kinds: ["fill"], music: [] })).toBe(2);
-    expect(filtersSet({ place: "all", levels: [1], kinds: ["fill"], music: ["Funk and soul"] })).toBe(3);
+    expect(filtersSet({ place: "all", levels: [1, 2, 3], kinds: [], focus: [], music: [] })).toBe(1);
+    expect(filtersSet({ place: "all", levels: [1], kinds: ["fill"], focus: [], music: [] })).toBe(2);
+    expect(filtersSet({ place: "all", levels: [1], kinds: ["fill"], focus: [], music: ["Funk and soul"] })).toBe(3);
   });
 
-  it("fails a chart that carries nothing on the row being asked about", () => {
+  it("fails a chart that carries nothing on the row being asked about, music excepted", () => {
     const own = chart({ kind: "groove" }); // a chart a drummer wrote: no level, no genre
     expect(matchesFilter(own, { ...NO_FILTER, kinds: ["groove"] })).toBe(true);
     expect(matchesFilter(own, { ...NO_FILTER, levels: [1] })).toBe(false);
-    expect(matchesFilter(own, { ...NO_FILTER, music: ["Rock and pop"] })).toBe(false);
+    // Music is the exception, on the coach's ruling: a chart with no genre is played in any of them.
+    // The seven in the catalogue are all rudiments, and a paradiddle belongs to rock and to jazz both.
+    expect(matchesFilter(own, { ...NO_FILTER, music: ["Rock and pop"] })).toBe(true);
     expect(matchesFilter(chart(undefined), { ...NO_FILTER, kinds: ["groove"] })).toBe(false);
+  });
+
+  it("reaches a chart with no genre from any music answer, which the old rule made impossible", () => {
+    const untagged = CHARTS.filter((c) => (c.tags?.genre?.length ?? 0) === 0);
+    // Every one of them is a rudiment, which is why the coach ruled the way it did.
+    expect(untagged.length).toBeGreaterThan(0);
+    for (const c of untagged) expect(c.tags?.kind, c.title).toBe("rudiment");
+    for (const label of MUSIC_GROUPS.map((g) => g.label)) {
+      const shown = untagged.filter((c) => matchesFilter(c, { ...NO_FILTER, music: [label] }));
+      // Faster hands asked for in anything but rock used to return nothing at all.
+      expect(shown.length, label).toBe(untagged.length);
+    }
   });
 
   it("reads music by the group's genres, so one chip covers the pair", () => {
@@ -116,9 +130,9 @@ describe("a row that cannot apply where you are standing", () => {
   });
 
   it("keeps the choice but contributes nothing, so nothing is lost and no list goes silently empty", () => {
-    const set = { place: MINE_FILTER, levels: [1, 2], kinds: ["groove"], music: [] };
+    const set = { place: MINE_FILTER, levels: [1, 2], kinds: ["groove"], focus: [], music: [] };
     // Standing in Mine the levels are held, not cleared: going back to the catalogue finds them where they were.
-    expect(filterIn(set)).toEqual({ place: MINE_FILTER, levels: [], kinds: ["groove"], music: [] });
+    expect(filterIn(set)).toEqual({ place: MINE_FILTER, levels: [], kinds: ["groove"], focus: [], music: [] });
     expect(filterIn({ ...set, place: "all" })).toEqual({ ...set, place: "all" });
     expect(set.levels).toEqual([1, 2]);
   });
@@ -126,10 +140,10 @@ describe("a row that cannot apply where you are standing", () => {
 
 describe("two filters the same", () => {
   it("reads the choices rather than the arrays, so a draft that changed nothing is known", () => {
-    expect(sameFilter(NO_FILTER, { place: "all", levels: [], kinds: [], music: [] })).toBe(true);
-    expect(sameFilter({ place: "all", levels: [1, 2], kinds: [], music: [] }, { place: "all", levels: [2, 1], kinds: [], music: [] })).toBe(true);
-    expect(sameFilter({ place: "all", levels: [1], kinds: [], music: [] }, { place: "all", levels: [1, 2], kinds: [], music: [] })).toBe(false);
-    expect(sameFilter({ place: "all", levels: [], kinds: ["fill"], music: [] }, { place: "all", levels: [], kinds: ["groove"], music: [] })).toBe(false);
+    expect(sameFilter(NO_FILTER, { place: "all", levels: [], kinds: [], focus: [], music: [] })).toBe(true);
+    expect(sameFilter({ place: "all", levels: [1, 2], kinds: [], focus: [], music: [] }, { place: "all", levels: [2, 1], kinds: [], focus: [], music: [] })).toBe(true);
+    expect(sameFilter({ place: "all", levels: [1], kinds: [], focus: [], music: [] }, { place: "all", levels: [1, 2], kinds: [], focus: [], music: [] })).toBe(false);
+    expect(sameFilter({ place: "all", levels: [], kinds: ["fill"], focus: [], music: [] }, { place: "all", levels: [], kinds: ["groove"], focus: [], music: [] })).toBe(false);
     // The place is part of it: moving shelf is a change to apply like any other.
     expect(sameFilter(NO_FILTER, { ...NO_FILTER, place: MINE_FILTER })).toBe(false);
   });

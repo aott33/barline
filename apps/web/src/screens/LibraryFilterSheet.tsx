@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { FINDER_HREF } from "../route";
 import { panelKeyDown } from "../nav/trapFocus";
+import { FINDER_QUESTIONS } from "../finder";
+import { BackIcon } from "../icons";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon } from "../icons";
 import {
-  LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, filterIn, filtersSet, isFiltered, kindOptions,
-  labelsValue, levelValue, PLACES, placeLabel, rowApplies, sameFilter, toggle, type FilterRow, type LibraryFilter,
+  FOCUS_OPTIONS, LEVELS, LEVELS_NOT_HERE, MUSIC_GROUPS, NO_FILTER, answerChosen, answerToggle, filterIn,
+  filtersSet, isFiltered, kindOptions, labelsValue, levelValue, PLACES, placeLabel, rowApplies, sameFilter,
+  toggle, type FilterRow, type LibraryFilter,
 } from "../libraryFilter";
 
 export const SHEET_TITLE = "Filter";
+export const QUESTIONS_TITLE = "Help me choose";
 export const DOOR_LABEL = "Help me choose";
 export const DOOR_LINE = "Three questions, and a list to start on.";
 export const CLEAR_LABEL = "Clear all";
@@ -53,6 +56,12 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
 }) {
   const [draft, setDraft] = useState<LibraryFilter>(filter);
   const [row, setRow] = useState<FilterRow | null>(null);
+  /**
+   * Two views, one sheet (M3-145). The rows, or the same choices asked as three
+   * questions in a student's words. Answering writes the rows, so coming back
+   * shows a drummer what they just asked for, which is the part that teaches.
+   */
+  const [asking, setAsking] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   const count = countFor(draft);
@@ -87,16 +96,64 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
       >
         <div className="filters__grab" aria-hidden="true" />
         <div className="filters__head">
-          <h2 id="filters-title" className="filters__title">{SHEET_TITLE}</h2>
+          {asking && (
+            <button type="button" className="filters__close filters__back" aria-label="Back to the filters"
+              onClick={() => { setAsking(false); setRow(null); }}><BackIcon /></button>
+          )}
+          <h2 id="filters-title" className="filters__title">{asking ? QUESTIONS_TITLE : SHEET_TITLE}</h2>
           <button type="button" className="filters__close" aria-label="Close" onClick={onCancel}><CloseIcon /></button>
         </div>
         <div className="filters__scroll">
+          {asking ? (
+            <div className="picker">
+              {FINDER_QUESTIONS.map((question) => (
+                <Row key={question.id} id={question.id as FilterRow} label={question.short ?? SHORT_NAMES[question.id] ?? question.text}
+                  value={askedValue(draft, question.id)} set={askedValue(draft, question.id) !== "Any"}
+                  open={row === question.id} applies={rowApplies(question.id === "level" ? "levels" : "music", draft.place)}
+                  onOpen={openRow}>
+                  {/* The question itself, under the row that names it in one word. */}
+                  <p className="picker__ask">{question.text}</p>
+                  <div className="picker__options">
+                    {/* Anything is left out, as it is on the filter row: the row already reads Any
+                        with nothing chosen, and tapping the answer that is on takes it off. */}
+                    {question.options.filter((o) => o.genre === undefined || o.genre.length > 0).map((option) => {
+                      const on = answerChosen(draft, question.id, option.label);
+                      // Its own count against everything else answered, so an empty answer is read
+                      // rather than walked into. This is what replaced the ladder that used to drop
+                      // your last answer behind your back to avoid showing you nothing.
+                      const next = { ...draft, ...answerToggle(draft, question.id, option.label) };
+                      const n = countFor(next);
+                      // On zero, what is in the way rather than the number, in the words of the
+                      // answers that caused it: the ladder used to drop one of them behind a
+                      // drummer's back, and this is the diagnosis it never gave them.
+                      const line = n === 0 ? blocking(next, question.id, countFor) : n === 1 ? "1 chart" : `${n} charts`;
+                      const says = on ? "" : `, ${line.toLowerCase()}`;
+                      return (
+                        <button key={option.label} type="button"
+                          className={on ? "picker__option is-one is-on" : "picker__option is-one"}
+                          role="radio" aria-checked={on} aria-label={`${option.label}${says}`}
+                          onClick={() => pick(answerToggle(draft, question.id, option.label))}>
+                          <span className="picker__dot" aria-hidden="true" />
+                          <span className="picker__option-body">
+                            <span className="picker__option-name">{option.label}</span>
+                            {option.hint && <span className="picker__option-line">{option.hint}</span>}
+                            {!on && <span className="picker__option-count">{line}</span>}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Row>
+              ))}
+            </div>
+          ) : (
+          <>
           <div className="picker">
             {/* Above the rows, because the drummer who needs it is the one who cannot answer them. */}
-            <a className="filters__door" href={FINDER_HREF}>
+            <button type="button" className="filters__door" onClick={() => { setAsking(true); setRow(FINDER_QUESTIONS[0]?.id as FilterRow ?? null); }}>
               <span className="filters__door-label">{DOOR_LABEL}</span>
               <span className="filters__door-line">{DOOR_LINE}</span>
-            </a>
+            </button>
           </div>
           <div className="picker">
             {/* Where a chart lives, first, because it picks the list the rows below then narrow.
@@ -158,6 +215,25 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
                 onPick={(v) => pick({ kinds: toggle(draft.kinds, v) })}
               />
             </Row>
+            {/* The finder's own question, as a row, because answering it in the questions view writes
+                here and a drummer coming back has to find what they asked for. */}
+            <Row id="focus" label="What to work on" value={labelsValue(draft.focus)} set={draft.focus.length > 0} open={row === "focus"} applies onOpen={openRow}>
+              <div className="picker__options">
+                {FOCUS_OPTIONS.map((o) => (
+                  <button key={o.label} type="button"
+                    className={draft.focus.includes(o.label) ? "picker__option is-on" : "picker__option"}
+                    role="checkbox" aria-checked={draft.focus.includes(o.label)}
+                    aria-label={o.hint ? `${o.label}, ${o.hint}` : o.label}
+                    onClick={() => pick({ focus: toggle(draft.focus, o.label) })}>
+                    <span className="picker__box" aria-hidden="true"><CheckIcon /></span>
+                    <span className="picker__option-body">
+                      <span className="picker__option-name">{o.label}</span>
+                      {o.hint && <span className="picker__option-line">{o.hint}</span>}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Row>
             <Row id="music" label="Music" value={labelsValue(draft.music)} set={draft.music.length > 0} open={row === "music"} applies onOpen={openRow}>
               <Chips
                 options={MUSIC_GROUPS.map((g) => ({ value: g.label, label: g.label }))}
@@ -166,6 +242,8 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
               />
             </Row>
           </div>
+          </>
+          )}
         </div>
         <div className="filters__foot">
           {/* Live on what is actually applying here: on Mine a level ticked for the catalogue is not this list's filter. */}
@@ -221,3 +299,44 @@ export const filterButtonLabel = (filter: LibraryFilter): string => {
   const set = filtersSet(filter);
   return set === 0 ? "Filter charts" : `Filter charts, ${set} set`;
 };
+
+/** The one word a question's row is labelled with, until the key lands in the taxonomy beside `text`. */
+const SHORT_NAMES: Record<string, string> = { level: "Level", focus: "Work on", genre: "Music" };
+
+/** What a question's row reads when it is shut: the answer given, or Any. */
+function askedValue(filter: LibraryFilter, questionId: string): string {
+  const question = FINDER_QUESTIONS.find((q) => q.id === questionId);
+  const chosen = question?.options.find((o) => answerChosen(filter, questionId, o.label) && (o.genre?.length ?? 1) > 0);
+  return chosen?.label ?? "Any";
+}
+
+/** How a question's answer reads inside "Nothing ...", when that answer is what is in the way. */
+const IN_THE_WAY: Record<string, (label: string) => string> = {
+  level: () => "at your level",
+  focus: (label) => `with ${label.toLowerCase()}`,
+  genre: (label) => `in ${label.toLowerCase()}`,
+};
+
+/**
+ * What emptied this answer, said in the words of the answers that did it
+ * (M3-145). An answer is in the way when taking it off alone would leave
+ * something to practice, which is exactly the answer the old ladder used to
+ * drop without saying so. At most two are named: a drummer loosening three
+ * things at once is a drummer starting again, and the rows are one tap away.
+ */
+export function blocking(draft: LibraryFilter, asked: string, countFor: (d: LibraryFilter) => number): string {
+  const others = FINDER_QUESTIONS.filter((q) => q.id !== asked);
+  const culprits: string[] = [];
+  for (const q of others) {
+    const chosen = q.options.find((o) => answerChosen(draft, q.id, o.label) && (o.genre?.length ?? 1) > 0);
+    if (!chosen) continue;
+    const without = { ...draft, ...answerPatchOff(q.id) };
+    if (countFor(without) > 0) culprits.push(IN_THE_WAY[q.id]?.(chosen.label) ?? chosen.label.toLowerCase());
+  }
+  if (culprits.length === 0) return "Nothing yet";
+  return `Nothing ${culprits.slice(0, 2).join(" ")}`;
+}
+
+/** The row cleared, for asking what a question is holding back. */
+const answerPatchOff = (questionId: string): Partial<LibraryFilter> =>
+  questionId === "level" ? { levels: [] } : questionId === "focus" ? { focus: [] } : { music: [] };
