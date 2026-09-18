@@ -39,6 +39,13 @@ How it works:
   nothing standing beside each other.
 - The filter sheet keeps the keyboard inside it while it is open, the way the
   menu does, so Tab no longer walks off onto the charts behind it.
+- Help me choose is easier to read. The three questions are one card with a row
+  each, the one you are answering opens in place under its own row, and the
+  answers carry a dot where one answer is taken and a tick box where several
+  are. It was three loose cards of the same weight before, which made the
+  questions hard to tell from one another and the one you were on hard to find.
+  It is the same card the library's filter sheet uses, so the two screens ask
+  for a choice the same way.
 
 ### Fixed
 

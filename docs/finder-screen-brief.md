@@ -523,3 +523,35 @@ or 2, so `Making it sound less stiff` returns nothing for the beginner most
 likely to pick it; no fills at level 1; and one hands only chart, so the pad
 toggle has almost no library. Eleven charts fill those, for the catalogue author
 and a coach review, as their own slice.
+
+
+## The questions as a picker card (M3-144, 18 September 2026)
+
+The owner, after the filter sheet shipped: the wizard is hard to read and hard
+to tell the questions apart, so give it the sheet's style.
+
+They were three loose cards of equal weight, each question the same size as
+every other, with the open one marked by nothing but an italic display heading.
+Nothing said which one you were answering, and nothing tied the three together
+as one set of three.
+
+They are one card now, in the same classes the filter sheet uses, so one gesture
+has one look and neither screen can drift from the other:
+
+- `.picker` is the card, `.picker__row` a row, `.picker__ask` the question in a
+  student's words under the row that names it in one word, `.picker__options`
+  the answers, `.picker__option` an answer with its mark, its name and its hint.
+  The sheet's own chrome, the scrim and the panel and the head and the foot,
+  stays `filters`. Everything a drummer taps to choose something is `picker`.
+- The open row keeps its place in the card, heavier and on the card's own
+  background, with the question and the answers under it. Shut, it reads its one
+  word and the answer in the accent colour.
+- A dot where one answer is taken, a tick box where several are, which is the
+  Music question and nothing else. The shape says it before a tap has to prove
+  it.
+- The row names are one word and the answers are a sentence, the other way round
+  from the sheet, so on this screen the answer takes the width.
+
+The accordion's scroll and focus discipline is untouched: the question heading
+is still the focus target and still what the page measures itself against, now
+under `.picker__ask`.

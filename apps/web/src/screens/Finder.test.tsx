@@ -36,7 +36,10 @@ const bar = () => document.querySelector<HTMLElement>(".finder__bar")!;
 /** The open question's footer row: Clear on the left, and the button that moves the flow on. */
 const foot = () => document.querySelector<HTMLElement>(".finder__foot")!;
 const onwards = () => within(foot()).getByRole("button", { name: /^(Skip this question|Next: |See the charts)/ });
-/** The shape of the open question, which must not change when an answer is chosen. */
+/**
+ * The shape of the open question, which must not change when an answer is chosen: its own row
+ * (M3-144, the filter sheet's shape), the question, the answers, the footer.
+ */
 const shape = () => Array.from(document.querySelector(".finder__q")!.children).map((e) => e.tagName + "." + e.className);
 const status = () => screen.getByRole("status");
 
@@ -71,7 +74,7 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const top = this.classList.contains("finder__count") ? resultsTop
       : this.classList.contains("finder__questions") ? questionsTop
-      : this.classList.contains("finder__q-title") ? headingTop : 0;
+      : this.classList.contains("picker__ask") ? headingTop : 0;
     const bottom = this.classList.contains("finder__questions") ? questionsTop + 148 : 0;
     return { top, bottom, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
@@ -174,12 +177,18 @@ describe("Finder questions", () => {
     expect(screen.getByRole("heading", { level: 2, name: FOCUS!.text })).toBeTruthy();
     // Focus lands on the heading of the question that opened, which is what the button promised.
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: FOCUS!.text }));
-    // The block that opens starts with its heading and the footer row is the last thing in it, so
-    // the control that was tapped is at the end of the block. jsdom lays nothing out, so what lands
-    // under the finger is measured in a browser at 390x844 and recorded in the screen brief.
+    // The block that opens leads with its own row, the way the filter sheet's open row does, then
+    // the question, then the answers, and the footer row is the last thing in it, so the control
+    // that was tapped is at the end of the block. jsdom lays nothing out, so what lands under the
+    // finger is measured in a browser at 390x844 and recorded in the screen brief.
     const blocks = Array.from(document.querySelector(".finder__questions")!.children);
     expect(blocks.map((b) => b.tagName)).toEqual(["BUTTON", "SECTION", "BUTTON"]);
-    expect(blocks[1]!.firstElementChild!.tagName).toBe("H2");
+    expect(shape()).toEqual([
+      "BUTTON.finder__answered picker__row is-open",
+      "H2.picker__ask",
+      "DIV.picker__options",
+      "DIV.finder__foot",
+    ]);
     expect(blocks[1]!.lastElementChild!.className).toBe("finder__foot");
 
     // Skipping a question folds it with no answer and opens the next one all the same.
@@ -228,7 +237,7 @@ describe("Finder questions", () => {
     expect(within(bar()).getByRole("button").textContent).toBe("Change answers");
     fireEvent.click(within(bar()).getByRole("button"));
     expect(document.querySelectorAll(".finder__q").length).toBe(0);
-    expect(scrolledInto()).toEqual(["finder__count", "finder__questions"]);
+    expect(scrolledInto()).toEqual(["finder__count", "finder__questions picker"]);
   });
 
   it("folds a question that was never answered to Any, which is what it filters", () => {
@@ -272,7 +281,7 @@ describe("Finder questions", () => {
     resultsTop = 228;
     fireEvent.click(onwards());
     // The rows are the way back into a question, so the app bar is not allowed to sit on them.
-    expect(scrolledInto()).toEqual(["finder__questions"]);
+    expect(scrolledInto()).toEqual(["finder__questions picker"]);
   });
 
   it("leaves Start over as the way back to an open question once everything is folded", () => {
@@ -321,7 +330,7 @@ describe("Finder questions", () => {
     opensOffScreen();
     render(<Finder charts={CHARTS} />);
     fireEvent.click(row("Focus, Any, Choose"));
-    expect(scrolledInto()).toEqual(["finder__q-title"]);
+    expect(scrolledInto()).toEqual(["picker__ask"]);
   });
 
   it("clears one answer without folding the question, and the row it folds to reads Any", () => {

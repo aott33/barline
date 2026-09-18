@@ -71,7 +71,7 @@ describe("the Mine filter", () => {
     expect(screen.queryByRole("group", { name: "Which charts" })).toBeNull();
     const sheet = openSheet();
     fireEvent.click(sheetRow("Which charts"));
-    expect(sheet.getAllByRole("radio").map((b) => b.querySelector(".filters__check-name")!.textContent))
+    expect(sheet.getAllByRole("radio").map((b) => b.querySelector(".picker__option-name")!.textContent))
       .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
     // Always offered, empty or not: the line inside an empty Mine is how a drummer learns what it is for.
     expect(sheet.getByRole("radio", { name: "Mine, nothing here yet" }).hasAttribute("disabled")).toBe(false);

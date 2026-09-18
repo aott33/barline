@@ -91,18 +91,18 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
           <button type="button" className="filters__close" aria-label="Close" onClick={onCancel}><CloseIcon /></button>
         </div>
         <div className="filters__scroll">
-          <div className="filters__card">
+          <div className="picker">
             {/* Above the rows, because the drummer who needs it is the one who cannot answer them. */}
             <a className="filters__door" href={FINDER_HREF}>
               <span className="filters__door-label">{DOOR_LABEL}</span>
               <span className="filters__door-line">{DOOR_LINE}</span>
             </a>
           </div>
-          <div className="filters__card">
+          <div className="picker">
             {/* Where a chart lives, first, because it picks the list the rows below then narrow.
                 One at a time, so it is drawn as a choice rather than as boxes to tick. */}
             <Row id="place" label="Which charts" value={placeLabel(draft.place)} set={draft.place !== "all"} open={row === "place"} applies onOpen={openRow}>
-              <ul className="filters__checks">
+              <div className="picker__options">
                 {PLACES.map((pl) => {
                   const chosen = draft.place === pl.value;
                   // How many are on the shelf, said here rather than found after the tap. Never
@@ -110,48 +110,46 @@ export function LibraryFilterSheet({ filter, kindsFor, countFor, onApply, onCanc
                   // saying what Favourites is for lives, and turning it off hides that line.
                   const n = countFor({ ...draft, place: pl.value });
                   return (
-                    <li key={pl.value}>
-                      <button
-                        type="button"
-                        className={chosen ? "filters__check is-one is-on" : "filters__check is-one"}
-                        role="radio"
-                        aria-checked={chosen}
-                        aria-label={`${pl.label}, ${n === 0 ? "nothing here yet" : n === 1 ? "1 chart" : `${n} charts`}`}
-                        onClick={() => pick({ place: pl.value })}
-                      >
-                        <span className="filters__dot" aria-hidden="true" />
-                        <span className="filters__check-body">
-                          <span className="filters__check-name">{pl.label}</span>
-                          <span className="filters__check-line">{n === 0 ? "Nothing here yet" : pl.line}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Row>
-            <Row id="levels" label="Level" value={levelValue(draft.levels)} set={draft.levels.length > 0} open={row === "levels"} applies={rowApplies("levels", draft.place)} onOpen={openRow}>
-              <ul className="filters__checks">
-                {LEVELS.map((l) => (
-                  <li key={l.level}>
                     <button
+                      key={pl.value}
                       type="button"
-                      className={draft.levels.includes(l.level) ? "filters__check is-on" : "filters__check"}
-                      role="checkbox"
-                      aria-checked={draft.levels.includes(l.level)}
-                      // Both lines, so a screen reader hears what the level is and not only its number.
-                      aria-label={`Level ${l.level}, ${l.line.toLowerCase()}`}
-                      onClick={() => pick({ levels: toggle(draft.levels, l.level) })}
+                      className={chosen ? "picker__option is-one is-on" : "picker__option is-one"}
+                      role="radio"
+                      aria-checked={chosen}
+                      aria-label={`${pl.label}, ${n === 0 ? "nothing here yet" : n === 1 ? "1 chart" : `${n} charts`}`}
+                      onClick={() => pick({ place: pl.value })}
                     >
-                      <span className="filters__box" aria-hidden="true"><CheckIcon /></span>
-                      <span className="filters__check-body">
-                        <span className="filters__check-name">Level {l.level}</span>
-                        <span className="filters__check-line">{l.line}</span>
+                      <span className="picker__dot" aria-hidden="true" />
+                      <span className="picker__option-body">
+                        <span className="picker__option-name">{pl.label}</span>
+                        <span className="picker__option-line">{n === 0 ? "Nothing here yet" : pl.line}</span>
                       </span>
                     </button>
-                  </li>
+                  );
+                })}
+              </div>
+            </Row>
+            <Row id="levels" label="Level" value={levelValue(draft.levels)} set={draft.levels.length > 0} open={row === "levels"} applies={rowApplies("levels", draft.place)} onOpen={openRow}>
+              <div className="picker__options">
+                {LEVELS.map((l) => (
+                  <button
+                    key={l.level}
+                    type="button"
+                    className={draft.levels.includes(l.level) ? "picker__option is-on" : "picker__option"}
+                    role="checkbox"
+                    aria-checked={draft.levels.includes(l.level)}
+                    // Both lines, so a screen reader hears what the level is and not only its number.
+                    aria-label={`Level ${l.level}, ${l.line.toLowerCase()}`}
+                    onClick={() => pick({ levels: toggle(draft.levels, l.level) })}
+                  >
+                    <span className="picker__box" aria-hidden="true"><CheckIcon /></span>
+                    <span className="picker__option-body">
+                      <span className="picker__option-name">Level {l.level}</span>
+                      <span className="picker__option-line">{l.line}</span>
+                    </span>
+                  </button>
                 ))}
-              </ul>
+              </div>
             </Row>
             <Row id="kinds" label="What it is" value={labelsValue(kindOptions(kinds).filter((k) => draft.kinds.includes(k.value)).map((k) => k.label))} set={draft.kinds.length > 0} open={row === "kinds"} applies onOpen={openRow}>
               <Chips
@@ -188,19 +186,19 @@ function Row({ id, label, value, set, open, applies, onOpen, children }: {
   if (!applies) {
     // Inert, and saying why. A row that goes quiet here reads as a filter that broke.
     return (
-      <p className="filters__row is-off">
-        <span className="filters__row-label">{label}</span>
-        <span className="filters__row-value">{LEVELS_NOT_HERE}</span>
+      <p className="picker__row is-off">
+        <span className="picker__row-label">{label}</span>
+        <span className="picker__row-value">{LEVELS_NOT_HERE}</span>
       </p>
     );
   }
   return (
     <>
-      <button type="button" className="filters__row" aria-expanded={open} onClick={() => onOpen(id)}>
-        <span className="filters__row-label">{label}</span>
+      <button type="button" className={open ? "picker__row is-open" : "picker__row"} aria-expanded={open} onClick={() => onOpen(id)}>
+        <span className="picker__row-label">{label}</span>
         {/* Marked only when it is a choice: Catalogue is where the row starts, the way Any is. */}
-        <span className={set ? "filters__row-value is-set" : "filters__row-value"}>{value}</span>
-        <span className="filters__row-chevron" aria-hidden="true">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
+        <span className={set ? "picker__row-value is-set" : "picker__row-value"}>{value}</span>
+        <span className="picker__row-chevron" aria-hidden="true">{open ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
       </button>
       {open && children}
     </>
@@ -210,9 +208,9 @@ function Row({ id, label, value, set, open, applies, onOpen, children }: {
 /** Short labels with nothing to say underneath: chips, two or three to a line. */
 function Chips({ options, chosen, onPick }: { options: { value: string; label: string }[]; chosen: string[]; onPick(value: string): void }) {
   return (
-    <div className="filters__chips">
+    <div className="picker__chips">
       {options.map((o) => (
-        <button key={o.value} type="button" className="filters__chip" aria-pressed={chosen.includes(o.value)} onClick={() => onPick(o.value)}>{o.label}</button>
+        <button key={o.value} type="button" className="picker__chip" aria-pressed={chosen.includes(o.value)} onClick={() => onPick(o.value)}>{o.label}</button>
       ))}
     </div>
   );

@@ -292,7 +292,7 @@ describe("Library order and the Practicing chip", () => {
     // Practicing is a place, not an order: the catalogue list is unmoved by a pass.
     const sheet = openSheet();
     fireEvent.click(sheetRow("Which charts"));
-    expect(sheet.getAllByRole("radio").map((el) => el.querySelector(".filters__check-name")!.textContent))
+    expect(sheet.getAllByRole("radio").map((el) => el.querySelector(".picker__option-name")!.textContent))
       .toEqual(["Catalogue", "Mine", "Favourites", "Practicing"]);
   });
 

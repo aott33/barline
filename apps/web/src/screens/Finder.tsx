@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Chart } from "@barline/chart-schema";
 import {
   FINDER_QUESTIONS,
@@ -24,7 +24,7 @@ import {
   saveFinderPad,
 } from "../settings";
 import { AppBar } from "../nav/AppBar";
-import { ChevronRightIcon } from "../icons";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "../icons";
 import { ChartRow, useFavourites } from "./ChartRow";
 import { useMyCharts } from "./MyCharts";
 
@@ -183,10 +183,11 @@ export function Finder({ charts }: { charts: Chart[] }) {
     setWanted({ kind: "foot", id: question.id });
   };
 
-  const show = (id: string) => {
+  const show = (id: string | null) => {
     setIntro(false);
     setOpen(id);
-    setWanted({ kind: "heading", id });
+    // Shutting the open row leaves nothing to move to, so nothing is asked for; the row keeps focus.
+    setWanted(id === null ? null : { kind: "heading", id });
   };
 
   const showPad = (on: boolean) => {
@@ -247,38 +248,50 @@ export function Finder({ charts }: { charts: Chart[] }) {
       {intro && (
         <p className="finder__intro">Three questions, tap what fits. Skip any of them.</p>
       )}
-      <div className="finder__questions" ref={questions}>
+      {/* One card, three rows, the one you are answering opened in place: the library's filter sheet,
+          class for class (M3-144). Three loose cards of equal weight was what made the questions
+          hard to tell from one another, and the question you are on hard to find among them. */}
+      <div className="finder__questions picker" ref={questions}>
         {FINDER_QUESTIONS.map((question) => {
           const chosen = answers[question.id] ?? [];
           const headingId = `finder-question-${question.id}`;
-          if (open !== question.id) {
-            return (
-              <button key={question.id} type="button" className="finder__answered" aria-expanded={false}
-                aria-label={`${shortName(question)}, ${summaryValue(chosen)}, ${chosen.length ? "Change" : "Choose"}`}
-                ref={(el) => { summaries.current[question.id] = el; }}
-                onClick={() => show(question.id)}>
-                <span className="finder__answered-name">{shortName(question)}</span>
-                <span className={chosen.length ? "finder__answered-value" : "finder__answered-value is-any"}>{summaryValue(chosen)}</span>
-                <span className="finder__answered-action">{chosen.length ? "Change" : "Choose"}</span>
-                <span className="list__chevron" aria-hidden="true"><ChevronRightIcon /></span>
-              </button>
-            );
-          }
+          const isOpen = open === question.id;
+          // The row: the same shape shut or open, so opening one moves nothing but what is under it.
+          const row = (
+            <button type="button" className={isOpen ? "finder__answered picker__row is-open" : "finder__answered picker__row"}
+              aria-expanded={isOpen}
+              aria-label={`${shortName(question)}, ${summaryValue(chosen)}, ${chosen.length ? "Change" : "Choose"}`}
+              ref={(el) => { summaries.current[question.id] = el; }}
+              onClick={() => show(isOpen ? null : question.id)}>
+              <span className="picker__row-label">{shortName(question)}</span>
+              <span className={chosen.length ? "picker__row-value is-set" : "picker__row-value"}>{summaryValue(chosen)}</span>
+              <span className="picker__row-chevron" aria-hidden="true">{isOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}</span>
+            </button>
+          );
+          if (!isOpen) return <Fragment key={question.id}>{row}</Fragment>;
           return (
             <section key={question.id} className="finder__q" aria-labelledby={headingId}>
-              <h2 className="finder__q-title" id={headingId} tabIndex={-1}
+              {row}
+              {/* The question in a student's words, under the row that names it in one. */}
+              <h2 className="picker__ask" id={headingId} tabIndex={-1}
                 ref={(el) => { headings.current[question.id] = el; }}>{question.text}</h2>
-              <div className="finder__options" role="group" aria-labelledby={headingId}>
+              <div className="picker__options" role="group" aria-labelledby={headingId}>
                 {question.options.map((option, i) => {
                   const labelId = `finder-option-${question.id}-${i}`;
                   const hintId = `${labelId}-hint`;
+                  const on = chosen.includes(option.label);
                   return (
-                    <button key={option.label} type="button" className="finder__option"
-                      aria-pressed={chosen.includes(option.label)}
-                      aria-labelledby={labelId} aria-describedby={option.hint ? hintId : undefined}
-                      onClick={() => choose(question, option.label)}>
-                      <span className="finder__option-label" id={labelId}>{option.label}</span>
-                      {option.hint && <span className="finder__option-hint" id={hintId}>{option.hint}</span>}
+                    // A dot where one answer is taken and a box where several are, the way the
+                    // sheet marks the difference: the shape says it before a tap has to prove it.
+                    <button key={option.label} type="button" className={on ? `picker__option ${question.multi ? "" : "is-one "}is-on` : `picker__option ${question.multi ? "" : "is-one"}`}
+                        aria-pressed={on}
+                        aria-labelledby={labelId} aria-describedby={option.hint ? hintId : undefined}
+                        onClick={() => choose(question, option.label)}>
+                        <span className={question.multi ? "picker__box" : "picker__dot"} aria-hidden="true">{question.multi ? <CheckIcon /> : null}</span>
+                        <span className="picker__option-body">
+                          <span className="picker__option-name" id={labelId}>{option.label}</span>
+                          {option.hint && <span className="picker__option-line" id={hintId}>{option.hint}</span>}
+                        </span>
                     </button>
                   );
                 })}

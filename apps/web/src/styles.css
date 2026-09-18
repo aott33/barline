@@ -445,56 +445,23 @@ input { font: inherit; color: inherit; }
 .finder .appbar { margin-bottom: 4px; }
 .finder__title { font: italic 400 26px/1.2 var(--font-title); letter-spacing: -0.01em; }
 /* A question is a heading within the screen, not a second screen title, so it sits below the h1. */
-.finder__q-title { font: italic 400 20px/1.25 var(--font-title); letter-spacing: -0.01em; scroll-margin-top: var(--scroll-margin); }
 .finder__intro { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
-.finder__questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; scroll-margin-top: var(--scroll-margin); }
-.finder__q { display: grid; gap: 10px; }
-.finder__options { display: grid; gap: 8px; }
-.finder__option {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
-  text-align: left;
-  width: 100%;
-  min-height: var(--target);
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--hairline);
-  background: var(--surface);
-  color: var(--text);
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-.finder__option:hover { background: var(--surface-raised); }
-.finder__option[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent); }
-.finder__option-label { font-size: 16px; font-weight: 500; }
-.finder__option-hint { color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+.finder__questions { scroll-margin-top: var(--scroll-margin); }
+/* The three questions are one picker card (M3-144): a row each, the one you are answering opened in
+   place with the question under its row and the answers under that. It was a stack of loose cards
+   before, every question the same weight as every other, which is what made them hard to tell apart.
+   The presentation is the filter sheet's, class for class, so one gesture has one look. */
+.finder__questions .picker__ask { scroll-margin-top: var(--scroll-margin); }
+/* The row names here are one word and the answers are a sentence ("Making it sound less stiff"),
+   the other way round from the sheet, so the answer gets the width and the name only what it needs. */
+.finder__questions .picker__row-label { flex: 0 0 auto; }
+.finder__questions .picker__row-value { flex: 1 1 auto; min-width: 0; max-width: none; text-align: right; }
 /* The footer of an open question: Clear on the left once there is something to clear, and on the
    right the one button that folds this question and opens the next. Always rendered and always one
    target high, so choosing an answer never moves the list underneath. */
-.finder__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: var(--target); }
+.finder__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: var(--target); padding: 0 16px 12px; background: var(--surface); }
 .finder__clear { justify-self: start; }
 .finder__next { grid-column: 2; }
-/* A folded question: its short name, the answer, and the word that says what a tap does. */
-.finder__answered {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-  min-height: var(--target);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  color: var(--text);
-  text-align: left;
-  transition: background-color 120ms ease;
-}
-.finder__answered:hover { background: var(--toggle-hover); }
-.finder__answered-name { flex: 0 0 auto; min-width: 52px; color: var(--text-muted); font-size: 13px; }
-/* One line, whatever the answer is: the whole string is in the button's name for a screen reader. */
-.finder__answered-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
-.finder__answered-value.is-any { color: var(--text-muted); }
-.finder__answered-action { flex: 0 0 auto; color: var(--text-muted); font-size: 14px; }
 .finder__pad { flex-direction: row; justify-self: start; padding: 0 14px; font-size: 13px; }
 /* Just starting, nothing narrower: the first chart of Your first month, above the list, in the first-run block's shape. */
 .finder__start { display: grid; gap: 10px; justify-items: start; margin: 4px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
@@ -643,42 +610,54 @@ input { font: inherit; color: inherit; }
 .filters__close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); }
 .filters__close:hover { background: var(--toggle-hover); color: var(--text); }
 .filters__scroll { overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; }
-.filters__card { border-radius: 14px; background: var(--surface-raised); border: 1px solid var(--hairline); overflow: hidden; margin-bottom: 12px; }
 /* A door, not a row: Help me choose is a different kind of thing from a filter and is drawn as one. */
 .filters__door { display: grid; gap: 3px; padding: 14px 16px; text-decoration: none; }
 .filters__door-label { font-size: 16px; font-weight: 600; color: var(--accent); }
 .filters__door-line { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
-.filters__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--target); padding: 12px 16px; border-top: 1px solid var(--hairline); text-align: left; }
-.filters__card > .filters__row:first-child { border-top: 0; }
-.filters__row-label { flex: 1 1 auto; font-size: 16px; color: var(--text); }
-.filters__row-value { font-size: 15px; color: var(--text-muted); }
-.filters__row-value.is-set { color: var(--accent); }
-.filters__row-chevron { display: inline-flex; color: var(--text-faint); }
+
+/* The picker: a card of rows that open in place, each row a label and what is chosen on it, each
+   open row a list of answers with a mark, a name and a line under it. Shared by the library's
+   filter sheet and the practice finder's questions, so the two cannot drift into two languages
+   for one gesture. The sheet's own chrome (the scrim, the panel, the head, the foot) stays
+   `filters`; everything a drummer taps to choose something is here. */
+.picker { border-radius: 14px; background: var(--surface-raised); border: 1px solid var(--hairline); overflow: hidden; margin-bottom: 12px; }
+.picker__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--target); padding: 12px 16px; border-top: 1px solid var(--hairline); text-align: left; }
+.picker > .picker__row:first-child { border-top: 0; }
+/* The row of the question being answered: heavier, and the card's own background, so the one you
+   are on and the ones you are not are told apart before a word is read. */
+.picker__row.is-open { background: var(--surface); }
+.picker__row.is-open .picker__row-label { font-weight: 600; }
+.picker__row-label { flex: 1 1 auto; font-size: 16px; color: var(--text); }
+.picker__row-value { font-size: 15px; color: var(--text-muted); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker__row-value.is-set { color: var(--accent); }
+.picker__row-chevron { display: inline-flex; color: var(--text-faint); }
 /* Inert, and saying why, where a chart of your own carries no level to filter on. */
-.filters__row.is-off { margin: 0; }
-.filters__row.is-off .filters__row-label, .filters__row.is-off .filters__row-value { color: var(--text-faint); }
-.filters__checks { list-style: none; margin: 0; padding: 0 6px 10px; display: grid; }
-.filters__check { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--target); padding: 8px 10px; border-radius: 10px; text-align: left; }
-.filters__check:hover { background: var(--toggle-off); }
-.filters__box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-faint); display: inline-flex; align-items: center; justify-content: center; color: transparent; }
-.filters__check.is-on .filters__box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.filters__check-body { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
-.filters__check-name { font-size: 15px; color: var(--text); }
+.picker__row.is-off { margin: 0; }
+.picker__row.is-off .picker__row-label, .picker__row.is-off .picker__row-value { color: var(--text-faint); }
+/* The question itself, in a student's words, under the row that names it. */
+.picker__ask { margin: 0; padding: 0 16px 8px; background: var(--surface); color: var(--text-muted); font-size: 14px; font-weight: 400; line-height: 1.45; }
+.picker__options { list-style: none; margin: 0; padding: 0 6px 10px; display: grid; background: var(--surface); }
+.picker__option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--target); padding: 8px 10px; border-radius: 10px; text-align: left; }
+.picker__option:hover { background: var(--toggle-off); }
+.picker__box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-faint); display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+.picker__option.is-on .picker__box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.picker__option-body { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
+.picker__option-name { font-size: 15px; color: var(--text); }
 /* Never truncated: a line saying what you can play, cut mid phrase, is worse than no line at all. */
-.filters__check-line { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
-/* Where a chart lives: one at a time, so the mark is a dot rather than a box, and a shelf with
-   nothing on it is turned off and says so rather than being found empty after the tap. */
-.filters__check.is-one:disabled { opacity: 0.45; }
-.filters__check.is-one:disabled:hover { background: none; }
-.filters__dot { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--text-faint); position: relative; }
-.filters__check.is-one.is-on .filters__dot { border-color: var(--accent); }
-.filters__check.is-one.is-on .filters__dot::after {
+.picker__option-line { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
+/* One at a time: the mark is a dot rather than a box, and a shelf with nothing on it says so. */
+.picker__option.is-one:disabled { opacity: 0.45; }
+.picker__option.is-one:disabled:hover { background: none; }
+.picker__dot { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--text-faint); position: relative; }
+.picker__option.is-one.is-on .picker__dot { border-color: var(--accent); }
+.picker__option.is-one.is-on .picker__dot::after {
   content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--accent);
 }
-.filters__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
-.filters__chip { min-height: 38px; padding: 0 14px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); font-size: 14px; border: 1px solid transparent; }
-.filters__chip:hover { background: var(--toggle-hover); color: var(--text); }
-.filters__chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-soft); color: var(--accent); }
+/* Short labels with nothing to say underneath. */
+.picker__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; background: var(--surface); }
+.picker__chip { min-height: 38px; padding: 0 14px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); font-size: 14px; border: 1px solid transparent; }
+.picker__chip:hover { background: var(--toggle-hover); color: var(--text); }
+.picker__chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-soft); color: var(--accent); }
 .filters__foot { display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); background: var(--surface); }
 .filters__clear { flex: 1 1 0; }
 .filters__show { flex: 1.4 1 0; }
