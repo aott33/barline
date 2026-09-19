@@ -17,7 +17,7 @@ import { DOOR_LABEL, DOOR_LINE } from "./LibraryFilterSheet";
 
 const base: AccountState = { status: "signed_out", user: null, email: "", codeSentAt: null, error: null, sync: "off", lastSyncedAt: null, handover: null };
 
-beforeEach(() => { fake.state = base; localStorage.clear(); });
+beforeEach(() => { fake.state = base; localStorage.clear(); sessionStorage.clear(); });
 afterEach(cleanup);
 
 const button = () => screen.getByRole("button", { name: /^Filter charts/ });
@@ -463,5 +463,82 @@ describe("playing on a pad, and the month a beginner starts in (M3-146)", () => 
     fireEvent.click(sheet().getByRole("button", { name: "Rock and pop" }));
     fireEvent.click(show());
     expect(month()).toBeNull();
+  });
+});
+
+describe("what the library is still showing when you come back (M3-150)", () => {
+  it("keeps the filter across a trip into a chart, which is what unmounts the screen", () => {
+    const { unmount } = render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+    fireEvent.click(show());
+    const count = shown();
+    expect(count).toBeLessThan(CHARTS.length);
+    // Opening a chart takes the library off screen entirely; pressing back builds it again.
+    unmount();
+    render(<Library charts={CHARTS} />);
+    expect(shown()).toBe(count);
+    expect(button().getAttribute("aria-label")).toBe("Filter charts, 1 set");
+    // And the sheet opens on what is applied, so the row shows the drummer where they left off.
+    open();
+    expect(row("Level").textContent).toContain("Level 2");
+  });
+
+  it("keeps the search and the order with it, since losing either is the same trip", () => {
+    const { unmount } = render(<Library charts={CHARTS} />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search charts" }), { target: { value: "shuffle" } });
+    fireEvent.click(screen.getByRole("button", { name: /first\. Change to/ }));
+    const titles = () => Array.from(document.querySelectorAll("ul.list > li .list__title")).map((e) => e.textContent);
+    const was = titles();
+    unmount();
+    render(<Library charts={CHARTS} />);
+    expect((screen.getByRole("searchbox", { name: "Search charts" }) as HTMLInputElement).value).toBe("shuffle");
+    expect(screen.getByRole("button", { name: /first\. Change to/ }).textContent).toBe("Hardest first");
+    expect(titles()).toEqual(was);
+  });
+
+  it("is this tab only, so the next visit opens on the catalogue rather than last week's filter", () => {
+    const { unmount } = render(<Library charts={CHARTS} />);
+    open();
+    fireEvent.click(row("Level"));
+    fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+    fireEvent.click(show());
+    unmount();
+    // A new tab: the drum-coach's ruling holds, a filter you cannot remember setting is missing charts.
+    sessionStorage.clear();
+    render(<Library charts={CHARTS} />);
+    expect(shown()).toBe(CHARTS.length);
+    expect(button().getAttribute("aria-label")).toBe("Filter charts");
+  });
+
+  it("opens on the catalogue when the stored view is nonsense, rather than filtering on a word nothing carries", () => {
+    sessionStorage.setItem("barline.libraryview.v1", JSON.stringify({
+      filter: { place: "nowhere", levels: [9, "two"], focus: ["Flying"], music: ["Sea shanties"] },
+      query: 42, order: "sideways",
+    }));
+    render(<Library charts={CHARTS} />);
+    expect(shown()).toBe(CHARTS.length);
+    expect(document.querySelector(".library__count")!.textContent).toBe(`Catalogue · ${CHARTS.length} charts`);
+    expect(screen.getByRole("button", { name: /first\. Change to/ }).textContent).toBe("Easiest first");
+  });
+
+  it("carries on with nothing remembered when the session store is not there", () => {
+    const real = Object.getOwnPropertyDescriptor(window, "sessionStorage")!;
+    Object.defineProperty(window, "sessionStorage", { configurable: true, get() { throw new Error("blocked"); } });
+    try {
+      const { unmount } = render(<Library charts={CHARTS} />);
+      open();
+      fireEvent.click(row("Level"));
+      fireEvent.click(sheet().getByRole("checkbox", { name: /^Level 2,/ }));
+      fireEvent.click(show());
+      expect(shown()).toBeLessThan(CHARTS.length);
+      unmount();
+      // Nothing remembered, and nothing thrown: the filter lives until the screen goes, as it used to.
+      render(<Library charts={CHARTS} />);
+      expect(shown()).toBe(CHARTS.length);
+    } finally {
+      Object.defineProperty(window, "sessionStorage", real);
+    }
   });
 });

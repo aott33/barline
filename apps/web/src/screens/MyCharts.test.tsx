@@ -61,7 +61,7 @@ const filterByWorkOn = (label: string) => {
   applySheet();
 };
 
-beforeEach(() => { fake.state = base; localStorage.clear(); history.replaceState(null, "", "/"); });
+beforeEach(() => { fake.state = base; localStorage.clear(); sessionStorage.clear(); history.replaceState(null, "", "/"); });
 afterEach(cleanup);
 
 describe("the Mine filter", () => {
@@ -287,6 +287,8 @@ describe("the library row says when your chart last saved", () => {
     // Signed out, the row says the chart is on this phone and nowhere else (M3-21).
     expect(rows()[0]!.querySelector(".list__meta")!.textContent).toContain("On this device only");
     cleanup();
+    // A fresh tab, since the library remembers the shelf you were on within one (M3-150).
+    sessionStorage.clear();
     // A catalogue chart has no saved time to speak of, so it says nothing rather than guessing.
     render(<Library charts={CHARTS} />);
     expect(rows()[0]!.querySelector(".list__meta")!.textContent).not.toMatch(/saved /);

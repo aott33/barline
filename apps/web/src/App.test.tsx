@@ -19,7 +19,7 @@ const landing = () => screen.queryByRole("button", { name: "Open Bar Line" });
 const library = () => screen.queryByRole("searchbox", { name: "Search charts" });
 
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.clear(); sessionStorage.clear();
   vi.stubEnv("VITE_SUPABASE_URL", "");
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", "");
   history.replaceState(null, "", "/");
