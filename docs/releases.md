@@ -48,9 +48,7 @@ after 1.2.2 outgrew a fix number, which is the same test 1.2 was named on.
 Update, 8 September 2026: 1.0 shipped, on the owner's call. Every item on its
 list is done or was moved off it on measurement, and its done condition is true in
 the app. The one gate still open, the hosting tier (M3-42), the owner released from
-the list: the tier moves to Pro in November after a couple of months of one
-person's testing, and until then the risk is that person's own history, not a
-class's. The public page now has three buckets, Shipped, Building now and Later,
+the list. The public page now has three buckets, Shipped, Building now and Later,
 because nothing is filed after 1.1 until 1.1 ships, and a Next heading with nothing
 under it would be a promise. The hosting line came off the page with the release:
 it was an internal note, and what a server does is not a thing a drummer can do.
@@ -403,8 +401,7 @@ wrong. D3 was struck on 12 September: the owner had already withdrawn the early
 access commitment on 10 September, so nothing is promised permanently to existing
 accounts and there is no class of user who could not be asked to pay. The reasons
 to wait do not need it. Four of the six paid features are unbuilt. Storage cannot
-be sold honestly until the database tier has backups, because the current one has
-none. One person writes charts, so a free allowance set now would be a guess. And
+be sold honestly until the database tier has backups. One person writes charts, so a free allowance set now would be a guess. And
 the privacy card needs the checkout provider sentence before payment goes live,
 per D5.
 
@@ -413,7 +410,7 @@ account, never editor capability. Three reasons, and the first settles it. A
 paywall on the editor cannot be enforced: the editor ships in the bundle and a
 shared chart travels in the link with no server of ours involved, so the wall is
 a client-side flag in front of a client-side feature, which is the theatre the
-pricing note already rejected when it killed the catalogue cap. The one place a
+pricing decision already rejected when it killed the catalogue cap. The one place a
 wall can stand is the API's write to the `charts` table. Second, a capability
 split contradicts D2's own sentence, which says a free account writes a small
 number of charts rather than none. Third, there is no full editor to sell: what
@@ -486,16 +483,10 @@ here because a gate that is not named gets skipped.
   technical review. Do not start cold, and do not leave it until the last week.
 - **M3-42 The Supabase tier. DEFERRED by the owner on 7 September, revisit
   November 2026.** This was M2-16's own stated condition and it has arrived. A
-  paused free project is a student who signs in and finds nothing, and no story
-  anywhere describes what the app shows in that state. 1.0 invites a class of
-  students onto their own history; do not do that on a plan that sleeps. The owner
-  will test alone on Free for a couple of months and move to Pro after that, which
-  keeps this a gate on 1.0 rather than on today: the risk while it is deferred is
-  one person's own testing, not a class. Free pauses a project after one week of
-  inactivity and carries no backups; Pro is $25 a month. Capacity is not the
-  deciding factor at either tier. **Released from the 1.0 gate list on 8
-  September 2026**, when the owner called 1.0 ready: the tier still moves in
-  November, and the line about it came off the public page as an internal note.
+  paused project is a student who signs in and finds nothing, and no story
+  anywhere describes what the app shows in that state. **Released from the 1.0
+  gate list on 8 September 2026**, when the owner called 1.0 ready, and the line
+  about it came off the public page as an internal note.
 - **M3-47 What free during early access means. SETTLED 7 September 2026.** You pay
   to write, reading is free. The whole catalogue stays free for everyone, signed in
   or not; a free account writes a small number of its own charts; grandfathering is
@@ -503,8 +494,7 @@ here because a gate that is not named gets skipped.
   spec's free tier limits (15 charts, 5 imports, 7 days of history) are overturned,
   not deferred: charts are compiled into the bundle, so capping the catalogue is
   theatre anyone can read past in devtools, and capping a student's own history is
-  the worst available first impression. The decision, the rejected alternatives and
-  the copy are in `docs/pricing-and-the-free-tier.md`. The landing and menu copy
+  the worst available first impression. The landing and menu copy
   shipped with it. What remains is not a gate on 1.0: how many charts a free
   account writes, and when early access ends. Both are the owner's, and both are
   better answered after watching a month of real writing.
@@ -565,7 +555,7 @@ than the argument behind it (`apps/web/src/screens/Roadmap.tsx`):
   there. There is no Trust heading.
 - M3-47 does not belong on the roadmap at all, it belongs on a short pricing note
   linked from it, because it is an answer rather than a plan. Settled on 7
-  September; the answer is in `docs/pricing-and-the-free-tier.md`, and there is
+  September; the answer is in the backlog entry for M3-47, and there is
   still deliberately no pricing note and nothing linking to one, because the
   feature list a paid tier withholds cannot be written until 1.0 is.
 
@@ -635,5 +625,5 @@ the page.
 The only place a date is worth writing is the one the owner controls completely:
 the day early access ends. It is still unset on purpose. It no longer closes a
 grandfather clause, since D3 was struck on 12 September, but it is the one date
-the owner controls and it bounds any price meant for new accounts only. It belongs on the pricing note
-rather than the roadmap.
+the owner controls and it bounds any price meant for new accounts only. It belongs with the pricing decision
+rather than on the roadmap.

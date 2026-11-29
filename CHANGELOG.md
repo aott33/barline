@@ -22,6 +22,12 @@ How it works:
 
 ## Unreleased
 
+### Changed
+
+- Bar Line's code is licensed MIT, the whole repository rather than only the
+  engraver, so it can be published as open source. The drum samples keep their
+  own CC BY 4.0 licence and their credit on the Credits screen.
+
 ## 1.3.1, 18 September 2026
 
 The library keeps your filter when you open a chart and come back.

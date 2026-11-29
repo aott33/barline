@@ -115,6 +115,5 @@ That needs the notation expert and the editor together.
 
 ## The database
 
-Migrations 0006 (`photo_calls`) and 0007 (`entitlements`) were written and may
-have been applied to a real Supabase project. They are not on main any more.
-If those tables exist, the next migration must not reuse 0006 or 0007.
+Migrations 0006 (`photo_calls`) and 0007 (`entitlements`) were written and
+are not on main any more. The next migration must not reuse 0006 or 0007.
