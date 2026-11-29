@@ -86,4 +86,4 @@ Releases are recorded in `CHANGELOG.md`, in a drummer's words; the menu footer i
 
 ## Licence
 
-MIT, see `LICENSE`. The drum samples under `apps/web/public/kit` are Naked Drums by Wilkinson Audio, CC BY 4.0, credited on the app's Credits screen and in `scripts/build_kit.py`. `scripts/unslop` is vendored under its own MIT licence.
+MIT, see `LICENSE`. The drum samples under `apps/web/public/kit` are Naked Drums by Wilkinson Audio, CC BY 4.0, credited on the app's Credits screen and in `scripts/build_kit.py`. The counting voice clips under `apps/web/public/counts` were recorded by the owner for Bar Line and are under the same MIT licence as the code. `scripts/unslop` is vendored under its own MIT licence.
