@@ -1,0 +1,215 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YG0M0NEYBEAT8THHATS1X0",
+  "title": "The money beat",
+  "subtitle": "The beat every other rock chart is built on: hi-hat on every eighth, kick on 1 and 3, snare on 2 and 4",
+  "author": "Bar Line",
+  "tempo": {
+    "bpm": 80
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "rock",
+      "pop"
+    ],
+    "feel": "straight",
+    "subdivision": "eighth",
+    "techniques": [],
+    "difficulty": 1,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 1: the hi-hat plays steady eighths, the kick sits on 1 and 3 and the snare on 2 and 4, everything on one stem, and both bars are the same. This is the money beat, and nearly every rock and pop chart in the catalogue is this beat with something added, so it is worth getting really solid. Count 1 and 2 and 3 and 4 and out loud, one hi-hat note on every word. The kick goes with the hi-hat on 1 and on 3, and the snare goes with the hi-hat on 2 and on 4, so a hand or foot is only ever joining a hi-hat note that is already there. If it falls apart, play the hi-hat alone for a bar, add the snare on 2 and 4, then add the kick. Keep the hi-hat notes all the same size and let the snare be the loudest thing you play. When it is steady at 80, try it at 70 and at 90 with the metronome.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

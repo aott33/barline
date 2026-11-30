@@ -1,0 +1,310 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01K9PNMET4RR1DEKCKDBR4W9Q3",
+  "title": "Metal groove on the ride with a kick double on beat 4",
+  "subtitle": "Eighths on the ride, backbeat on 2 and 4, two sixteenth kicks after the snare on 4",
+  "author": "Bar Line",
+  "tempo": {
+    "bpm": 120
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "metal"
+    ],
+    "feel": "straight",
+    "subdivision": "sixteenth",
+    "techniques": [
+      "kick doubles",
+      "syncopation"
+    ],
+    "difficulty": 3,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 3 for the syncopated kick on the and of 2 against a steady ride, plus the sixteenth kick pair on the and and the a of beat 4 that has to fit inside one eighth of the ride. Bar 2 is the harder bar: the kick also plays 3 and the and of 3, so the foot is busy right up to the double. Say beat 4 out loud as 4, and, a and play the two kicks at the same stroke height so the second one does not get lost. Practice beat 4 on its own at 90 before you loop the whole bar. It is written at 120 because that is about as fast as most players can still put two separate strokes in that gap; take it up towards 140 only once the pair comes out even every time.",
+  "bars": [
+    {
+      "dynamic": "f",
+      "repeatStart": true,
+      "section": "Groove",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "ride"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "dots": 1,
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

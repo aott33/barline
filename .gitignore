@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.uv-cache/
+# png files are allowed in docs/renders
+!docs/**/*.png
+
+# Claude Code agent worktrees
+.claude/worktrees/
+
+# Local env files hold project keys; only the placeholder example is committed
+.env*
+!.env.example
+
+# The schema copy the API bundles for Vercel (scripts/bundle_schema.py); the source is packages/chart-schema
+services/api/barline_api/schema/

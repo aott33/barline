@@ -1,0 +1,1919 @@
+/* Bar Line web shell: design tokens and global styles.
+   Dark, quiet, notation first. Plain CSS with custom properties; no framework.
+   Spacing sits on a 4px scale (4, 8, 12, 16, 20, 24, 32). */
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --bg: #141A22;
+  --surface: #1F2B3A;
+  --surface-raised: #263445;
+  --hairline: rgba(255, 255, 255, 0.10);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  /* text: --text-faint is decoration only (separators, dots, disabled); never body or label text */
+  --text: #E6EAF0;
+  --text-muted: #9AA7B6;
+  --text-faint: #6B7683;
+
+  /* accent */
+  --accent: #F5A524;
+  --accent-hover: #FFB640;
+  --accent-press: #E0951A;
+  --accent-soft: rgba(245, 165, 36, 0.18);
+  --accent-tint: rgba(245, 165, 36, 0.11);
+  --on-accent: #1F2B3A;
+
+  /* destructive: the delete account button and the error line */
+  --danger: #D9534F;
+  --danger-hover: #E4645F;
+  --danger-press: #C6443F;
+  --danger-text: #F2A19E;
+
+  /* controls */
+  --toggle-off: rgba(255, 255, 255, 0.06);
+  --toggle-hover: rgba(255, 255, 255, 0.11);
+  --toggle-press: rgba(255, 255, 255, 0.16);
+  --bar-current: rgba(255, 255, 255, 0.055);
+
+  /* notation ink on the dark surface */
+  --ink: rgba(230, 234, 240, 0.92);
+  --ink-staff: rgba(230, 234, 240, 0.32);
+  --ink-barline: rgba(230, 234, 240, 0.60);
+  --ink-muted: #9AA7B6;
+  --ink-header: rgba(230, 234, 240, 0.80);
+
+  /* reserved for a future light "print" mode */
+  --paper: #FAF9F5;
+  --paper-ink: #1A1A1A;
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-title: Georgia, "Times New Roman", Times, serif;
+
+  --target: 44px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --content-w: 960px;
+  /* Fixed chrome on phone: the dock (grab bar 28 + control row 72). */
+  --dock-h: 100px;
+  /* The editor's own control row: Undo, Redo, Play and Save. */
+  --editor-dock-h: 64px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  /* The app bar's row height, without the top safe area. */
+  --appbar-h: 52px;
+  /* Where auto-scroll parks the top of the sounding system, measured from the top of the viewport. */
+  --scroll-margin: 88px;
+}
+
+/* ---- Base ---------------------------------------------------------------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { height: 100%; -webkit-text-size-adjust: 100%; }
+
+/* Lining figures everywhere. The serif's digits are old-style by default, so a tempo of 80 read as 8o at
+   arm's length from the kit; this inherits into the engraved SVG text as well. */
+html { font-variant-numeric: lining-nums; }
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 var(--font-ui);
+  letter-spacing: 0.005em;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+a { color: inherit; text-decoration: none; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:disabled { cursor: default; opacity: 0.45; }
+
+input { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+
+.muted { color: var(--text-muted); }
+
+/* ---- Shared controls ------------------------------------------------------ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.btn:hover { background: var(--toggle-hover); }
+.btn:active:not(:disabled) { background: var(--toggle-press); }
+.btn--primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn--primary:hover { background: var(--accent-hover); }
+.btn--primary:active:not(:disabled) { background: var(--accent-press); }
+.btn--quiet { background: transparent; color: var(--text-muted); }
+.btn--quiet:hover { background: var(--toggle-off); color: var(--text); }
+/* Destructive action: Delete on a chart of your own, the answer to its question, and deleting the account. */
+.btn--danger { background: var(--danger); color: #FFFFFF; font-weight: 600; }
+.btn--danger:hover { background: var(--danger-hover); }
+.btn--danger:active:not(:disabled) { background: var(--danger-press); }
+
+/* Labelled toggle: aria-pressed drives the amber state. */
+.toggle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.toggle:hover { background: var(--toggle-hover); color: var(--text); }
+.toggle:active:not(:disabled) { background: var(--toggle-press); }
+.toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.toggle[aria-pressed="true"]:hover { background: rgba(245, 165, 36, 0.24); }
+.toggle__state {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.toggle[aria-pressed="true"] .toggle__state { color: var(--accent); }
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--toggle-off);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.segmented::-webkit-scrollbar { display: none; }
+.segmented__item {
+  min-height: var(--target);
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.segmented__item:hover { color: var(--text); }
+.segmented__item:active { background: var(--toggle-off); }
+.segmented__item[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); }
+/* A segmented control that fills its row and shares the width between its items. */
+.segmented--fill { display: flex; flex-wrap: wrap; width: 100%; overflow: visible; }
+.segmented--fill .segmented__item { flex: 1 1 auto; padding: 0 10px; }
+/* Two choices of equal weight take half each, whatever their words measure. */
+.segmented--halves .segmented__item { flex: 1 1 0; }
+
+.field {
+  display: block;
+  width: 100%;
+  min-height: var(--target);
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+.field::placeholder { color: var(--text-muted); }
+.field::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* ---- Screens -------------------------------------------------------------- */
+
+.screen {
+  width: 100%;
+  max-width: var(--content-w);
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ---- App bar --------------------------------------------------------------
+   One row at the top of every screen: the wordmark on the library, a Back link
+   elsewhere, the Menu button on the right. Sticky, except on the chart screen,
+   where it scrolls away with the title block so the notation keeps the height. */
+
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(var(--appbar-h) + var(--safe-t));
+  margin: 0 -8px;
+  padding: var(--safe-t) 0 0;
+  background: var(--bg);
+}
+.appbar--scrolls { position: static; }
+.appbar__lead { display: flex; align-items: center; min-width: 0; }
+.appbar__wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 8px;
+  color: var(--text);
+}
+.appbar__wordmark h1 { font: italic 400 24px/1 var(--font-title); letter-spacing: -0.01em; white-space: nowrap; }
+.appbar__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--target);
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.appbar__back:hover { color: var(--text); }
+.appbar__back svg { width: 20px; height: 20px; }
+.appbar__menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.appbar__menu:hover { background: var(--toggle-hover); color: var(--text); }
+.appbar__menu:active { background: var(--toggle-press); }
+.appbar__menu[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.appbar__menu svg { width: 20px; height: 20px; }
+/* Signed in, the sync state rides on the button: amber when everything is pushed, faint when not. */
+.appbar__menu-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.appbar__menu-mark.is-synced { background: var(--accent); }
+
+/* ---- Menu ------------------------------------------------------------------
+   A right-hand panel above every other layer, including the dock, behind the
+   shared scrim. Rows are 44px or more and each one leaves the menu. */
+
+.menu {
+  position: fixed;
+  top: 0; right: 0; bottom: 0;
+  z-index: 41;
+  width: min(320px, 86vw);
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-t) 0 calc(var(--safe-b) + 16px);
+  background: var(--surface);
+  border-left: 1px solid var(--hairline);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  animation: menu-in 200ms ease;
+}
+@keyframes menu-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.menu__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--appbar-h); padding: 0 8px 0 20px; }
+.menu__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.menu__body { display: grid; gap: 16px; align-content: start; padding: 4px 12px 0; overflow-y: auto; }
+.menu__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+}
+.menu__account:hover { background: var(--toggle-hover); }
+.menu__account svg { width: 22px; height: 22px; color: var(--text-muted); flex: 0 0 auto; }
+.menu__account-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.menu__account-title { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu__account-line { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 13px; line-height: 1.35; }
+.menu__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.menu__dot.is-synced { background: var(--accent); }
+.menu__list { list-style: none; margin: 0; padding: 0; display: grid; }
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 8px 0 14px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+}
+.menu__item:hover { background: var(--toggle-off); }
+.menu__item:active { background: var(--toggle-hover); }
+.menu__item svg { width: 20px; height: 20px; color: var(--text-muted); flex: 0 0 auto; }
+.menu__item-label { flex: 1 1 auto; min-width: 0; }
+.menu__item[aria-current="page"] { background: var(--toggle-off); }
+.menu__note { padding: 4px 14px 8px 46px; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.menu__foot { margin-top: auto; padding: 16px 20px 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+
+/* Library */
+
+.library { padding-top: 16px; padding-bottom: 48px; }
+.library .appbar { margin-bottom: 12px; }
+.not-found__back { margin-top: 16px; }
+/* The first run card: no chart opened and nothing practiced here yet, so the questions are offered before the filters. */
+.library__first-run {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--accent-tint);
+  font-size: 14px;
+  line-height: 1.45;
+}
+/* Row A of the filter block: the search field and New chart on one row, on screen whichever chip is
+   pressed. Search takes the width; the button keeps its own. */
+.library__find { display: flex; align-items: center; gap: 8px; }
+.library__find > .library__search { flex: 1 1 auto; min-width: 0; }
+.library__find > .btn { flex: 0 0 auto; }
+/* Why New chart did nothing: the device is full, or this browser saves nothing. */
+.library__note { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+/* The search field, with Clear inside its own 44px so leaving a search
+   costs no height and no second row. The button is only there while something is typed, so the
+   placeholder keeps its full width; transparent, flush with the right edge, so the field's hairline
+   still reads as one box. The focus ring is the global :focus-visible rule. */
+.library__search { position: relative; }
+.library__search.is-clearable .field { padding-right: 72px; }
+.library__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  min-width: var(--target);
+  padding: 0 12px;
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  color: var(--text-muted);
+  /* 14px, like every other word you press in this app. 12px is for the uppercase kickers, which are not controls. */
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.library__clear:hover { background: var(--toggle-off); color: var(--text); }
+.library__clear:active { background: var(--toggle-hover); }
+.empty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Landscape on a phone: 56px of a 390px tall viewport is too much rent, and the count is a heading too. */
+@media (max-height: 480px) {
+}
+
+/* ---- Landing page --------------------------------------------------------
+   One column at 720px, hero first. Nothing moves; the notation is the same ink
+   as the chart screen. */
+
+.landing { max-width: 720px; padding-top: 20px; padding-bottom: 40px; display: grid; gap: 20px; align-content: start; }
+.landing__head { display: flex; flex-direction: column; gap: 8px; }
+.landing__title { font: italic 400 32px/1.1 var(--font-title); letter-spacing: -0.01em; white-space: nowrap; }
+.landing__hero { margin: 0; display: grid; gap: 8px; }
+.landing__stage { position: relative; overflow-x: auto; overflow-y: hidden; }
+.landing__caption { font-size: 14px; }
+.landing__controls { display: flex; gap: 8px; }
+.landing__lead { font-size: 18px; line-height: 1.4; }
+.landing__open { padding: 0 24px; font-size: 16px; }
+/* The three points are plain text under the one sentence, not three boxes in a row: a hero over a
+   row of equal cards is the page shape everyone now recognises as a template, and the hero above is
+   already the product. One column at every width, at a reading measure. */
+.landing__points { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; max-width: 62ch; }
+.landing__point { display: grid; gap: 2px; align-content: start; }
+.landing__point h2 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.landing__point p { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.landing__hint { display: grid; gap: 8px; padding: 12px 16px; border-radius: var(--radius); background: var(--accent-tint); font-size: 14px; line-height: 1.45; }
+.landing__hint .btn { justify-self: start; }
+.landing__foot { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
+.landing__foot a { justify-self: start; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Roadmap -------------------------------------------------------------
+   Four buckets, stacked at 390 and paired into two columns from 760 up. Never
+   a row of columns on a phone: this is read on a phone, and a horizontal
+   scroller hides half the page. The one visual claim is the mark on each line,
+   a tick for what is in the app and a ring for what is not, plus the accent
+   edge on the one bucket being written now. No bars, no percentages. */
+
+.roadmap { max-width: 860px; padding-top: 16px; padding-bottom: 48px; display: grid; gap: 20px; align-content: start; }
+.roadmap .appbar { margin-bottom: 4px; }
+.roadmap__head { display: grid; gap: 10px; }
+.roadmap__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.roadmap__honesty { font-size: 16px; line-height: 1.5; }
+.roadmap__note { font-size: 14px; line-height: 1.45; }
+
+.roadmap__buckets { display: grid; gap: 16px; align-items: start; }
+.roadmap__bucket {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+/* The release being written now is the only one drawn in the accent. */
+.roadmap__bucket-title { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.roadmap__release { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.roadmap__bucket--building .roadmap__release { color: var(--accent); }
+.roadmap__done { margin-top: 4px; padding: 12px; border-radius: 10px; background: var(--accent-tint); font-size: 14px; line-height: 1.5; }
+
+.roadmap__items { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.roadmap__item { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.5; }
+.roadmap__item-text { min-width: 0; overflow-wrap: break-word; }
+.roadmap__mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border-radius: 50%;
+}
+.roadmap__mark--shipped { background: var(--accent-soft); color: var(--accent); }
+.roadmap__mark--building { border: 2px solid var(--accent); }
+.roadmap__mark--later::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
+
+
+.roadmap__foot { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 13px; line-height: 1.45; }
+/* The filter block: the two buttons, the search field and the chip strip, above one list. */
+.library__filters { display: grid; gap: 12px; margin-bottom: 8px; }
+/* Row one: the search field takes the width, New chart and Filter are 44px icons beside it. The
+   words went with the chips: a plus beside a search field needs no label, and a funnel says filter. */
+.library__icon { flex: 0 0 auto; position: relative; width: var(--target); min-width: var(--target); padding: 0; }
+.library__icon.is-on { background: var(--accent-tint); border-color: var(--accent-soft); color: var(--accent); }
+/* The number of rows set, not of values chosen: a badge that climbs to five because three levels are
+   ticked says nothing a thumb can act on. Decoration here; the button's own label speaks it. */
+.library__badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: var(--accent); color: var(--on-accent);
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+
+/* The filter sheet (M3-140): up from the bottom, over a dimmed list, with the foot pinned and the
+   rows scrolling under it. Capped so the list behind is never entirely hidden, which is what tells
+   a drummer the sheet is a layer over their charts rather than another screen. */
+.filters__scrim { position: fixed; inset: 0; z-index: 40; background: rgba(8, 11, 15, 0.62); }
+.filters {
+  position: fixed; z-index: 41; left: 0; right: 0; bottom: 0;
+  /* Centred and capped on a laptop, where a sheet the width of the window would read as a new page
+     rather than a layer, and the foot's two buttons would be a hand's span apart. */
+  max-width: 560px; margin-inline: auto;
+  display: flex; flex-direction: column; max-height: 72vh;
+  background: var(--surface); border-top: 1px solid var(--hairline); border-radius: 20px 20px 0 0;
+  box-shadow: var(--shadow);
+  /* It slides, which is what the sheet's shape promises. Reduced motion turns it off with the rest. */
+  animation: filters-up 200ms ease;
+}
+@keyframes filters-up { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.filters:focus { outline: none; }
+.filters__grab { width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--text-faint); opacity: 0.5; }
+/* Centred while the questions are open, because the back arrow takes the left. */
+.filters__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--target); padding: 0 16px; }
+.filters__head:has(.filters__back) { justify-content: center; position: relative; }
+.filters__head:has(.filters__back) .filters__back { position: absolute; left: 12px; }
+.filters__head:has(.filters__back) > .filters__close:last-child { position: absolute; right: 12px; }
+.filters__title { margin: 0; font-size: 17px; font-weight: 600; }
+.filters__close { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); }
+.filters__close:hover { background: var(--toggle-hover); color: var(--text); }
+.filters__scroll { overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 4px; }
+/* A door, not a row: Help me choose is a different kind of thing from a filter and is drawn as one. */
+.filters__door { display: grid; gap: 3px; width: 100%; padding: 14px 16px; text-align: left; text-decoration: none; }
+.filters__door-label { font-size: 16px; font-weight: 600; color: var(--accent); }
+.filters__door-line { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
+
+/* The picker: a card of rows that open in place, each row a label and what is chosen on it, each
+   open row a list of answers with a mark, a name and a line under it. Shared by the library's
+   filter sheet and the practice finder's questions, so the two cannot drift into two languages
+   for one gesture. The sheet's own chrome (the scrim, the panel, the head, the foot) stays
+   `filters`; everything a drummer taps to choose something is here. */
+.picker { border-radius: 14px; background: var(--surface-raised); border: 1px solid var(--hairline); overflow: hidden; margin-bottom: 12px; }
+.picker__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--target); padding: 12px 16px; border-top: 1px solid var(--hairline); text-align: left; }
+.picker > .picker__row:first-child { border-top: 0; }
+/* The row of the question being answered: heavier, and the card's own background, so the one you
+   are on and the ones you are not are told apart before a word is read. */
+.picker__row.is-open { background: var(--surface); }
+.picker__row.is-open .picker__row-label { font-weight: 600; }
+.picker__row-label { flex: 1 1 auto; font-size: 16px; color: var(--text); white-space: nowrap; }
+.picker__row-value { font-size: 15px; color: var(--text-muted); max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker__row-value.is-set { color: var(--accent); }
+.picker__row-chevron { display: inline-flex; color: var(--text-faint); }
+/* Inert, and saying why, where a chart of your own carries no level to filter on. */
+.picker__row.is-off { margin: 0; }
+.picker__row.is-off .picker__row-label, .picker__row.is-off .picker__row-value { color: var(--text-faint); }
+/* The question itself, in a student's words, under the row that names it. */
+.picker__ask { margin: 0; padding: 0 16px 8px; background: var(--surface); color: var(--text-muted); font-size: 14px; font-weight: 400; line-height: 1.45; }
+.picker__options { list-style: none; margin: 0; padding: 0 6px 10px; display: grid; background: var(--surface); }
+.picker__option { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--target); padding: 8px 10px; border-radius: 10px; text-align: left; }
+.picker__option:hover { background: var(--toggle-off); }
+.picker__box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-faint); display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+.picker__option.is-on .picker__box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.picker__option-body { flex: 1 1 auto; display: grid; gap: 1px; min-width: 0; }
+.picker__option-name { font-size: 15px; color: var(--text); }
+/* Never truncated: a line saying what you can play, cut mid phrase, is worse than no line at all. */
+.picker__option-line { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
+/* What this answer would leave you with, against everything else answered, so an empty one is read
+   rather than walked into. Quieter than the hint: it is a fact about the catalogue, not the teaching. */
+.picker__option-count { font-size: 12px; color: var(--text-faint); }
+/* One at a time: the mark is a dot rather than a box, and a shelf with nothing on it says so. */
+.picker__option.is-one:disabled { opacity: 0.45; }
+.picker__option.is-one:disabled:hover { background: none; }
+.picker__dot { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--text-faint); position: relative; }
+.picker__option.is-one.is-on .picker__dot { border-color: var(--accent); }
+.picker__option.is-one.is-on .picker__dot::after {
+  content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--accent);
+}
+/* Short labels with nothing to say underneath. */
+.picker__chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; background: var(--surface); }
+.picker__chip { min-height: 38px; padding: 0 14px; border-radius: 10px; background: var(--toggle-off); color: var(--text-muted); font-size: 14px; border: 1px solid transparent; }
+.picker__chip:hover { background: var(--toggle-hover); color: var(--text); }
+.picker__chip[aria-pressed="true"] { background: var(--accent-tint); border-color: var(--accent-soft); color: var(--accent); }
+.filters__foot { display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); background: var(--surface); }
+.filters__clear { flex: 1 1 0; }
+.filters__show { flex: 1.4 1 0; }
+.filters__foot .btn { min-height: 48px; }
+/* A phone on its side: 72vh is 281px there, which the head and the pinned foot leave 147px of, and
+   three rows do not fit in that. The cap exists so the list behind stays visible; with the screen
+   this short there is nothing to see behind anyway, so it goes and the rows get the room. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .filters { max-height: 94vh; }
+  .filters__grab { margin-top: 6px; }
+  .filters__head { min-height: 40px; }
+  .filters__door { padding: 10px 16px; }
+  .filters__foot { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .filters__foot .btn { min-height: 42px; }
+}
+/* Your first month, above a beginner's list, in the first-run block's shape (M3-146). */
+.library__start { display: grid; gap: 10px; justify-items: start; margin: 0 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+.library__start p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.library__start-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.library__all { color: var(--text-muted); font-size: 14px; font-weight: 500; text-decoration: none; min-height: var(--target); display: inline-flex; align-items: center; }
+.library__all:hover { color: var(--text); text-decoration: underline; }
+.list { list-style: none; margin: 0; padding: 0; }
+/* A card is a row: the link (title and meta), the heart, the chevron. The link is stretched over the
+   whole row with ::after so the chevron and the gaps open the chart too; the heart is raised above it. */
+.list__item { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-radius: 10px; border-bottom: 1px solid var(--hairline); transition: background-color 120ms ease; }
+.list__item:last-child { border-bottom: 0; }
+.list__item:hover { background: var(--toggle-off); }
+.list__item:active { background: var(--toggle-hover); }
+.list__link {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 64px;
+  padding: 12px 0;
+  border-radius: 10px;
+}
+.list__link::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.list__link:focus-visible { outline: none; }
+.list__link:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.list__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.list__fav {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  min-height: var(--target);
+  border-radius: 10px;
+  color: var(--text-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.list__fav:hover { background: var(--toggle-hover); color: var(--text); }
+.list__fav[aria-pressed="true"] { color: var(--accent); }
+/* Titles say what the chart is, so a single line loses the part that tells them apart. Two lines, then the ellipsis. */
+.list__title, .continue__title {
+  font-size: 17px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.list__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px;
+  color: var(--text-muted); font-size: 13px;
+}
+.list__sep { color: var(--text-faint); }
+/* 8px of row gap and 4px here: the heart's tappable edge is 12px from the chevron, two targets that do different things. */
+.list__chevron { flex: 0 0 auto; margin-inline-start: 4px; color: var(--text-faint); }
+.list__level { white-space: nowrap; }
+.dots { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; }
+.dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); opacity: 0.45; }
+.dots i.on { background: var(--text-muted); opacity: 1; }
+.empty { display: grid; justify-items: center; gap: 16px; padding: 40px 4px; color: var(--text-muted); text-align: center; }
+
+/* Continue card: the chart opened last, with its saved loop, above the filters. */
+.continue {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--target);
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  transition: background-color 120ms ease;
+}
+.continue:hover { background: var(--surface-raised); }
+.continue:active { background: var(--toggle-hover); }
+.continue__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.continue__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+/* The lists you hold (M3-135): a small muted heading and rows shaped like the library's, under the Continue card. */
+.lists { margin-bottom: 20px; }
+.lists__head { margin: 0 4px 4px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.lists__rows { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.lists__rows .list__item:last-child { border-bottom: 0; }
+
+/* A list of charts as a page (M3-135): the practice card's frame, numbered rows, "here" on the chart you are on. */
+.chart-list { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.chart-list__card { display: grid; gap: 12px; padding: 20px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--hairline); }
+.chart-list__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.chart-list__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.chart-list__intro { font-size: 15px; line-height: 1.45; color: var(--text-muted); padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+.chart-list__rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.chart-list__row { border-bottom: 1px solid var(--hairline); }
+.chart-list__row:last-child { border-bottom: 0; }
+.chart-list__link { display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 10px 4px; margin: 0 -4px; border-radius: 10px; color: var(--text); text-decoration: none; transition: background-color 120ms ease; }
+.chart-list__link:hover { background: var(--toggle-off); }
+.chart-list__link:active { background: var(--toggle-hover); }
+.chart-list__link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chart-list__num { flex: 0 0 24px; text-align: right; font-size: 15px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chart-list__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.chart-list__name { font-size: 16px; font-weight: 500; line-height: 1.3; }
+.chart-list__line { font-size: 14px; line-height: 1.4; color: var(--text); }
+.chart-list__trace { font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chart-list__here { flex: 0 0 auto; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; color: var(--accent); }
+.chart-list__row.is-here .chart-list__link { background: var(--accent-tint); }
+.chart-list__row.is-here .chart-list__num { color: var(--accent); }
+.chart-list__after-head { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: var(--text-muted); }
+.chart-list__rows--after .chart-list__link { padding-left: 38px; }
+
+/* .continue__title is two lines then an ellipsis, with .list__title above: one title, one rule. */
+.continue__summary { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* Account screen: one column of cards, the form near the top so the on-screen keyboard never covers it. */
+
+.account { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+/* Report a problem: one choice, one box, Send. Shaped like the account screen. */
+.report { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.report__card { display: grid; gap: 14px; }
+.report__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.report__field { display: grid; gap: 6px; }
+.report__label { font-size: 14px; font-weight: 600; color: var(--accent); }
+.report__text {
+  width: 100%;
+  min-height: 140px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text);
+  font: 16px/1.5 var(--font-ui);
+  resize: vertical;
+}
+.report__text:focus { outline: none; border-color: var(--accent); }
+.report__note { margin: 0; font-size: 14px; color: var(--text-muted); }
+.report__error { margin: 0; font-size: 14px; color: var(--danger-text); }
+.report__done { margin: 0; font-size: 16px; }
+.account__card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.account__card--danger { border-color: rgba(217, 83, 79, 0.35); }
+.account__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.account__subtitle { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.account__field { display: grid; gap: 6px; }
+.account__label { font-size: 14px; color: var(--text); }
+.account__code {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  min-height: 56px;
+}
+.account__submit { width: 100%; }
+.account__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.account__row .btn { flex: 1 1 auto; }
+.account__email { font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
+.account__sync { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 14px; }
+.account__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); flex: 0 0 auto; }
+.account__dot--idle { background: var(--accent); }
+.account__dot--syncing { background: var(--accent); opacity: 0.6; }
+.account__dot--error { background: var(--danger); }
+.account__note { color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.account__error { color: var(--danger-text); font-size: 14px; line-height: 1.45; }
+.account__done { padding: 12px 16px; border-radius: var(--radius); background: var(--accent-tint); color: var(--text); font-size: 14px; }
+.account__privacy { background: transparent; border-color: transparent; padding: 8px 0 0; }
+.account .field:disabled { opacity: 0.6; }
+/* The shared-device question: one card, two answers, the accent border says it is waiting on you. */
+.account__card--ask { border-color: var(--accent); }
+.account__ask { font-size: 15px; line-height: 1.45; }
+/* The import control is a file input behind a label styled as a button; the label is the 44px target and the hidden input keeps the focus ring on it. */
+.account__file { position: relative; cursor: pointer; }
+.account__file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.account__file.is-disabled { opacity: 0.45; cursor: default; pointer-events: none; }
+
+/* Practice view: one card, one total line, one line per day. Words only; nothing to compare or chase. */
+
+.practice { padding-top: 12px; padding-bottom: 48px; display: grid; gap: 16px; align-content: start; max-width: 560px; }
+.practice__card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.practice__kicker { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.practice__title { font: italic 400 28px/1.15 var(--font-title); letter-spacing: -0.005em; }
+.practice__total { font-size: 15px; line-height: 1.45; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); font-variant-numeric: tabular-nums; }
+.practice__days { list-style: none; margin: 0; padding: 0; display: grid; }
+.practice__day { padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.practice__day:last-child { border-bottom: 0; padding-bottom: 0; }
+.practice__empty { display: grid; gap: 6px; font-size: 15px; line-height: 1.45; }
+/* Every chart on one screen: the day's chart lines, each a link to that chart's own history. */
+.practice__all-link { margin: 16px 0 0; }
+.practice__day-head { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+/* Each chart's line is a row that goes somewhere: title over the record, the chevron the menu and the library use, 44px tall. */
+.practice__chart { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--text); text-decoration: none; }
+.practice__chart:hover .practice__chart-title { text-decoration: underline; }
+.practice__chart-body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.practice__chart-title { font-weight: 500; }
+.practice__chart-record { color: var(--text-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.practice__empty .muted { font-size: 14px; }
+/* The last eight weeks as squares, which is the practice screen now that the day by day list is gone. The coach's
+   scale: one hue in four lightness steps, full heat at thirty minutes, an empty day the page background with a
+   hairline, and a day logged by hand an outline with no fill, drawn in the accent so it never reads colder than the
+   lowest band. The grid spans the card and a square with anything on it is a button that opens its day. */
+.practice__weeks { display: grid; gap: 10px; }
+/* Capped so a desktop does not get 58px squares: the card is 560 wide, and a picture of a record wants to stay a picture.
+   The first column is the weekday, three letters, on the coach's ruling. */
+.practice__grid { display: grid; grid-template-columns: auto repeat(8, minmax(0, 1fr)); gap: 4px; align-items: center; max-width: 400px; }
+.practice__grid-label { font-size: 13px; line-height: 1; color: var(--text-muted); text-align: right; padding-right: 4px; }
+/* Every day is a tile with a thin edge, the way a contribution graph draws them, on the owner's call: an empty day is
+   the page's darker ground on the card, a played day is amber, and the same faint ring sits inside each so the grid
+   reads as one object. */
+.practice__cell { display: block; width: 100%; min-height: 0; line-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 0; box-sizing: border-box; border-radius: 4px; background: var(--bg); border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); appearance: none; font: inherit; }
+button.practice__cell { cursor: pointer; }
+.practice__cell--logged { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+.practice__cell--1 { background: rgba(245, 165, 36, 0.30); }
+.practice__cell--2 { background: rgba(245, 165, 36, 0.50); }
+.practice__cell--3 { background: rgba(245, 165, 36, 0.75); }
+.practice__cell--4 { background: var(--accent); }
+.practice__cell--picked, .practice__cell:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.practice__legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; max-width: 400px; margin-top: -2px; }
+.practice__legend .practice__cell { width: 12px; }
+.practice__legend-word { font-size: 12px; color: var(--text-muted); margin: 0 4px; }
+.practice__day-card { display: grid; gap: 4px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface-raised); }
+.practice__day-card .practice__day:last-child { border-bottom: 0; }
+.practice__weeks-line { font-size: 15px; line-height: 1.45; }
+
+/* Chart screen */
+
+.chart-screen {
+  padding-top: 20px;
+  /* Room for the fixed dock so the final system can scroll fully clear of it. */
+  padding-bottom: calc(var(--dock-h) + var(--safe-b) + 32px);
+}
+.chart-head { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 8px; }
+.title-block { text-align: center; display: grid; gap: 4px; padding: 8px 0 4px; }
+.title-block__title {
+  font: italic 400 28px/1.15 var(--font-title);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+.title-block__meta {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px;
+  color: var(--text-muted); font-size: 14px;
+}
+/* The one-line description the chart already carries. It is the title's second line, not teaching:
+   `filterCharts` searches it beside the title and the author, and that is where a reader looks for it. */
+.title-block__subtitle { color: var(--text); font-size: 14px; line-height: 1.35; text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.title-block__sep { color: var(--text-faint); }
+/* Status line: quieter than the meta by size and spacing, not by dropping below 4.5:1 contrast. */
+/* Two lines are reserved so the chart does not jump when the status wraps, for example while a loop handle is dragged. */
+.title-block__hint { margin-top: 4px; min-height: 2.7em; color: var(--text-muted); font-size: 12px; line-height: 1.35; opacity: 0.85; }
+
+.chart-surface {
+  position: relative;
+  margin: 0 -16px;
+  padding: 8px 8px 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--bg);
+}
+.chart-stage { position: relative; }
+.chart-svg { display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart-svg text { user-select: none; }
+/* The drawn handle is inert; the HTML grab area over it takes the pointer. Only that area opts out of
+   panning (touch-action is honoured on HTML elements, not on SVG children), so the chart still scrolls. */
+.loop-handle { pointer-events: none; }
+.loop-grab {
+  position: absolute;
+  z-index: 1;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 8px;
+}
+.loop-grab:hover, .loop-grab:active { background: var(--accent-tint); }
+.loop-grab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.loop-handle__line { stroke: var(--accent); stroke-width: 2; }
+.loop-handle__pill { fill: var(--accent); }
+.loop-handle__grip { stroke: var(--on-accent); stroke-width: 1.3; stroke-linecap: round; opacity: 0.8; }
+.loop-tint { fill: var(--accent); opacity: 0.11; }
+.bar-current { fill: var(--bar-current); }
+.bar-selected { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.playhead { fill: var(--accent); }
+
+/* The chart's practice notes, under the notation and open at rest. It is a paragraph, so it costs the
+   notation nothing by sitting after it; on the two-bar charts most of the catalogue is made of, it lands
+   in the space between the last system and the dock and needs no scroll. */
+/* The teacher's paragraph. The card is as wide as the chart, so on a PC it lines up with the notation
+   and the dock, and the text runs the width of the card. The heading is the button that folds it. */
+.chart-notes {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+.chart-notes__title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.chart-notes__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  margin: -4px 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.chart-notes__chevron { display: inline-flex; color: var(--text-muted); transition: transform 160ms ease; }
+.chart-notes.is-open .chart-notes__chevron { transform: rotate(90deg); }
+/* The paragraph runs the width of the card at every size, the owner's call over a capped measure or
+   two columns: one block of text under one heading. The line spacing is a touch more open than the
+   rest of the app's prose so a long line on a PC is easy to track back to its left edge. */
+.chart-notes__body { margin: 0 0 4px; font-size: 15px; line-height: 1.6; color: var(--text); }
+
+.title-block__refusal { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+
+/* The timer's line in the head shows in landscape only, where the head is one row and there is no handle; portrait carries it on the dock's handle. */
+.title-block__timer { display: none; margin: 0; font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* The dock's handle carries one line of status: a lost pass, the bar waiting for its loop partner, or the timer. */
+.dock__grab--status { height: auto; min-height: 28px; flex-direction: column; gap: 3px; padding-bottom: 6px; }
+.dock__status { font-size: 12px; line-height: 1.3; color: var(--accent); text-align: center; padding: 0 16px; font-variant-numeric: tabular-nums; }
+
+/* The Practice section of the sheet: three rows of one width and one height, the shape of a phone's own timer. */
+.sheet-section--practice { gap: 8px; }
+.practice-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; border-radius: 12px; font-size: 15px; }
+.practice-row.btn { width: 100%; }
+.practice-row--logged { justify-content: space-between; padding: 0 6px 0 14px; background: var(--toggle-off); }
+.practice-row__mark { display: inline-flex; align-items: center; gap: 8px; }
+.practice-row__mark svg { color: var(--accent); }
+.practice-row--target { background: var(--toggle-off); overflow: hidden; gap: 0; }
+.practice-row__step { width: 56px; align-self: stretch; font-size: 20px; font-weight: 500; color: var(--text-muted); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.practice-row__step:hover { background: var(--toggle-hover); color: var(--text); }
+.practice-row__step:active:not(:disabled) { background: var(--toggle-press); color: var(--text); }
+.practice-row__step:disabled { opacity: 0.4; }
+.practice-row__field { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; align-self: stretch; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); font-size: 16px; font-weight: 600; cursor: text; }
+/* The clock: the big number counting down, the target as a small label beside it; on another chart, that chart's name first. */
+.practice-row--clock { background: var(--toggle-off); padding: 0 12px; gap: 10px; font-variant-numeric: tabular-nums; text-align: center; }
+.practice-row__clock { font-size: 22px; font-weight: 600; letter-spacing: 0.01em; }
+.practice-row__clock-label { font-size: 13px; color: var(--text-muted); }
+.practice-row__chart { font-size: 14px; font-weight: 500; }
+.practice-row__main { flex: 1 1 auto; min-height: 48px; }
+.practice-row__stop { flex: 0 0 auto; min-height: 48px; }
+.practice-row--note { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; }
+.practice-row--note .sheet-note { margin: 0; }
+/* The timing nudges in the Sound section: the name muted, the value in figures. */
+.nudge-row__field { gap: 10px; font-weight: 500; }
+.nudge-row__label { color: var(--text-muted); font-size: 14px; }
+.nudge-row__value { min-width: 6ch; text-align: left; font-variant-numeric: tabular-nums; }
+/* A number you can type (NumberField.tsx): the digits sit on a hairline, and the field lights on focus. 16px keeps an iPhone from zooming. */
+.numfield { display: inline-flex; align-items: center; gap: 3px; }
+.numfield__input {
+  min-width: 2.5ch;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.numfield__input:focus { outline: none; background: var(--accent-tint); }
+.numfield__prefix, .numfield__suffix { color: inherit; }
+.numfield__suffix { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.editor__bpm .numfield__input { font-weight: 500; }
+
+/* Where the chart sits in Your first month: one short line above the title, in the accent, on the twelve charts that are in it. */
+.title-block__month { display: inline-block; margin: 0 0 2px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); font-weight: 600; text-decoration: none; }
+.title-block__month:hover { text-decoration: underline; }
+
+/* What comes next in the month, as the last part of the teacher's card: a small label, one sentence, a plain button. */
+.chart-notes__next { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.chart-notes__next-label { margin: 0; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.chart-notes__next-body { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text); }
+.chart-notes__next .btn { justify-self: start; }
+
+
+/* Bottom dock: always visible; the sheet grows upward from behind the control row. */
+.dock {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--safe-b);
+  background: var(--surface);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -1px 0 var(--hairline), 0 -12px 32px rgba(0, 0, 0, 0.35);
+}
+.dock__grab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  width: 100%;
+  border-radius: 18px 18px 0 0;
+}
+/* 44px hit area without growing the dock: reaches 12px above the dock edge and 4px into the row padding. */
+.dock__grab::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; bottom: -4px; }
+.dock__grab-bar {
+  width: 44px; height: 4px; border-radius: 2px;
+  background: var(--text-faint);
+  transition: background-color 120ms ease;
+}
+.dock__grab:hover .dock__grab-bar, .dock__grab:active .dock__grab-bar { background: var(--text-muted); }
+
+.dock__sheet {
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  /* A pull at the top of the sheet is the close gesture, never the browser's pull-to-refresh. */
+  overscroll-behavior: contain;
+  transition: max-height 240ms ease, visibility 0s linear 240ms;
+}
+.dock__sheet.is-open {
+  max-height: 55vh;
+  overflow-y: auto;
+  visibility: visible;
+  transition: max-height 240ms ease;
+}
+/* Under the dock, over everything else: a tap anywhere outside the open sheet closes it. Transparent on purpose. */
+.dock__scrim { position: fixed; inset: 0; z-index: 29; background: transparent; }
+.menu__version { margin-top: 6px; color: var(--text-faint); font-variant-numeric: lining-nums tabular-nums; }
+.dock__sheet-inner {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  padding: 8px 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Control row. Phone: Play and the tempo stepper keep their width, the three toggles share what is left. */
+.dock__row {
+  /* The dock owns vertical swipes (open and close the settings); it is fixed, so nothing scrolls under it. */
+  touch-action: none;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px 6px 8px;
+  min-height: 72px;
+}
+.dock__play {
+  flex: 0 0 52px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  transition: background-color 120ms ease;
+}
+.dock__play:hover { background: var(--accent-hover); }
+.dock__play:active { background: var(--accent-press); }
+.dock__play svg { width: 20px; height: 20px; }
+.dock__play-count { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tempo {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 12px;
+  background: var(--toggle-off);
+  overflow: hidden;
+}
+.tempo__step {
+  width: 44px;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+/* Held for five at a time, so a long press must not select text or open a callout. */
+.tempo__step, .editor__step { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tempo__step:hover { background: var(--toggle-hover); color: var(--text); }
+.tempo__step:active:not(:disabled) { background: var(--toggle-press); color: var(--text); }
+.tempo__readout {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  padding: 0 4px;
+  border-left: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  line-height: 1;
+  transition: background-color 120ms ease;
+}
+.tempo__bpm { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo__readout { cursor: text; }
+.tempo__label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+/* The count word that just sounded takes the label's line while something plays; empty means idle. */
+.tempo__count { display: none; font-size: 14px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo__count:not(:empty) { display: inline; }
+.tempo__count:not(:empty) + .tempo__label { display: none; }
+.dock__toggles { display: flex; flex: 1 1 auto; min-width: 0; gap: 4px; }
+.dock__toggle { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 11px; letter-spacing: 0.01em; }
+/* On a phone the three toggles are about 57px wide, so a two-word state ("As written") wraps rather than clips. */
+.dock__toggle .toggle__state { white-space: normal; text-align: center; letter-spacing: 0.02em; line-height: 1.1; }
+
+/* Chart tools folded into the dock row. Only the compact landscape layout shows them; elsewhere the sheet carries them. */
+.dock__tools { display: none; flex: 0 0 auto; gap: 2px; margin-left: auto; }
+
+/* Play on the right: mirror the row by order so the flex rows and the desktop grid all flip,
+   while the tempo cluster keeps its own left-to-right order. */
+.dock--play-right .dock__play { order: 4; }
+.dock--play-right .tempo { order: 3; }
+.dock--play-right .dock__toggles { order: 2; }
+.dock--play-right .dock__tools { order: 1; margin-left: 0; margin-right: auto; }
+.dock__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  min-height: var(--target);
+  border-radius: 10px;
+  color: var(--text-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.dock__tool svg { width: 20px; height: 20px; }
+.dock__tool:hover { background: var(--toggle-off); color: var(--text); }
+.dock__tool:active { background: var(--toggle-hover); color: var(--text); }
+.dock__tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* Sheet sections */
+.sheet-section { display: grid; gap: 12px; }
+.sheet-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sheet-section__title { font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.sheet-section__value { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.sheet-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* A row of buttons edge to edge in equal units: a wide button takes two, so Written, 50%, 75%, Tap share the width 2:1:1:2. */
+.sheet-row--grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.sheet-row--grid .btn { min-width: 0; padding: 0 8px; white-space: nowrap; }
+.sheet-row--grid .btn--wide { grid-column: span 2; }
+.sheet-row .toggle { flex-direction: row; gap: 8px; font-size: 14px; padding: 0 16px; }
+/* Toggles in a grid row stack the state under the name, the dock's shape, so three fit across a phone. */
+.sheet-row--grid .toggle { flex-direction: column; gap: 3px; padding: 0 6px; font-size: 13px; min-height: 52px; }
+.sheet-note { color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+/* A labelled slider: the label on the left, its live value on the right, the slider below. */
+.sheet-field { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sheet-field__label { font-size: 14px; color: var(--text); }
+.sheet-field__value { font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* Tap tempo button: a steady width so the row does not jump between "Tap tempo" and "Tap · 120". */
+.btn--tap { font-variant-numeric: tabular-nums; }
+.btn--tap.is-live { background: var(--accent-soft); color: var(--accent); }
+.btn--tap .btn__sep { color: var(--text-faint); }
+.btn--tap.is-live .btn__sep { color: var(--accent); opacity: 0.6; }
+.btn--tap .btn__num { font-weight: 600; }
+
+/* Range slider */
+.slider { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; margin: 0; }
+.slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--toggle-hover); }
+.slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--toggle-hover); }
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 24px; height: 24px; margin-top: -10px; border-radius: 50%;
+  background: var(--accent); border: 0; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+.slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 0; }
+.slider:focus-visible { outline: none; }
+.slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+.slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Modal bottom sheet (notation help) */
+.scrim {
+  position: fixed; inset: 0; z-index: 40;
+  background: rgba(8, 12, 18, 0.55);
+}
+.sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 41;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
+  padding-bottom: calc(var(--safe-b) + 12px);
+  animation: sheet-up 220ms ease;
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 16px 8px;
+}
+.sheet__title { font-size: 18px; font-weight: 600; }
+.sheet__body { overflow-y: auto; padding: 4px 0 8px; display: grid; gap: 20px; }
+.sheet__group { display: grid; gap: 8px; }
+.sheet__group-title { padding: 0 16px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+.sheet__note { padding: 0 16px; }
+
+/* Horizontal row that fades at whichever edge still has content, with a nudge button on that side. */
+/* The Key's marks and signs: the picture beside the words, because a sentence does not fit under a column (M3-48). */
+.key-group__note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.key-list { list-style: none; margin: 0; padding: 0 16px; display: grid; gap: 14px; }
+.key-row { display: flex; align-items: flex-start; gap: 12px; }
+/* The drawing is scaled to a fixed column so the words keep their width on a phone; it is vector, so it stays crisp. */
+.key-row__art { flex: 0 0 132px; width: 132px; display: flex; align-items: center; min-height: 44px; }
+.key-row__art svg { display: block; width: 100%; height: auto; }
+.key-row__body { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.key-row__label { font-size: 15px; font-weight: 500; }
+.key-row__muted { font-size: 13px; color: var(--text-muted); }
+.key-row__meaning { font-size: 14px; line-height: 1.45; color: var(--text); }
+
+/* The Drum words page: the words grouped the way they are met, one line each with how it feels under it. */
+.words { display: grid; gap: 20px; }
+.words__group { display: grid; gap: 10px; }
+.words__group-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.words__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.words__word { display: grid; gap: 2px; }
+.words__term { font-size: 15px; font-weight: 500; }
+.words__line { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.words__more { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+
+.scroll-row { position: relative; min-width: 0; max-width: 100%; }
+.scroll-x { overflow-x: auto; padding: 0 16px; scrollbar-width: thin; scrollbar-color: var(--text-faint) transparent; }
+.scroll-x svg { display: block; }
+.scroll-row::before, .scroll-row::after {
+  content: "";
+  position: absolute; top: 0; bottom: 0; width: 56px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.scroll-row::before { left: 0; background: linear-gradient(to right, var(--surface) 20%, transparent); }
+.scroll-row::after { right: 0; background: linear-gradient(to left, var(--surface) 20%, transparent); }
+.scroll-row.has-left::before, .scroll-row.has-right::after { opacity: 1; }
+.scroll-row__nudge {
+  position: absolute; top: 50%; z-index: 1;
+  width: var(--target); height: var(--target);
+  margin-top: calc(var(--target) / -2);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+  transition: color 120ms ease;
+}
+.scroll-row__nudge:hover { color: var(--text); }
+.scroll-row__nudge--left { left: 0; }
+.scroll-row__nudge--right { right: 0; }
+.scroll-row__nudge span {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--surface-raised); border: 1px solid var(--hairline);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.scroll-row__nudge svg { width: 16px; height: 16px; }
+.legend-label { fill: var(--text); font: 12px var(--font-ui); }
+.legend-label--muted { fill: var(--text-muted); font-size: 11px; }
+
+/* ---- Desktop (>= 768px) ----------------------------------------------------- */
+
+@media (min-width: 768px) {
+  html { scrollbar-gutter: stable; }
+  .library { padding-top: 48px; }
+  .landing { padding-top: 40px; gap: 24px; }
+  .roadmap { padding-top: 32px; }
+  .roadmap__buckets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  /* Three sections in two columns: Shipped is the long one and takes the left column; Building now and
+     Later stack on the right, so the right side fills from the top rather than leaving a hole. */
+  .roadmap__bucket--shipped { grid-row: 1 / 3; }
+  .account, .practice { padding-top: 32px; }
+
+  /* With a mouse there is no way to scroll a row whose scrollbar is hidden, so from here up the chips
+     wrap onto a second row instead, and the find row keeps the width above them. */
+  .library__filters .segmented { display: flex; flex-wrap: wrap; overflow: visible; }
+  .chart-screen { padding-top: 28px; padding-bottom: 24px; }
+  .chart-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+  .title-block { text-align: left; }
+  .title-block__meta { justify-content: flex-start; }
+  .title-block__title { font-size: 32px; }
+  .chart-surface { margin: 0; border-radius: 14px; padding: 12px 12px 20px; }
+
+  /* The dock follows the chart when the page is short and pins to the viewport bottom once it overflows,
+     so there is never a void between the last system and the controls. */
+  .dock {
+    position: sticky;
+    left: auto; right: auto;
+    bottom: 16px;
+    width: 100%;
+    margin-top: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--hairline);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+  /* Play left, tempo centred, toggles right: the row reads as three groups rather than a left-over pile. */
+  /* The grab row above already gives the controls their headroom; below them there is exactly 12px. */
+  .dock__row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: stretch;
+    gap: 16px;
+    padding: 4px 16px 12px;
+    min-height: 0;
+  }
+  .dock__play, .tempo, .dock__toggle { min-height: 56px; }
+  .dock__play { justify-self: start; flex: none; width: 160px; flex-direction: row; gap: 10px; font-size: 14px; }
+  .dock__play-count { font-size: 20px; }
+  .tempo__readout { min-width: 72px; }
+  .dock__toggles { justify-self: end; flex: none; gap: 8px; }
+  .dock--play-right .dock__play { justify-self: end; }
+  .dock--play-right .dock__toggles { justify-self: start; }
+  .dock__toggle { flex: 0 0 auto; min-width: 72px; padding: 0 16px; font-size: 12px; letter-spacing: 0.02em; }
+  .dock__toggle .toggle__state { white-space: nowrap; letter-spacing: 0.04em; }
+  .dock__sheet-inner { grid-template-columns: 1fr 1fr; gap: 20px 32px; padding: 8px 20px 20px; }
+  .sheet-section--wide { grid-column: 1 / -1; }
+  .sheet, .scrim { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
+  .scrim { width: 100%; }
+  .sheet { border-radius: 18px; bottom: 24px; border: 1px solid var(--hairline); }
+
+}
+
+/* On a wide screen the three sections are three columns, Shipped, Building now and Later, left to right,
+   the way a roadmap board reads: time flows right, every section starts at the top, no hole. */
+@media (min-width: 1024px) {
+  .roadmap { max-width: var(--content-w); }
+  .roadmap__buckets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .roadmap__bucket--shipped { grid-row: auto; }
+}
+
+/* ---- Compact landscape (short viewports, for example a phone turned sideways) ------
+   Keyed on height rather than width, because a phone in landscape crosses the desktop
+   breakpoint while having far less room than a desktop. It comes after the desktop block
+   so it wins wherever the two conflict. One 60px dock row carries every control including
+   the chart tools; the title is one line; the settings sheet opens as a right-hand panel. */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :root { --dock-h: 60px; --scroll-margin: 48px; }
+  .chart-screen { padding-top: 6px; padding-bottom: calc(var(--dock-h) + var(--safe-b) + 34px); }
+  .chart-head { display: block; margin-bottom: 4px; }
+  .title-block {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0;
+    text-align: left;
+  }
+  .title-block__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-wrap: wrap;
+  }
+  .title-block__meta { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-start; font-size: 13px; white-space: nowrap; }
+  /* The status line and the subtitle keep speaking to screen readers; they only leave the screen,
+     because the title block is one baseline row at this height and the chart wants every pixel. */
+  .title-block__subtitle,
+  .title-block__month,
+  .title-block__hint {
+    position: absolute;
+    width: 1px; height: 1px;
+    margin: -1px; padding: 0;
+    min-height: 0;
+    overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap; border: 0;
+  }
+  /* The side panel repeats none of the dock's icon row. Written with the dock in the selector so the base rule further down, which comes later with the same specificity, cannot win. */
+  .dock .dock__sheet-tools { display: none; }
+  /* No handle at this height, so the timer's line ends the head's one row, cut short rather than wrapped. */
+  .title-block__timer { display: block; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock__status { display: none; }
+  /* The bar goes with the pill: the dock tools carry Back at this height. */
+  .chart-screen .appbar { display: none; }
+  .chart-surface { margin: 0; padding: 4px 8px 12px; border-radius: 12px; }
+
+  .dock {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    width: auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: var(--safe-b);
+    box-shadow: 0 -1px 0 var(--hairline), 0 -8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .dock__grab { display: none; }
+  .dock__row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    height: var(--dock-h);
+    min-height: 0;
+    padding: 6px 8px;
+  }
+  .dock__play, .tempo, .dock__toggle, .dock__tool { min-height: 0; }
+  .dock__play { flex: 0 0 auto; width: auto; min-width: 80px; padding: 0 14px; flex-direction: row; gap: 8px; font-size: 13px; }
+  .dock__play-count { font-size: 20px; }
+  .tempo { flex: 0 0 auto; }
+  .tempo__readout { min-width: 60px; }
+  .dock__toggles { flex: 1 1 auto; justify-self: auto; justify-content: flex-start; min-width: 0; gap: 6px; }
+  .dock__toggle { flex: 1 1 0; min-width: 0; max-width: 92px; padding: 0 6px; font-size: 11px; letter-spacing: 0.01em; }
+  .dock__toggle .toggle__state { white-space: nowrap; letter-spacing: 0.03em; }
+  .dock__tools { display: flex; }
+
+  /* Settings as a right-hand panel: the chart stays visible beside it. */
+  .dock__sheet {
+    position: fixed;
+    top: 0; right: 0;
+    bottom: calc(var(--dock-h) + var(--safe-b));
+    width: min(360px, 60vw);
+    max-height: none;
+    background: var(--surface);
+    border-left: 1px solid var(--hairline);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+    transform: translateX(100%);
+    transition: transform 240ms ease, visibility 0s linear 240ms;
+  }
+  .dock__sheet.is-open { max-height: none; transform: none; transition: transform 240ms ease; }
+  .dock__sheet-inner { grid-template-columns: 1fr; gap: 16px; padding: 12px 16px 20px; border-bottom: 0; }
+  .sheet-section--wide { grid-column: auto; }
+
+  /* Notation help: use nearly the full height. */
+  .sheet { max-height: calc(100vh - 16px); bottom: 8px; }
+}
+
+/* ---- Editor -----------------------------------------------------------------
+   The chart editor (M3-4). Portrait, one hand: the preview and the grid take
+   the upper two thirds and scroll, Undo, Redo, Play and Save are pinned in the
+   bottom third under the thumb. Cells are never under 36px and a bar of
+   sixteenths scrolls sideways rather than shrinking. */
+
+.editor { padding-bottom: calc(var(--editor-dock-h) + var(--safe-b) + 16px); }
+.editor__head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.editor__title {
+  width: 100%;
+  min-height: var(--target);
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: 400 22px/1.2 var(--font-title);
+  letter-spacing: -0.01em;
+}
+.editor__title { border-bottom-color: var(--hairline); }
+.editor__title:hover { border-bottom-color: var(--text-muted); }
+.editor__meter { min-height: var(--target); padding: 0 10px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--bg); color: var(--text); font-size: 14px; }
+.editor__notice { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+.editor__notes { display: flex; flex-direction: column; gap: 6px; margin: 16px 0 4px; }
+.editor__notes-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+.editor__notes-field {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.45 inherit;
+  font-family: inherit;
+  resize: none;
+}
+.editor__notes-field:focus { outline: none; border-color: var(--accent); }
+.editor__notes-field::placeholder { color: var(--text-faint); }
+.editor__title:focus { outline: none; border-bottom-color: var(--accent); }
+.editor__title::placeholder { color: var(--text-faint); }
+.editor__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.editor__tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--toggle-off);
+}
+.editor__step {
+  width: var(--target);
+  min-height: var(--target);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 20px;
+  font-weight: 600;
+}
+.editor__step:hover { background: var(--toggle-hover); color: var(--text); }
+.editor__step:active { background: var(--toggle-press); }
+.editor__bpm { min-width: 64px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.editor__counts { font-size: 13px; }
+.editor__counts.is-on { background: var(--accent-soft); color: var(--accent); }
+
+.editor__preview {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  /* Opaque: the page scrolls under the pinned preview, and a translucent panel showed the rows through it. */
+  background: var(--surface);
+  box-shadow: 0 8px 16px -8px rgba(0, 0, 0, 0.5);
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 40vh;
+  scroll-behavior: smooth;
+  margin: 0 -16px 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+}
+
+/* The pad: one block per bar. */
+.pad { display: flex; flex-direction: column; gap: 12px; }
+/* Full bleed on a phone, so eight cells at 36px and the row names fit the width without scrolling. */
+.pad__bar { margin: 0 -16px; border: 1px solid var(--hairline); border-left-width: 0; border-right-width: 0; background: var(--surface); }
+.pad__barhead { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
+.pad__barno { flex: 0 0 auto; font-size: 12px; color: var(--text-muted); }
+.pad__label {
+  flex: 1 1 60px;
+  min-width: 0;
+  min-height: var(--target);
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px; /* prevents iOS zoom on focus */
+}
+.pad__label::placeholder { color: var(--text-faint); }
+.pad__res { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--toggle-off); }
+.pad__res-btn { min-height: 40px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
+.pad__res-btn.is-on { background: var(--surface-raised); color: var(--text); }
+.pad__barbtn { min-height: var(--target); padding: 0 8px; font-size: 12px; color: var(--text-muted); }
+.pad__barbtn:hover:not(:disabled) { color: var(--danger-text); }
+.pad__barhead--closed { width: 100%; text-align: left; background: transparent; cursor: pointer; }
+.pad__barhead--closed:hover { background: var(--toggle-off); }
+.pad__barlabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
+.pad__barres { font-size: 12px; color: var(--text-muted); }
+.pad__bar.is-open { border-color: var(--accent); }
+.repeats { display: grid; gap: 8px; margin: 0 0 12px; }
+.repeats__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.repeat__step { display: inline-flex; align-items: center; gap: 4px; }
+.repeats__play { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.repeats__remove { min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
+.repeats__add { justify-self: start; }
+.menu__list--actions { margin-top: 12px; border-top: 1px solid var(--hairline); padding-top: 8px; }
+.menu__item--button { width: 100%; text-align: left; background: transparent; }
+.menu__item--danger .menu__item-label { color: var(--danger-text); }
+/* The update row: the one row that is news, so its words and its icon take the accent. */
+.menu__item--update .menu__item-label, .menu__item--update svg { color: var(--accent); }
+.menu__item--update:disabled { opacity: 0.7; }
+.editor__dock .editor__tempo { display: inline-flex; align-items: center; gap: 0; flex: 0 0 auto; }
+.editor__dock .editor__step { min-width: 36px; width: 36px; padding: 0; }
+.editor__dock .editor__bpm { min-width: 52px; font-size: 14px; }
+.editor__dock .editor__tool { min-width: 0; padding: 0 8px; font-size: 12px; }
+.editor__dock .editor__play { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
+.editor__dock .editor__save { flex: 1 1 auto; min-width: 0; padding: 0 10px; }
+.editor__dock { gap: 6px; padding-left: 10px; padding-right: 10px; }
+.pad__repeats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px 6px; border-bottom: 1px solid var(--hairline); }
+.pad__repeat { min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--toggle-off); font-size: 12px; color: var(--text-muted); }
+.pad__repeat.is-on { background: var(--surface-raised); color: var(--text); }
+.pad__times { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text); }
+.pad__step { min-width: 32px; min-height: 32px; border-radius: 8px; background: var(--toggle-off); color: var(--text); }
+.pad__step:disabled { opacity: 0.4; }
+
+.pad__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.pad__rows { display: flex; flex-direction: column; gap: 2px; padding: 6px; width: max-content; min-width: 100%; }
+.pad__row { display: flex; align-items: stretch; gap: 2px; }
+.pad__rowname {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 56px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  white-space: nowrap;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.1;
+}
+.pad__rowname--swap { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 36px; text-align: left; color: var(--text); }
+.pad__swap {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.pad__rowname--swap:hover .pad__swap { background: var(--accent-soft); color: var(--accent); }
+.pad__row--counts .pad__rowname { min-height: 20px; }
+.pad__count {
+  flex: 1 0 36px;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pad__count.is-beat { color: var(--text-muted); }
+.pad__cell {
+  position: relative;
+  flex: 1 0 36px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--toggle-off);
+  transition: background-color 100ms ease;
+}
+.pad__cell.is-beat { background: rgba(255, 255, 255, 0.10); }
+.pad__cell:active { background: var(--toggle-press); }
+.pad__cell.is-on { background: var(--accent); }
+.pad__cell.is-open { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pad__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.pad__cell.is-on .pad__dot { background: var(--on-accent); width: 12px; height: 12px; }
+.pad__mark {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.pad__cell.is-on .pad__mark { color: var(--on-accent); }
+.pad__add { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 0 8px; }
+.pad__hint { color: var(--text-muted); font-size: 12px; }
+
+/* The marks menu: a small card above the controls, for the cell that was held. */
+.marks {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--editor-dock-h) + var(--safe-b) + 12px);
+  z-index: 30;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+.marks__where { margin-bottom: 8px; color: var(--text-muted); font-size: 12px; }
+.marks__row { display: flex; gap: 8px; flex-wrap: wrap; }
+.marks__btn { flex: 1 1 auto; font-size: 13px; }
+.marks__btn.is-on { background: var(--accent-soft); color: var(--accent); }
+.marks__kept { margin-top: 8px; color: var(--text-muted); font-size: 12px; }
+.marks__done { margin-top: 8px; width: 100%; }
+
+/* Undo, Redo, Play and Save, pinned in the bottom third. */
+.editor__dock {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px calc(10px + var(--safe-b));
+  background: var(--surface);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -1px 0 var(--hairline), 0 -12px 32px rgba(0, 0, 0, 0.35);
+}
+.editor__tool {
+  flex: 0 0 auto;
+  min-height: var(--target);
+  min-width: var(--target);
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--toggle-off);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.editor__tool:hover:not(:disabled) { background: var(--toggle-hover); color: var(--text); }
+.editor__play {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--target);
+  border-radius: 12px;
+  background: var(--toggle-off);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.editor__play:hover { background: var(--toggle-hover); }
+.editor__play svg { width: 20px; height: 20px; }
+.editor__save { flex: 1 1 auto; }
+/* Delete asks in the dock itself, so nothing covers the screen on a phone and Keep is as easy to hit as Delete. */
+/* Sits over the pad, which has its own line of text at this height, so it needs a ground of its own to be read at all. */
+/*
+ * What the editor says about this device, under the title where the keyboard
+ * cannot cover it. It replaced a pill that floated over the dock and faded
+ * after two and a half seconds, which answered the question before the drummer
+ * looked back down. This one stays, so the answer is still there ten seconds
+ * later. In the header rather than the dock on purpose: the keyboard takes the
+ * bottom third of a phone at exactly the moment a chart is being named.
+ */
+.editor__saved {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+/* The naming nudge. A tint and weight rather than a dialogue, because it must cost nothing to ignore. */
+.editor__saved--ask { color: var(--accent); font-weight: 600; }
+.editor__title[data-asking="true"] { border-color: var(--accent); }
+/* A save that did not happen. Stays until the next one succeeds, and never wears the accent. */
+.editor__problem {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--danger-text, var(--danger, #E5484D));
+}
+
+.editor--refused { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.editor__title-static { font: 400 22px/1.2 var(--font-title); }
+.editor__refusal { color: var(--text-muted); max-width: 44ch; }
+
+@media (min-width: 768px) {
+  .editor__dock { left: 50%; transform: translateX(-50%); width: 100%; max-width: var(--content-w); border-radius: 18px 18px 0 0; }
+  .pad__bar { margin: 0; border-left-width: 1px; border-right-width: 1px; border-radius: var(--radius); }
+  .pad__cell, .pad__count { flex-basis: 44px; }
+  .pad__rowname { flex-basis: 88px; font-size: 13px; }
+  .pad__rowname--swap { flex-direction: row; align-items: center; }
+}
+
+/* ---- Motion and print ------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  :root {
+    --bg: #FFFFFF;
+    --text: #1A1A1A;
+    --text-muted: #555555;
+    --text-faint: #777777;
+    --ink: #1A1A1A;
+    --ink-staff: #6A6A6A;
+    --ink-barline: #333333;
+    --ink-muted: #555555;
+    --ink-header: #1A1A1A;
+  }
+  body { background: #FFFFFF; color: #1A1A1A; }
+  .dock, .dock__scrim, .toolbar, .sheet, .scrim, .appbar, .menu, .editor__dock, .marks { display: none !important; }
+  .title-block__hint { display: none !important; }
+  .chart-screen { padding-bottom: 0; }
+  .chart-surface { overflow: visible; }
+  .loop-tint, .bar-current, .bar-selected, .playhead, .loop-handle { display: none; }
+}
+
+/* ---- A chart you can print (M3-125) ----------------------------------------
+   The page a teacher hands over. On screen it sits on paper colours so what
+   you see is what prints; the bar above it, with the one line and the Print
+   button, is screen only. The sheet is engraved at 680px, the A4 width inside
+   a 15mm margin, which Letter also holds (printSheet.ts). Each system is its
+   own SVG so a page can only break between systems. */
+
+.print-screen { padding-bottom: 32px; }
+.print-screen__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 0 12px; }
+.print-screen__line { margin: 0; font-size: 13px; color: var(--text-muted); }
+.print-screen__print { flex: 0 0 auto; }
+.print-sheet {
+  /* Paper. The notation expert's ink: everything the engraver draws is black on paper, and only the names and the numbers may be grey. */
+  --bg: var(--paper);
+  --text: var(--paper-ink);
+  --text-muted: #444444;
+  --ink: #000000;
+  --ink-staff: #000000;
+  --ink-barline: #000000;
+  --ink-header: #000000;
+  --ink-muted: #444444;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 20px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: auto;
+}
+.print-sheet__head { margin: 0 0 12px; }
+.print-sheet__title { margin: 0; font-family: var(--font-title); font-size: 26px; font-weight: 600; line-height: 1.2; }
+.print-sheet__subtitle { margin: 4px 0 0; font-size: 15px; line-height: 1.4; }
+.print-sheet__key { margin: 0 0 8px; }
+.print-sheet__key-svg { display: block; }
+.print-sheet__systems { display: block; }
+/* The engraver's 16px gap between systems, less the bleed each window already carries above and below. */
+.print-sheet__system { display: block; margin: 0 0 4px; }
+.print-sheet__notes { margin: 16px 0 0; max-width: 680px; }
+.print-sheet__notes-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.print-sheet__notes-body { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+.print-sheet__foot { margin: 24px 0 0; font-size: 11px; color: var(--text-muted); }
+
+@media print {
+  @page { margin: 15mm; }
+  .print-screen { width: auto; max-width: none; margin: 0; padding: 0; }
+  .print-screen__bar { display: none !important; }
+  .print-sheet { max-width: none; margin: 0; padding: 0; border-radius: 0; overflow: visible; background: #FFFFFF; }
+  .print-sheet__title, .print-sheet__subtitle, .print-sheet__notes-body { color: #000000; }
+  /* Only between systems, never through one; the title stays with the first line and the words with the last. */
+  .print-sheet__head, .print-sheet__key { break-after: avoid; page-break-after: avoid; }
+  .print-sheet__system { break-inside: avoid; page-break-inside: avoid; }
+  .print-sheet__system--first { break-before: avoid; page-break-before: avoid; }
+  .print-sheet__system--last { break-after: avoid; page-break-after: avoid; }
+  .print-sheet__notes { break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
+  .print-sheet__foot { break-before: avoid; page-break-before: avoid; }
+}
+
+/* A chart somebody sent (M3-6). A doorway, not a second chart screen: read it, then keep it. */
+.shared { padding: 0 12px 32px; }
+.shared__head { margin: 8px 0 12px; }
+.shared__from { margin: 0; font-size: 13px; color: var(--text-muted); }
+.shared__title { margin: 2px 0 0; font-size: 22px; }
+.shared__meta { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); }
+/* The practice advice the sender wrote, read once before playing rather than while playing. */
+.shared__notes { margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+.shared__actions { margin: 16px 0 0; }
+.shared__actions .btn { width: 100%; }
+.shared__note { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
+.shared__problem { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--danger-text); }
+
+/* Edit and Send sit together under the title, since both act on the chart a drummer owns. */
+/* The action row under the notation: a row that spans the content like the search row, not two buttons
+   floating in the middle of the page. On a phone two buttons share it half each; one button keeps its
+   own width (Edit a copy under a catalogue chart should not shout); from 768 up they sit at the left
+   edge at their natural width. */
+.title-block__own { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }
+/* Four words on a phone wrap to two and two rather than squeeze: each button keeps room for its word. */
+.title-block__own > .btn { flex: 1 1 0; min-width: 96px; }
+.title-block__own > .btn:only-child { flex: 0 0 auto; }
+@media (min-width: 768px) {
+  .title-block__own > .btn { flex: 0 0 auto; }
+}
+/* On a chart of your own the row is a grid: Edit across the top, Duplicate, Send and Delete three across under it.
+   A wrapping row of four put Delete alone on its own line, stretched across the page, on a phone that fits three. */
+.title-block__own--mine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.title-block__own--mine > .btn { min-width: 0; }
+.title-block__own--mine > .title-block__edit { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .title-block__own--mine { grid-template-columns: repeat(3, auto); justify-content: start; justify-items: start; }
+}
+/* One bounded column, so the row can never set the page's width. The question takes the row's place while it is asked. */
+.chart-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: stretch; padding: 8px 0 0; }
+.chart-actions__confirm { display: grid; gap: 8px; }
+.chart-actions__ask { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; }
+.chart-actions .title-block__refusal { margin: 0; }
+.chart-actions .title-block__sent { margin: 0; overflow-wrap: anywhere; font-size: 13px; }
+/* When the chart was last sent from this device: one quiet line, and nothing at all when it never was. */
+.chart-actions .title-block__sent-at { margin: 0; font-size: 13px; color: var(--text-muted); }
+/* The two questions on a chart of your own: a label over a row of chips that wraps, and the folded line with Change beside it. */
+.own-tags { display: grid; gap: 10px; }
+.own-tags__q { display: grid; gap: 6px; }
+.own-tags__label { margin: 0; font-size: 13px; color: var(--text-muted); }
+.own-tags--folded { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.own-tags__line { margin: 0; font-size: 14px; }
+.own-tags__change { flex: 0 0 auto; }
+.library__first-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* The one offer to keep a copy: the first-run card's shape with a heading, and its paragraph reads as a paragraph. */
+.keep-copy__title { margin: 0; font-size: 15px; font-weight: 600; }
+.keep-copy p { margin: 0; line-height: 1.45; }
+/* The list header: the list's name and count on the left, the order flip on the right. */
+.library__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 4px 4px; }
+.library__count { margin: 0; font-size: 13px; color: var(--text-muted); }
+.library__count b { font-weight: 500; color: var(--text); }
+.library__order-btn { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-height: 36px; padding: 0 10px 0 8px; border-radius: 8px; font-size: 13px; color: var(--text-muted); }
+.library__order-btn:hover { color: var(--text); background: var(--toggle-off); }
+.dock__sheet-tools { display: flex; justify-content: space-around; gap: 2px; padding: 0 0 10px; margin-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.sheet-tool {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 56px;
+  min-height: var(--target);
+  padding: 4px 6px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.sheet-tool svg { width: 20px; height: 20px; }
+.sheet-tool:hover, .sheet-tool[aria-pressed="true"] { color: var(--text); background: var(--toggle-off); }
+.dock__tool-word { font-size: 13px; font-weight: 600; }
+.library__unreadable { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); }
+/* The copied link, or the link itself when the phone allows neither sheet nor clipboard. */
+.title-block__sent { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* Hands up, feet down. One choice for a chart, offered when the single voice would start to lie. */
+.editor__offer { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--accent); }

@@ -1,0 +1,704 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YF6M2CQ4N8S5T1KX3M9VWF",
+  "title": "Conventions sheet",
+  "subtitle": "Every notehead, articulation, rhythm and structure the engraver draws, one idea per bar, for the teacher to mark up",
+  "author": "Bar Line",
+  "tempo": {"bpm": 100},
+  "timeSignature": {"num": 4, "den": 4},
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line",
+    "notes": "Reference sheet for the notation review. Not catalogue content."
+  },
+  "notes": "Read the section label above each bar. Key bars show every standard drum id once at its staff position. Structure bars use the plain eighth-note groove so only the structure changes.",
+  "bars": [
+    {
+      "section": "Key: cymbals",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "china"}]},
+            {"dur": "1/4", "notes": [{"drum": "crash"}]},
+            {"dur": "1/4", "notes": [{"drum": "crash2"}]},
+            {"dur": "1/4", "notes": [{"drum": "splash"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Key: hats and ride",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/4", "notes": [{"drum": "ride"}]},
+            {"dur": "1/4", "notes": [{"drum": "hhfoot"}]},
+            {"dur": "1/4", "notes": [{"drum": "cowbell"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Key: toms and snare",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "tom1"}]},
+            {"dur": "1/4", "notes": [{"drum": "tom2"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "tom3"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Key: floor and kick",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "floor"}]},
+            {"dur": "1/4", "notes": [{"drum": "floor2"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick2"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Key: percussion",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "tambourine"}]},
+            {"dur": "1/4", "notes": [{"drum": "clap"}]},
+            {"dur": "1/4", "notes": [{"drum": "aux1"}]},
+            {"dur": "1/4", "notes": [{"drum": "aux2"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Noteheads 1",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "ride", "art": ["bell"]}]},
+            {"dur": "1/4", "notes": [{"drum": "cowbell"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Noteheads 2",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "clap"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["crossStick"]}]},
+            {"dur": "1/2", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Stroke marks",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["accent"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["marcato"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["ghost"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["dead"]}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Grace notes",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["flam"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["drag"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["ruff"]}]},
+            {"dur": "1/4", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Snare strokes",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["rimshot"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["crossStick"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare", "art": ["rim"]}]},
+            {"dur": "1/4", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Hi-hat and bell",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "hihat", "art": ["open"]}]},
+            {"dur": "1/4", "notes": [{"drum": "hihat", "art": ["halfOpen"]}]},
+            {"dur": "1/4", "notes": [{"drum": "hihat", "art": ["closed"]}]},
+            {"dur": "1/4", "notes": [{"drum": "ride", "art": ["bell"]}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Choke and rolls",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "crash", "art": ["choke"]}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}], "tremolo": 3},
+            {"dur": "1/4", "notes": [{"drum": "snare"}], "tremolo": 1},
+            {"dur": "1/4", "notes": [{"drum": "snare"}], "tremolo": 2}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Eighths",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Sixteenths",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Dotted eighth",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "dots": 1, "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "dots": 1, "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "dots": 1, "notes": [{"drum": "snare"}]},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "dots": 1, "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Eighth triplet",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "tuplet": {"actual": 3, "normal": 2, "base": "1/8"},
+              "events": [
+                {"dur": "1/8", "notes": [{"drum": "snare"}]},
+                {"dur": "1/8", "notes": [{"drum": "snare"}]},
+                {"dur": "1/8", "notes": [{"drum": "snare"}]}
+              ]
+            },
+            {
+              "tuplet": {"actual": 3, "normal": 2, "base": "1/8"},
+              "events": [
+                {"dur": "1/8", "notes": [{"drum": "snare"}]},
+                {"dur": "1/8", "notes": [{"drum": "snare"}]},
+                {"dur": "1/8", "notes": [{"drum": "snare"}]}
+              ]
+            },
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Quarter triplet",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "tuplet": {"actual": 3, "normal": 2, "base": "1/4"},
+              "events": [
+                {"dur": "1/4", "notes": [{"drum": "snare"}]},
+                {"dur": "1/4", "notes": [{"drum": "snare"}]},
+                {"dur": "1/4", "notes": [{"drum": "snare"}]}
+              ]
+            },
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Sextuplet",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "tuplet": {"actual": 6, "normal": 4, "base": "1/16"},
+              "events": [
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]}
+              ]
+            },
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {
+              "tuplet": {"actual": 6, "normal": 4, "base": "1/16"},
+              "events": [
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]},
+                {"dur": "1/16", "notes": [{"drum": "snare"}]}
+              ]
+            },
+            {"dur": "1/4", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Dotted rests",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "dots": 1, "rest": true},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/8", "dots": 1, "rest": true},
+            {"dur": "1/16", "notes": [{"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Tie",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "crash"}, {"drum": "kick"}], "tie": true},
+            {"dur": "1/4", "notes": [{"drum": "crash"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "crash"}], "tie": true}
+          ]
+        }
+      ]
+    },
+    {
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "crash"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/2", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Two-voice rests",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "rest": true},
+            {"dur": "1/8", "rest": true},
+            {"dur": "1/8", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]}
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {"dur": "1/4", "rest": true},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Half rests",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/2", "rest": true},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]}
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "rest": true},
+            {"dur": "1/2", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Whole rest",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/1", "rest": true}
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "kick"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Repeat x3",
+      "repeatStart": true,
+      "repeatEnd": 3,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Simile",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Endings",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "ending": 1,
+      "repeatEnd": 2,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "ending": 2,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "crash"}, {"drum": "kick"}]},
+            {"dur": "1/4", "notes": [{"drum": "snare"}]},
+            {"dur": "1/4", "notes": [{"drum": "tom1"}]},
+            {"dur": "1/4", "notes": [{"drum": "floor"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Tempo change",
+      "tempo": {"bpm": 120},
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Dynamic pp",
+      "dynamic": "pp",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Dynamic ff",
+      "dynamic": "ff",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Sticking",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "R"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "L"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "R"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "R"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "L"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "R"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "L"}]},
+            {"dur": "1/8", "notes": [{"drum": "snare", "sticking": "L"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Text",
+      "text": "let ring",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/4", "notes": [{"drum": "crash"}, {"drum": "kick"}]},
+            {"dur": "1/4", "rest": true},
+            {"dur": "1/2", "rest": true}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "3/4",
+      "timeSignature": {"num": 3, "den": 4},
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "6/8",
+      "timeSignature": {"num": 6, "den": 8},
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "7/8 as 2+2+3",
+      "timeSignature": {"num": 7, "den": 8, "beaming": [2, 2, 3]},
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]}
+          ]
+        }
+      ]
+    },
+    {
+      "section": "12/8",
+      "timeSignature": {"num": 12, "den": 8},
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "kick"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}, {"drum": "snare"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]},
+            {"dur": "1/8", "notes": [{"drum": "hihat"}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

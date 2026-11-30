@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#141A22" />
+    <meta name="color-scheme" content="dark" />
+    <!--
+      Icons a crawler can fetch. The SVG used to be inlined here as a data URI, which every browser
+      draws and no search engine can crawl: an icon is fetched by URL, so Google had nothing to ask
+      for and drew its own globe beside the result. Three files now, all real URLs: the .ico at the
+      root, which is the fallback Google looks for when the page declares nothing it can use, the
+      scalable SVG, which is what a browser takes when it can, and a PNG for the rest. Google asks
+      for a square that is a multiple of 48, so the .ico holds 48 and 96 and the PNG is 192; the old
+      32 was under that floor and was the only crawlable icon the page had.
+    -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48 96x96" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Bar Line: drum charts to read, loop and practice</title>
+    <meta name="description" content="Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them." />
+    <link rel="canonical" href="https://barline.io/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bar Line" />
+    <meta property="og:title" content="Bar Line: drum charts to read, loop and practice" />
+    <meta property="og:description" content="Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them." />
+    <meta property="og:url" content="https://barline.io/" />
+    <meta property="og:image" content="https://barline.io/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Bar Line wordmark above one bar of drum notation: hi-hat eighths, snare on 2 and 4, bass drum on 1 and 3, with counts." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bar Line: drum charts to read, loop and practice" />
+    <meta name="twitter:description" content="Bar Line is a drum practice app: charts to read, loop and practice, written the way a teacher writes them." />
+    <meta name="twitter:image" content="https://barline.io/og.png" />
+    <meta name="twitter:image:alt" content="The Bar Line wordmark above one bar of drum notation: hi-hat eighths, snare on 2 and 4, bass drum on 1 and 3, with counts." />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

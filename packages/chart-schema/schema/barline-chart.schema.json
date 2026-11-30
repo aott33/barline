@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barline.app/schemas/chart/1.0.json",
+  "title": "Bar Line chart",
+  "description": "A drum-set chart: notation, playback hints, catalogue metadata and rights. Layout is never stored; the engraver derives it.",
+  "type": "object",
+  "required": ["schemaVersion", "id", "title", "bars"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "id": { "type": "string", "description": "UUID or ULID. Stable across edits." },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "subtitle": { "type": "string", "maxLength": 200 },
+    "author": { "type": "string", "maxLength": 120 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+
+    "tempo": { "$ref": "#/$defs/tempo", "description": "Initial tempo. Later changes live on bars." },
+    "timeSignature": { "$ref": "#/$defs/timeSignature", "description": "Initial time signature. Later changes live on bars." },
+    "swing": { "$ref": "#/$defs/swing" },
+
+    "kit": {
+      "type": "object",
+      "description": "Per-drum overrides for label, staff position or playback. Absent drums use the standard key.",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[a-z][a-zA-Z0-9]*$": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "label": { "type": "string" },
+            "staffPosition": { "type": "number", "description": "Staff spaces from the top line. Integers are lines, .5 are spaces, negatives above." },
+            "notehead": { "enum": ["normal", "x", "circleX", "diamond", "triangle", "slash"] },
+            "midiNote": { "type": "integer", "minimum": 0, "maximum": 127 }
+          }
+        }
+      }
+    },
+
+    "bars": {
+      "type": "array",
+      "maxItems": 200,
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/bar" }
+    },
+
+    "tags": { "$ref": "#/$defs/tags" },
+    "rights": { "$ref": "#/$defs/rights" },
+    "playback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kitPreset": { "type": "string" },
+        "countInBars": { "type": "integer", "minimum": 0, "maximum": 2, "default": 1 }
+      }
+    },
+    "notes": { "type": "string", "maxLength": 2000, "description": "Free text for the learner: practice tips, what to listen for." },
+    "x": { "type": "object", "description": "Extension bag. Importers may stash source-specific data here. Never read by the engraver." }
+  },
+
+  "$defs": {
+    "drum": {
+      "description": "Standard drum ids. Kit overrides may add ids; unknown ids fail validation unless declared in kit.",
+      "enum": [
+        "kick", "kick2",
+        "snare",
+        "tom1", "tom2", "tom3", "floor", "floor2",
+        "hihat", "hhfoot",
+        "ride", "crash", "crash2", "china", "splash",
+        "cowbell", "tambourine", "clap", "aux1", "aux2"
+      ]
+    },
+
+    "tempo": {
+      "type": "object",
+      "required": ["bpm"],
+      "additionalProperties": false,
+      "properties": {
+        "bpm": { "type": "number", "exclusiveMinimum": 0, "maximum": 400, "description": "Beats per minute, counted in the unit (with its dots). A plain number is quarter notes per minute." },
+        "unit": { "$ref": "#/$defs/duration", "description": "Beat unit the bpm refers to. Default 1/4." },
+        "dots": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0, "description": "Dots on the unit, as on an event. 1/4 with one dot is the dotted quarter a teacher writes for 6/8 and 12/8." }
+      }
+    },
+
+    "timeSignature": {
+      "type": "object",
+      "required": ["num", "den"],
+      "additionalProperties": false,
+      "properties": {
+        "num": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "den": { "enum": [1, 2, 4, 8, 16, 32] },
+        "beaming": {
+          "type": "array",
+          "description": "Beat grouping in units of the denominator, e.g. [3,3] for 6/8, [3,2] for 5/4. Default: one group per beat for simple meters, groups of 3 for compound.",
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+
+    "swing": {
+      "type": "object",
+      "required": ["unit", "ratio"],
+      "additionalProperties": false,
+      "properties": {
+        "unit": { "enum": ["1/8", "1/16"] },
+        "ratio": { "type": "number", "minimum": 0.5, "maximum": 0.75, "description": "Fraction of the pair taken by the first note. 0.5 straight, 0.667 triplet swing." }
+      }
+    },
+
+    "duration": {
+      "type": "string",
+      "description": "Base note value as a fraction of a whole note.",
+      "enum": ["1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64"]
+    },
+
+    "bar": {
+      "type": "object",
+      "required": ["voices"],
+      "additionalProperties": false,
+      "properties": {
+        "timeSignature": { "$ref": "#/$defs/timeSignature", "description": "Change effective from this bar." },
+        "tempo": { "$ref": "#/$defs/tempo", "description": "Change effective from this bar." },
+        "section": { "type": "string", "maxLength": 40, "description": "Rehearsal label shown above the bar: Intro, Verse, Chorus, Fill." },
+        "text": { "type": "string", "maxLength": 40, "description": "Short direction above the bar: 'ride', 'build', 'let ring'." },
+        "dynamic": { "enum": ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] },
+        "repeatStart": { "type": "boolean" },
+        "repeatEnd": { "type": "integer", "minimum": 2, "description": "Total times the repeated passage is played." },
+        "ending": { "type": "integer", "minimum": 1, "description": "Volta bracket number for this bar." },
+        "simile": { "type": "boolean", "description": "Render as a one-bar repeat sign. Voices must still contain the played content." },
+        "voices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/voice" }
+        }
+      }
+    },
+
+    "voice": {
+      "type": "object",
+      "required": ["stem", "events"],
+      "additionalProperties": false,
+      "properties": {
+        "stem": { "enum": ["up", "down"], "description": "up is the hands voice, down is the feet voice by convention." },
+        "events": {
+          "type": "array",
+          "maxItems": 64,
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/event" },
+              { "$ref": "#/$defs/tuplet" }
+            ]
+          }
+        }
+      }
+    },
+
+    "tuplet": {
+      "type": "object",
+      "required": ["tuplet", "events"],
+      "additionalProperties": false,
+      "properties": {
+        "tuplet": {
+          "type": "object",
+          "required": ["actual", "normal", "base"],
+          "additionalProperties": false,
+          "properties": {
+            "actual": { "type": "integer", "minimum": 2, "maximum": 9 },
+            "normal": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "base": { "$ref": "#/$defs/duration", "description": "Note value the ratio counts in. 3:2 over 1/8 is an eighth-note triplet." },
+            "bracket": { "type": "boolean", "default": true }
+          }
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 16,
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/event" },
+          "description": "Written durations inside the tuplet sum to actual x base. Nested tuplets are not supported in 1.0."
+        }
+      }
+    },
+
+    "event": {
+      "type": "object",
+      "required": ["dur"],
+      "additionalProperties": false,
+      "properties": {
+        "dur": { "$ref": "#/$defs/duration" },
+        "dots": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0 },
+        "rest": { "type": "boolean", "description": "A rest of this duration. notes must be absent." },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/note" },
+          "description": "Notes struck together at this position. At most one per drum."
+        },
+        "tie": { "type": "boolean", "description": "Tie every note in this event to the same drums in the next event." },
+        "tremolo": { "type": "integer", "minimum": 1, "maximum": 3, "description": "Tremolo slashes on the stem. 3 renders a buzz roll (z)." },
+        "stemless": { "type": "boolean" }
+      },
+      "allOf": [
+        { "if": { "properties": { "rest": { "const": true } }, "required": ["rest"] }, "then": { "not": { "required": ["notes"] } } },
+        { "if": { "not": { "properties": { "rest": { "const": true } }, "required": ["rest"] } }, "then": { "required": ["notes"] } }
+      ]
+    },
+
+    "note": {
+      "type": "object",
+      "required": ["drum"],
+      "additionalProperties": false,
+      "properties": {
+        "drum": {
+          "anyOf": [{ "$ref": "#/$defs/drum" }, { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" }],
+          "description": "A standard drum id, or an id declared in kit (semantic rule 7 checks the declaration)."
+        },
+        "art": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "accent", "marcato", "ghost",
+              "flam", "drag", "ruff",
+              "rimshot", "crossStick", "rim",
+              "open", "halfOpen", "closed", "bell", "edge", "choke",
+              "dead"
+            ]
+          },
+          "description": "Articulations. open/halfOpen/closed apply to hihat; bell/edge/choke to cymbals; rimshot/crossStick/rim to drums; dead is a dead stroke."
+        },
+        "sticking": { "enum": ["R", "L"] },
+        "velocity": { "type": "integer", "minimum": 1, "maximum": 127, "description": "Playback only. Not rendered. Importers keep the source value here." }
+      }
+    },
+
+    "tags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "genre": { "type": "array", "items": { "type": "string" } },
+        "feel": { "enum": ["straight", "swing", "shuffle", "halfTime", "doubleTime", "latin", "linear"] },
+        "subdivision": { "enum": ["quarter", "eighth", "sixteenth", "triplet", "sextuplet", "mixed"] },
+        "techniques": { "type": "array", "items": { "type": "string" }, "description": "Controlled vocabulary maintained in the catalogue service: ghost notes, flams, open hi-hat, linear, paradiddle, double kick, cross-stick, ride bell, etc." },
+        "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "kind": { "enum": ["groove", "fill", "exercise", "etude", "song", "rudiment"] },
+        "limbs": { "type": "array", "items": { "enum": ["RH", "LH", "RF", "LF"] }, "description": "Limbs the chart exercises, for the practice finder." }
+      }
+    },
+
+    "rights": {
+      "type": "object",
+      "required": ["source", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "enum": ["original", "imported", "licensed", "publicDomain"] },
+        "status": { "enum": ["private", "reviewed", "published", "withdrawn"] },
+        "author": { "type": "string" },
+        "reviewer": { "type": "string" },
+        "license": { "type": "string", "description": "SPDX id or licence reference for original and licensed content." },
+        "territories": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z]{2}$" }, "description": "ISO 3166 codes where the chart may be shown. Absent means worldwide." },
+        "importedFrom": { "enum": ["midi", "musicxml", "guitarpro", "manual"] },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

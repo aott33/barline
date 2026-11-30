@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YC0FS1XTNKCKA0F2E0F4V0",
+  "title": "Sixteenth-note kicks on the a of 2 and the e of 4",
+  "subtitle": "Hands on the top stem, feet on the bottom stem with their own rests",
+  "author": "Bar Line",
+  "tempo": {
+    "bpm": 80
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "rock",
+      "pop"
+    ],
+    "feel": "straight",
+    "subdivision": "sixteenth",
+    "techniques": [
+      "syncopation",
+      "hand-foot combinations"
+    ],
+    "difficulty": 2,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 2: the hands keep the eighth-note beat but bar 1 puts two kicks on sixteenths, the a of 2 (just before 3) and the e of 4 (just after 4), so the feet get their own stem and rests. Count 2 e and a, 4 e and a out loud and place each kick on its syllable; the a of 2 should feel like a pickup into the kick on 3. Start at 70 with the kick alone against the count, then add the hands.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "dots": 1,
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "notes": [
+                {
+                  "drum": "hihat"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stem": "down",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "dots": 1,
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "rest": true
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/8",
+              "rest": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

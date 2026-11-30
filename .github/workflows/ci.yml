@@ -1,0 +1,35 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  ts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from packageManager in package.json
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @barline/web build
+  unslop:
+    # The three scanners under scripts/unslop, at high severity: the cues people use to spot AI-made work.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/unslop/devibe_scan.py --severity high apps/web/src
+      - run: python3 scripts/unslop/unslop_text_scan.py --severity high docs
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high apps/web/src
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high packages/engrave/src
+      - run: python3 scripts/unslop/unslop_code_scan.py --severity high services/api
+      - run: python3 scripts/backlog_length.py
+      - run: python3 scripts/release_heading.py
+  py:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run pytest -q

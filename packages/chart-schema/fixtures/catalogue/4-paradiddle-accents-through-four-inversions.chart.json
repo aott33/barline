@@ -1,0 +1,705 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YFPRDD4ACCNT1NVERS10N4",
+  "title": "Paradiddle inversions, accent on every beat",
+  "subtitle": "Snare or practice pad only: the same four stickings rotated one note at a time, with the accent staying on the beat",
+  "author": "Bar Line",
+  "tempo": {
+    "bpm": 80
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "feel": "straight",
+    "subdivision": "sixteenth",
+    "techniques": [
+      "paradiddle",
+      "accents"
+    ],
+    "difficulty": 4,
+    "kind": "rudiment",
+    "limbs": [
+      "RH",
+      "LH"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Rated 4 because the accent has to stay nailed to the beat while the sticking rotates under it, which means the accented note falls on a different part of the pattern in every bar, and in bar 4 it lands on the second note of a double. That is accent and tap control at sixteenth-note speed, not just a paradiddle. Sticking is written under every note. Bar 1 is the paradiddle itself, right left right right. Each bar after it starts one note later in the same loop, so the double moves earlier: bar 2 has it on the second and third notes, bar 3 on the first and second, and in bar 4 it straddles the beat, which is the hard one. Keep the taps low and even and let only the beat notes come up. Play each bar on its own at a slow tempo until the accents are in the same place every time, then join them without a break.",
+  "bars": [
+    {
+      "section": "Inversion 1",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Inversion 2",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Inversion 3",
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "section": "Inversion 4",
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "art": [
+                    "accent"
+                  ],
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "L"
+                }
+              ]
+            },
+            {
+              "dur": "1/16",
+              "notes": [
+                {
+                  "drum": "snare",
+                  "sticking": "R"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,405 @@
+{
+  "credit": {
+    "name": "Naked Drums",
+    "by": "Wilkinson Audio",
+    "licence": "Creative Commons Attribution 4.0 International",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums"
+  },
+  "drums": {
+    "kick": {
+      "sounds": {
+        "hit": [
+          [
+            "kick-hit-1a",
+            "kick-hit-1b"
+          ],
+          [
+            "kick-hit-2a",
+            "kick-hit-2b"
+          ],
+          [
+            "kick-hit-3a",
+            "kick-hit-3b"
+          ]
+        ]
+      }
+    },
+    "snare": {
+      "sounds": {
+        "hit": [
+          [
+            "snare-hit-1a",
+            "snare-hit-1b"
+          ],
+          [
+            "snare-hit-2a",
+            "snare-hit-2b"
+          ],
+          [
+            "snare-hit-3a",
+            "snare-hit-3b"
+          ]
+        ],
+        "rimshot": [
+          [
+            "snare-rimshot-1a",
+            "snare-rimshot-1b"
+          ],
+          [
+            "snare-rimshot-2a",
+            "snare-rimshot-2b"
+          ],
+          [
+            "snare-rimshot-3a",
+            "snare-rimshot-3b"
+          ]
+        ],
+        "crossStick": [
+          [
+            "snare-crossStick-1a",
+            "snare-crossStick-1b"
+          ]
+        ]
+      }
+    },
+    "tom1": {
+      "sounds": {
+        "hit": [
+          [
+            "tom1-hit-1a",
+            "tom1-hit-1b"
+          ],
+          [
+            "tom1-hit-2a",
+            "tom1-hit-2b"
+          ],
+          [
+            "tom1-hit-3a",
+            "tom1-hit-3b"
+          ]
+        ]
+      }
+    },
+    "tom2": {
+      "sounds": {
+        "hit": [
+          [
+            "tom2-hit-1a",
+            "tom2-hit-1b"
+          ],
+          [
+            "tom2-hit-2a",
+            "tom2-hit-2b"
+          ],
+          [
+            "tom2-hit-3a",
+            "tom2-hit-3b"
+          ]
+        ]
+      }
+    },
+    "tom3": {
+      "sounds": {
+        "hit": [
+          [
+            "tom3-hit-1a",
+            "tom3-hit-1b"
+          ],
+          [
+            "tom3-hit-2a",
+            "tom3-hit-2b"
+          ],
+          [
+            "tom3-hit-3a",
+            "tom3-hit-3b"
+          ]
+        ]
+      }
+    },
+    "floor": {
+      "sounds": {
+        "hit": [
+          [
+            "floor-hit-1a",
+            "floor-hit-1b"
+          ],
+          [
+            "floor-hit-2a",
+            "floor-hit-2b"
+          ],
+          [
+            "floor-hit-3a",
+            "floor-hit-3b"
+          ]
+        ]
+      }
+    },
+    "floor2": {
+      "sounds": {
+        "hit": [
+          [
+            "floor2-hit-1a",
+            "floor2-hit-1b"
+          ],
+          [
+            "floor2-hit-2a",
+            "floor2-hit-2b"
+          ],
+          [
+            "floor2-hit-3a",
+            "floor2-hit-3b"
+          ]
+        ]
+      }
+    },
+    "hihat": {
+      "sounds": {
+        "hit": [
+          [
+            "hihat-hit-1a",
+            "hihat-hit-1b"
+          ],
+          [
+            "hihat-hit-2a",
+            "hihat-hit-2b"
+          ],
+          [
+            "hihat-hit-3a",
+            "hihat-hit-3b"
+          ]
+        ],
+        "halfOpen": [
+          [
+            "hihat-halfOpen-1a",
+            "hihat-halfOpen-1b"
+          ],
+          [
+            "hihat-halfOpen-2a",
+            "hihat-halfOpen-2b"
+          ],
+          [
+            "hihat-halfOpen-3a",
+            "hihat-halfOpen-3b"
+          ]
+        ],
+        "open": [
+          [
+            "hihat-open-1a",
+            "hihat-open-1b"
+          ],
+          [
+            "hihat-open-2a",
+            "hihat-open-2b"
+          ],
+          [
+            "hihat-open-3a",
+            "hihat-open-3b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "stops": [
+            "hihat"
+          ]
+        },
+        "halfOpen": {
+          "stops": [
+            "hihat"
+          ],
+          "group": "hihat"
+        },
+        "open": {
+          "stops": [
+            "hihat"
+          ],
+          "group": "hihat"
+        }
+      }
+    },
+    "hhfoot": {
+      "sounds": {
+        "hit": [
+          [
+            "hhfoot-hit-1a",
+            "hhfoot-hit-1b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "stops": [
+            "hihat"
+          ]
+        }
+      }
+    },
+    "ride": {
+      "sounds": {
+        "hit": [
+          [
+            "ride-hit-1a",
+            "ride-hit-1b"
+          ],
+          [
+            "ride-hit-2a",
+            "ride-hit-2b"
+          ],
+          [
+            "ride-hit-3a",
+            "ride-hit-3b"
+          ]
+        ],
+        "bell": [
+          [
+            "ride-bell-1a",
+            "ride-bell-1b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "group": "ride",
+          "stops": []
+        },
+        "bell": {
+          "group": "ride",
+          "stops": []
+        }
+      }
+    },
+    "crash": {
+      "sounds": {
+        "hit": [
+          [
+            "crash-hit-1a",
+            "crash-hit-1b"
+          ],
+          [
+            "crash-hit-2a",
+            "crash-hit-2b"
+          ],
+          [
+            "crash-hit-3a",
+            "crash-hit-3b"
+          ]
+        ],
+        "choke": [
+          [
+            "crash-choke-1a",
+            "crash-choke-1b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "group": "crash",
+          "stops": []
+        },
+        "choke": {
+          "stops": [
+            "crash"
+          ]
+        }
+      }
+    },
+    "crash2": {
+      "sounds": {
+        "hit": [
+          [
+            "crash2-hit-1a",
+            "crash2-hit-1b"
+          ],
+          [
+            "crash2-hit-2a",
+            "crash2-hit-2b"
+          ],
+          [
+            "crash2-hit-3a",
+            "crash2-hit-3b"
+          ]
+        ],
+        "choke": [
+          [
+            "crash2-choke-1a",
+            "crash2-choke-1b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "group": "crash2",
+          "stops": []
+        },
+        "choke": {
+          "stops": [
+            "crash2"
+          ]
+        }
+      }
+    },
+    "china": {
+      "sounds": {
+        "hit": [
+          [
+            "china-hit-1a",
+            "china-hit-1b"
+          ],
+          [
+            "china-hit-2a",
+            "china-hit-2b"
+          ],
+          [
+            "china-hit-3a",
+            "china-hit-3b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "group": "china",
+          "stops": []
+        }
+      }
+    },
+    "splash": {
+      "sounds": {
+        "hit": [
+          [
+            "splash-hit-1a",
+            "splash-hit-1b"
+          ],
+          [
+            "splash-hit-2a",
+            "splash-hit-2b"
+          ]
+        ]
+      },
+      "chokes": {
+        "hit": {
+          "group": "splash",
+          "stops": []
+        }
+      }
+    },
+    "kick2": {
+      "sounds": {
+        "hit": [
+          [
+            "kick-hit-1a",
+            "kick-hit-1b"
+          ],
+          [
+            "kick-hit-2a",
+            "kick-hit-2b"
+          ],
+          [
+            "kick-hit-3a",
+            "kick-hit-3b"
+          ]
+        ]
+      }
+    }
+  }
+}

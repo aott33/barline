@@ -1,0 +1,56 @@
+name: release
+# Tags main and publishes a GitHub release whenever the app's version changes.
+#
+# A release is the one commit that moves Unreleased in CHANGELOG.md under a
+# dated version heading and sets that version in apps/web/package.json (see
+# Releases in CLAUDE.md). Merging it to main runs this, which tags the merge
+# v<version> and publishes a release whose notes are that section of the
+# changelog. Nothing to do by hand, and no tag without its notes: a version
+# with no changelog heading fails here rather than shipping a bare tag, and a
+# version already tagged does nothing, so a later touch to package.json is safe.
+# It runs on the changelog and on this file too, so a fix to either after a
+# failed release run is enough to tag: the version is usually tagged already,
+# and then the run stops in a few seconds. It can also be run by hand from the
+# Actions tab. `scripts/release_heading.py` in CI stops a short heading before
+# the merge now.
+on:
+  push:
+    branches: [main]
+    paths: [apps/web/package.json, CHANGELOG.md, .github/workflows/release.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        id: version
+        run: echo "version=$(node -p "require('./apps/web/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Stop if the tag exists
+        id: existing
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "v${{ steps.version.outputs.version }} is already tagged; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Take the release notes from CHANGELOG.md
+        if: steps.existing.outputs.exists != 'true'
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          awk -v v="$v" '
+            index($0, "## " v ",") == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no heading for $v (expected a line starting \"## $v,\"). Write the release up before bumping the version." >&2
+            exit 1
+          fi
+          cat notes.md
+      - name: Tag and publish
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ steps.version.outputs.version }}" --target "$GITHUB_SHA" --title "Bar Line ${{ steps.version.outputs.version }}" --notes-file notes.md

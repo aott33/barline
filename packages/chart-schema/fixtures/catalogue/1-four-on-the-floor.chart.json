@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "1.0",
+  "id": "01J9YC0C40NTHEF100RQTRHAT0",
+  "title": "Four on the floor, quarter-note hi-hat",
+  "subtitle": "Kick on every beat, snare joins on 2 and 4",
+  "author": "Bar Line",
+  "tempo": {
+    "bpm": 84
+  },
+  "timeSignature": {
+    "num": 4,
+    "den": 4
+  },
+  "tags": {
+    "genre": [
+      "pop",
+      "electronic"
+    ],
+    "feel": "straight",
+    "subdivision": "quarter",
+    "techniques": [
+      "four on the floor",
+      "tempo control"
+    ],
+    "difficulty": 1,
+    "kind": "groove",
+    "limbs": [
+      "RH",
+      "LH",
+      "RF"
+    ]
+  },
+  "rights": {
+    "source": "original",
+    "status": "private",
+    "author": "Bar Line"
+  },
+  "playback": {
+    "countInBars": 1
+  },
+  "notes": "Level 1: everything lands on a beat and the two bars are identical, so the only demand is that the kick keeps going while the snare comes and goes on 2 and 4. Play kick and hi-hat together first, like walking, then add the snare only when the feet feel automatic. Keep the kick at the same volume on all four beats.",
+  "bars": [
+    {
+      "section": "Groove",
+      "repeatStart": true,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "simile": true,
+      "repeatEnd": 4,
+      "voices": [
+        {
+          "stem": "up",
+          "events": [
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                }
+              ]
+            },
+            {
+              "dur": "1/4",
+              "notes": [
+                {
+                  "drum": "hihat"
+                },
+                {
+                  "drum": "kick"
+                },
+                {
+                  "drum": "snare"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

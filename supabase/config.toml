@@ -1,0 +1,36 @@
+# Local Supabase stack for Bar Line. Only values the docs refer to or that differ
+# from the CLI defaults are set; everything else takes the CLI default.
+# Schema lives in migrations/, never in the dashboard. See supabase/README.md.
+project_id = "barline"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+# Must match the hosted project's Postgres major version.
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+[auth.email]
+# Passwordless: a six-digit code is the primary path, the link the fallback.
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+otp_length = 6
+# Ten minutes: the app gives up on a code after ten minutes, and a shorter window leaves less time for guessing.
+otp_expiry = 600

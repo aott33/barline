@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  BUCKETS,
+  COPY_FINGERPRINT,
+  GLANCE_LINE,
+  HONESTY,
+  LAST_UPDATED,
+  Roadmap,
+  copyFingerprint,
+  fillCount,
+  formatStamp,
+  pageCopy,
+} from "./Roadmap";
+import { CHARTS } from "../charts";
+
+afterEach(cleanup);
+
+const text = () => document.querySelector<HTMLElement>(".roadmap")!.textContent ?? "";
+const bucket = (id: string) => document.querySelector<HTMLElement>(`.roadmap__bucket--${id}`)!;
+
+describe("Roadmap page", () => {
+  it("says who makes Bar Line, that the order moves, and how to read the marks, in two short lines", () => {
+    render(<Roadmap />);
+    expect(screen.getByRole("heading", { level: 1, name: "What we are building" })).toBeTruthy();
+    expect(screen.getByText(HONESTY)).toBeTruthy();
+    expect(screen.getByText(GLANCE_LINE)).toBeTruthy();
+    expect(HONESTY).toContain("small team");
+    expect(HONESTY).toContain("no dates");
+    expect(HONESTY).toContain("changes");
+    // Every sentence above the first bucket is read before any of the work, so the page explains
+    // itself once and briefly. This guard is the thing that stops the framing growing back.
+    expect(HONESTY.length + GLANCE_LINE.length).toBeLessThan(200);
+    expect(document.title).toBe("What we are building · Bar Line");
+  });
+
+  it("carries the way back into the app", () => {
+    render(<Roadmap />);
+    const bar = document.querySelector<HTMLElement>(".appbar")!;
+    expect(within(bar).getByRole("link", { name: "Library" }).getAttribute("href")).toBe("/");
+    expect(within(bar).getByRole("button", { name: "Menu" })).toBeTruthy();
+  });
+});
+
+describe("Roadmap buckets", () => {
+  it("shows the three buckets as sections down the page, in the plan's order", () => {
+    render(<Roadmap />);
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    // Four while 1.0 was being written. With 1.0 shipped there is nothing filed after 1.1, so
+    // there is no Next section: a heading with nothing under it would be a promise or a gap.
+    expect(headings).toEqual(["Shipped", "Building now", "Later, not promised"]);
+    // Sections, not a row of columns: nothing on this page scrolls sideways.
+    expect(document.querySelectorAll(".roadmap__bucket").length).toBe(3);
+  });
+
+  it("renders every line of every bucket, under its own release name", () => {
+    render(<Roadmap />);
+    for (const b of BUCKETS) {
+      const section = bucket(b.id);
+      expect(within(section).getByRole("heading", { level: 2, name: b.heading })).toBeTruthy();
+      expect(within(section).getByText(b.release)).toBeTruthy();
+      const items = within(section).getAllByRole("listitem").map((li) => li.textContent);
+      expect(items).toEqual(b.items.map((line) => fillCount(line, CHARTS.length)));
+    }
+  });
+
+  it("counts the charts in the library rather than keeping a number in step by hand", () => {
+    render(<Roadmap />);
+    expect(within(bucket("shipped")).getByText(`${CHARTS.length} charts to play, at five levels.`)).toBeTruthy();
+    expect(text()).not.toContain("{charts}");
+    // A different catalogue changes the page without a word of copy being edited.
+    cleanup();
+    render(<Roadmap chartCount={4} />);
+    expect(within(bucket("shipped")).getByText("4 charts to play, at five levels.")).toBeTruthy();
+  });
+
+  it("gives the release being written one done condition a visitor can check, and nothing else has one", () => {
+    render(<Roadmap />);
+    for (const b of BUCKETS) {
+      const done = bucket(b.id).querySelector(".roadmap__done");
+      if (b.done === null) { expect(done).toBeNull(); continue; }
+      expect(done!.textContent).toBe(b.done);
+    }
+    // Exactly one, on the release being written. A done condition on a release nobody has started
+    // is a promise, and on one already shipped it is padding.
+    expect(document.querySelectorAll(".roadmap__done").length).toBe(1);
+    expect(BUCKETS.find((b) => b.id === "building")!.done).toBe(
+      "1.2 is done: a chart you wrote is as good as one from the catalogue, and you can write a shuffle.",
+    );
+  });
+
+  it("marks shipped work with a tick and everything else with a ring, and never with a bar or a percentage", () => {
+    render(<Roadmap />);
+    const marksIn = (id: string) => Array.from(bucket(id).querySelectorAll(`.roadmap__mark--${id}`));
+    const shipped = marksIn("shipped");
+    expect(shipped.length).toBe(BUCKETS[0]!.items.length);
+    for (const mark of shipped) expect(mark.querySelector("svg")).toBeTruthy();
+    for (const id of ["building", "later"]) {
+      const marks = marksIn(id);
+      expect(marks.length).toBe(BUCKETS.find((b) => b.id === id)!.items.length);
+      for (const mark of marks) expect(mark.querySelector("svg")).toBeNull();
+    }
+    expect(text()).not.toMatch(/%|\bper cent\b|\bprogress\b/i);
+    expect(document.querySelector("progress, meter, [role='progressbar']")).toBeNull();
+  });
+
+  it("names the latest shipped release and retrofits no number onto what came before it", () => {
+    render(<Roadmap />);
+    // Early access was never numbered and is not being retrofitted with one: the shipped bucket
+    // carries the latest release's name, and the lines from before it sit under it with the same tick.
+    const shipped = bucket("shipped").textContent ?? "";
+    expect(shipped).toContain("1.2 Your own charts");
+    expect(shipped.match(/\d+\.\d+/g)).toEqual(["1.2"]);
+    expect(shipped).not.toMatch(/Early access/);
+  });
+
+  it("carries the hosting line no longer: what a server does is not a thing a drummer can do", () => {
+    render(<Roadmap />);
+    expect(text()).not.toMatch(/\bhosting\b|\bpause\b|\bserver\b/i);
+  });
+});
+
+describe("Roadmap and the work that stays off it", () => {
+  /**
+   * The items docs/releases.md section 7 rules off any public page, by id and
+   * by the wording each is written in. One of them describes an unfixed
+   * weakness in a public endpoint, so a card naming it would be a description
+   * of how to attack the service; the rest are the price of the work rather
+   * than the work. The plumbing line covers the whole category instead.
+   */
+  const OFF_THE_PAGE = [
+    /\bM[0-9]-[0-9]+\b/, /\bM[0-9]-x\b/,
+    /\bendpoint\b/i, /\bvalidat/i, /\bunauthenticated\b/i, /\bunbounded\b/i, /\bsize cap\b/i, /\brate limit/i,
+    /\bqueue\b/i, /\brow cap\b/i, /\bretr(y|ies|ied)\b/i, /\bschema\b/i, /\bPydantic\b/i, /\bTypeScript\b/i, /\bdrift\b/i, /\bCI\b/,
+    /\bsettings\.ts\b/i, /\bjsdom\b/i, /\bbrowser suite\b/i, /\bfixtures?\b/i, /\bgolden\b/i, /\bsnapshots?\b/i,
+    /\bPostgREST\b/i, /\bSupabase\b/i, /\badapter\b/i, /\berror mapping\b/i, /\blinter\b/i, /\bmigrations?\b/i,
+    /\bbacklog\b/i, /\bchangelog\b/i, /\btaxonomy\b/i, /\bmemory file\b/i, /\buser count\b/i,
+    /\borganic reach\b/i, /\bpre-rendered\b/i, /\bredirects?\b/i, /\bpath routes\b/i, /\bsearch engines?\b/i, /\brouter\b/i,
+  ];
+
+  it("names no internal item, by id or by its wording", () => {
+    render(<Roadmap />);
+    const body = text();
+    for (const pattern of OFF_THE_PAGE) expect(body, `internal wording on the page: ${pattern}`).not.toMatch(pattern);
+  });
+
+  it("says nothing at all about the internal work, rather than explaining its absence", () => {
+    const { container } = render(<Roadmap />);
+    const body = container.textContent ?? "";
+    expect(body).not.toMatch(/plumbing/i);
+    expect(body).not.toMatch(/tidying/i);
+  });
+
+  it("makes no promise about what anything costs, and links to no note that would", () => {
+    render(<Roadmap />);
+    expect(text()).not.toMatch(/\bpricing\b|\bprice\b|\bfree\b|\bbilling\b|\bsubscription\b|\btrial\b|\bper month\b|[£$]/i);
+    const hrefs = Array.from(document.querySelectorAll(".roadmap a")).map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/"]);
+  });
+});
+
+describe("Roadmap dates", () => {
+  it("carries one date, the stamp, and no other date anywhere", () => {
+    render(<Roadmap />);
+    const stamp = document.querySelector<HTMLElement>(".roadmap__stamp")!;
+    expect(stamp.textContent).toBe(`Last updated ${formatStamp(LAST_UPDATED)}`);
+    const rest = text().replace(stamp.textContent ?? "", "");
+    expect(rest).not.toMatch(/\b(19|20)\d{2}\b/);
+    expect(rest).not.toMatch(/January|February|March|April|May|June|July|August|September|October|November|December/);
+    expect(rest).not.toMatch(/\bin (a few|the next|about)\b|\bby the end of\b|\bcoming (weeks|months)\b|\bthis (month|quarter|year)\b|\bsoon\b|\bQ[1-4]\b/i);
+  });
+
+  it("writes the stamp in words, the same for every visitor", () => {
+    expect(formatStamp("2026-09-07")).toBe("7 September 2026");
+    expect(formatStamp("2026-12-31")).toBe("31 December 2026");
+    expect(LAST_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  /**
+   * The stamp is the failure mode of a roadmap: copy gets edited, the date does
+   * not, and a page from four months ago looks like a page nobody maintains.
+   * The fingerprint makes that impossible to do by accident. If this test
+   * fails, the words changed: set LAST_UPDATED to the day of the change and
+   * paste the fingerprint the failure prints.
+   */
+  it("cannot have its copy changed without its stamp being touched", () => {
+    expect(copyFingerprint(), "the roadmap copy changed: set LAST_UPDATED to the day of the change and COPY_FINGERPRINT to the value received here").toBe(COPY_FINGERPRINT);
+    expect(new Date(`${LAST_UPDATED}T00:00:00Z`).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it("fingerprints every line the page renders", () => {
+    render(<Roadmap />);
+    const body = text();
+    for (const line of pageCopy()) if (line) expect(body).toContain(fillCount(line, CHARTS.length));
+    expect(copyFingerprint(["a"])).not.toBe(copyFingerprint(["b"]));
+  });
+});
+
+describe("Roadmap house style", () => {
+  it("uses no em dash, and speaks as we throughout", () => {
+    render(<Roadmap />);
+    const body = text();
+    expect(body).not.toContain("\u2014");
+    expect(body).toMatch(/\bwe\b/i);
+    // No first person singular: the page speaks for the team or it says nothing about who is speaking.
+    expect(body.match(/\bI\b/g) ?? []).toEqual([]);
+  });
+});
