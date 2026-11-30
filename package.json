@@ -11,6 +11,14 @@
   "devDependencies": {
     "@types/node": "^26.4.1",
     "typescript": "^5.6.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "overrides": {
+      "undici@8": "^8.12.2",
+      "source-map-js@1": "^1.2.2",
+      "glob@11": "^13.0.7",
+      "minimatch@10": "^11.0.1"
+    }
   }
 }

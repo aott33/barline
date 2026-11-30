@@ -26,6 +26,7 @@ How it works:
 
 - The libraries Bar Line is built with are on their patched versions,
   including the one that checks your sign-in. Nothing looks different.
+- The tools that build and test Bar Line are on their patched versions too.
 
 ### Changed
 
