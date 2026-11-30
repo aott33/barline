@@ -33,7 +33,7 @@ import os
 from dataclasses import dataclass
 
 DEFAULT_ALLOWED_ORIGINS = ("https://barline.io",)
-DEFAULT_FEEDBACK_REPO = "aott33/barline-app"
+DEFAULT_FEEDBACK_REPO = "aott33/barline"
 
 
 @dataclass(frozen=True)

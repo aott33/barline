@@ -28,7 +28,7 @@ How it works:
   engraver, so it can be published as open source. The drum samples keep their
   own CC BY 4.0 licence and their credit on the Credits screen.
 - A problem you report from the app is filed on the public repository, where
-  you can follow it.
+  you can follow it, once the repository is public.
 
 ## 1.3.1, 18 September 2026
 
