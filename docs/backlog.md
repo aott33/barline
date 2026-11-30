@@ -429,6 +429,7 @@ two entries marked done were live defects and were fixed on the day.
 
 ## Changelog
 
+- 2026-11-30 Dependabot's first security updates: pyjwt 2.15.0 and certifi 2026.10.18 in the API, black and datamodel-code-generator for development, and fast-uri, serialize-javascript and the build tools around them in the web app's lockfile (PRs 116 to 121).
 - 2026-11-30 The report screen says a report is posted publicly on GitHub, since the repository is going public; SECURITY.md says how to report a vulnerability privately.
 - 2026-11-29 Prepared for open source: a root MIT licence and licence fields on every package; the pricing note removed, and the hosting plan, the owner's location and the live database's state taken out of the docs; references to the pricing note point at M3-47 instead; the drum-coach review says it is an agent persona; app reports still default to aott33/barline, which is the repository that goes public; the README records that the owner recorded the count clips.
 - 2026-09-18 Released 1.3.1 on the owner's word, hours after 1.3.0. One fix, the one the owner hit the same afternoon: pick a filter, open a chart, come back and the library was showing everything again. It is a fix number rather than a named release because nothing new arrived, 1.3 simply stopped losing what you told it.

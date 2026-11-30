@@ -22,6 +22,11 @@ How it works:
 
 ## Unreleased
 
+### Fixed
+
+- The libraries Bar Line is built with are on their patched versions,
+  including the one that checks your sign-in. Nothing looks different.
+
 ### Changed
 
 - Bar Line's code is licensed MIT, the whole repository rather than only the
