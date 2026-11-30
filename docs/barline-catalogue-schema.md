@@ -130,4 +130,4 @@ Only the last sentence is built: the finder's order in `finder.ts` is difficulty
 
 ## Collections (forward design, not built)
 
-Curated ordered sets, the catalogue's front door: "First month on the kit", "Kick placement", "Ghost note bootcamp". ~~Free tier sees the first collection fully and the first chart of every other collection.~~ Superseded 7 September 2026: reading is free for everyone, the whole catalogue, on every tier (`docs/pricing-and-the-free-tier.md`). The nearest thing planned is M3-27, an ordered first month with a next at the end of each chart, in 1.1.
+Curated ordered sets, the catalogue's front door: "First month on the kit", "Kick placement", "Ghost note bootcamp". ~~Free tier sees the first collection fully and the first chart of every other collection.~~ Superseded 7 September 2026: reading is free for everyone, the whole catalogue, on every tier. The nearest thing planned is M3-27, an ordered first month with a next at the end of each chart, in 1.1.

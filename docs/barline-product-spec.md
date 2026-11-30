@@ -2,7 +2,7 @@
 
 Drum practice with charts that are actually correct.
 
-Status: v0.4, revised 8 September 2026 after the pricing decision (`docs/pricing-and-the-free-tier.md`) and the 1.0 plan (`docs/releases.md`). Everything here reflects decisions made so far; open items are listed at the end. This is the spec, so history is kept rather than deleted: a line that no longer holds is struck through with a dated note beside it saying what happened to it, and the plan of record for what ships when is `docs/releases.md`, not the roadmap section below.
+Status: v0.4, revised 8 September 2026 after the pricing decision (M3-47) and the 1.0 plan (`docs/releases.md`). Everything here reflects decisions made so far; open items are listed at the end. This is the spec, so history is kept rather than deleted: a line that no longer holds is struck through with a dated note beside it saying what happened to it, and the plan of record for what ships when is `docs/releases.md`, not the roadmap section below.
 
 ## One-liner
 
@@ -18,7 +18,7 @@ Not for v1: pro transcribers, arrangers, notation-software power users.
 
 ## The problem
 
-Songsterr and similar tab sites have the catalogue but treat drums as an afterthought: a guitar tab engine with drum heads bolted on, non-standard notation, and no practice structure. Drumeo has lessons but a weak song-practice experience. Neither lets a learner search for "16th-note hat groove under 90 BPM with ghost notes."
+Tab sites have the catalogue but treat drums as an afterthought: a guitar tab engine with drum heads bolted on, non-standard notation, and no practice structure. Lesson platforms teach well but have a weak song-practice experience. Neither lets a learner search for "16th-note hat groove under 90 BPM with ghost notes."
 
 ## Why Bar Line wins
 
@@ -43,7 +43,7 @@ In:
 - Practice finder: one screen for learners who don't know the vocabulary, three questions in an accordion above the results (what can you already play, what do you want to work on, what kind of music do you want to play), each answer mapped to tag filters, the line above the list explaining the term it picked. `apps/web/src/screens/Finder.tsx`, `apps/web/src/finder.ts`, `docs/finder-screen-brief.md`. ~~a short guided wizard (what music do you play, what are you struggling with, how long have you played, what tempo feels comfortable)~~ Revised 8 September 2026: it was a wizard for a day, the owner used it and it became one screen; playing time and comfortable tempo were dropped as questions because neither predicts what a student can play.
 - ~~Import: MIDI channel 10, MusicXML, Guitar Pro drum tracks, stored privately per account~~ Not built and not planned for 1.0 or 1.1 (`docs/releases.md`). The only ways a chart gets in from outside are a chart in a link (`#/s/<payload>`, kept into My charts) and Import my data on the account screen. Moved to the out-of-scope list on 8 September 2026. ~~Photo import is a spike under conditions (M3-7) in Later.~~ Cut on 12 September 2026 on the owner's decision: photo import was built, tested on real sheets and taken back out (PR 84), and the workshop that followed found that no reader reaches the teacher's handwritten sheets reliably (`docs/photo-import-findings.md`, `docs/photo-import-opuscan.md`). Chart import of any kind is now out, so the two ways in above are the only ways in.
 - Accounts: email plus magic link
-- Billing: free tier and monthly subscription. Superseded on what the free tier holds: see `docs/pricing-and-the-free-tier.md`
+- Billing: free tier and monthly subscription. Superseded on what the free tier holds: see Business model below
 - In-app chart editor good enough for the catalogue authors
 
 Out (explicit non-goals for v1):
@@ -69,7 +69,7 @@ Out (explicit non-goals for v1):
 
 ## Business model
 
-Superseded 7 September 2026 by the owner's decision under M3-47, written up in `docs/pricing-and-the-free-tier.md`. One line: you pay to write, reading is free. The whole catalogue is free for everyone, signed in or not; the paid tier is writing your own charts past a small free allowance and sending them by link; grandfathering is bounded by when early access ends, not by headcount; no ads, on any tier. There is no pricing page yet and nothing links to one. The number of charts a free account can write and the end of early access are still the owner's to settle. Revised 12 September 2026: with photo import cut, nothing in the product costs money per use, so the subscription (M3-52, M3-53) moves to Later rather than into a release. The axis is unchanged and was never photo import's to justify; what changed is that nothing is left that costs money per use, and four of the six paid features are unbuilt. Grandfathering is struck as of 12 September 2026, so the line above about it being bounded by when early access ends no longer holds. The conditions for taking payment are in the pricing note, section 6.
+Superseded 7 September 2026 by the owner's decision under M3-47. One line: you pay to write, reading is free. The whole catalogue is free for everyone, signed in or not; the paid tier is writing your own charts past a small free allowance and sending them by link; grandfathering is bounded by when early access ends, not by headcount; no ads, on any tier. There is no pricing page yet and nothing links to one. The number of charts a free account can write and the end of early access are still the owner's to settle. Revised 12 September 2026: with photo import cut, nothing in the product costs money per use, so the subscription (M3-52, M3-53) moves to Later rather than into a release. The axis is unchanged and was never photo import's to justify; what changed is that nothing is left that costs money per use, and four of the six paid features are unbuilt. Grandfathering is struck as of 12 September 2026, so the line above about it being bounded by when early access ends no longer holds.
 
 What this section said before, kept for the record:
 
@@ -84,7 +84,7 @@ Longer term, publisher licensing for real songs once revenue supports the legal 
 - Backend: Python, FastAPI, Postgres. ~~background job queue for imports, object storage for assets~~ Neither exists; both were for the importers, which are not built.
 - Contract: the chart format is a JSON Schema. Pydantic models and TypeScript types are generated from it; both sides validate.
 - Hosting: Vercel for the web app; Supabase for auth and the account database (Postgres with row-level security); the FastAPI service is hosted as Vercel Python functions (`services/api/api/index.py` behind `services/api/vercel.json`), holds the service role key and validates every chart write. ~~built and tested in CI and hosted later, when private charts need it~~ Private charts needed it, so it is hosted (revised 8 September 2026). Local development on the owner's machine with the Supabase CLI; homelab later for batch jobs.
-- Repo: GitHub monorepo, CI on push, app code proprietary.
+- Repo: GitHub monorepo, CI on push, open source under the MIT licence (the drum samples keep their own CC BY 4.0 licence).
 
 ## Roadmap
 
@@ -131,7 +131,7 @@ Plan: ship two kits at launch, one open rock kit (DRSKit or SM Drums) and one ti
 
 Kept for the record. The owner settled this under M3-47 and the answer is the
 opposite of the proposal: you pay to write, reading is free. The decision, with
-the reasoning and the copy it produces, is in `docs/pricing-and-the-free-tier.md`.
+the reasoning and the copy it produces, was settled under M3-47.
 
 What was proposed, and what happened to it:
 
@@ -152,6 +152,6 @@ paid tier is writing your own charts and sending them by link. No ads, on any ti
 
 ## Open items
 
-- Catalogue reviewer: the owner's teacher; agree scope and rate
+- Catalogue reviewer: a working drum teacher
 - Trademark and domain check on Bar Line (CIPO, USPTO, app stores); not urgent, rename is acceptable
 - Pick the two launch kits and confirm attribution text

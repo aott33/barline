@@ -31,7 +31,7 @@ class FakeGitHub:
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         assert request.headers["authorization"] == f"Bearer {TOKEN}"
-        assert request.url.host == "api.github.com" and request.url.path == "/repos/aott33/barline/issues"
+        assert request.url.host == "api.github.com" and request.url.path == "/repos/aott33/barline-app/issues"
         if request.method == "GET":
             q = dict(request.url.params)
             assert q["labels"] == "from the app" and q["state"] == "all" and "since" in q
@@ -45,7 +45,7 @@ class FakeGitHub:
 
 
 def use(fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch) -> None:
-    app.dependency_overrides[get_issues] = lambda: GitHubIssues("aott33/barline", TOKEN, transport=fake.transport())
+    app.dependency_overrides[get_issues] = lambda: GitHubIssues("aott33/barline-app", TOKEN, transport=fake.transport())
     monkeypatch.setattr(feedback, "rate", RateWindow())
 
 
