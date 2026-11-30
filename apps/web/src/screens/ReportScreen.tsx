@@ -3,7 +3,7 @@ import { AppBar } from "../nav/AppBar";
 import { LIBRARY_HREF } from "../route";
 import { REPORT_TEXT_MAX, buildReport, sendReport, type Report, type SendResult } from "../report";
 
-export const REPORT_LEAD = "Something wrong, or something you wish it did. It goes straight to the person who makes Bar Line, with the app version and the screen you were on, and nothing else about you.";
+export const REPORT_LEAD = "Something wrong, or something you wish it did. It is posted publicly on Bar Line's GitHub page, with the app version, the screen and chart you were on and your browser, and nothing else about you. Leave out anything you would not want seen.";
 export const REPORT_OFFLINE = "You are offline. Send it when you are back on a network.";
 export const REPORT_SENT = "Sent. Thank you.";
 export const REPORT_UNSET = "Reports are not set up on this build.";
